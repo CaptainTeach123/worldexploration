@@ -57,6 +57,10 @@ namespace LongNight.Rules
         public const int Most = 60;
         /// <summary>The camera never sees as far as <see cref="Unseen"/>. Whoever is beyond <see cref="Gone"/> is forgotten.</summary>
         internal const double Unseen = 28, Outer = 36, Gone = 40;
+        /// <summary>The corner of the picture when the camera is as far away as it goes, and the length of a shadow.</summary>
+        private const double OutOfPicture = 25;
+        /// <summary>For so long somebody who has gone in by a door stays indoors, even if they are late for the next errand.</summary>
+        private const double Indoors = 4;
         private const double Fixed = 1.0 / 30;
 
         private readonly uint _seed;
@@ -279,6 +283,8 @@ namespace LongNight.Rules
         {
             // The way out of sight for those who are far away and those whom nobody sees any more.
             for (int i = _shown.Count - 1; i >= 0; i--) { Agent a = _shown[i]; double d = GameMath.Distance(a.X, a.Z, _now.X, _now.Z); if (d > Gone || (d > Unseen && !IsLed(a) && a.M.IsHidden(_t) && a.M.IsHidden(_t - 3))) { a.IsShown = false; a.BackAt = _clock + 1; _shown.RemoveAt(i); } }
+            // Nobody is left over for the night. Whoever is still out of the picture then is simply gone.
+            if (_seconds >= TownDay.Empty.In(_now.Cycle)) for (int i = _shown.Count - 1; i >= 0; i--) { Agent a = _shown[i]; if (IsLed(a) || GameMath.Distance(a.X, a.Z, _now.X, _now.Z) < OutOfPicture) continue; Forget(a); i = Math.Min(i, _shown.Count); }
             if (_isAfraid || _isLate) return;
             PutRight();
             if (isBeginning) { AdmitNearest(); return; }
@@ -349,9 +355,15 @@ namespace LongNight.Rules
             double most = Math.Max(Unseen + 2, far + 3);
             foreach (Agent a in _shown) { double d = GameMath.Distance(a.X, a.Z, _now.X, _now.Z); if (d > most && !a.M.IsSolemn && a.Leader == null) { most = d; worst = a; } }
             if (worst == null) return false;
-            worst.IsShown = false; worst.BackAt = _clock + 1; _shown.Remove(worst);
-            for (int i = _shown.Count - 1; i >= 0; i--) if (_shown[i].Leader == worst) { _shown[i].IsShown = false; _shown.RemoveAt(i); }
+            Forget(worst);
             return true;
+        }
+
+        /// <summary>Lets go of somebody, and of all who carry something with them.</summary>
+        private void Forget(Agent a)
+        {
+            a.IsShown = false; a.BackAt = _clock + 1; _shown.Remove(a);
+            for (int i = _shown.Count - 1; i >= 0; i--) if (_shown[i].Leader == a) { _shown[i].IsShown = false; _shown.RemoveAt(i); }
         }
 
         private void Place(Agent a, int leg, double s, GroundPoint at, double yaw)
@@ -370,7 +382,7 @@ namespace LongNight.Rules
         /// <summary>A free place there or a step beside it. Whoever is left out for want of room would be missing for one player and not for the other.</summary>
         private bool TryStand(ref GroundPoint p, double room)
         {
-            if (!IsStoodOn(p, room)) return true;
+            if (!IsStoodOn(p, room) && !_solids.IsBlocked(p.X, p.Z, 0.23)) return true;
             if (!_grid.TryNearest(p.X, p.Z, out GroundPoint free, 2, 1, (x, z) => IsStoodOn(new GroundPoint(x, z), room))) return false;
             p = free;
             return true;

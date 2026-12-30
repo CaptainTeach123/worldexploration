@@ -30,9 +30,13 @@ namespace LongNight.Rules
                 Agent a = _shown[i];
                 if (IsLed(a) || a.IsFree || (a.Flight != null && !a.IsDetour) || GameMath.Distance(a.X, a.Z, _now.X, _now.Z) < Unseen + 0.5 || a.M.IsHidden(_t)) continue;
                 int leg = a.M.LegAt(_t);
-                GroundPoint p = PlaceOf(a, a.M.Legs[leg], a.M.Along(a.M.Legs[leg], _t), out _);
+                CrowdLeg l = a.M.Legs[leg];
+                double s = a.M.Along(l, _t);
+                if ((l.Way.From >= 0 && s < Doorway + 1) || (l.Way.To >= 0 && s > l.Way.Length - Doorway - 1)) continue;
+                GroundPoint p = PlaceOf(a, l, s, out double yaw);
                 if (GameMath.Distance(p.X, p.Z, _now.X, _now.Z) < Unseen + 0.5 || p.DistanceTo(a.CX, a.CZ) < 1.5) continue;
-                a.IsShown = false; _shown.RemoveAt(i);
+                Forget(a); i = Math.Min(i, _shown.Count);
+                if (ComesOut(a.M, leg) && TryStand(ref p, 0.75)) Place(a, leg, Math.Max(0, s), p, yaw);
             }
         }
 
@@ -56,9 +60,39 @@ namespace LongNight.Rules
         /// </summary>
         private void GetOn(Agent a)
         {
-            bool rests = !_isLate && (a.HasArrived || a.Held <= 0);
+            bool isPair = IsTogether(a, a.M.Legs[a.Leg]), rests = !_isLate && (a.HasArrived || (a.Held <= 0 && !isPair));
             if (rests || GameMath.Distance(a.CX, a.CZ, a.StuckX, a.StuckZ) > 0.5) { a.StuckAt = _clock; a.StuckX = a.CX; a.StuckZ = a.CZ; if (rests) a.IsGhost = false; return; }
-            if (_clock - a.StuckAt > (_isLate ? 3 : 14) && !IsTogether(a, a.M.Legs[a.Leg])) a.IsGhost = true;
+            if (_clock - a.StuckAt < (_isLate ? 3 : 14) || (!_isLate && a.M.IsSolemn)) return;
+            a.IsGhost = true;
+            // A player who stands on the step does not have to be walked through. There are other houses.
+            CrowdWay way = a.Flight ?? a.M.Legs[a.Leg].Way;
+            if (_isLate && !isPair && way.To >= 0 && a.S < way.Length - Doorway + 0.2 && IsPlayerAt(way.Points[way.Points.Length - 2], 1.3) && RunIn(a)) { a.IsGhost = false; a.StuckAt = _clock; }
+        }
+
+        /// <summary>Two who carry something between them and get no further. Whoever stands in their way steps out of it.</summary>
+        private bool Insists(Agent a) { Agent lead = a.Leader ?? a; return !lead.M.IsSolemn && lead.IsShown && !lead.HasArrived && IsTogether(lead, lead.M.Legs[lead.Leg]) && _clock - lead.StuckAt > 1.5; }
+
+        private bool IsPlayerAt(GroundPoint p, double room)
+        {
+            if (_now.Others != null) for (int i = 0; i < _now.Others.Count; i++) if (_now.Others[i].IsPlayer && GameMath.Distance(_now.Others[i].X, _now.Others[i].Z, p.X, p.Z) < room) return true;
+            return false;
+        }
+
+        /// <summary>Walls and the crowd do not hold up a ghost, but it still goes round players and those with names, on the side that is open.</summary>
+        private GroundPoint Round(Agent a, GroundPoint p, double yaw)
+        {
+            if (_now.Others == null) return p;
+            const double room = 0.75;
+            double fx = StableMath.Sin(yaw), fz = StableMath.Cos(yaw);
+            for (int i = 0; i < _now.Others.Count; i++)
+            {
+                double dx = p.X - _now.Others[i].X, dz = p.Z - _now.Others[i].Z, ahead = dx * fx + dz * fz, side = dx * fz - dz * fx;
+                if (Math.Abs(ahead) >= room + 0.5 || Math.Abs(side) >= room) continue;
+                int to = a.CX * fz - a.CZ * fx > _now.Others[i].X * fz - _now.Others[i].Z * fx ? 1 : -1;
+                double off = room * GameMath.Clamp((room + 0.5 - Math.Abs(ahead)) / 0.5) * to - side;
+                if (off * to > 0) p = new GroundPoint(p.X + fz * off, p.Z - fx * off);
+            }
+            return p;
         }
 
         /// <summary>The last who are out when it gets dark go into the nearest house.</summary>

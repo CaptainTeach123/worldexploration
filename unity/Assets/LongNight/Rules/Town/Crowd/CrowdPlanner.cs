@@ -31,7 +31,8 @@ namespace LongNight.Rules
         private readonly double[,] _out = new double[CrowdViews.All.Count, Bins], _hardy = new double[CrowdViews.All.Count, Bins];
         private bool _isMarket;
         /// <summary>Who is where in every five seconds, so that two of one look are not sent to the same corner.</summary>
-        private readonly List<(int Look, GroundPoint At)>[] _looks = new List<(int, GroundPoint)>[Bins];
+        private readonly List<GroundPoint>?[] _looks = new List<GroundPoint>?[Bins * Looks];
+        private const int Looks = 160;
         /// <summary>
         /// How many without a name are in the square in every five seconds. Most of those with a name are there as well, so nobody is added
         /// beyond <see cref="Full"/> unless a corner is nearly empty.
@@ -95,7 +96,7 @@ namespace LongNight.Rules
         private CrowdPlan Begin(int day, uint seed, DayCycle cycle)
         {
             _cycle = cycle; _random = new Rng(unchecked(seed * 2654435761u + (uint)day * 40503u + 77u));
-            _members.Clear(); _parties.Clear(); Array.Clear(_out, 0, _out.Length); Array.Clear(_hardy, 0, _hardy.Length); Array.Clear(_inSquare, 0, Bins); for (int i = 0; i < Bins; i++) (_looks[i] ??= new List<(int, GroundPoint)>()).Clear(); _worn.Clear(); Array.Clear(_asked, 0, 5); foreach (CrowdSpot s in _spots.All) s.Clear();
+            _members.Clear(); _parties.Clear(); Array.Clear(_out, 0, _out.Length); Array.Clear(_hardy, 0, _hardy.Length); Array.Clear(_inSquare, 0, Bins); foreach (List<GroundPoint>? l in _looks) l?.Clear(); _worn.Clear(); Array.Clear(_asked, 0, 5); foreach (CrowdSpot s in _spots.All) s.Clear();
             Residents();
             var plan = new CrowdPlan { Day = day };
             TownAffair affair = TownDay.AffairOf(day);
@@ -301,7 +302,7 @@ namespace LongNight.Rules
                 int b = (int)(t / Bin);
                 if (b >= Bins) return;
                 if (at.DistanceTo(3, -4) < 24) _inSquare[b] += many;
-                if (who != null) foreach (CrowdMember m in who.Members) _looks[b].Add((m.Look, at));
+                if (who != null) foreach (CrowdMember m in who.Members) (_looks[b * Looks + m.Look] ??= new List<GroundPoint>()).Add(at);
             }
         }
 
@@ -503,10 +504,10 @@ namespace LongNight.Rules
 
         private bool Twins(Party p, GroundPoint at, int bin)
         {
-            foreach ((int look, GroundPoint o) in _looks[bin])
+            foreach (CrowdMember m in p.Members)
             {
-                if (Math.Abs(o.X - at.X) > 13 || Math.Abs(o.Z - at.Z) > 13) continue;
-                foreach (CrowdMember m in p.Members) if (m.Look == look) return true;
+                List<GroundPoint>? all = _looks[bin * Looks + m.Look];
+                if (all != null) foreach (GroundPoint o in all) if (Math.Abs(o.X - at.X) <= 13 && Math.Abs(o.Z - at.Z) <= 13) return true;
             }
             return false;
         }
