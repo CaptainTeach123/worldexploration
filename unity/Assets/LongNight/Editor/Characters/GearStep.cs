@@ -27,7 +27,7 @@ namespace LongNight.Editor.Characters
         }
         private static string FileOf(string name) => name == "crook" || name == "hammer" ? "" : (Array.IndexOf(Exported, name) >= 0 ? CharacterPaths.Gear : CharacterPaths.TownGear) + name + ".lnm";
 
-        [BuildStep(310, "Characters: weapons, tools and lamps", Version = 4, Optional = true)]
+        [BuildStep(310, "Characters: weapons, tools and lamps", Version = 5, Optional = true)]
         public static IEnumerator Run()
         {
             CharacterPaths.Make(CharacterPaths.Meshes); int done = 0; List<string> all = All();
@@ -39,7 +39,7 @@ namespace LongNight.Editor.Characters
         public static string[] Materials(string name)
         {
             if (name == "crook") return new[] { "timber", "horn", "iron", "wax" }; if (name == "hammer") return new[] { "timber", "iron" };
-            Read(FileOf(name), out string[] all, false); for (int i = 0; i < all.Length; i++) if (!CharacterMaterials.Plain.ContainsKey(all[i]) && all[i] != "glass" && all[i] != "flame") all[i] = all[i] == "pane" ? "glass" : "iron"; return all;
+            Read(FileOf(name), out string[] all, false); for (int i = 0; i < all.Length; i++) if (!CharacterMaterials.Plain.ContainsKey(all[i]) && all[i] != "glass" && all[i] != "flame" && !CharacterMaterials.IsBody(all[i])) all[i] = all[i] == "pane" ? "glass" : "iron"; return all;
         }
 
         // --- The format of World/FORMAT.md ---------------------------------------------------------------------------

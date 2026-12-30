@@ -66,10 +66,10 @@ namespace LongNight.Motion
                 Vector3 bone = k + 1 < c.Info.Joints.Length ? s.Offset(c.Info.Joints[k + 1]) : c.Info.Tip;
                 _rest[c.First + k] = bone; _length[c.First + k] = Math.Max(0.01f, bone.Length()); c.Reach += _length[c.First + k]; _beside[c.First + k] = -1;
             }
-            for (int i = 0; i < all.Length; i++) { Chain c = _chains[i]; c.Next = i; if (c.Info.Loop < 0) continue; c.Next = i + 1 < all.Length && all[i + 1].Group == c.Info.Group && all[i + 1].Loop == c.Info.Loop + 1 ? i + 1 : i - c.Info.Loop; }
+            for (int i = 0; i < all.Length; i++) { Chain c = _chains[i]; c.Next = i; if (c.Info.Loop < 0) continue; c.Next = i + 1 < all.Length && all[i + 1].Group == c.Info.Group && all[i + 1].Loop == c.Info.Loop + 1 ? i + 1 : c.Info.Open ? i : i - c.Info.Loop; }
             var rings = new Dictionary<string, List<Chain>>();
             foreach (Chain c in _chains) if (c.Info.Loop >= 0) { if (!rings.TryGetValue(c.Info.Group, out List<Chain>? l)) rings[c.Info.Group] = l = new List<Chain>(); l.Add(c); }
-            foreach (List<Chain> ring in rings.Values) for (int i = 0; i < ring.Count; i++)
+            foreach (List<Chain> ring in rings.Values) for (int i = 0; i < ring.Count - (ring[0].Info.Open ? 1 : 0); i++)
             {
                 Chain a = ring[i], b = ring[(i + 1) % ring.Count];
                 for (int k = 0; k < a.Info.Joints.Length; k++) { _beside[a.First + k] = b.First + k; _besideLength[a.First + k] = Vector3.Distance(RestEnd(a, k), RestEnd(b, k)); }

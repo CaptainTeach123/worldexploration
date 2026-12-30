@@ -19,6 +19,7 @@ cap    one bone for a hat. All above `over` belongs to it, and the brim beyond `
 bag    one bone for a thing that hangs on a belt, and swings from `pivot`. Down to `over` it is still sewn to the belt
 seam   'open' when there are legs behind the coat, 'closed' when the skirt has a bottom out of which the shins grow,
        and 'apart' when the boots are pieces of their own
+gap    a coat that stands open in front: no chain hangs within so many degrees of straight ahead, and the two edges do not hold on to each other
 part   which pieces the row is about, for a model that comes with the parts of its surface told apart (d['part'])
 stiff, drag and heavy are the character of the cloth: pull towards its cut, loss of speed, and pull of the earth
 """
@@ -35,6 +36,7 @@ CLOTH = {
     'townswoman': [dict(COAT, seam='closed', name='Skirt', chains=8, rows=3, top=0.98, bottom=0.10, flesh=0.075, heavy=0.7), dict(CAPE, name='Cape', chains=6, rows=1, top=1.30, bottom=1.14, flesh=0.065, share=0.5)],
     'professor': [dict(COAT, seam='apart', part=('dress', 'apron', 'plants'), name='Skirt', chains=8, rows=3, top=0.99, bottom=0.25, flesh=0.085, heavy=0.7), dict(CAPE, part=('shawl',), name='Cape', chains=6, rows=1, top=1.34, bottom=1.17, flesh=0.10, share=0.5), dict(HAT, part=('hat',), name='Hat', pivot=(0, 1.655, -0.02)),
         dict(BAG, part=('satchel',), name='Satchel', pivot=(-0.262, 1.045, 0.055), over=1.02, tip=0.20, stiff=120, drag=6), dict(BAG, part=('bundle',), name='Herbs', pivot=(-0.155, 1.03, 0.235), over=1.03, tip=0.26, stiff=90, drag=5)],
+    'veteran': [dict(COAT, seam='apart', part=('coat',), name='Coat', gap=27, chains=10, rows=3, top=1.02, bottom=0.53, flesh=0.085)],
     'townsman': [dict(COAT, seam='closed', name='Tunic', chains=8, rows=1, top=0.94, bottom=0.62, flesh=0.085)],
     'guard': [dict(COAT, seam='open', name='Tunic', chains=8, rows=1, top=0.98, bottom=0.72, flesh=0.09)],
     'hunter': [dict(COAT, seam='open', name='Coat', chains=8, rows=2, top=1.00, bottom=0.55, flesh=0.08)],
@@ -129,14 +131,14 @@ class Dresser:
         return out
 
     def ring(self, s):
-        P = self.P; hub = self.at['Hips'] if s['parent'] == 'Hips' else self.at[s['parent']]; cx, cz = hub[0], hub[2]; n, R = s['chains'], s['rows']; top, bottom = s['top'], s['bottom']; arms = s['limb'] == 'arm'
-        ang = np.arctan2(P[:, 0] - cx, P[:, 2] - cz); rad = np.hypot(P[:, 0] - cx, P[:, 2] - cz); step = 2 * np.pi / n
+        P = self.P; hub = self.at['Hips'] if s['parent'] == 'Hips' else self.at[s['parent']]; cx, cz = hub[0], hub[2]; n, R = s['chains'], s['rows']; top, bottom = s['top'], s['bottom']; arms = s['limb'] == 'arm'; gap = np.radians(s['gap']) if 'gap' in s else None
+        ang = np.arctan2(P[:, 0] - cx, P[:, 2] - cz); rad = np.hypot(P[:, 0] - cx, P[:, 2] - cz); step = 2 * np.pi / n if gap is None else 2 * (np.pi - gap) / (n - 1); begin = gap or 0
         loose = None if arms or 'seam' not in s else self.cloth_share(s); c = (ramp(self.near(s['limb']), s['flesh'], s['flesh'] + s['soft']) if loose is None else loose) * ramp(P[:, 1], top + 0.5 * (top - bottom) / R, top - 0.3 * (top - bottom) / R)
         if arms: c *= ramp(P[:, 1], bottom - 0.12 * self.tall, bottom - 0.05 * self.tall) * (1 - self.share_of(['Hand', 'Leg', 'Hips'])) * ramp(rad, 0.03 * self.tall, 0.06 * self.tall)
         else: c *= np.clip(1 - 2 * self.share_of(['Arm', 'Hand']), 0, 1) * ramp(P[:, 1], bottom - 0.10 * self.tall, bottom - 0.02 * self.tall)
         c = c * self.of(s); use = c > 0.6; at = np.zeros((n, R + 1, 3))
         for i in range(n):
-            a = i * step; off = np.abs((ang - a + np.pi) % (2 * np.pi) - np.pi); last = None
+            a = begin + i * step; off = np.abs((ang - a + np.pi) % (2 * np.pi) - np.pi); last = None
             for r in range(R + 1):
                 y = top + (bottom - top) * r / R
                 for wide in (1, 2, 3):
@@ -146,8 +148,9 @@ class Dresser:
         ids = [self.chain(s, f"{s['name']}_{i}", at[i], loop=i) for i in range(n)]
         for i in range(n):
             # How far the cloth hangs below the end of its last bone, so that the hem and not the bone stays above the ground.
-            off = np.abs((ang - i * step + np.pi) % (2 * np.pi) - np.pi); m = use & (off < step) & (P[:, 1] < bottom + 0.1 * self.tall); self.chains[i - n]['below'] = round(max(0.0, bottom - float(P[m, 1].min())), 4) if m.any() and not arms else 0.0
-        u = (ang / step) % n; k = np.floor(u).astype(int) % n; f = u - np.floor(u); f = f * f * (3 - 2 * f); h = self.rows((top - P[:, 1]) / (top - bottom) * R, R); parent = [j['name'] for j in self.joints].index(s['parent'])
+            off = np.abs((ang - begin - i * step + np.pi) % (2 * np.pi) - np.pi); m = use & (off < step) & (P[:, 1] < bottom + 0.1 * self.tall); self.chains[i - n]['below'] = round(max(0.0, bottom - float(P[m, 1].min())), 4) if m.any() and not arms else 0.0
+            if gap is not None: self.chains[i - n]['open'] = True
+        u = (ang / step) % n if gap is None else np.clip((ang % (2 * np.pi) - gap) / step, 0, n - 1 - 1e-6); k = np.floor(u).astype(int) % n; f = u - np.floor(u); f = f * f * (3 - 2 * f); h = self.rows((top - P[:, 1]) / (top - bottom) * R, R); parent = [j['name'] for j in self.joints].index(s['parent'])
         lay = [(parent, h[0])]
         for i in range(n):
             w = np.where(k == i, 1 - f, 0) + np.where((k + 1) % n == i, f, 0)

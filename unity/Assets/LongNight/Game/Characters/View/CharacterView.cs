@@ -50,11 +50,10 @@ namespace LongNight.Characters
         /// <summary>The lamp hangs from a ring, and its flame is 0.32 m below that.</summary>
         public bool TryLantern(out Vector3 flame) { flame = _lantern.Transform.TransformPoint(0, -0.32f, 0); return _lantern.IsShown && (_person == null || _person.LanternName == "lantern"); }
 
-        /// <summary>The launcher of a Veteran is 0.32 m long from the elbow. A body of his own may bring one, and then only its place is asked for.</summary>
         public bool TryMuzzle(out Vector3 muzzle)
         {
             if (_person == null || !_person.HookArm.Shown || _body == null) { muzzle = default; return false; }
-            muzzle = _body.transform.TransformPoint((_person.HookArm.Place + System.Numerics.Vector3.Transform(new System.Numerics.Vector3(0, 0.32f * _person.Stature / 1.86f, 0), _person.HookArm.Turn)).ToUnity());
+            muzzle = _body.transform.TransformPoint(_person.Muzzle.ToUnity());
             return true;
         }
         private HeldItem? _hookArm; private bool _hookOut;
@@ -98,7 +97,9 @@ namespace LongNight.Characters
             string? held = _person.Weapon.Shown ? _frame.Weapon ?? (_person.PropAsWeapon ? _prop : CrookOrNothing()) : null; float size = _person.Stature / 1.86f, own = 1 / _scale;
             _weapon.Show(held, _person.Weapon, size); _lantern.Show(_person.Lantern.Shown ? _person.LanternName : null, _person.Lantern, own);
             Extra(ref _held, "Prop", _person.Prop, _person.PropName, own); Extra(ref _other, "Other", _person.Other, _person.OtherName, own); Extra(ref _sheath, "Sheath", _person.Sheath, _person.SheathName, size); Extra(ref _strap, "Strap", _person.Strap, _strapName, 1);
-            if (_person.HasHook && _person.Bones.Rig.Name != "veteran") Extra(ref _hookArm, "Hook arm", _person.HookArm, _hookOut ? "hook_arm_out" : "hook_arm", size);
+            // His own body brings the launcher, and the grapnel sits in its muzzle until it is shot. A borrowed one gets both at once.
+            if (_person.BringsLauncher) Extra(ref _hookArm, "Grapnel", new Held { Shown = _person.HookArm.Shown && !_hookOut, Place = _person.Muzzle, Turn = _person.HookArm.Turn }, "grapnel", 1);
+            else if (_person.HasHook) Extra(ref _hookArm, "Hook arm", _person.HookArm, _hookOut ? "hook_arm_out" : "hook_arm", size);
         }
 
         /// <summary>Most people never carry any of these, so the objects are made when they are first needed.</summary>

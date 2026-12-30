@@ -196,11 +196,15 @@ namespace LongNight.Motion
             int j = _rig.Of(g.StowJoint!);
             if (_stowedFor != g.Name)
             {
-                _stowedFor = g.Name; float y = g.StowAt.Y * _tall; Slice s = Outline(y); Vector3 at = g.StowJoint == "Hips" ? new Vector3(-(s.Side + g.StowAt.X * -_tall * 0.5f), y, g.StowAt.Z * _tall) : new Vector3(g.StowAt.X * _tall, y, s.Back + g.StowAt.Z * _tall);
-                Vector3 aim = Turn.Unit(g.StowAim, Vector3.UnitY); at += Room(g, at, aim); _stowAt = _s.RestLocal(j, at); _stowTurn = _s.RestLocal(j, Turn.Frame(aim, g.Stock ? -Vector3.UnitZ : Vector3.Cross(-g.StowEdge, aim)));
+                _stowedFor = g.Name; Vector3 place = g.StowAt, lean = g.StowAim, edge = g.StowEdge; if (BringsLauncher && g.StowJoint == "Hips") { place = BesideIron; lean = AlongHip; edge = Vector3.Cross(AlongHip, Vector3.UnitX); }
+                float y = place.Y * _tall; Slice s = Outline(y); Vector3 at = g.StowJoint == "Hips" ? new Vector3(-(s.Side + place.X * -_tall * 0.5f), y, place.Z * _tall) : new Vector3(g.StowAt.X * _tall, y, s.Back + g.StowAt.Z * _tall);
+                Vector3 aim = Turn.Unit(lean, Vector3.UnitY); at += Room(g, at, aim); _stowAt = _s.RestLocal(j, at); _stowTurn = _s.RestLocal(j, Turn.Frame(aim, g.Stock ? -Vector3.UnitZ : Vector3.Cross(-edge, aim)));
             }
             return (_s.At(j, _stowAt), Quaternion.Normalize(_s.R[j] * _stowTurn));
         }
+
+        /// <summary>Beside an iron arm there is room only for what lies close to the hip, with the hilt before the barrel and the point behind it.</summary>
+        private static readonly Vector3 BesideIron = new Vector3(-0.02f, 0.558f, 0.088f), AlongHip = new Vector3(-0.10f, -0.62f, -0.78f);
 
         /// <summary>How far a weapon must stand off from the clothes at rest, so that no part of it lies inside them.</summary>
         private Vector3 Room(Grip g, Vector3 at, Vector3 aim)
@@ -229,12 +233,12 @@ namespace LongNight.Motion
         {
             for (int side = 0; side < 2; side++)
             {
-                bool right = side == 1; int hand = right ? _rh : _lh, mid = right ? _rf : _lf, up = right ? _ra : _la; float sign = right ? 1 : -1, own = 0.028f * _tall; Vector3 push = Vector3.Zero, outward = Turn.Unit(new Vector3(sign, 0, 0.5f), Vector3.UnitX);
+                bool right = side == 1; int hand = right ? _rh : _lh, mid = right ? _rf : _lf, up = right ? _ra : _la; float sign = right ? 1 : -1, iron = !right && BringsLauncher ? Bulk * _tall : 0, own = 0.028f * _tall + iron; Vector3 push = Vector3.Zero, outward = Turn.Unit(new Vector3(sign, 0, 0.5f), Vector3.UnitX);
                 Vector3 wrist = _s.P[hand], palm = _s.At(hand, _palm * 1.5f), fore = Vector3.Lerp(_s.P[mid], wrist, 0.55f);
                 for (int i = 0; i < 3; i++)
                 {
                     Vector3 p = (i == 0 ? wrist : i == 1 ? palm : fore) + push;
-                    push += Coat(p, sign, strikes ? 0.75f : 1);
+                    push += Coat(p, sign, strikes ? 0.75f : 1, iron);
                     foreach (int part in HandSolids) { Vector3 q = _body.Parts[part].Push(p, own + (part >= Body.LeftThigh ? Skirt : 0), outward); if (part != Body.Head && q.X * sign < 0 && Math.Abs(p.X) < 0.09f * _tall && !strikes) q.X = -q.X; push += q; p += q; }
                 }
                 if (!right && _light > 0.05f) for (int i = 1; i <= 2; i++)
@@ -247,6 +251,8 @@ namespace LongNight.Motion
                 Quaternion keep = _s.R[hand]; _s.Reach(up, mid, hand, wrist + shown, Pole(right, 0.3f, wrist + shown), 0.97f); _s.Orient(hand, keep);
             }
         }
+        /// <summary>By how much the drum of a launcher is thicker than a hand.</summary>
+        private const float Bulk = 0.032f;
         /// <summary>Room that the coat takes where it lies over a raised thigh.</summary>
         private float Skirt => _rig.Chains.Length > 0 && _rig.Chains[0].Loop >= 0 ? _rig.Chains[0].Radius + 0.012f * _tall : 0;
         private static readonly int[] HandSolids = { Body.Belly, Body.Trunk, Body.Head, Body.LeftThigh, Body.RightThigh };

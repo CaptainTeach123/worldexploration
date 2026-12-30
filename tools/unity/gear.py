@@ -211,7 +211,7 @@ def straps():
     """A strap from the right shoulder to the ribs on the left, drawn taut over the clothes that each of the callings wears."""
     import ufbx
     rigs = json.loads((BASE / 'Art/Characters/rigs.json').read_text())
-    for who in ('soldier', 'merchant', 'farmer', 'cook', 'professor'):
+    for who in ('soldier', 'merchant', 'farmer', 'cook', 'professor', 'veteran'):
         s = ufbx.load_file(str(BASE / f'Art/Characters/{who}.fbx')); m = s.meshes[0]; P = np.array([(-v.x, v.y, v.z) for v in m.vertices]); names = [j[0] for j in rigs[who]['joints']]; own = np.zeros(len(P))
         for c in m.skin_deformers[0].clusters:
             if any(k in c.bone_node.name for k in ('Arm', 'Hand', 'Head', 'Hat', 'neck', 'Leg')): own[np.array(c.vertices, int)] += np.array(c.weights)

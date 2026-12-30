@@ -130,7 +130,7 @@ namespace LongNight.Motion
             else if (Labour(f, act, walk)) { }
             else if (_style.Paces.Length > 0 && _armed < 0.2f && f.Weapon == null && _load == Load.None && walk < 1 && f.Act != "talk" && !f.Talking) Pastime(f, walk);
             else if (walk < 0.02f) _pastime = "";
-            _stance = Turn.Damp(_stance, Math.Max(_standsWide, (act == "block" ? 1 : _armed) * (1 - walk) * (1 - _low01)), 9, dt); _standsWide = 0;
+            _stance = Turn.Damp(_stance, Math.Max(_standsWide, (act == "block" ? 1 : _armed) * (1 - walk) * (1 - _low01)), _caught < 0.6f ? 24 : 9, dt); _standsWide = 0; // Whoever has just come off the chain puts his feet down where they will stay.
             _ease = act == "block" ? 0.14f : _key.Name == "after" || _key.Name == "light1" || _key.Name == "light2" || _key.Name == "heavy" || _key.Name == "riposte" || IsHooking(_key.Name) ? 0.3f : _key.Name == "roll" ? 0.2f : 0.34f;
             // While walking the stance below does not show, so its changes do not count.
             if (walk < 0.6f) { _keyStill = _still; _keyHands = _pastime; }

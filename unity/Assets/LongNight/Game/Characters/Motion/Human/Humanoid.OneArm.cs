@@ -24,6 +24,7 @@ namespace LongNight.Motion
             if (lies) { _stumpBorn = false; _wind = -1; _wasOut = false; Winds = Turn.Damp(Winds, 0, 40, dt); return; }
             float run = Turn.Smooth(2.4f, 4.4f, _speed), beat = Turn.Sin(_phase * Turn.Tau + 0.9f) * walk, twice = Turn.Sin(_phase * Turn.Tau * 2 + 0.6f) * walk, fight = _armed * (1 - run) * (_hop >= 0 ? 0.5f : 1);
             Vector3 hangs = new Vector3(-0.060f, -0.288f, 0.040f + 0.034f * beat), tucked = new Vector3(0.015f, -0.165f + 0.012f * twice, 0.150f + 0.022f * beat), waits = new Vector3(-0.085f, -0.205f + 0.004f * Turn.Sin(_clock * 1.9f + _seed * 6), 0.075f + 0.012f * beat);
+            if (BringsLauncher) { hangs += HangsMore; tucked += TuckedMore; waits += WaitsMore; }
             Vector3 to = Vector3.Lerp(Vector3.Lerp(hangs, tucked, run), waits, fight); float lift = 0.15f + 0.15f * run + 0.1f * fight;
             if (Blow != null && !own) { to = new Vector3(-0.15f, -0.19f, -0.12f); lift = 0.3f; } // Thrown back against the weight of a sword or an axe.
             // Down on one knee, the launcher lies across the other.
@@ -37,6 +38,9 @@ namespace LongNight.Motion
             // It pulls that shoulder down, and the back holds against it.
             float sag = 0.055f * (1 - _armed) * (1 - _knee); if (sag > 0.002f) { _s.Rotate(_low, Turn.Vector(new Vector3(0, 0, -sag * 0.5f))); _s.Rotate(_chest, Turn.Vector(new Vector3(0, 0, sag))); _s.Rotate(_head, Turn.Vector(new Vector3(0, 0, -sag * 0.6f))); }
         }
+
+        /// <summary>A launcher of its own size is as thick as a thigh. It is carried over the hilt at his hip, and further from it on guard.</summary>
+        private static readonly Vector3 HangsMore = new Vector3(-0.025f, 0, -0.03f), TuckedMore = new Vector3(-0.06f, 0.08f, 0.02f), WaitsMore = new Vector3(-0.06f, 0, -0.03f);
 
         private float _mends;
         /// <summary>On one knee by a friend or by a pot, the one hand has to do it all: it presses and binds, or it stirs.</summary>
@@ -84,7 +88,7 @@ namespace LongNight.Motion
         /// <summary>The ring at the belt, on the side that has no scabbard and a little ahead, where it lights the way.</summary>
         private Vector3 BeltRing()
         {
-            if (!_belted) { _belted = true; float y = 0.605f * _tall; Slice s = Outline(y); _beltAt = _s.RestLocal(_hips, new Vector3(0.80f * s.Side + 0.022f * _tall, y, 0.62f * s.Front + 0.022f * _tall)); }
+            if (!_belted) { _belted = true; float y = 0.605f * _tall; Slice s = Outline(y); _beltAt = _s.RestLocal(_hips, BringsLauncher ? new Vector3(0.108f * _tall, y, 0.112f * _tall) : new Vector3(0.80f * s.Side + 0.022f * _tall, y, 0.62f * s.Front + 0.022f * _tall)); } // His own belt has a pouch there, and the ring is on the front of it.
             return _s.At(_hips, _beltAt);
         }
     }

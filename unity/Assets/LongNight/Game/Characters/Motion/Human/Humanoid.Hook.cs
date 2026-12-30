@@ -13,6 +13,12 @@ namespace LongNight.Motion
 
         /// <summary>The launcher, from the elbow, with the hook along +Y and the drum at +Z. Only for whoever has one.</summary>
         public Held HookArm;
+        /// <summary>Where the chain leaves the launcher.</summary>
+        public Vector3 Muzzle => HookArm.Place + Vector3.Transform(_muzzle, HookArm.Turn);
+        /// <summary>Middle of the crank.</summary>
+        public Vector3 CrankAt => HookArm.Place + Vector3.Transform(_crank, HookArm.Turn);
+        /// <summary>The launcher belongs to the body itself, so that only the grapnel is a thing of its own. It sits in the <see cref="Muzzle"/>.</summary>
+        public bool BringsLauncher => _muzzleBone >= 0;
         /// <summary>One hand only, and nothing that the other would hold is held by it.</summary>
         public bool HasHook => _style.HasHook;
         /// <summary>How much he turns the crank at this moment, for sound and for tests.</summary>
@@ -72,19 +78,28 @@ namespace LongNight.Motion
             {
                 float k = Winds; _rolls += dt * WindTurns * Turn.Tau * k; float side = Turn.Mix(0.5f, 1, still);
                 // Across the belly, with the crank towards the right hand.
-                to = Vector3.Lerp(to, new Vector3(0.105f, -0.185f + 0.004f * Turn.Sin(_rolls), 0.185f), k * side); lift = Turn.Mix(lift, 0.25f, k); _s.Rotate(_chest, Turn.Vector(new Vector3(0.07f, 0.16f + 0.03f * Turn.Sin(_rolls), 0) * k)); _s.Rotate(_head, Turn.Vector(new Vector3(0.10f, -0.10f, 0) * k));
+                to = Vector3.Lerp(to, new Vector3(BringsLauncher ? 0.075f : 0.105f, (BringsLauncher ? -0.155f : -0.185f) + 0.004f * Turn.Sin(_rolls), BringsLauncher ? 0.240f : 0.185f), k * side); lift = Turn.Mix(lift, 0.25f, k); _s.Rotate(_chest, Turn.Vector(new Vector3(0.07f, 0.16f + 0.03f * Turn.Sin(_rolls), 0) * k)); _s.Rotate(_head, Turn.Vector(new Vector3(0.10f, -0.10f, 0) * k));
             }
         }
 
-        /// <summary>Middle of the crank and the length of its arm, in metres from the elbow on a body of 1.86 m.</summary>
-        private static readonly Vector3 Crank = new Vector3(0.095f, 0.118f, 0.032f); private const float CrankArm = 0.055f;
+        /// <summary>Muzzle and middle of the crank from the elbow, and how far from it and how far out the fist goes round. These are the numbers of gear.py for a borrowed body of 1.86 m.</summary>
+        private Vector3 _muzzle, _crank; private float _crankArm, _grip; private int _muzzleBone = -1, _crankBone = -1;
+
+        /// <summary>A body with a launcher of its own says with two bones where muzzle and crank are. Both have the axes of <see cref="HookArm"/>.</summary>
+        private void Measure()
+        {
+            float size = _tall / 1.86f; _muzzle = new Vector3(0, 0.32f, 0) * size; _crank = new Vector3(0.095f, 0.118f, 0.032f) * size; _crankArm = 0.055f * size; _grip = 0.02f * size;
+            for (int i = 0; i < _rig.Joints.Length; i++) { if (_rig.Joints[i].Name == "LeftForeArmMuzzle") _muzzleBone = i; else if (_rig.Joints[i].Name == "LeftForeArmCrank") _crankBone = i; }
+            if (_muzzleBone < 0 || _crankBone < 0) { _muzzleBone = _crankBone = -1; return; }
+            Vector3 elbow = _rig.Joints[_lf].Position; Quaternion back = Quaternion.Conjugate(_rig.Joints[_muzzleBone].Rotation); _muzzle = Vector3.Transform(_rig.Joints[_muzzleBone].Position - elbow, back); _crank = Vector3.Transform(_rig.Joints[_crankBone].Position - elbow, back); _crankArm = 0.054f; _grip = 0.048f;
+        }
 
         /// <summary>The fist on the crank, once the launcher is where it stays.</summary>
         private void Wind()
         {
-            float still = 1 - Turn.Smooth(0.5f, 1.6f, _speed), k = Winds * still; if (!_style.HasHook || k < 0.01f) return; float size = _tall / 1.86f;
-            Vector3 at = HookArm.Place + Vector3.Transform((Crank + new Vector3(0.02f, Turn.Cos(_rolls) * CrankArm, Turn.Sin(_rolls) * CrankArm)) * size, HookArm.Turn);
-            if (Weapon.Shown && _drawn > 0.6f) { _edge = -Vector3.UnitY; Wield(at + new Vector3(0.03f, 0.03f, 0) * size, Turn.Unit(new Vector3(0.22f, 0.42f, 0.88f), Vector3.UnitZ), 0.4f, k); } else Hand(true, at, 0.4f, k);
+            float still = 1 - Turn.Smooth(0.5f, 1.6f, _speed), k = Winds * still; if (!_style.HasHook || k < 0.01f) return;
+            Vector3 at = CrankAt + Vector3.Transform(new Vector3(_grip, Turn.Cos(_rolls) * _crankArm, Turn.Sin(_rolls) * _crankArm), HookArm.Turn);
+            if (Weapon.Shown && _drawn > 0.6f) { _edge = -Vector3.UnitY; Wield(at + new Vector3(0.03f, 0.03f, 0) * (_tall / 1.86f), Turn.Unit(new Vector3(0.22f, 0.42f, 0.88f), Vector3.UnitZ), 0.4f, k); } else Hand(true, at, 0.4f, k);
         }
 
         /// <summary>
@@ -109,6 +124,7 @@ namespace LongNight.Motion
         private void Seat()
         {
             HookArm.Shown = _style.HasHook; if (!HookArm.Shown) return; Vector3 along = Iron(); HookArm.Place = _s.P[_lf]; HookArm.Turn = Turn.Frame(along, Drum(along));
+            if (_crankBone >= 0) { _s.Q[_crankBone] = _s.RestLocal(_lf, _rig.Joints[_crankBone].Rotation) * Turn.Vector(new Vector3(_rolls, 0, 0)); _s.Follow(_crankBone); _s.Follow(_muzzleBone); } // It goes round with the fist.
         }
 
         private static readonly Vector3 Outwards = new Vector3(-0.6f, 0.8f, 0);

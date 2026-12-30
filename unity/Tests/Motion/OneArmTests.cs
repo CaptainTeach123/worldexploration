@@ -11,6 +11,8 @@ namespace LongNight.Motion.Tests
     public class OneArmTests
     {
         private static Vector3 P(Stage s, string joint) => s.Figure.Bones.P[s.Figure.Bones.Rig.Of(joint)];
+        /// <summary>The points of the claws: 0.21 m before the muzzle, and before that of the borrowed launcher 0.13 m.</summary>
+        private static Vector3 Claws(Humanoid h) => h.Muzzle + Along(h) * (h.BringsLauncher ? 0.21f : 0.13f);
         private static Vector3 Along(Humanoid h) => Vector3.Transform(Vector3.UnitY, h.HookArm.Turn);
         private static Vector3 Trunk(Stage s, Vector3 axis) { Skeleton k = s.Figure.Bones.Rig; int j = k.Of("Spine"); return Vector3.Transform(axis, s.Figure.Bones.R[j] * Quaternion.Conjugate(k.Joints[j].Rotation)); }
 
@@ -49,7 +51,7 @@ namespace LongNight.Motion.Tests
             {
                 var h = (Humanoid)s.Figure; Skeleton k = h.Bones.Rig; int f = k.Of("LeftForeArm"); string act = s.Now.Act; float t = s.Now.ActTime; Vector3 along = Along(h), drum = Vector3.Transform(Vector3.UnitZ, h.HookArm.Turn);
                 if (act == "haul" && t > 0.15f) turn = Math.Max(turn, MathF.Abs(Round(Vector3.Transform(last, Turn.Arc(_before, along)), drum, along)) * 120); last = drum; _before = along;
-                if (h.Winds > 0.97f) { wound++; Vector3 hand = h.Bones.At(k.Of("RightHand"), new Vector3(0, 0.047f, 0.016f) * h.Stature), crank = h.HookArm.Place + Vector3.Transform(new Vector3(0.095f, 0.118f, 0.032f) * h.Stature / 1.86f, h.HookArm.Turn); off = Math.Max(off, (hand - crank).Length()); }
+                if (h.Winds > 0.97f) { wound++; Vector3 hand = h.Bones.At(k.Of("RightHand"), new Vector3(0, 0.047f, 0.016f) * h.Stature), crank = h.CrankAt; off = Math.Max(off, (hand - crank).Length()); }
                 bool steady = act == "hook" ? t is > 0.24f and < 0.3f : act == "haul" ? t > 0.15f : act == "block" ? t > 0.5f : s.Now.HookTaut ? t > 0.3f : s.Time is > 0.6f and < 1 or > 2 and < 2.5f; if (!steady) return;
                 if (act == "hook") shot++; else if (act == "haul") haul++; else if (s.Now.HookTaut) taut++; else guard++;
                 Vector3 want = new Vector3(-0.6f, 0.8f, 0); want = Vector3.Normalize(want - along * Vector3.Dot(want, along)); Vector3 bone = Vector3.Transform(Vector3.UnitZ, h.Bones.R[f] * Quaternion.Conjugate(k.Joints[f].Rotation)); bone = Vector3.Normalize(bone - along * Vector3.Dot(bone, along));
@@ -86,7 +88,7 @@ namespace LongNight.Motion.Tests
             {
                 if (s.Now.Act != act || s.Now.ActTime < 0.9f) return; var h = (Humanoid)s.Figure; Assert.That(h.IsInBothHands, Is.False); Assert.That(h.HookArm.Shown);
                 // The iron hangs or lies on a knee: it is never lifted before the breast, and never goes into the ground.
-                Vector3 end = h.HookArm.Place + Along(h) * 0.41f; Assert.That(end.Y, Is.GreaterThan(0.02f), $"in the ground at {s.Now.ActTime:0.00}"); float up = (end.Y - P(s, "LeftArm").Y) / h.Stature; if (up > most) { most = up; at = $"{s.Now.ActTime:0.00}"; }
+                Vector3 end = Claws(h); Assert.That(end.Y, Is.GreaterThan(0.02f), $"in the ground at {s.Now.ActTime:0.00}"); float up = (end.Y - P(s, "LeftArm").Y) / h.Stature; if (up > most) { most = up; at = $"{s.Now.ActTime:0.00}"; }
                 Vector3 hand = P(s, "RightHand"); if (!has) { first = hand; has = true; } right = Math.Max(right, (hand - first).Length());
             });
             Assert.That(most, Is.LessThan(0.02f), at); if (act == "revive" || act == "cook") Assert.That(right, Is.GreaterThan(0.05f), "his hand is at work");
@@ -139,7 +141,7 @@ namespace LongNight.Motion.Tests
             float turns = 0; int seen = 0; float far = 0; var s = new Stage("veteran", "rapier");
             void Look(Stage q)
             {
-                var h = (Humanoid)q.Figure; if (h.Winds < 0.95f) return; seen++; Vector3 hand = h.Bones.At(h.Bones.Rig.Of("RightHand"), new Vector3(0, 0.047f, 0.016f) * h.Stature), crank = h.HookArm.Place + Vector3.Transform(new Vector3(0.095f, 0.118f, 0.032f), h.HookArm.Turn); far = Math.Max(far, (hand - crank).Length());
+                var h = (Humanoid)q.Figure; if (h.Winds < 0.95f) return; seen++; Vector3 hand = h.Bones.At(h.Bones.Rig.Of("RightHand"), new Vector3(0, 0.047f, 0.016f) * h.Stature), crank = h.CrankAt; far = Math.Max(far, (hand - crank).Length());
                 Assert.That(Vector3.Transform(Vector3.UnitY, h.Weapon.Turn).Z, Is.GreaterThan(0.6f), "the point still looks ahead"); turns += 1 / 120f;
             }
             s.Run("on alert, wait 1, act hook 0.5, on hook, wait 0.4, off hook, wait 2.2", 1 / 120f, Look); Assert.That(seen, Is.GreaterThan(60)); Assert.That(turns, Is.InRange(0.5f, 1.3f)); Assert.That(far, Is.LessThan(0.16f), "the fist is on the crank"); Assert.That(((Humanoid)s.Figure).Winds, Is.LessThan(0.05f), "and it ends");

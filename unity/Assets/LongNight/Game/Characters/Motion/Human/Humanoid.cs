@@ -61,7 +61,7 @@ namespace LongNight.Motion
             _rest = new Quaternion[n]; for (int i = 0; i < n; i++) _rest[i] = rig.Joints[i].Rotation;
             _tall = rig.Joints[_ra].Position.Y / 0.80f; _h = rig.HipHeight; _seed = Turn.Repeat(seed * 0.618034f + 0.13f);
             _clock = _seed * 40; _phase = _seed; _glanceAt = _clock + 1 + _seed * 3; _random = (uint)(seed * 747796405 + 12345) | 1; _count = seed & 0xff;
-            _palm = new Vector3(0, 0.047f, 0.016f) * _tall;
+            _palm = new Vector3(0, 0.047f, 0.016f) * _tall; Measure();
         }
 
         private uint _random;
