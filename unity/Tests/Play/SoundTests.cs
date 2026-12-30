@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using LongNight.Rules;
 using LongNight.Sound;
 using NUnit.Framework;
 
@@ -51,10 +52,10 @@ namespace LongNight.Play.Tests
         public void EveryLayerExists()
         {
             CueTable table = Table();
-            foreach (KeyValuePair<string, Layer[]> r in Recipes.All) foreach (Layer l in r.Value) Assert.That(table.TryGet(l.Cue, out _), $"{r.Key} needs {l.Cue}");
+            foreach (KeyValuePair<string, Layer[]> r in LayerTable.All) foreach (Layer l in r.Value) Assert.That(table.TryGet(l.Cue, out _), $"{r.Key} needs {l.Cue}");
             foreach (string beast in new[] { "hound", "marrow", "warden", "voice", "saint" })
             {
-                Assert.That(table.TryGet(Recipes.Impact(beast), out _));
+                Assert.That(table.TryGet(LayerTable.Impact(beast), out _));
                 Assert.That(table.TryGet(beast + "_cry", out _));
                 foreach (double w in new[] { 0.75, 1.2, 2.5 }) Assert.That(table.TryGet(BeastVoices.Warning(beast, beast + "_x", w).Cue, out _));
                 foreach (Layer l in BeastVoices.Blow(beast, beast + "_x", 1)) Assert.That(table.TryGet(l.Cue, out _));
@@ -65,6 +66,28 @@ namespace LongNight.Play.Tests
             {
                 Footsteps.Layers(new Footfall { Surface = s, Speed = 5, Weight = 1, Wetness = 1, Armoured = true }, layers);
                 foreach (Layer l in layers) Assert.That(table.TryGet(l.Cue, out _), l.Cue);
+            }
+        }
+
+        [Test]
+        public void EverySoundOfTheServerBecomesSomething()
+        {
+            CueTable table = Table();
+            foreach (Move m in Moves.All)
+                foreach (SoundCue c in new[] { m.Cue, m.Land }) Check(c.Like, c.Name, m.Beast.Name());
+            foreach (CreatureKind k in LongNight.Rules.Names.Creatures.All)
+            {
+                foreach (SoundCue c in Omens.Of(k).Sounds) Check(c.Like, c.Name, "");
+                foreach (string s in new[] { "groan", "howl", "shriek", "growl", "voice_closer", "bell", "stomp", "flesh", "swing", "branch", "rain", "parry", "fire" }) { Check(s, null, k.Name()); Check(s, null, ""); }
+                Check("groan", k.Name() + "_cry", k.Name()); Check("groan", k.Name() + "_hurt", k.Name());
+            }
+            Check("fire", "fire_out", ""); Check("flesh", "riposte", "hound"); Check("gate", null, ""); Check("gate_call", null, "");
+            void Check(string sound, string? own, string beast)
+            {
+                Layer[] layers = Interpreter.Read(sound, own, beast, 1);
+                Assert.That(layers, Is.Not.Empty);
+                foreach (Layer l in layers) Assert.That(table.TryGet(l.Cue, out _), $"{sound} {own} of {beast} needs {l.Cue}");
+                if (own != null && own.EndsWith("_tell")) Assert.That(layers[0].Cue, Is.EqualTo(beast + "_warn").Or.EqualTo(beast + "_doom"));
             }
         }
 
@@ -202,6 +225,16 @@ namespace LongNight.Play.Tests
             Assert.That(_score.Playing, Is.EqualTo(Piece.None));
             Run(3, new MoodFacts { Danger = 1, BossPhase = 1 });
             Assert.That(_score.Playing, Is.EqualTo(Piece.Boss));
+        }
+
+        [Test]
+        public void WhatBeginsAlsoEnds()
+        {
+            Run(400, new MoodFacts { Place = "road" });
+            ScoreChange first = _changes[0], second = _changes[1];
+            Assert.That((first.Piece, second.Piece), Is.EqualTo((Piece.Explore, Piece.None)));
+            Assert.That(second.At - first.At, Is.EqualTo(PieceInfo.Of(Piece.Explore).Length * 2).Within(0.1));
+            Assert.That(second.FadeOut, Is.GreaterThan(3));
         }
 
         [Test]

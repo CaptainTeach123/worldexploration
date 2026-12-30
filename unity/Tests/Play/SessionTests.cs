@@ -41,7 +41,7 @@ namespace LongNight.Play.Tests
             double now = 1;
             Play(session, link, 1.5, ref now);
             Assert.That(session.Body, Is.Not.Null);
-            double start = now, worst = 0;
+            double start = now, worst = 0, walked = 0, x = session.View.X, z = session.View.Z;
             var random = new Random(3);
             var want = new Intent();
             double next = 0;
@@ -50,6 +50,7 @@ namespace LongNight.Play.Tests
             Play(session, link, 60, ref now, () =>
             {
                 worst = Math.Max(worst, session.Prediction!.Error);
+                walked += GameMath.Distance(x, z, session.View.X, session.View.Z); x = session.View.X; z = session.View.Z;
                 if (now < next) return;
                 next = now + 0.2 + random.NextDouble() * 0.8;
                 double a = random.NextDouble() * Math.PI * 2;
@@ -58,6 +59,7 @@ namespace LongNight.Play.Tests
             });
             Assert.That(session.Prediction!.Corrections, Is.LessThanOrEqualTo(2), "The server had to correct the player.");
             Assert.That(worst, Is.LessThan(0.35));
+            Assert.That(walked, Is.GreaterThan(60));
             Assert.That(now - start, Is.GreaterThan(59));
         }
 

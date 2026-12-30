@@ -18,6 +18,8 @@ namespace LongNight.Sound
         private readonly AudioMixer? _mixer;
         private readonly Dictionary<Bus, AudioMixerGroup?> _groups = new Dictionary<Bus, AudioMixerGroup?>();
         private readonly float[] _volumes = { 1, 1, 1, 1 };
+        /// <summary>Sliders that the mixer does not know, so that they have to be applied to each source.</summary>
+        private readonly bool[] _byCode = new bool[4];
         private string _snapshot = "";
         private float _duck = 1;
 
@@ -26,8 +28,9 @@ namespace LongNight.Sound
             _mixer = mixer;
             foreach (Bus bus in System.Enum.GetValues(typeof(Bus)))
             {
-                AudioMixerGroup[]? found = mixer == null ? null : mixer.FindMatchingGroups(bus.ToString());
-                _groups[bus] = found != null && found.Length > 0 ? found[found.Length - 1] : null;
+                _groups[bus] = null;
+                if (mixer == null) continue;
+                foreach (AudioMixerGroup g in mixer.FindMatchingGroups(bus.ToString())) if (g.name == bus.ToString()) _groups[bus] = g;
             }
         }
 
@@ -38,21 +41,15 @@ namespace LongNight.Sound
             int i = System.Array.IndexOf(Sliders, slider);
             if (i < 0) return;
             _volumes[i] = Mathf.Clamp01(value);
-            if (_mixer != null) _mixer.SetFloat(slider, value <= 0.001f ? -80 : 20 * Mathf.Log10(value));
+            _byCode[i] = _mixer == null || !_mixer.SetFloat(slider, value <= 0.001f ? -80 : 20 * Mathf.Log10(value));
         }
 
         /// <summary>What a source of this bus must be multiplied by itself. 1 when the mixer does it.</summary>
         public float Gain(Bus bus)
         {
-            if (_groups[bus] != null) return 1;
-            switch (bus)
-            {
-                case Bus.Music: return _volumes[1] * _duck;
-                case Bus.Voice: return _volumes[2];
-                case Bus.Interface: return _volumes[3];
-                case Bus.Beds: return _volumes[0] * _duck;
-                default: return _volumes[0];
-            }
+            int slider = bus == Bus.Music ? 1 : bus == Bus.Voice ? 2 : bus == Bus.Interface ? 3 : 0;
+            float volume = _groups[bus] == null || _byCode[slider] ? _volumes[slider] : 1;
+            return _groups[bus] == null && (bus == Bus.Music || bus == Bus.Beds) ? volume * _duck : volume;
         }
 
         public void Step(in SoundMood m, bool menu, bool speaking, float dt)

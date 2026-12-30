@@ -24,6 +24,16 @@ namespace LongNight.Interface
             }
         }
 
+        /// <summary>How far and which way a place lies, as a traveller would say it. North is -Z.</summary>
+        public static string Way(GroundPoint to, double x, double z)
+        {
+            double d = to.DistanceTo(x, z);
+            if (d < 40) return "It is close by.";
+            string[] ways = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" };
+            int i = (int)Math.Round(Math.Atan2(to.X - x, z - to.Z) / (Math.PI / 4));
+            return $"About {Math.Max(1, (int)Math.Round(d / 100)) * 100} paces away, to the {ways[(i % 8 + 8) % 8]}.";
+        }
+
         public static string Lower(string name) => name.Length == 0 ? name : char.ToLowerInvariant(name[0]) + name.Substring(1);
 
         /// <summary>What the dial says of the light that is left.</summary>

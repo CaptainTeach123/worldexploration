@@ -1,0 +1,168 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using LongNight.Contracts;
+using LongNight.Interface;
+using LongNight.Rules;
+using LongNight.Session;
+using LongNight.Sound;
+using LongNight.View;
+using UnityEngine;
+
+namespace LongNight.Play
+{
+    /// <summary>Everything that a visit to a world shares with the rest of the game.</summary>
+    internal sealed class Tools
+    {
+        public PlayAssets Assets = null!;
+        public IWorldView World = null!;
+        public ICharacterFactory Characters = null!;
+        public IDecalView Marks = null!;
+        public VeilView Veils = null!;
+        public Specks Specks = null!;
+        public SoundBoard Sound = null!;
+        public InterfaceRoot Interface = null!;
+        public OverheadCamera Camera = null!;
+        public InputReader Input = null!;
+        public Settings Settings = null!;
+        public Profile Profile = null!;
+        public Transform Root = null!;
+    }
+
+    /// <summary>One visit to a world, from the welcome until the player leaves it. Turns the session into picture, sound and words.</summary>
+    internal sealed partial class Visit : IDisposable
+    {
+        private readonly Tools _t;
+        private readonly ClientSession _session;
+        private readonly Stage _stage;
+        private readonly Heralds _heralds;
+        private readonly Feedback _feedback;
+        private readonly Lines _lines;
+        private readonly Picture _picture;
+        private readonly IntentMaker _intent = new IntentMaker();
+        private readonly Danger _danger = new Danger();
+        private readonly Surroundings _places;
+        private readonly Queue<(TrophyId Id, int Degree)> _trophies = new Queue<(TrophyId, int)>();
+        private readonly List<PartyMember> _near = new List<PartyMember>();
+        private readonly Action _noMoreLightning;
+        private readonly Action _leave, _quit;
+        private readonly Func<Vector3, float> _groundAt;
+        private Remote? _target;
+        private double _now;
+        private float _solemn, _lastDodge;
+        private int _belt;
+        private bool _wasDown, _aimed;
+        private string _place = "";
+        private float _nextPlace, _shelter;
+
+        /// <param name="world">The name under which characters of this world are remembered.</param>
+        public Visit(Tools tools, ClientSession session, Action leave, Action quit)
+        {
+            _t = tools; _session = session; _leave = leave; _quit = quit;
+            _places = new Surroundings(session.Map);
+            _stage = new Stage(tools.Root, tools.Assets, tools.World, tools.Characters, tools.Sound, tools.Camera, tools.Specks);
+            _heralds = new Heralds(tools.Veils, _stage, tools.Marks, tools.Input);
+            _feedback = new Feedback(_stage, tools.Camera, tools.Marks, tools.Input, tools.Sound);
+            _lines = new Lines(_stage.Root, tools.Assets);
+            _picture = new Picture(_stage.Root);
+            _groundAt = p => tools.World.Surface(p, out _);
+            _session.Controls = Controls;
+            _session.Happened += Hear;
+            _session.Left += _stage.Remove;
+            tools.Sound.Occlusion = Hidden;
+            _noMoreLightning = WorldExtras.OnLightning(tools.World, away => tools.Sound.PlayLayer(new Layer("thunder", Mathf.Clamp(1.1f - away / 2200, 0.35f, 1), 1, away / 343), _stage.Ear + Vector3.up * 30, 1));
+            WorldExtras.SetPhases(tools.World, session.Cycle);
+            ConnectPages();
+            tools.Interface.Hud.Reset();
+        }
+
+        public ClientSession Session => _session;
+        public string PlaceName => _places.Name(_session.View.X, _session.View.Z);
+
+        private void ConnectPages()
+        {
+            PageContext p = _t.Interface.Pages;
+            p.Snapshot = () => _session.Snapshot;
+            p.Lessons = () => _session.Lessons;
+            p.Ask = _session.Send;
+            p.AtFire = IsAtFire;
+            p.Near = Near;
+        }
+
+        private bool IsAtFire()
+        {
+            foreach (KeyValuePair<int, Remote> r in _session.Remotes)
+                if (r.Value.State.Kind == EntityKind.Fire && r.Value.State.Light > 0 && GameMath.Distance(r.Value.Pose.X, r.Value.Pose.Z, _session.View.X, _session.View.Z) < 3.5) return true;
+            return false;
+        }
+
+        private IReadOnlyList<PartyMember> Near()
+        {
+            _near.Clear();
+            if (_session.Snapshot == null) return _near;
+            foreach (PartyMember m in _session.Snapshot.Party)
+                if (!m.Down && _session.Remotes.TryGetValue(m.Id, out Remote? r) && GameMath.Distance(r.Pose.X, r.Pose.Z, _session.View.X, _session.View.Z) < 4) _near.Add(m);
+            return _near;
+        }
+
+        // --- Every frame ---
+
+        public void Step(double now, float dt, bool paused)
+        {
+            _now = now;
+            ReadInput(dt);
+            _session.Update(now, paused ? 0 : dt);
+            SnapshotMessage? s = _session.Snapshot;
+            if (s == null) return;
+            _t.World.SetTime((float)s.World.Time, PhaseOf(s) == DayPhase.Night, s.World.Weather.Name(), (float)s.World.Wetness, s.World.GateOpen);
+            bool up = s.Self.Health > 0 && _session.Body != null;
+            Remote? beast = Targets.NearestBeast(_session.Remotes, _session.View, 90, out double distance);
+            _danger.Step(distance, beast == null ? (CreatureKind?)null : KindOf(beast.State.Kind), beast?.State.Manner ?? 0, s.Telegraphs.Count > 0, s.World.Hush, dt);
+
+            Vector3 player = Space.Point(_session.View);
+            _t.Specks.Ground((float)_session.View.Y);
+            _stage.Step(_session, now, _intent.Yaw, distance < 28, dt);
+            _heralds.Step(_session, dt);
+            _t.Veils.Step(dt);
+            Strokes(player, up, dt);
+            _feedback.Bloodiness = _t.Settings.Blood;
+            _feedback.Step(_session, PhaseOf(s) == DayPhase.Night || _session.View.Y > 88, dt);
+
+            _target = up ? Targets.ToUse(_session.Remotes, _session.View, _intent.Yaw) : null;
+            Look(player, beast, up, dt);
+            Mood(s, player, up, dt);
+            ShowHud(s, beast, up, dt);
+            ShowTrophy(up);
+        }
+
+        private DayPhase PhaseOf(SnapshotMessage s) { DayCycle c = _session.Cycle; return DayClock.PhaseAt(s.World.Time, c.Daylight / c.Length, (c.Daylight + c.Twilight) / c.Length); }
+
+        private static CreatureKind KindOf(EntityKind k) => k == EntityKind.Marrow ? CreatureKind.Marrow : k == EntityKind.Warden ? CreatureKind.Warden : k == EntityKind.Voice ? CreatureKind.Voice : k == EntityKind.Saint ? CreatureKind.Saint : CreatureKind.Hound;
+
+        // --- Endings ---
+
+        /// <summary>The character is dead. The place stays in view, without them.</summary>
+        public void Died()
+        {
+            _t.Interface.Close();
+            _intent.Clear(); _aimed = false; _belt = 0;
+            _danger.Reset(); _feedback.Reset(); _trophies.Clear();
+            _t.Veils.ClearAll();
+        }
+
+        /// <summary>Somebody new has been welcomed in place of the dead.</summary>
+        public void Begin() { _stage.RemoveSelf(); _t.Interface.Hud.Reset(); _aimed = false; }
+
+        public void Dispose()
+        {
+            _noMoreLightning();
+            _session.Happened -= Hear;
+            _session.Left -= _stage.Remove;
+            _t.Sound.Occlusion = null;
+            _t.Veils.ClearAll();
+            _picture.Dispose();
+            _stage.Dispose();
+            _session.Dispose();
+        }
+    }
+}
