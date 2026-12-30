@@ -1,9 +1,10 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 
 namespace LongNight.Rules
 {
-    /// <summary>Writes server messages as JSON, in the format of the browser version.</summary>
+    /// <summary>Writes server messages as JSON. <see cref="ServerMessageReader"/> reads them.</summary>
     public static class ServerMessageJson
     {
         public static void Write(ServerMessage message, JsonWriter w)
@@ -19,6 +20,8 @@ namespace LongNight.Rules
                     foreach (GameEvent e in m.Events) Write(e, w);
                     w.EndArray();
                     break;
+                case DeadMessage m: w.Field("t", "dead"); w.Name("report"); SaveJson.Write(m.Report, w); break;
+                case WaitMessage m: w.Field("t", "wait"); w.Field("why", m.Reason); break;
                 case PongMessage m: w.Field("t", "pong"); w.Field("c", m.Clock); break;
                 default: throw new ArgumentException($"Unknown message: {message.GetType().Name}.", nameof(message));
             }
@@ -43,7 +46,7 @@ namespace LongNight.Rules
             foreach (EntityState e in m.Entities) Write(e, w);
             w.EndArray();
             w.Name("world").BeginObject();
-            w.Field("t", m.World.Time); w.Field("day", m.World.Day); w.Field("weather", m.World.Weather.Name()); w.Field("wet", m.World.Wetness); w.Field("gate", m.World.GateOpen);
+            w.Field("t", m.World.Time); w.Field("day", m.World.Day); w.Field("weather", m.World.Weather.Name()); w.Field("wet", m.World.Wetness); w.Field("gate", m.World.GateOpen); w.Field("hush", m.World.Hush);
             w.EndObject();
             w.Name("quest").BeginObject();
             w.Field("stage", m.Quest.Stage); w.Field("title", m.Quest.Title); w.Field("text", m.Quest.Text); w.Optional("tx", m.Quest.Target?.X); w.Optional("tz", m.Quest.Target?.Z);
@@ -55,6 +58,25 @@ namespace LongNight.Rules
                 w.Field("id", p.Id); w.Field("name", p.Name); w.Field("cls", p.Calling.Name()); w.Field("hp", p.Health); w.Field("x", p.X); w.Field("z", p.Z); w.Field("down", p.Down);
                 w.EndObject();
             }
+            w.EndArray();
+            if (m.Telegraphs.Count == 0) return;
+            w.Name("tells").BeginArray();
+            foreach (TelegraphState t in m.Telegraphs) Write(t, w);
+            w.EndArray();
+        }
+
+        private static void Write(in TelegraphState t, JsonWriter w)
+        {
+            w.BeginObject();
+            w.Field("id", t.Id); w.Field("by", t.By); w.Field("m", t.Move.Id); w.Field("x", t.Mark.X); w.Field("z", t.Mark.Z); w.Field("yaw", t.Mark.Yaw); w.Field("at", t.LandsAtMs); w.Field("set", t.IsSet);
+            if (t.Mark.Points.Count > 0) { w.Name("pts"); Write(t.Mark.Points, w); }
+            w.EndObject();
+        }
+
+        private static void Write(IReadOnlyList<GroundPoint> points, JsonWriter w)
+        {
+            w.BeginArray();
+            foreach (GroundPoint p in points) { w.BeginArray(); w.Value(p.X); w.Value(p.Z); w.EndArray(); }
             w.EndArray();
         }
 
@@ -70,6 +92,16 @@ namespace LongNight.Rules
             w.Optional("cooking", s.Cooking); w.Field("weapon", b.Weapon.Name());
             w.Name("weapons"); SaveJson.Write(s.Weapons, w);
             w.Name("inv"); SaveJson.Write(s.Pack, w);
+            w.Field("boon", (int)b.Boons); w.Field("owed", s.Owed); w.Field("mend", s.Mending); w.Optional("ebb", s.TimeLeft);
+            w.Name("trophies"); SaveJson.Write(s.Trophies, w);
+            w.Name("worn").BeginArray();
+            foreach (TrophyId id in s.Worn) w.Value(id.Name());
+            w.EndArray();
+            w.Name("rites").BeginObject();
+            foreach (RiteState r in s.Rites) w.Field(r.Id.Name(), r.Left);
+            w.EndObject();
+            w.Field("spared", s.IsSpared); w.Field("lost", s.IsOverlooked); w.Field("pact", s.IsUnderPact);
+            if (s.Tracks != null) { w.Name("tracks"); Write(s.Tracks, w); }
             w.EndObject();
         }
 
@@ -79,6 +111,7 @@ namespace LongNight.Rules
             w.Field("id", e.Id); w.Field("k", e.Kind.Name()); w.Field("x", e.X); w.Field("y", e.Y); w.Field("z", e.Z); w.Field("yaw", e.Yaw); w.Field("a", e.Animation); w.Field("at", e.AnimationTime);
             w.Optional("s", e.Speed); w.Optional("hp", e.Health); w.Optional("l", e.Light); w.Optional("n", e.Name);
             w.Optional("w", e.Weapon?.Name()); w.Optional("v", e.Look); w.Optional("c", e.Calling?.Name());
+            w.Optional("m", e.Manner); w.Optional("look", e.Target); if (e.Bare) w.Field("bare", true);
             w.EndObject();
         }
 
@@ -90,13 +123,20 @@ namespace LongNight.Rules
                 case HitEvent e:
                     w.Field("e", "hit"); w.Field("id", e.Target); w.Field("by", e.By); w.Field("dmg", e.Damage); w.Field("x", e.X); w.Field("y", e.Y); w.Field("z", e.Z); w.Field("r", e.Result.Name());
                     break;
-                case SoundEvent e: w.Field("e", "sound"); w.Field("s", e.Sound); w.Field("x", e.X); w.Field("y", e.Y); w.Field("z", e.Z); w.Field("v", e.Volume); break;
+                case SoundEvent e:
+                    w.Field("e", "sound"); w.Field("s", e.Sound); w.Field("x", e.X); w.Field("y", e.Y); w.Field("z", e.Z); w.Field("v", e.Volume);
+                    if (e.Pitch != 1) w.Field("p", e.Pitch);
+                    w.Optional("cue", e.Cue);
+                    break;
                 case SayEvent e: w.Field("e", "say"); w.Field("id", e.Speaker); w.Field("name", e.Name); w.Field("text", e.Text); break;
                 case ToastEvent e: w.Field("e", "toast"); w.Field("text", e.Text); w.Field("to", e.To); break;
                 case LoreEvent e: w.Field("e", "lore"); w.Field("entry", e.Lesson.Entry.Name()); w.Field("line", e.Lesson.Line); w.Field("to", e.To); break;
                 case ShopEvent e: Write(e, w); break;
                 case PhaseEvent e: w.Field("e", "phase"); w.Field("phase", e.Phase.Name()); break;
                 case DeathEvent e: w.Field("e", "death"); w.Field("id", e.Id); break;
+                case BeastEvent e: w.Field("e", "beast"); w.Field("what", e.Deed.Name()); w.Field("k", e.Beast.Name()); w.Field("id", e.Id); w.Field("m", e.Manner); w.Field("x", e.X); w.Field("z", e.Z); break;
+                case OmenEvent e: w.Field("e", "omen"); w.Field("k", e.Beast.Name()); w.Field("n", e.Number); w.Field("text", e.Words); w.Optional("x", e.Sign?.X); w.Optional("z", e.Sign?.Z); w.Field("to", e.To); break;
+                case TrophyEvent e: w.Field("e", "trophy"); w.Field("id", e.Id.Name()); w.Field("degree", e.Degree); w.Field("to", e.To); break;
                 default: throw new ArgumentException($"Unknown event: {message.GetType().Name}.", nameof(message));
             }
             w.EndObject();

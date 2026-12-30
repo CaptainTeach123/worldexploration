@@ -1,0 +1,36 @@
+#nullable enable
+using System.Collections.Generic;
+
+namespace LongNight.Rules
+{
+    /// <summary>The names of every sound that the rules ask for, so that whoever makes the sounds can check that none is missing.</summary>
+    public static class Sounds
+    {
+        internal static readonly SoundCue FireOut = new SoundCue("fire_out", "fire", 1, 0.55), Riposte = new SoundCue("riposte", "flesh", 1.3, 0.8);
+
+        /// <summary>Recordings that events name in <see cref="SoundEvent.Sound"/>. Lines of townsfolk are named by <c>say_{voice}_{d or n}{number}</c>.</summary>
+        public static readonly IReadOnlyList<string> Shared = new[]
+        {
+            "bell", "bite", "branch", "fire", "flesh", "gate", "gate_call", "groan", "growl", "howl", "parry", "rain", "shriek", "stomp", "swing",
+            "voice_captain", "voice_closer", "voice_hello", "voice_innkeep", "voice_lost", "voice_priest", "voice_sister",
+        };
+
+        /// <summary>
+        /// Names in <see cref="SoundEvent.Cue"/>: one for the warning and one for the landing of every move, two cries of
+        /// every beast, its omens, and a few more. Each has a shared recording to fall back on.
+        /// </summary>
+        public static readonly IReadOnlyList<string> Own = ListOwn();
+
+        private static List<string> ListOwn()
+        {
+            var names = new List<string> { FireOut.Name, Riposte.Name };
+            foreach (Move m in Moves.All) { names.Add(m.Cue.Name); names.Add(m.Land.Name); }
+            foreach (CreatureKind k in Names.Creatures.All)
+            {
+                names.Add(Species.Of(k).Cry.Name); names.Add(Species.Of(k).HurtCry.Name);
+                foreach (SoundCue c in Omens.Of(k).Sounds) names.Add(c.Name);
+            }
+            return names;
+        }
+    }
+}

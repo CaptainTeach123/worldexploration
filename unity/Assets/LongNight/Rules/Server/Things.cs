@@ -27,6 +27,13 @@ namespace LongNight.Rules
         /// <summary>Has been moved out of any trunk or wall.</summary>
         public bool Settled;
 
+        /// <summary>What is written on a grave.</summary>
+        public Grave? Grave;
+        /// <summary>The beast that a sign belongs to.</summary>
+        public CreatureKind Beast;
+        /// <summary>How quickly a grove mends, in health per second.</summary>
+        public double Strength;
+
         /// <summary>What can be read here.</summary>
         public string? Clue;
         /// <summary>Seconds of fuel left in a fire.</summary>
@@ -39,7 +46,7 @@ namespace LongNight.Rules
         public bool Silvered;
 
         public bool IsBurning => Kind == EntityKind.Fire && Fuel > 0;
-        public string? Name => Kind == EntityKind.Gather ? Item.Name() : Clue;
+        public string? Name => Kind == EntityKind.Gather ? Item.Name() : Kind == EntityKind.Grave ? Grave!.Of.Name : Kind == EntityKind.Sign ? Beast.Name() : Clue;
     }
 
     /// <summary>

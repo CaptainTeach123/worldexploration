@@ -33,20 +33,25 @@ namespace LongNight.Rules
         public double Along { get; }
     }
 
-    public enum CreatureKind { Hound, Warden, Voice }
+    /// <summary>The five named beasts, in the order in which the road meets them.</summary>
+    public enum CreatureKind { Hound, Marrow, Warden, Voice, Saint }
 
-    /// <summary>The ground that a creature keeps to.</summary>
+    /// <summary>The lair of one beast: a circle round its landmark, and the stretch of road on which it hunts.</summary>
     public sealed class Territory
     {
-        internal Territory(string id, CreatureKind creature, double x, double z, double radius) { Id = id; Creature = creature; X = x; Z = z; Radius = radius; }
+        internal Territory(string id, CreatureKind creature, double x, double z, double radius, double from = 0, double to = 0) { Id = id; Creature = creature; X = x; Z = z; Radius = radius; From = from; To = to; }
 
         public string Id { get; }
         public CreatureKind Creature { get; }
         public double X { get; }
         public double Z { get; }
         public double Radius { get; }
+        /// <summary>Metres along the road between which it hunts.</summary>
+        public double From { get; }
+        public double To { get; }
 
         public bool Contains(double x, double z) => GameMath.Distance(x, z, X, Z) < Radius;
+        internal bool Reaches(double x, double z, double beyond) => GameMath.Distance(x, z, X, Z) < Radius + beyond;
     }
 
     /// <summary>Somewhere that a thing can be gathered.</summary>

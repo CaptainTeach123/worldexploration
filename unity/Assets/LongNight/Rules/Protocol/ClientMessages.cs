@@ -79,6 +79,20 @@ namespace LongNight.Rules
         public WeaponId Weapon { get; }
     }
 
+    /// <summary>Which trophies to wear. Only at rest, and only from what is owned.</summary>
+    public sealed class WearMessage : ClientMessage
+    {
+        public WearMessage(params TrophyId[] worn) => Worn = worn;
+        public IReadOnlyList<TrophyId> Worn { get; }
+    }
+
+    /// <summary>Calls on a worn trophy, or on the first that is ready when none is named.</summary>
+    public sealed class RiteMessage : ClientMessage
+    {
+        public RiteMessage(TrophyId? trophy = null) => Trophy = trophy;
+        public TrophyId? Trophy { get; }
+    }
+
     /// <summary>Light the lantern or put it out.</summary>
     public sealed class LanternMessage : ClientMessage { }
 

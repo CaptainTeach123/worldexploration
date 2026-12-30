@@ -4,9 +4,8 @@ using NUnit.Framework;
 namespace LongNight.Rules.Tests
 {
     /// <summary>
-    /// The balance probe of tools/soak.ts: a bot walks from Gravehaven to the abbey in real game time. Run it after any
-    /// change to creatures, fire, day length or territories. Some seeds end in Gravehaven, as in the browser version:
-    /// a pack of wood does not outlast every night.
+    /// A bot walks from Gravehaven to the abbey in real game time. Nothing hunts it, because this measures the road, the
+    /// day, hunger and firewood. What a night with a beast does is measured by unity/Tools/Balance.
     /// </summary>
     public sealed class JourneyTests
     {
@@ -15,7 +14,7 @@ namespace LongNight.Rules.Tests
         [TestCase(3u, true)]
         public void ALoneTravellerReachesTheAbbey(uint seed, bool camps)
         {
-            GameServer s = World.Server(seed: seed * 7919);
+            GameServer s = World.Server(seed: seed * 7919, hunts: false);
             Bot a = Bot.Join(s, "Bot");
             a.Dev("time", 0.001); a.Dev("tp", 0, -112); a.Dev("give wood", 12); s.Run(0.1);
             Road road = World.Map.Terrain.Road;
@@ -44,8 +43,7 @@ namespace LongNight.Rules.Tests
                 a.Move((p.X - me.X) / d, (p.Z - me.Z) / d, stuck > 40 ? Buttons.Jump : Buttons.None);
                 if (k % 30 == 0) { stuck = System.Math.Abs(along - last) < 0.8 ? stuck + 30 : 0; last = along; }
             }
-            TestContext.WriteLine($"abbey after {k / 1800.0:F1} min, deaths {a.Events.OfType<DeathEvent>().Count(e => e.Id == a.Id)}, damage {a.Events.OfType<HitEvent>().Where(e => e.Target == a.Id).Sum(e => e.Damage)}, menace {s.Menace}, "
-                + string.Join(" ", a.Events.OfType<SoundEvent>().GroupBy(e => e.Sound).Select(g => $"{g.Key}:{g.Count()}")));
+            TestContext.WriteLine($"abbey after {k / 1800.0:F1} min");
             Assert.That(World.Map.RegionAt(a.Self.Body.X, a.Self.Body.Z), Is.EqualTo(Region.Abbey));
             Assert.That(k / 1800.0, Is.InRange(34, camps ? 56 : 60));
         }
