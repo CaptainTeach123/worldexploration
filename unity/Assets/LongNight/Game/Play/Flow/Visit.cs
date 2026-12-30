@@ -43,6 +43,8 @@ namespace LongNight.Play
         private readonly Picture _picture;
         private readonly IntentMaker _intent = new IntentMaker();
         private readonly Danger _danger = new Danger();
+        private readonly Action<WildLife?>? _showWild;
+        private readonly Wilds _wilds;
         private readonly Surroundings _places;
         private readonly Queue<(TrophyId Id, int Degree)> _trophies = new Queue<(TrophyId, int)>();
         private readonly List<PartyMember> _near = new List<PartyMember>();
@@ -75,6 +77,8 @@ namespace LongNight.Play
             _noMoreLightning = WorldExtras.OnLightning(tools.World, away => tools.Sound.PlayLayer(new Layer("thunder", Mathf.Clamp(1.1f - away / 2200, 0.35f, 1), 1, away / 343), _stage.Ear + Vector3.up * 30, 1));
             WorldExtras.SetPhases(tools.World, session.Cycle);
             _showTown = WorldExtras.TownOf(tools.World);
+            _showWild = WorldExtras.WildOf(tools.World);
+            _wilds = new Wilds(session);
             ConnectPages();
             tools.Interface.Hud.Reset();
         }
@@ -126,6 +130,8 @@ namespace LongNight.Play
             Vector3 player = Space.Point(_session.View);
             _t.Specks.Ground((float)_session.View.Y);
             _stage.Step(_session, now, _intent.Yaw, distance < 28, dt);
+            _wilds.Step(paused ? 0 : dt);
+            _showWild?.Invoke(_wilds.Life);
             _heralds.Step(_session, dt);
             _t.Veils.Step(dt);
             Strokes(player, up, dt);

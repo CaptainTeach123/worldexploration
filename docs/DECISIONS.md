@@ -23,3 +23,5 @@
 21. **Lengths of time are relations.** Oil, wood, hunger, weather and hunts are derived from the day in one place (`Pace`), so that another length of day needs one edit. What belongs to a fight stays in seconds.
 22. **The old town lives in the tests.** The new one draws its own random numbers and has more people, so the recordings of the browser version play with a copy of the old townsfolk instead of being thrown away.
 23. **Small animals are played on each client from a seed of the server.** They matter to nobody's safety, and sending them would cost more than everything else in the world together.
+24. **The exposure of the Unity version is written, not measured.** Light and exposure lie on one curve through the day. Automatic exposure would pump with every lantern, and a night would never look darker than a day.
+25. **Detail follows from people, not from chance.** Each house has one household, and each thing draws the company that suits it. Scenes made by hand come first and rules fill in around them.

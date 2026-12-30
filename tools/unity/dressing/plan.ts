@@ -13,9 +13,11 @@ import { solidsFor } from './solids';
 
 /** Pictures of the ground atlas, in the order of tools/unity/dressing/decals.ts. */
 const MARKS = ['pool', 'drag', 'spatter', 'damp', 'straw', 'strawwet', 'papers', 'leaves', 'fewleaves', 'moss', 'ruts', 'claws', 'petals', 'wax', 'burnt', 'water'] as const;
-type MarkName = (typeof MARKS)[number];
+export type MarkName = (typeof MARKS)[number];
 export interface Mark { i: number; x: number; y: number; z: number; yaw: number; w: number; l: number }
-export interface Dressing { removed: string[]; solid: Placement[]; flat: Placement[]; marks: Mark[]; lights: LightSpot[]; refused: number }
+export interface Dressing { removed: string[]; solid: Placement[]; flat: Placement[]; marks: Mark[]; lights: LightSpot[]; refused: number; tools: Tools }
+/** How the dressing finds room, for the detail pass that is laid over it (tools/unity/detail). */
+export interface Tools { base: WorldMap; free: (c: Collider, m: number) => boolean; hit: (x: number, z: number, m: number) => boolean; inWay: (x: number, z: number, r: number) => boolean; block: (c: Collider) => void; mark: (n: MarkName, x: number, z: number, w: number, l?: number, yaw?: number) => void; ground: (x: number, z: number) => number }
 
 /** Open earth inside the walls, as [x0, x1, z0, z1] in the browser's space: burial grounds and gardens, without paving. */
 const YARDS = [[22, 56, 31, 78], [19, 62, -100, -47], [-62, -19, -100, -47], [-56, -20, 30, 80]] as const;
@@ -187,5 +189,5 @@ export function dress(): Dressing {
   grove(ax - 13.6, az + 30.6, 0, 6, 3, 0.65, 0.7); put('lowwall', ax + 12.6, az + 36, 0, { len: 5.6 }); put('cage', ax - 9.4, az + 20.6); put('coffins', ax - 15.8, az + 11.6, 0.4, { n: 3 }); put('coffins', ax - 13.6, az + 8.8, 1.8, { n: 2 }); put('bier', ax + 9.4, az + 9.6, 0.2); put('censer', ax + 4.6, az + 17.4); put('fallen', ax + 13, az + 24.4, -0.8);
   for (const [x, z, a] of [[-4.4, 12.4, 0], [7.6, 12.4, 0], [14.8, 21.8, -0.4]] as const) vigil(ax + x, az + z, a);
   for (const [n, x, z, w, l, a] of [['drag', 0.6, 19, 1.5, 8, 0.1], ['pool', 1.4, 24.4, 2, 2, 0], ['petals', 0, 31, 3, 3, 0], ['wax', -4.4, 13, 1.2, 1.2, 0], ['water', -2.6, 26, 3, 3, 1], ['damp', 3, 27, 4, 4, 0], ['papers', 2.6, 13.6, 2.4, 2.4, 1]] as const) mark(n, ax + x, az + z, w, l, a);
-  return { removed, solid, flat, marks, lights, refused };
+  return { removed, solid, flat, marks, lights, refused, tools: { base, free, hit, inWay, block, mark, ground } };
 }

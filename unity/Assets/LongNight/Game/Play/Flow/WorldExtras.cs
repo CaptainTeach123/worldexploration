@@ -30,6 +30,13 @@ namespace LongNight.Play
             return m == null ? null : (Action<TownState, TownPlan>)Delegate.CreateDelegate(typeof(Action<TownState, TownPlan>), world, m);
         }
 
+        /// <summary>Gives the world the small animals to draw. The method is <c>SetWild(WildLife life)</c>.</summary>
+        public static Action<WildLife?>? WildOf(IWorldView world)
+        {
+            MethodInfo? m = world.GetType().GetMethod("SetWild", new[] { typeof(WildLife) });
+            return m == null ? null : (Action<WildLife?>)Delegate.CreateDelegate(typeof(Action<WildLife?>), world, m);
+        }
+
         /// <summary>Calls back at each flash of lightning, with its distance in metres. Returns what takes the call away again.</summary>
         public static Action OnLightning(IWorldView world, Action<float> flash)
         {

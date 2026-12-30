@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using LongNight.Contracts;
+using LongNight.Day;
 using LongNight.Rules;
 using UnityEngine;
 
@@ -28,15 +29,25 @@ namespace LongNight.World
         private Cutaway _cutaway = null!;
         private Air _air, _airWanted;
         private Vector3 _focus;
-        private double _dusk, _nightfall;
-        private float _cycle = 0.9f, _wetness = 0.5f, _wetWanted = 0.5f, _indoor, _indoorWanted, _gateHeight, _wind = 0.4f;
-        private bool _night = true, _gateOpen = true, _focused, _started;
+        private DayCurve _curve = null!;
+        private DayLook _look;
+        private float _cycle = 0.9f, _wetness = 0.5f, _wetWanted = 0.5f, _indoor, _indoorWanted, _gateHeight, _wind = 0.4f, _night01 = 1;
+        private bool _gateOpen = true, _focused, _started;
         private Camera? _camera;
 
         /// <summary>The world of the loaded scene, or null.</summary>
         public static NightWorld? Current { get; private set; }
         public bool Ready { get; private set; }
         public WorldLibrary? Library => library;
+        /// <summary>The point that the camera looks at, on the ground.</summary>
+        public Vector3 Focus => _focus;
+        public float Cycle => _cycle;
+        public DayCurve Curve => _curve;
+        /// <summary>The light of the last frame, and how much of it is night, from 0 to 1.</summary>
+        public ref readonly DayLook Look => ref _look;
+        public float Night => _night01;
+        /// <summary>The server has told how a house stands: where it is, windows, shutters, door, hearth.</summary>
+        public event Action<Vector3, bool, bool, bool, bool>? HouseTold;
         /// <summary>A flash of lightning, with its distance in metres. Thunder follows it by a third of a second for each hundred metres.</summary>
         public event Action<float>? Lightning;
 
@@ -53,8 +64,7 @@ namespace LongNight.World
             }
             Current = this;
             DayCycle day = DayCycle.Default;
-            _dusk = day.Daylight / day.Length;
-            _nightfall = (day.Daylight + day.Twilight) / day.Length;
+            _curve = new DayCurve(JsonUtility.FromJson<DayFile>(library.day.text), new DayPhases(0, day.Dawn / day.Length, day.Daylight / day.Length, (day.Daylight + day.Twilight) / day.Length));
             _focus = library.cityCentre;
 
             Transform near = Folder("Near the player");
@@ -100,7 +110,36 @@ namespace LongNight.World
         }
 
         /// <summary>When dusk and night begin, as shares of the cycle. Only needed when a server runs other lengths than the usual ones.</summary>
-        public void SetPhases(double dusk, double nightfall) { _dusk = dusk; _nightfall = nightfall; }
+        public void SetPhases(double dusk, double nightfall)
+        {
+            // Dawn keeps its share of the daylight.
+            var phases = new DayPhases(0, dusk * DayCycle.Default.Dawn / DayCycle.Default.Daylight, dusk, nightfall);
+            if (_started && !_curve.Phases.Equals(phases)) _curve.Phases = phases;
+        }
+
+        /// <summary>
+        /// What the server tells about the town: which lamps burn, which windows are lit, where a hearth smokes. Called
+        /// whenever something in it has changed. Until then the town keeps the hours of World/day.json.
+        /// </summary>
+        public void SetTown(TownState state, TownPlan plan)
+        {
+            if (!_started) return;
+            for (int i = 0; i < plan.Lamps.Count; i++) { Vector3 at = Point(plan.Lamps[i].Lamp); _lamps.Tell(at, state.Lamps[i]); LampTold?.Invoke(at, state.Lamps[i]); }
+            for (int i = 0; i < plan.Houses.Count; i++) HouseTold?.Invoke(Point(plan.Houses[i].House), state.Windows[i], state.Shutters[i], state.Doors[i], state.Smoke[i]);
+            _town = (state, plan);
+        }
+
+        /// <summary>The same for a street lamp and whether it burns.</summary>
+        public event Action<Vector3, bool>? LampTold;
+        private (TownState State, TownPlan Plan)? _town;
+        /// <summary>The last that was told, for whoever comes later.</summary>
+        public void TellAgain() { if (_town is var (state, plan)) SetTown(state, plan); }
+
+        /// <summary>The small animals round the player, or null while there is no session.</summary>
+        public WildLife? Wild { get; private set; }
+        public void SetWild(WildLife? life) => Wild = life;
+
+        private static Vector3 Point(Placement p) => new Vector3((float)UnitySpace.X(p.X), (float)p.Y, (float)p.Z);
 
         public void SetFocus(Vector3 p)
         {
@@ -113,7 +152,6 @@ namespace LongNight.World
         public void SetTime(float cycle01, bool night, string weather, float wetness, bool gateOpen)
         {
             _cycle = Mathf.Repeat(cycle01, 1);
-            _night = night;
             _airWanted = Air.Of(weather);
             _wetWanted = wetness;
             _gateOpen = gateOpen;
@@ -165,18 +203,32 @@ namespace LongNight.World
             _wetness = Mathf.MoveTowards(_wetness, _wetWanted, dt * 0.08f);
             _wind = Mathf.MoveTowards(_wind, 0.30f + _air.rain * 0.3f + _air.storm * 0.9f, dt * 0.1f);
 
-            SkyClock clock = SkyClock.At(_cycle, _dusk, _nightfall, _night);
+            // The snapshots step twenty times a second. Between them the clock runs on by itself.
+            _curve.Sample(Smooth(dt), out _look);
+            _night01 = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(5.4f, 1.8f, _look.ev));
             float ground = _land.Height(_focus.x, _focus.z), snow = Mathf.InverseLerp(library!.abbeyCentre.z + 760, library.abbeyCentre.z + 140, _focus.z);
-            float windows = _atmosphere.Update(clock, _air, _indoor, ground, dt);
+            _atmosphere.Update(_look, _air, _indoor, ground, _camera != null ? (_camera.transform.position - _focus).magnitude : 18, dt);
             _mist.Update(_focus, _atmosphere.Sheets);
-            _lamps.Update(_focus, Mathf.Max(clock.night, clock.dusk), _wind, Time.time);
+            _lamps.Update(_focus, _curve, _shown, _wind, Time.time, dt);
             _precipitation.Update(_focus, _air.rain, snow, _wind, 1 - _indoor, dt);
             _marks.Update(dt);
 
             // The stones are never quite dry in this town, so that the moon always finds something to shine on.
             Shader.SetGlobalVector(ShaderIds.Weather, new Vector4(Mathf.Lerp(0.42f, 1, _wetness), _air.rain * (1 - snow), 0, _wind));
-            Shader.SetGlobalVector(ShaderIds.Light, new Vector4(clock.night, windows, Time.time, _atmosphere.FlashNow));
+            Shader.SetGlobalVector(ShaderIds.Light, new Vector4(_night01, 1, Time.time, _atmosphere.FlashNow));
             MoveGate(dt);
+        }
+
+        private double _shown = -1;
+
+        /// <summary>The time to show. It runs at the pace of the last changes and is drawn towards what the server said, so that shadows glide.</summary>
+        private double Smooth(float dt)
+        {
+            double off = _shown < 0 ? 1 : _cycle - _shown;
+            off -= Math.Round(off);
+            if (_shown < 0 || Math.Abs(off) > 0.004) return _shown = _cycle;
+            _shown = DayPhases.Wrap(_shown + dt / DayCycle.Default.Length + off * (1 - Math.Exp(-dt * 0.8)));
+            return _shown;
         }
 
         private void MoveGate(float dt)

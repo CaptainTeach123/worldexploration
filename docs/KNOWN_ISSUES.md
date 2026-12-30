@@ -20,6 +20,10 @@
 - **The Warden stands visible by day** if you are close when dawn breaks. This is intended, but nothing explains it.
 - **Occlusion** muffles sound by line of sight only. It does not know about doorways.
 - `node:sqlite` prints an experimental warning on start.
-- **Unity: nobody draws the acts, props, shutters, stalls and small animals of the twelve-minute day yet.** The rules and the session provide them.
+- **Unity: what townsfolk do with their hands and what they carry is not drawn yet,** and neither are laid-out stalls, the hand cart and the smaller size of children. The rules send all of it.
+- **Unity: the new lines of townsfolk have no recordings,** so they are read and not heard.
 - **Unity: snapshots in the square are large,** about 60 KiB a second for each guest at noon.
 - **Unity: townsfolk do not flee,** shelter from a storm, or react to a fallen traveller in the street.
+- **Unity: open doors cannot be entered.** Eighteen houses show a room behind an open door, and the whole house is still one solid. Nothing tells the player so.
+- **Unity: shutters and doors do not move yet.** The server says which are open, and `NightWorld.HouseTold` passes it on. So far it only changes the light in the windows, since the shutters are part of the mesh of each house.
+- **Unity: rooms behind panes are guessed.** The shader places floors by the usual storey height, so in grand houses a floor can lie up to 0.7 m too low.

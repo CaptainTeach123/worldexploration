@@ -23,7 +23,7 @@ namespace LongNight.Editor.World
     {
         private const float Block = 128;
 
-        [BuildStep(700, "Scene of the world", Version = 1)]
+        [BuildStep(700, "Scene of the world", Version = 2)]
         public static IEnumerator Run()
         {
             WorldFile world = JsonFile.Read<WorldFile>(Paths.World + "world.json");
@@ -84,6 +84,7 @@ namespace LongNight.Editor.World
                 River(world.river, root.transform);
                 Transform gate = Gate(world.gate, meshes, root.transform, scene);
                 root.AddComponent<NightWorld>().Assign(library, gate);
+                DetailStep.AddTo(root);
 
                 if (!EditorSceneManager.SaveScene(scene, Paths.Scene)) throw new InvalidOperationException($"{Paths.Scene} could not be written.");
             }

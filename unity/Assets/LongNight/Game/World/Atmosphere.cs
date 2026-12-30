@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using LongNight.Day;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
@@ -46,8 +47,9 @@ namespace LongNight.World
         private readonly ScreenSpaceReflection _mirror;
         private readonly GlobalIllumination _bounce;
 
-        private float _flash, _nextFlash = 6, _ground;
-        private bool _placed;
+        private readonly ShadowsMidtonesHighlights _tones;
+        private float _flash, _nextFlash = 6, _ground, _reach;
+        private bool _placed, _moon;
 
         /// <summary>A flash of lightning: how far away it was, in metres. Sound follows light by three seconds for each kilometre.</summary>
         public event Action<float>? Lightning;
@@ -70,7 +72,8 @@ namespace LongNight.World
             _sky.gradientDiffusion.Override(1.4f);
             _sky.skyIntensityMode.Override(SkyIntensityMode.Multiplier);
             _sky.updateMode.Override(EnvironmentUpdateMode.Realtime);
-            _sky.updatePeriod.Override(0.5f);
+            // Four times a second a sky at dusk changes by about one percent each time, which no eye can tell apart.
+            _sky.updatePeriod.Override(0.25f);
             _exposure = _profile.Add<Exposure>();
             _exposure.mode.Override(ExposureMode.Fixed);
 
@@ -86,9 +89,11 @@ namespace LongNight.World
             _fog.denoisingMode.Override(FogDenoisingMode.Reprojection);
 
             _shadows = _profile.Add<HDShadowSettings>();
-            _shadows.maxShadowDistance.Override(75);
             _shadows.cascadeShadowSplitCount.Override(2);
             _shadows.cascadeShadowSplit0.Override(0.46f);
+            // From above, one depth fills the picture, so the cascades overlap widely and nobody sees where one ends.
+            _shadows.cascadeShadowBorder0.Override(0.22f);
+            _shadows.cascadeShadowBorder1.Override(0.3f);
 
             ContactShadows contact = _profile.Add<ContactShadows>();
             contact.enable.Override(true);
@@ -120,9 +125,7 @@ namespace LongNight.World
             vignette.intensity.Override(0.26f);
             vignette.smoothness.Override(0.45f);
             _grade = _profile.Add<ColorAdjustments>();
-            ShadowsMidtonesHighlights tones = _profile.Add<ShadowsMidtonesHighlights>();
-            tones.shadows.Override(new Vector4(0.92f, 0.98f, 1.10f, -0.03f));
-            tones.highlights.Override(new Vector4(1.05f, 1.0f, 0.95f, 0.02f));
+            _tones = _profile.Add<ShadowsMidtonesHighlights>();
 
             _key = Directional("Moon and sun");
             _key.EnableShadows(true);
@@ -157,47 +160,85 @@ namespace LongNight.World
             return light;
         }
 
-        /// <summary>Everything about the light of this frame. Returns how brightly windows glow, from 0 to 1.</summary>
-        internal float Update(in SkyClock clock, in Air air, float indoor, float groundHeight, float dt)
+        /// <summary>
+        /// Everything about the light of this frame, from the curve of the day (Game/Day) and the weather. The exposure belongs
+        /// to the curve and is never measured from the picture, so that no lantern or bright wall makes the world pump.
+        /// </summary>
+        internal void Update(in DayLook look, in Air air, float indoor, float groundHeight, float cameraDistance, float dt)
         {
-            SkyLook look = SkyLook.Mix(SkyLook.Day, SkyLook.Night, clock.night);
-            look = SkyLook.Mix(look, SkyLook.Dusk, clock.dusk);
             Flash(air.storm, dt);
-
-            bool moon = clock.moon > 0;
-            Transform key = _key.transform;
-            key.rotation = moon ? SkyClock.MoonTurn : clock.sunTurn;
-            float cloud = 1 - air.cloud * (moon ? 0.42f : 0.62f) - air.mist * 0.15f;
-            _keyLight.color = Color.Lerp(moon ? SkyLook.Night.key : look.key, new Color(0.82f, 0.9f, 1f), _flash);
-            // The moon is huge here, which gives its glint in a puddle some size and its shadows a soft end.
-            _key.angularDiameter = moon ? 2.6f : 1.2f;
-            _keyLight.intensity = (moon ? clock.moon * SkyLook.Night.lux : clock.sun * look.lux) * cloud + _flash * 46;
-            _rimLight.color = new Color(0.60f, 0.74f, 1f);
-            _rimLight.intensity = Mathf.Lerp(0.9f, 0.75f, clock.night) * (1 - indoor);
-
-            float inside = 1 - indoor * 0.72f;
-            _sky.top.Override(look.skyTop);
-            _sky.middle.Override(look.skyMiddle);
-            _sky.bottom.Override(look.skyBottom);
-            _sky.multiplier.Override(look.sky * Mathf.Lerp(1, 0.8f, air.cloud) * inside + _flash * 3);
-            _exposure.fixedExposure.Override(look.exposure - indoor * 0.35f);
+            Turn(look, air);
+            float inside = 1 - indoor * 0.72f, sky = look.skyNits * Mathf.Lerp(1, 0.8f, air.cloud) * Mathf.Lerp(1, 0.75f, air.storm);
+            Color middle = Colour(look.skyMiddle);
+            _sky.top.Override(Colour(look.skyTop));
+            _sky.middle.Override(middle);
+            _sky.bottom.Override(Colour(look.skyLow));
+            _sky.multiplier.Override(sky * inside + _flash * 3);
+            // Under cloud the eye opens a little less than the light falls, so bad weather stays darker than good.
+            _exposure.fixedExposure.Override(look.ev - indoor * 0.35f - 0.25f * air.cloud - 0.2f * air.storm);
 
             // The mist stays at the feet of the traveller when the road climbs.
             if (!_placed) { _ground = groundHeight; _placed = true; }
             _ground = Mathf.Lerp(_ground, groundHeight, 1 - Mathf.Exp(-dt * 0.8f));
+            float thick = Mathf.Max(air.mist, air.rain);
             _fog.baseHeight.Override(_ground + 0.5f);
-            _fog.maximumHeight.Override(_ground + 0.5f + Mathf.Lerp(16, 34, Mathf.Max(air.mist, air.rain)));
-            _fog.meanFreePath.Override(look.clearness * Mathf.Lerp(1, 0.30f, air.mist) * Mathf.Lerp(1, 0.55f, air.rain));
-            _fog.albedo.Override(look.fog);
-            _fog.globalLightProbeDimmer.Override(Mathf.Lerp(0.9f, 0.5f, indoor));
+            _fog.maximumHeight.Override(_ground + 0.5f + look.fogHeight * Mathf.Lerp(1, 1.7f, thick));
+            _fog.meanFreePath.Override(look.fogMetres * Mathf.Lerp(1, 0.30f, air.mist) * Mathf.Lerp(1, 0.55f, air.rain));
+            _fog.albedo.Override(Colour(look.fogColor));
+            // Between houses the fog sees a third of the sky. With all of it, every street would drown in grey.
+            _fog.globalLightProbeDimmer.Override(Mathf.Lerp(0.36f, 0.24f, indoor));
 
             _grade.contrast.Override(look.contrast);
-            _grade.saturation.Override(look.saturation);
-            _grade.colorFilter.Override(look.filter);
-            Sheets = Mathf.Clamp01(look.sheets + air.mist * 0.45f - air.storm * 0.2f) * (1 - indoor);
+            _grade.saturation.Override(look.saturation - 8 * air.cloud);
+            _tones.shadows.Override(new Vector4(look.shadowTint.r, look.shadowTint.g, look.shadowTint.b, -0.03f));
+            _tones.highlights.Override(new Vector4(look.lightTint.r, look.lightTint.g, look.lightTint.b, 0.02f));
+            // One set of cascades for each ten metres of zoom. Between them nothing about the shadow maps changes but the light.
+            float reach = Mathf.Ceil((cameraDistance * 1.55f + 12) / 10) * 10;
+            if (reach != _reach) { _reach = reach; _shadows.maxShadowDistance.Override(reach); }
+
+            Sheets = Mathf.Clamp01(look.mist * 0.72f + air.mist * 0.45f - air.storm * 0.25f) * (1 - indoor);
             FlashNow = _flash;
-            return Mathf.Lerp(0.10f, 1, Mathf.Max(clock.night, clock.dusk * 0.7f));
+            float wind = Mathf.Clamp01(0.2f + air.rain * 0.3f + air.storm * 0.8f - air.mist * 0.15f);
+            Shader.SetGlobalVector(DayShader.Day, new Vector4(look.frost * (1 - air.rain), look.dew, look.smoke, look.motes * (1 - air.cloud * 0.6f) * (1 - air.rain)));
+            Shader.SetGlobalVector(DayShader.Mist, new Vector4(Sheets, look.mistHeight, wind, _moon ? 1 : 0));
+            Shader.SetGlobalVector(DayShader.SkyLight, middle * (sky * Mathf.PI * 0.6f));
         }
+
+        /// <summary>
+        /// The one light that throws shadows is the sun by day and the moon by night, and changes over in the blue hour while
+        /// neither gives any. It turns in every frame: in one frame a shadow edge moves by a small part of a pixel, which looks
+        /// smoother than any step. Its roll follows the pole of its path, so that texels of the shadow map slide along one axis,
+        /// and the soft end of the shadow is wider than they are. Together that keeps moving shadows from shimmering.
+        /// </summary>
+        private void Turn(in DayLook look, in Air air)
+        {
+            float sun = look.sunLux * look.sun.share, moonlight = look.moonLux * look.moon.share;
+            if (_moon ? sun > moonlight * 1.5f : moonlight > sun * 1.5f) { _moon = !_moon; _key.angularDiameter = _moon ? 2.6f : 2.1f; }
+            Aloft at = _moon ? look.moon : look.sun;
+            // Never flat along the ground, where a single stone would darken the whole square.
+            float height = Mathf.Max(at.height, 7);
+            Vector3 towards = Towards(at.azimuth, height), pole = Vector3.Cross(towards, Towards(at.azimuth + 2, height)).normalized;
+            _key.transform.rotation = Quaternion.LookRotation(-towards, pole);
+            float cloud = 1 - air.cloud * (_moon ? 0.42f : 0.62f) - air.mist * 0.15f - air.storm * 0.15f, lux = (_moon ? moonlight : sun) * cloud;
+            Color colour = Colour(_moon ? look.moonColor : look.sunColor);
+            _keyLight.color = Color.Lerp(colour, new Color(0.82f, 0.9f, 1f), _flash);
+            _keyLight.intensity = lux + _flash * 46;
+            // Shadows melt into the haze near the horizon before the light itself is gone.
+            _key.SetShadowDimmer(Mathf.Clamp01(at.share * 1.4f + _flash), Mathf.Clamp01(at.share * 1.2f + _flash));
+            _rimLight.color = new Color(0.60f, 0.74f, 1f);
+            _rimLight.intensity = 0.10f * look.moonLux;
+            Shader.SetGlobalVector(DayShader.KeyDirection, new Vector4(towards.x, towards.y, towards.z, lux > 0.02f ? 1 : 0));
+            Shader.SetGlobalVector(DayShader.KeyLight, colour * lux);
+        }
+
+        /// <summary>Where a light stands. North is -Z and east is -X, because the world was turned over for Unity.</summary>
+        private static Vector3 Towards(float azimuth, float height)
+        {
+            float a = azimuth * Mathf.Deg2Rad, e = height * Mathf.Deg2Rad, c = Mathf.Cos(e);
+            return new Vector3(-Mathf.Sin(a) * c, Mathf.Sin(e), -Mathf.Cos(a) * c);
+        }
+
+        private static Color Colour(Rgb c) => new Color(c.r, c.g, c.b);
 
         /// <summary>Strength of the sheets of mist, from 0 to 1.</summary>
         internal float Sheets { get; private set; }

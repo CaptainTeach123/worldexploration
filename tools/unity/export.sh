@@ -8,9 +8,13 @@ npx tsx tools/unity/meshes.ts
 rm -rf unity/Assets/LongNight/World/Terrain
 npx tsx tools/unity/world.ts
 npx tsx tools/unity/dressing/rules.ts
+npx tsx tools/unity/detail/life.ts
+npx tsx tools/unity/detail/day.ts
+"$PY" tools/unity/detail/day.py > /dev/null
 npx tsx tools/unity/motion.ts
 "$PY" tools/unity/characters.py
 npx tsx tools/unity/textures.ts
 npx tsx tools/unity/dressing/decals.ts
+npx tsx tools/unity/detail/walls.ts
 npx tsx tools/unity/materials.ts
 "$PY" tools/unity/check.py
