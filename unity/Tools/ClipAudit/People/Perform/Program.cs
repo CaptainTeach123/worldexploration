@@ -13,7 +13,8 @@ foreach (string job in args.Skip(2))
 {
     string[] j = job.Split(':'); string kind = j[0]; string? weapon = j[1] == "-" ? null : j[1]; string programme = j[3]; int seed = int.Parse(j[4]);
     var floor = new Floor { Slope = programme == "uphill" ? 0.35f : programme == "downhill" ? -0.35f : 0, Step = programme == "steps" ? 0.16f : 0 };
-    IFigure figure = Figures.Make(kind, seed, rigs, clips); string file = Path.Combine(args[0], job.Replace(':', '_')); using var to = new BinaryWriter(File.Create(file + ".bin"));
+    IFigure figure; try { figure = Figures.Make(kind, seed, rigs, clips); } catch (Exception e) { Console.WriteLine($"{job} cannot move yet: {e.Message}"); continue; }
+    string file = Path.Combine(args[0], job.Replace(':', '_')); using var to = new BinaryWriter(File.Create(file + ".bin"));
     var a = new Actor(figure, kind, weapon, floor, to) { Lantern = j[2] == "1" };
     switch (programme)
     {

@@ -3,10 +3,10 @@ Reads the skinned meshes out of the FBX files, and the gear out of the .lnm file
     python extract.py <work folder>
 Needs `pip install bpy numpy`. A file is read again only when it has changed.
 """
-import hashlib, json, sys
+import hashlib, json, os, sys
 from pathlib import Path
 import numpy as np
-ROOT = Path(__file__).resolve().parents[4]; ART = ROOT / 'unity/Assets/LongNight/Art'
+ROOT = Path(__file__).resolve().parents[4]; ART = Path(os.environ.get('CLIP_ART', ROOT / 'unity/Assets/LongNight')) / 'Art'
 sys.path.insert(0, str(ROOT / 'tools/unity'))
 OUT = Path(sys.argv[1]) / 'mesh'; OUT.mkdir(parents=True, exist_ok=True)
 rigs = json.loads((ART / 'Characters/rigs.json').read_text()); facts = json.loads((ART / 'Characters/avatars.json').read_text())['characters']

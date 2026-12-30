@@ -58,7 +58,7 @@ def winding(x, y, z, V, F, start, C, R, A, use):
     w = 0.0
     for g in use:
         dx, dy, dz = C[g, 0] - x, C[g, 1] - y, C[g, 2] - z; d2 = dx * dx + dy * dy + dz * dz; r = R[g]
-        if d2 > 6.25 * r * r: w += (dx * A[g, 0] + dy * A[g, 1] + dz * A[g, 2]) / (d2 * np.sqrt(d2)); continue
+        if d2 > 4.4 * r * r: w += (dx * A[g, 0] + dy * A[g, 1] + dz * A[g, 2]) / (d2 * np.sqrt(d2)); continue
         for t in range(start[g], start[g + 1]):
             p, q, s = V[F[t, 0]], V[F[t, 1]], V[F[t, 2]]; w += solid(p[0] - x, p[1] - y, p[2] - z, q[0] - x, q[1] - y, q[2] - z, s[0] - x, s[1] - y, s[2] - z)
     return w / (4 * np.pi)
