@@ -31,8 +31,8 @@ export interface Shop {
   top: number;
   /** Where the arm of the sign hangs along the front, when it would hide the door from the camera beside it. */
   sign?: number;
-  /** What stands out behind the house, over its whole height: the feet of its buttresses. */
-  behind?: [x: number, z: number, hx: number, hz: number][];
+  /** What stands out behind and beside the house, over the height of a body: the feet of its buttresses. */
+  beside?: [x: number, z: number, hx: number, hz: number][];
   /** A side of the door on which the front stays a wall. */
   blind?: 'left' | 'right';
   /** A workshop that was open before there were rooms: nothing of its building is changed, and there is no door to bar. */
@@ -121,7 +121,7 @@ export const SHOPS: Shop[] = [
     looks: [{ x: -1.2, z: 2.2, yaw: -HP }, { x: 4.55, z: 0.3, yaw: -1.0 }],
     seats: [{ x: 2.3, z: 2.55, yaw: 2.4, act: 'seated', prop: 'mug' }, { x: 4.52, z: 2.55, yaw: -2.35, act: 'seated', prop: 'mug' }, { x: 1.95, z: 0.3, yaw: 1.0, act: 'seated', prop: 'mug' }],
     swings: [{ part: 'shoplamp', x: -2.2, y: 3.35, z: 2.7, lean: 1.6 }, { part: 'shoplamp', x: 5.4, y: 3.35, z: 0.8, lean: 1.6 }],
-    lights: [{ x: 3.3, y: 1.9, z: 1.3, c: [1, 0.5, 0.2], i: 34, r: 9.5 }, { x: -2.2, y: 2.5, z: 1.5, c: [1, 0.68, 0.38], i: 17, r: 7.5 }, { x: -3.9, y: 2.35, z: 3.4, c: [1, 0.68, 0.38], i: 8, r: 5.5 }],
+    lights: [{ x: 3.3, y: 1.9, z: 1.3, c: [1, 0.5, 0.2], i: 34, r: 9.5 }, { x: -2.2, y: 2.5, z: 1.5, c: [1, 0.68, 0.38], i: 22, r: 7.5 }, { x: -3.9, y: 2.35, z: 3.4, c: [1, 0.68, 0.38], i: 8, r: 5.5 }],
   },
   {
     shop: 'Smith', key: 'smith', house: 'forge@32.5,-17.0', w: 13, d: 11, room: [-6, 6, -5, 5.5], h: 2.8, door: { x: 0, w: 5, h: 4 }, top: 0, open: true,
@@ -135,7 +135,7 @@ export const SHOPS: Shop[] = [
     lights: [{ x: 3.6, y: 2.4, z: 0.6, c: [1, 0.66, 0.34], i: 18, r: 8 }, { x: 4.5, y: 2, z: -1, c: [1, 0.62, 0.3], i: 10, r: 5 }],
   },
   {
-    shop: 'Pawnbroker', key: 'pawnbroker', house: 'house@-53.0,6.5', behind: [[2.72, -5.74, 0.17, 0.09]], w: 7.4597, d: 10.9342, room: [-3.3, 3.2, -1.55, 5.05], h: 3.0, door: { x: -1.311, w: 1.6, h: 2.2 }, top: 3.2,
+    shop: 'Pawnbroker', key: 'pawnbroker', house: 'house@-53.0,6.5', beside: [[-2.72, -5.74, 0.17, 0.09]], w: 7.4597, d: 10.9342, room: [-3.3, 3.2, -1.55, 5.05], h: 3.0, door: { x: -1.311, w: 1.6, h: 2.2 }, top: 3.2,
     cloth: [0.035, 0.035, 0.04], stripe: [0.62, 0.59, 0.52], paint: [0.24, 0.24, 0.27], camera: [1, 1], back: { x: -1.75, z: -1.55, yaw: 0 },
     blocks: [['box', 0.8, 1.275, 2.4, 0.325, 1.9], ['box', 1.2, -1.36, 1.9, 0.19, 2.2], ['box', -3.08, 2.3, 0.22, 1.25, 2.1], ['cyl', 2.75, 4.5, 0.3, 0.9], ['box', 2.88, 3.2, 0.32, 0.6, 0.62]],
     slots: [
@@ -149,10 +149,10 @@ export const SHOPS: Shop[] = [
     works: [{ x: 1.2, z: -0.6, yaw: PI, act: 'stack' }, { x: 1.9, z: 0.4, yaw: 0, act: 'weigh' }, { x: -0.4, z: 0.4, yaw: 0, act: 'write' }, { x: 0.2, z: -0.6, yaw: PI, act: 'wipe' }],
     looks: [{ x: -2.2, z: 2.6, yaw: -HP }, { x: 1.7, z: 3.4, yaw: HP }],
     swings: [{ part: 'shopscales', x: -0.35, y: 2.75, z: 1.05, lean: 1.1 }, { part: 'shoplamp', x: -1.15, y: 2.97, z: 1.3, lean: 0.9 }],
-    lights: [{ x: 1.3, y: 2.45, z: 1.2, c: [1, 0.68, 0.38], i: 20, r: 7.4 }, { x: -1.2, y: 2.4, z: 2.9, c: [0.64, 0.74, 0.92], i: 14, r: 7.4 }, { x: -1.8, y: 2.4, z: 1.4, c: [1, 0.72, 0.44], i: 9, r: 5 }],
+    lights: [{ x: 1.3, y: 2.45, z: 1.2, c: [1, 0.68, 0.38], i: 20, r: 7.4 }, { x: -1.2, y: 2.4, z: 2.9, c: [0.64, 0.74, 0.92], i: 20, r: 7.4 }, { x: -1.8, y: 2.4, z: 1.4, c: [1, 0.72, 0.44], i: 9, r: 5 }],
   },
   {
-    shop: 'Merchant', key: 'merchant', house: 'house@10.3,-69.6', sign: -3.2, w: 7.1203, d: 9.7145, room: [-3.1, 3.1, -1.7, 4.437], h: 3.0, door: { x: -1.183, w: 1.6, h: 2.2 }, top: 3.2,
+    shop: 'Merchant', key: 'merchant', house: 'house@10.3,-69.6', beside: [[2.74, -5.06, 0.13, 0.05], [0.86, -5.08, 0.17, 0.05], [3.74, -4.18, 0.17, 0.07], [3.68, -3.14, 0.13, 1.0], [3.64, 0.92, 0.07, 3.05]], sign: -3.2, w: 7.1203, d: 9.7145, room: [-3.1, 3.1, -1.7, 4.437], h: 3.0, door: { x: -1.183, w: 1.6, h: 2.2 }, top: 3.2,
     cloth: [0.1, 0.17, 0.33], paint: [0.42, 0.62, 1.05], camera: [-1, 1], back: { x: -0.85, z: -1.7, yaw: 0 },
     blocks: [['box', 1.4, 1.2, 1.7, 0.31, 0.95], ['box', 1.6, -1.47, 1.45, 0.23, 2.2], ['box', -2.76, -0.55, 0.32, 0.85, 0.95], ['cyl', -2.75, 1.55, 0.3, 1.0], ['box', 2.78, 3.1, 0.3, 1.0, 0.95]],
     slots: [
@@ -167,7 +167,7 @@ export const SHOPS: Shop[] = [
     lights: [{ x: 1.8, y: 2.45, z: 1.25, c: [1, 0.68, 0.38], i: 18, r: 7.2 }, { x: -0.9, y: 2.4, z: 2.8, c: [0.64, 0.74, 0.92], i: 11, r: 7 }, { x: 1.7, y: 2.4, z: 2.5, c: [1, 0.72, 0.42], i: 8, r: 5 }],
   },
   {
-    shop: 'Chandler', key: 'chandler', house: 'house@68.7,6.5', behind: [[-1, -5.64, 0.11, 0.07], [0.8, -5.72, 0.19, 0.11]], w: 9.4275, d: 10.9029, room: [-4.2, 2.3, -1.15, 5.03], h: 3.0, door: { x: -1.279, w: 1.6, h: 2.2 }, top: 3.2,
+    shop: 'Chandler', key: 'chandler', house: 'house@68.7,6.5', beside: [[1, -5.64, 0.11, 0.07], [-0.8, -5.72, 0.19, 0.11]], w: 9.4275, d: 10.9029, room: [-4.2, 2.3, -1.15, 5.03], h: 3.0, door: { x: -1.279, w: 1.6, h: 2.2 }, top: 3.2,
     cloth: [0.62, 0.55, 0.4], paint: [1.5, 1.3, 0.9], camera: [1, 1], back: { x: 1.65, z: -1.15, yaw: 0 },
     blocks: [['box', -1.7, 1.475, 2.5, 0.325, 0.95], ['cyl', -3.55, -0.5, 0.48, 0.85], ['cyl', -1.9, -0.55, 0.5, 2.1], ['box', -3.98, 3.3, 0.22, 1.3, 1.15], ['box', 1.9, 3.6, 0.36, 0.7, 0.7]],
     slots: [
@@ -193,7 +193,7 @@ export function shopBlocks(s: Shop): Block[] {
   if (s.open) return s.blocks;
   const W = s.w / 2, D = s.d / 2, [x0, x1, z0, z1] = s.room, T = 10, box = (a: number, b: number, c: number, e: number, top: number): Block => ['box', (a + b) / 2, (c + e) / 2, (b - a) / 2, (e - c) / 2, top];
   const a = s.door.x - s.door.w / 2, b = s.door.x + s.door.w / 2;
-  return [box(-W, a, z1, D, T), box(b, W, z1, D, T), box(-W, x0, z0, z1, T), box(x1, W, z0, z1, T), box(-W, W, -D, z0, T), ...windows(s).map(([p, q]) => box(p + 0.05, q - 0.05, D, D + FLAP, 0.87)), ...(s.behind ?? []).map(([x, z, hx, hz]): Block => ['box', x, z, hx, hz, 5]), ...s.blocks];
+  return [box(-W, a, z1, D, T), box(b, W, z1, D, T), box(-W, x0, z0, z1, T), box(x1, W, z0, z1, T), box(-W, W, -D, z0, T), ...windows(s).map(([p, q]) => box(p + 0.05, q - 0.05, D, D + FLAP, 0.87)), ...(s.beside ?? []).map(([x, z, hx, hz]): Block => ['box', x, z, hx, hz, 5]), ...s.blocks];
 }
 /** How far the lowered flap of the window reaches over the pavement, and the height of its hinge. */
 export const FLAP = 0.72, SILL = 0.86;

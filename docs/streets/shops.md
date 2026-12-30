@@ -2,7 +2,7 @@
 
 Seven traders in Gravehaven have a sign, a door and a room with a counter. What lies on the shelves is what they sell, read from the tables of the rules, and it is paid with the coin that is in the game already.
 
-**Not seen in Unity.** Every picture so far comes from Blender (`tools/unity/shops/look.py`), which draws the exported files and cuts them by the same rule as the shader. The C# compiles against Unity's assemblies, the changed shader passes compile with FXC, and the rules are tested. The cut in motion, the light of the rooms, doors that swing, the interface and the cost in milliseconds have not been seen or measured.
+**Not seen in Unity.** Every picture so far comes from Blender (`tools/unity/shops/look.py`), which draws the exported files, cuts them by the same rule as the shader, and lights them with the numbers of the game (lux, nits and exposure from `World/day.json`, candela from `ShopWorld.cs`). It leaves out fog, puddles, the grade and the falloff of HDRP at the end of a light, so rooms may be a little darker in the game. The C# compiles against Unity's assemblies, the changed shader passes compile with FXC, and the rules are tested. The cut in motion, the light of the rooms, doors that swing, the interface and the cost in milliseconds have not been seen or measured.
 
 | Shop | House (rules) | Sells to everybody | Shown to merchants | Purse a day | Open |
 |---|---|---|---|---|---|
@@ -42,9 +42,9 @@ After an edit of the table: `meshes.ts shops`, `shops/rules.ts`, `ClipAudit/fit.
 - **The door at night** is a solid that only meets those who are outside. Whether it stops somebody follows from where he is and from `TownState.Shops`, and never from other people. So prediction and server cannot disagree, whoever is inside gets out at any hour, and nobody gets in. The direction asked for a door that opens for everybody while somebody is within 1.2 m of it. That would have let anybody in who walked up to it.
 - **Nobody trades through a wall.** Trader and buyer have to be both inside or both outside. *The ledger* is exempt.
 - **The grid of the town does not know the rooms**, so nobody else is led through one. Traders and customers walk round the corners of the furniture (`ShopRoom.TryFind`).
-- **The room in the cut.** Inside, everything above the ceiling goes. Walls towards the camera end at 1.0 m together with what leans on them, the others stand. Furniture is never cut. Houses round about open where they would hide the floor. Lids of slate lie at 0.98 m and just below the ceiling.
-- **Light.** By day the eye of the camera is closed by six stops more than at night. Rooms are made brighter by three quarters of that, so they look much alike at every hour. `ShareOfDay` in `ShopWorld.cs` is the number to turn first if they are too dark or too bright at noon.
-- **Looking at a shelf** shows name and price of the nearest goods. At the counter that row is marked.
+- **The room in the cut.** Inside, everything above the ceiling goes. Walls towards the camera end at 1.0 m together with what leans on them, the others stand. Furniture is never cut. Houses round about open where they would hide the floor. Lids of slate lie at 0.98 m, at 0.82 m for a cut from the street, and just below the ceiling.
+- **Light.** By day the eye of the camera is closed by six stops more than at night. Rooms are made brighter by 85 hundredths of that, so they look much alike at every hour. No light hangs within 0.75 m of a head (`rules.ts` refuses it), and one stands in each doorway, so that an open door throws light on the mat. Lanterns and the scales of the pawnbroker sway on their hooks (`swings` in the table). `ShareOfDay` in `ShopWorld.cs` is the number to turn first if they are too dark or too bright at noon.
+- **Looking at a shelf** shows name and price of the nearest goods. While the trader is in the room and within 4.8 m, the same key opens the trade from there with that row marked, and at the counter it is marked too.
 - **Four customers** go from shop to shop, look, argue about the price, pay and leave with a parcel. Three of them end the day on stools in the tavern.
 
 ## For later
@@ -59,7 +59,9 @@ After an edit of the table: `meshes.ts shops`, `shops/rules.ts`, `ClipAudit/fit.
 2. Drop the commit `Exports (shops)` and run the exports once, after streets and before life.
 3. `NightShopCut` sets `cut` and `plan` back inside the house. If the cut of the streets has other names for them, those two lines change. A lid of the streets must not lie over a house whose room is lifted, which is while `_LN_RoomLow.y` is 1.
 4. `Residents.cs` has two calls: `Traders();` in the place of the three keepers, and `Newcomers();` after `Children();`, so that new people come after the 45.
-5. The solids of shops reach 0.72 m on to the pavement, below the lowered window flaps.
+5. Rooms, signs, lanterns and goods need new prefabs, and build steps run again only when their number rises. This branch has prefabs 6, library 5 and scene 6. Take the highest number of all branches and add one, if another branch was built in between, or the scene step stops with *"… is missing"*.
+6. The lid of the streets (0.88 m) covers the two near shops like all other houses, so their rooms are seen only from inside. The pictures of their fronts here are drawn without that lid.
+7. The solids of shops reach 0.72 m on to the pavement, where a bench stands under each window by day and by night.
 
 **The map** (`w-map`). In `Goals`, below the innkeeper, and with the door step instead of the place of the keeper:
 

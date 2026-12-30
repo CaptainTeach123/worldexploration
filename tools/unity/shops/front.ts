@@ -3,7 +3,7 @@ import type { Placement } from '@tln/game/world/types';
 import { makeRng, noise2, range, type Rng } from '@tln/shared/math';
 import { archPath } from '../../../apps/client/src/kit/gothic';
 import { lanternHead } from '../../../apps/client/src/kit/house';
-import { metal, slab, TAU, W, type Build } from '../detail/kit/base';
+import { clay, JUG, linen, metal, slab, TAU, turned, W, type Build } from '../detail/kit/base';
 import { doorArch, FLAP, headOf, SHOPS, SILL, windows, type Shop, type Tone3 } from './shops';
 
 /** Painted boards. `k` is the wear of one board. */
@@ -41,14 +41,17 @@ export function openShop(b: MeshBuilder, p: Placement, s: Shop): void {
   b.push(); b.grimeBase = 0;
   // Two piers of cut stone carry the beam, and a low wall of stone runs between them and the door.
   const stone = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, h = 0.31): void => { const rows = Math.max(1, Math.round((y1 - y0) / h)); if (!b.fine) { slab(b, r).box((x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0); return; } for (let j = 0; j < rows; j++) { const n = Math.max(1, Math.round((x1 - x0) / 0.62)), off = j % 2 ? 0.5 / n : 0; const cut = [0, ...Array.from({ length: n }, (_, i) => (i + 0.5 + off + (r() - 0.5) * 0.16 / n)).map((v) => v / n).filter((v) => v > 0.12 && v < 0.88), 1]; for (let i = 0; i < cut.length - 1; i++) { const a = x0 + (x1 - x0) * cut[i], c = x0 + (x1 - x0) * cut[i + 1], y = y0 + ((y1 - y0) * j) / rows; slab(b, r, range(r, 0.82, 1.04)).box((a + c) / 2, y + 0.003, (z0 + z1) / 2, c - a - 0.008, (y1 - y0) / rows - 0.008, z1 - z0 + r() * 0.016, 0.018, false); } } b.uvShift = [0, 0]; };
-  for (const e of [-1, 1]) { stone(e > 0 ? X - 0.5 : -X, e > 0 ? X : -X + 0.5, 0, T, Z - 0.42, Z + 0.04); stone(e > 0 ? X - 0.56 : -X, e > 0 ? X : -X + 0.56, 0, 0.42, Z - 0.42, Z + 0.1); }
-  { let x = -X + 0.5; const open: [number, number][] = [...windows(s), [dx - dw / 2 - 0.2, dx + dw / 2 + 0.2]]; open.sort((a, c) => a[0] - c[0]); for (const [a, c] of [...open, [X - 0.5, X] as [number, number]]) { if (a - x > 0.08) stone(x, a, 0, H + 0.14, Z - 0.4, Z - 0.02); x = Math.max(x, c); } }
+  for (const e of [-1, 1]) { stone(e > 0 ? X - 0.5 : -X, e > 0 ? X : -X + 0.5, 0, T, Z - 0.39, Z + 0.04); stone(e > 0 ? X - 0.56 : -X, e > 0 ? X : -X + 0.56, 0, 0.42, Z - 0.39, Z + 0.1); }
+  { let x = -X + 0.5; const open: [number, number][] = [...windows(s), [dx - dw / 2 - 0.2, dx + dw / 2 + 0.2]]; open.sort((a, c) => a[0] - c[0]); for (const [a, c] of [...open, [X - 0.5, X] as [number, number]]) { if (a - x > 0.08) stone(x, a, 0, H + 0.14, Z - 0.39, Z - 0.02); x = Math.max(x, c); } }
   const wins = windows(s), beam = (a: V3, c: V3, w: number, d: number, k = 1): MeshBuilder => W(b, r, k).hewn(a, c, w, d, r, { rough: 0.014 });
   for (const [a, c] of wins) {
     stone(a - 0.06, c + 0.06, 0, SILL - 0.1, Z - 0.34, Z - 0.02, 0.26);
     beam([a - 0.06, SILL - 0.05, Z - 0.16], [c + 0.06, SILL - 0.05, Z - 0.16], 0.11, 0.46, 0.9);
     const g = arcade(a, c, SILL, H);
     W(b, r, 0.95).extrude([[a - 0.05, SILL - 0.08], [c + 0.05, SILL - 0.08], [c + 0.05, H + 0.14], [a - 0.05, H + 0.14]], g.holes, Z - 0.22, Z - 0.08);
+    // A bench under the flap carries what is not laid out, and stands there at night as well, when the flap is up.
+    { const L = c - a - 0.14, m = (a + c) / 2, legs = Math.max(2, Math.round(L / 1.3) + 1); beam([a + 0.08, 0.76, Z + 0.6], [c - 0.08, 0.76, Z + 0.6], 0.08, 0.07, 0.75); for (let i = 0; i < legs; i++) { const x = a + 0.12 + ((c - a - 0.24) * i) / (legs - 1); W(b, r, 0.72).box(x, 0, Z + 0.6, 0.085, 0.76, 0.085, 0.012).box(x, 0.3, Z + 0.34, 0.06, 0.08, 0.5, 0.01, false); } for (let i = 0; i < 3; i++) W(b, r, range(r, 0.8, 1)).box(m, 0.38, Z + 0.17 + i * 0.18, L, 0.03, 0.172, 0.006, false);
+      if (b.fine) for (let x = a + 0.42; x < c - 0.35; x += range(r, 0.55, 0.85)) { const k = Math.floor(r() * 3); if (k === 0) { linen(b, range(r, 0.55, 0.75)).lathe(x, Z + 0.34, [[0.14, 0.41], [0.19, 0.46], [0.18, 0.56], [0.06, 0.65], [0.08, 0.69], [0, 0.68]], b.close ? 11 : 6); } else if (k === 1) { W(b, r, 0.9).box(x, 0.41, Z + 0.34, 0.4, 0.2, 0.34, 0.01, false); W(b, r, 1.1).box(x, 0.61, Z + 0.34, 0.42, 0.025, 0.36, 0.005, false); } else { clay(b, r, 0.9); turned(b, x, 0.41, Z + 0.34, 0.26, JUG, b.close ? 11 : 6); } } b.uvShift = [0, 0]; }
     if (b.close) for (const x of [...g.at.map((q) => q - g.w / 2), c]) beam([x, SILL, Z - 0.05], [x, H + 0.1, Z - 0.05], 0.085, 0.07, 0.8);
     if (b.close) for (const h of g.holes) painted(b, s.paint, 0.8).moulding(h, -0.035, Z - 0.09, Z - 0.05, false, false);
   }
@@ -67,7 +70,7 @@ export function openShop(b: MeshBuilder, p: Placement, s: Shop): void {
     const n = Math.round((2 * X) / 0.34), w = (2 * X - 0.12) / n; for (let i = 0; i < n; i++) { const x = -X + 0.06 + (i + 0.5) * w; painted(b, PALE, 0.42).moulding(archPath(w * 0.72, 0.31, 1.05, 3).map(([a, c]): V2 => [x + a, f0 + 0.07 + c]), -0.03, Z + 0.06, Z + 0.085, false, false); if (b.close) metal(b, 0.9).push().move(x, f0 + 0.22, Z + 0.068).rotX(HP).lathe(0, 0, [[0.028, 0], [0.02, 0.014], [0, 0.02]], 6).pop(); }
   }
   // Behind all of it a dark board, so that no light shows between beam and wall.
-  b.mat('dark').quad([-X, H + 0.1, Z - 0.4], [X, H + 0.1, Z - 0.4], [X, T + 0.1, Z - 0.4], [-X, T + 0.1, Z - 0.4]);
+  b.mat('dark').quad([-X, H + 0.1, Z - 0.37], [X, H + 0.1, Z - 0.37], [X, T + 0.1, Z - 0.37], [-X, T + 0.1, Z - 0.37]);
   b.pop();
 }
 const HP = Math.PI / 2;
