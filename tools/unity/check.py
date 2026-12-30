@@ -78,6 +78,6 @@ for n, d in RIGS.items():
     idle = [d['joints'][i][0] for c in d['chains'] if c['loop'] is not None for i in c['joints'][:1] if d['joints'][i][0] not in moved]; say(not idle, f'{n}: cloth without a skin: {idle}')
 raw = (BASE / 'Art/Characters/motion.bytes').read_bytes(); say(raw[:4] == b'LNMO' and all(k.encode() in raw for k in M['clips']), 'motion.bytes lacks a clip'); say(len(raw) < 2e6, 'motion.bytes is too large')
 for n, d in {**M['clips'], **{f'hound_{k}': v for k, v in M['hound'].items()}}.items():
-    s = ufbx.load_file(str(BASE / 'Art/Characters' / d['file'])); a = s.anim_stacks[0]; say(not len(s.meshes), f'{n} has a mesh'); say(abs(a.time_end - a.time_begin - d['seconds']) < 0.002, f'{n} lasts {a.time_end - a.time_begin} instead of {d["seconds"]}')
+    s = ufbx.load_file(str(BASE.parents[2] / d['file'])); a = s.anim_stacks[0]; say(not len(s.meshes), f'{n} has a mesh'); say(abs(a.time_end - a.time_begin - d['seconds']) < 0.002, f'{n} lasts {a.time_end - a.time_begin} instead of {d["seconds"]}')
 print(len(M['clips']) + len(M['hound']), 'clips'); size = sum(f.stat().st_size for f in BASE.rglob('*') if f.is_file()); big = max((f.stat().st_size, f.name) for f in BASE.rglob('*') if f.is_file()); print(f'{size / 1e6:.0f} MB in total, largest file {big[0] / 1e6:.1f} MB ({big[1]})'); say(size < 320e6 and big[0] < 50e6, 'too large')
 print('\n'.join(['FAILED', *bad[:40]]) if bad else 'All checks passed'); sys.exit(bool(bad))

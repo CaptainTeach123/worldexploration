@@ -189,7 +189,8 @@ Material names match `Art/materials.json`. The files carry no texture paths. All
 | `rigs.json` | The motion system | For each character its height, every joint at rest in Unity space (name, parent, position, rotation x y z w), the outline of the body, the length of its soles, and the chains of its clothes |
 | `motion.bytes` | The motion system | All clips: rotations as 16-bit numbers, and hips in heights of the hips at rest. `Motion/Data/Clip.cs` describes the bytes |
 | `avatars.json` | The editor | Bone names of a humanoid avatar and a T-pose, for clips from elsewhere |
-| `Motion/*.fbx`, `motion.json` | Nobody in the game | The same clips for an animation program, and what was measured in them |
+| `motion.json` | Nobody in the game | What was measured in the clips |
+| `unity/Reference/Motion/*.fbx` | Nobody in the game | The same clips for an animation program. They lie outside `Assets`, so that Unity does not import them |
 
 The first 22 joints of every person are the same, in the same order, and the clips drive those. Behind them come joints that `tools/unity/cloth.py` adds: `…HandFingers`, `…HandTips` and `…HandThumb` close a hand, and the chains of coats, capes, hair, sleeves and hats swing by themselves. Bones of cloth stand upright at rest. `loop` is the place of a chain in its ring. `stiff`, `drag` and `heavy` are the character of the cloth.
 

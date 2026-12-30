@@ -130,8 +130,8 @@ const rows = (t: readonly (readonly number[])[]): number[][] => t.map((a) => a.m
 const { ONCE } = borrow('apps/client/src/characters/humanoid.ts', 'interface Once {', 'const V = new Float32Array', ['ONCE']) as { ONCE: Record<string, unknown> };
 put(`${ART}Characters/motion.json`, `${json({
   version: 1, fps: FPS,
-  clips: Object.fromEntries(Object.entries(library).map(([n, c]) => [n, { file: `Motion/${n}.fbx`, seconds: r((c.frames - 1) / FPS), loop: c.loop, usedByBrowser: !Object.entries(EXTRA).some(([k, e]) => ((e as { as?: string }).as ?? k) === n), gait: c.gait ? { speed: r(c.gait.speed), heading: r(-c.gait.heading), leftOff: r(c.gait.lOff), rightOn: r(c.gait.rOn), rightOff: r(c.gait.rOff) } : undefined, travel: travelled[n] && c.loop ? r(Math.hypot(travelled[n].x, travelled[n].z) / travelled[n].s) : undefined }])),
-  hound: Object.fromEntries(Object.entries(hunt).map(([n, c]) => [n, { file: `Motion/hound_${n}.fbx`, seconds: r((c.frames - 1) / FPS), loop: c.loop, speed: c.speed ? r(c.speed) : undefined }])),
+  clips: Object.fromEntries(Object.entries(library).map(([n, c]) => [n, { file: `unity/Reference/Motion/${n}.fbx`, seconds: r((c.frames - 1) / FPS), loop: c.loop, usedByBrowser: !Object.entries(EXTRA).some(([k, e]) => ((e as { as?: string }).as ?? k) === n), gait: c.gait ? { speed: r(c.gait.speed), heading: r(-c.gait.heading), leftOff: r(c.gait.lOff), rightOn: r(c.gait.rOn), rightOff: r(c.gait.rOff) } : undefined, travel: travelled[n] && c.loop ? r(Math.hypot(travelled[n].x, travelled[n].z) / travelled[n].s) : undefined }])),
+  hound: Object.fromEntries(Object.entries(hunt).map(([n, c]) => [n, { file: `unity/Reference/Motion/hound_${n}.fbx`, seconds: r((c.frames - 1) / FPS), loop: c.loop, speed: c.speed ? r(c.speed) : undefined }])),
   styles: STYLES, once: ONCE, grips: flip(GRIPS), staff: flip(STAFF), lantern: flip(LANTERN), strikes: Object.fromEntries(Object.entries(STRIKES).map(([w, s]) => [w, Object.fromEntries(Object.entries(s!).map(([k, t]) => [k, rows(t as never)]))])), heave: rows(HEAVE),
 }, 3)}\n`);
 console.log(Object.keys(library).length, 'clips for people and', Object.keys(hunt).length, 'for the hound');

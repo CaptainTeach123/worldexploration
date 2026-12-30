@@ -148,7 +148,7 @@ elif MODE == 'people':
 elif MODE == 'clips':
     who = ARGS[0]; row = 0; K = 6; wide = {'warden': 4.5, 'voice': 2.0}.get(who, 1.9); high = {'warden': 6.6, 'voice': 2.8}.get(who, 2.3)
     for n in ARGS[1:]:
-        old = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=str(BASE / f'Art/Characters/Motion/{n}.fbx')); src = next(o for o in bpy.data.objects if o not in old and o.type == 'ARMATURE'); a, b = src.animation_data.action.frame_range
+        old = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=str(BASE.parents[1] / f'Reference/Motion/{n}.fbx')); src = next(o for o in bpy.data.objects if o not in old and o.type == 'ARMATURE'); a, b = src.animation_data.action.frame_range
         for k in range(K): rig, _ = person(who, (-k * wide, -row * high, 0), float(os.environ.get('YAW', 50))); pose(rig, src, a + (b - a) * k / (K - 1 if not os.environ.get('LOOP') else K))
         for o in [o for o in bpy.data.objects if o not in old and o == src]: o.hide_render = True
         row += 1

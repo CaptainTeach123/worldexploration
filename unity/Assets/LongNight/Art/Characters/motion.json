@@ -3,19 +3,19 @@
  "fps": 30,
  "clips": {
   "pick_up": {
-   "file": "Motion/pick_up.fbx",
+   "file": "unity/Reference/Motion/pick_up.fbx",
    "seconds": 3.1333,
    "loop": false,
    "usedByBrowser": false
   },
   "block": {
-   "file": "Motion/block.fbx",
+   "file": "unity/Reference/Motion/block.fbx",
    "seconds": 0.7333,
    "loop": false,
    "usedByBrowser": true
   },
   "walk_carry": {
-   "file": "Motion/walk_carry.fbx",
+   "file": "unity/Reference/Motion/walk_carry.fbx",
    "seconds": 1,
    "loop": true,
    "usedByBrowser": false,
@@ -23,13 +23,13 @@
    "travel": 0.1692
   },
   "gather_squat": {
-   "file": "Motion/gather_squat.fbx",
+   "file": "unity/Reference/Motion/gather_squat.fbx",
    "seconds": 4.0667,
    "loop": false,
    "usedByBrowser": false
   },
   "crouch": {
-   "file": "Motion/crouch.fbx",
+   "file": "unity/Reference/Motion/crouch.fbx",
    "seconds": 1.1333,
    "loop": true,
    "usedByBrowser": true,
@@ -37,50 +37,50 @@
    "travel": 1.6291
   },
   "walk_elder": {
-   "file": "Motion/walk_elder.fbx",
+   "file": "unity/Reference/Motion/walk_elder.fbx",
    "seconds": 2.8333,
    "loop": true,
    "usedByBrowser": false,
    "travel": 0.2038
   },
   "fall": {
-   "file": "Motion/fall.fbx",
+   "file": "unity/Reference/Motion/fall.fbx",
    "seconds": 3.2333,
    "loop": false,
    "usedByBrowser": true
   },
   "fall_open": {
-   "file": "Motion/fall_open.fbx",
+   "file": "unity/Reference/Motion/fall_open.fbx",
    "seconds": 2.1333,
    "loop": false,
    "usedByBrowser": false
   },
   "fall_back": {
-   "file": "Motion/fall_back.fbx",
+   "file": "unity/Reference/Motion/fall_back.fbx",
    "seconds": 1.6,
    "loop": false,
    "usedByBrowser": false
   },
   "fall_belly": {
-   "file": "Motion/fall_belly.fbx",
+   "file": "unity/Reference/Motion/fall_belly.fbx",
    "seconds": 2.4667,
    "loop": false,
    "usedByBrowser": false
   },
   "fall_shot": {
-   "file": "Motion/fall_shot.fbx",
+   "file": "unity/Reference/Motion/fall_shot.fbx",
    "seconds": 2.0333,
    "loop": false,
    "usedByBrowser": false
   },
   "fall_turn": {
-   "file": "Motion/fall_turn.fbx",
+   "file": "unity/Reference/Motion/fall_turn.fbx",
    "seconds": 2.9333,
    "loop": false,
    "usedByBrowser": false
   },
   "sprint": {
-   "file": "Motion/sprint.fbx",
+   "file": "unity/Reference/Motion/sprint.fbx",
    "seconds": 0.5333,
    "loop": true,
    "usedByBrowser": true,
@@ -88,7 +88,7 @@
    "travel": 6.3583
   },
   "walk_monster": {
-   "file": "Motion/walk_monster.fbx",
+   "file": "unity/Reference/Motion/walk_monster.fbx",
    "seconds": 1.5667,
    "loop": true,
    "usedByBrowser": false,
@@ -96,19 +96,19 @@
    "travel": 0.0002
   },
   "gather": {
-   "file": "Motion/gather.fbx",
+   "file": "unity/Reference/Motion/gather.fbx",
    "seconds": 7.1,
    "loop": false,
    "usedByBrowser": false
   },
   "getup_back": {
-   "file": "Motion/getup_back.fbx",
+   "file": "unity/Reference/Motion/getup_back.fbx",
    "seconds": 3.1333,
    "loop": false,
    "usedByBrowser": false
   },
   "guardb": {
-   "file": "Motion/guardb.fbx",
+   "file": "unity/Reference/Motion/guardb.fbx",
    "seconds": 1.7,
    "loop": true,
    "usedByBrowser": true,
@@ -116,7 +116,7 @@
    "travel": 0.002
   },
   "guardf": {
-   "file": "Motion/guardf.fbx",
+   "file": "unity/Reference/Motion/guardf.fbx",
    "seconds": 1.7,
    "loop": true,
    "usedByBrowser": true,
@@ -124,26 +124,26 @@
    "travel": 0.0014
   },
   "heavy": {
-   "file": "Motion/heavy.fbx",
+   "file": "unity/Reference/Motion/heavy.fbx",
    "seconds": 2.2,
    "loop": false,
    "usedByBrowser": false
   },
   "hit": {
-   "file": "Motion/hit.fbx",
+   "file": "unity/Reference/Motion/hit.fbx",
    "seconds": 1.1333,
    "loop": false,
    "usedByBrowser": true
   },
   "idle_soldier": {
-   "file": "Motion/idle_soldier.fbx",
+   "file": "unity/Reference/Motion/idle_soldier.fbx",
    "seconds": 4,
    "loop": true,
    "usedByBrowser": false,
    "travel": 0
   },
   "jog": {
-   "file": "Motion/jog.fbx",
+   "file": "unity/Reference/Motion/jog.fbx",
    "seconds": 0.7,
    "loop": true,
    "usedByBrowser": true,
@@ -151,7 +151,7 @@
    "travel": 0.0085
   },
   "jog_loose": {
-   "file": "Motion/jog_loose.fbx",
+   "file": "unity/Reference/Motion/jog_loose.fbx",
    "seconds": 0.8,
    "loop": true,
    "usedByBrowser": false,
@@ -159,25 +159,25 @@
    "travel": 0.0011
   },
   "kneel": {
-   "file": "Motion/kneel.fbx",
+   "file": "unity/Reference/Motion/kneel.fbx",
    "seconds": 1.6667,
    "loop": false,
    "usedByBrowser": true
   },
   "fall_thrown": {
-   "file": "Motion/fall_thrown.fbx",
+   "file": "unity/Reference/Motion/fall_thrown.fbx",
    "seconds": 2,
    "loop": false,
    "usedByBrowser": false
   },
   "lslash": {
-   "file": "Motion/lslash.fbx",
+   "file": "unity/Reference/Motion/lslash.fbx",
    "seconds": 1.0667,
    "loop": false,
    "usedByBrowser": true
   },
   "mummy": {
-   "file": "Motion/mummy.fbx",
+   "file": "unity/Reference/Motion/mummy.fbx",
    "seconds": 1.8333,
    "loop": true,
    "usedByBrowser": true,
@@ -185,7 +185,7 @@
    "travel": 0
   },
   "orc": {
-   "file": "Motion/orc.fbx",
+   "file": "unity/Reference/Motion/orc.fbx",
    "seconds": 2.7333,
    "loop": true,
    "usedByBrowser": true,
@@ -193,7 +193,7 @@
    "travel": 0
   },
   "walk_ponder": {
-   "file": "Motion/walk_ponder.fbx",
+   "file": "unity/Reference/Motion/walk_ponder.fbx",
    "seconds": 1.6,
    "loop": true,
    "usedByBrowser": false,
@@ -201,26 +201,26 @@
    "travel": 0.0001
   },
   "gather_pull": {
-   "file": "Motion/gather_pull.fbx",
+   "file": "unity/Reference/Motion/gather_pull.fbx",
    "seconds": 3.6,
    "loop": false,
    "usedByBrowser": false
   },
   "ready": {
-   "file": "Motion/ready.fbx",
+   "file": "unity/Reference/Motion/ready.fbx",
    "seconds": 1.6667,
    "loop": true,
    "usedByBrowser": true,
    "travel": 0
   },
   "roll": {
-   "file": "Motion/roll.fbx",
+   "file": "unity/Reference/Motion/roll.fbx",
    "seconds": 1.5333,
    "loop": false,
    "usedByBrowser": true
   },
   "run": {
-   "file": "Motion/run.fbx",
+   "file": "unity/Reference/Motion/run.fbx",
    "seconds": 0.6333,
    "loop": true,
    "usedByBrowser": false,
@@ -228,67 +228,67 @@
    "travel": 0
   },
   "shoot": {
-   "file": "Motion/shoot.fbx",
+   "file": "unity/Reference/Motion/shoot.fbx",
    "seconds": 4,
    "loop": false,
    "usedByBrowser": false
   },
   "slash": {
-   "file": "Motion/slash.fbx",
+   "file": "unity/Reference/Motion/slash.fbx",
    "seconds": 1.5,
    "loop": false,
    "usedByBrowser": false
   },
   "walk_spear": {
-   "file": "Motion/walk_spear.fbx",
+   "file": "unity/Reference/Motion/walk_spear.fbx",
    "seconds": 1.1,
    "loop": true,
    "usedByBrowser": false,
    "travel": 0.001
   },
   "sprint_hard": {
-   "file": "Motion/sprint_hard.fbx",
+   "file": "unity/Reference/Motion/sprint_hard.fbx",
    "seconds": 0.4667,
    "loop": true,
    "usedByBrowser": false,
    "travel": 0.0032
   },
   "idle_loose": {
-   "file": "Motion/idle_loose.fbx",
+   "file": "unity/Reference/Motion/idle_loose.fbx",
    "seconds": 1.8667,
    "loop": true,
    "usedByBrowser": false,
    "travel": 0
   },
   "idle_shift": {
-   "file": "Motion/idle_shift.fbx",
+   "file": "unity/Reference/Motion/idle_shift.fbx",
    "seconds": 4.2667,
    "loop": true,
    "usedByBrowser": false,
    "travel": 0
   },
   "stand2": {
-   "file": "Motion/stand2.fbx",
+   "file": "unity/Reference/Motion/stand2.fbx",
    "seconds": 7.3667,
    "loop": true,
    "usedByBrowser": true,
    "travel": 0
   },
   "stand": {
-   "file": "Motion/stand.fbx",
+   "file": "unity/Reference/Motion/stand.fbx",
    "seconds": 2,
    "loop": true,
    "usedByBrowser": true,
    "travel": 0.0003
   },
   "stomp": {
-   "file": "Motion/stomp.fbx",
+   "file": "unity/Reference/Motion/stomp.fbx",
    "seconds": 1.3667,
    "loop": false,
    "usedByBrowser": false
   },
   "stride": {
-   "file": "Motion/stride.fbx",
+   "file": "unity/Reference/Motion/stride.fbx",
    "seconds": 1,
    "loop": true,
    "usedByBrowser": true,
@@ -296,7 +296,7 @@
    "travel": 0
   },
   "walk_back_sword": {
-   "file": "Motion/walk_back_sword.fbx",
+   "file": "unity/Reference/Motion/walk_back_sword.fbx",
    "seconds": 1.3333,
    "loop": true,
    "usedByBrowser": false,
@@ -304,27 +304,27 @@
    "travel": 0.8844
   },
   "talk": {
-   "file": "Motion/talk.fbx",
+   "file": "unity/Reference/Motion/talk.fbx",
    "seconds": 3.9667,
    "loop": true,
    "usedByBrowser": true,
    "travel": 0
   },
   "talk2": {
-   "file": "Motion/talk2.fbx",
+   "file": "unity/Reference/Motion/talk2.fbx",
    "seconds": 3.7333,
    "loop": true,
    "usedByBrowser": true,
    "travel": 0.0001
   },
   "thrust": {
-   "file": "Motion/thrust.fbx",
+   "file": "unity/Reference/Motion/thrust.fbx",
    "seconds": 3,
    "loop": false,
    "usedByBrowser": false
   },
   "walk": {
-   "file": "Motion/walk.fbx",
+   "file": "unity/Reference/Motion/walk.fbx",
    "seconds": 1.5,
    "loop": true,
    "usedByBrowser": true,
@@ -332,7 +332,7 @@
    "travel": 0.0006
   },
   "walkw": {
-   "file": "Motion/walkw.fbx",
+   "file": "unity/Reference/Motion/walkw.fbx",
    "seconds": 0.9667,
    "loop": true,
    "usedByBrowser": true,
@@ -340,7 +340,7 @@
    "travel": 0
   },
   "wander": {
-   "file": "Motion/wander.fbx",
+   "file": "unity/Reference/Motion/wander.fbx",
    "seconds": 23.8,
    "loop": true,
    "usedByBrowser": false,
@@ -349,46 +349,46 @@
  },
  "hound": {
   "walk": {
-   "file": "Motion/hound_walk.fbx",
+   "file": "unity/Reference/Motion/hound_walk.fbx",
    "seconds": 0.9667,
    "loop": true,
    "speed": 1.109
   },
   "trot": {
-   "file": "Motion/hound_trot.fbx",
+   "file": "unity/Reference/Motion/hound_trot.fbx",
    "seconds": 0.5667,
    "loop": true,
    "speed": 2.9647
   },
   "gallop": {
-   "file": "Motion/hound_gallop.fbx",
+   "file": "unity/Reference/Motion/hound_gallop.fbx",
    "seconds": 0.4,
    "loop": true,
    "speed": 6.75
   },
   "stalk": {
-   "file": "Motion/hound_stalk.fbx",
+   "file": "unity/Reference/Motion/hound_stalk.fbx",
    "seconds": 1.1333,
    "loop": true,
    "speed": 0.8894
   },
   "idle": {
-   "file": "Motion/hound_idle.fbx",
+   "file": "unity/Reference/Motion/hound_idle.fbx",
    "seconds": 6,
    "loop": true
   },
   "stare": {
-   "file": "Motion/hound_stare.fbx",
+   "file": "unity/Reference/Motion/hound_stare.fbx",
    "seconds": 6,
    "loop": true
   },
   "bite": {
-   "file": "Motion/hound_bite.fbx",
+   "file": "unity/Reference/Motion/hound_bite.fbx",
    "seconds": 1.2,
    "loop": false
   },
   "reel": {
-   "file": "Motion/hound_reel.fbx",
+   "file": "unity/Reference/Motion/hound_reel.fbx",
    "seconds": 1.3333,
    "loop": false
   }

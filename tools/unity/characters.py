@@ -14,6 +14,7 @@ from cloth import dress
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'unity/Assets/LongNight/Art/Characters'
+CLIPS = ROOT / 'unity/Reference/Motion'
 TMP = Path(os.environ.get('TLN_TMP', ROOT / 'node_modules/.unity-export'))
 FPS = 30
 if os.environ.get('PYTHONHASHSEED') != '0':  # The exporter derives its identifiers from hash().
@@ -216,9 +217,9 @@ for name, d in people.items():
     if only and name not in only: continue
     reset(); body(name, d, skeleton(d['joints'])); save(OUT / f'{name}.fbx', False)
 for name, c in data['clips'].items():
-    if not only or name in only: clip(OUT / 'Motion' / f'{name}.fbx', bare, data['joints'], c)
+    if not only or name in only: clip(CLIPS / f'{name}.fbx', bare, data['joints'], c)
 for name, c in data['hound']['clips'].items():
-    if not only or f'hound_{name}' in only: clip(OUT / 'Motion' / f'hound_{name}.fbx', people['hound']['joints'], data['hound']['joints'], c)
+    if not only or f'hound_{name}' in only: clip(CLIPS / f'hound_{name}.fbx', people['hound']['joints'], data['hound']['joints'], c)
 clips(OUT / 'motion.bytes', [(data['joints'], data['clips']), (data['hound']['joints'], data['hound']['clips'])])
 (OUT / 'rigs.json').write_text('{\n' + ',\n'.join(f' "{n}": ' + json.dumps(q, separators=(',', ':')) for n, q in rigs.items()) + '\n}\n')
 bones = lambda n: '[\n    ' + ',\n    '.join(json.dumps(b) for b in facts[n]['tPose']) + '\n   ]'
