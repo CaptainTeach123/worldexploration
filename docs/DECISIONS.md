@@ -12,3 +12,4 @@
 10. **Unity was started and set aside.** The owner asked for a rebuild in Unity, then chose to stay with Three.js. `unity/README.md` keeps the plan. A C# port of the rules and an art export exist only as unfinished local branches.
 11. **Isometric camera.** A long lens (26 degrees) at a fixed 42 degree angle, not an orthographic one, so that fog, shadows and reflections need no second version. Only about 40 m around the player is seen, which also makes the game several times cheaper to draw.
 12. **Night has one warm colour: fire.** Everything else goes to cold slate under a large moon.
+13. **Few, meaningful beasts, and permanent death.** Asked for by the owner. Loot is personal and tied to a calling, so that a company never argues over it. Gear lasts until its owner dies, and so does the character.

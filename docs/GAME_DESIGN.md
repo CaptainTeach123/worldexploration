@@ -34,11 +34,36 @@ Each character has one calling, chosen on the title screen and kept for good. So
 
 The belly empties in 52 minutes, faster when running. Below 20% breath returns slowly and rest does not heal. At zero, health drains to 25 and stops. Bread fills a quarter. A cooked meal heals 30 to 80, fills up to 90%, and stops hunger entirely for 4 to 16 minutes.
 
+## Mythical beasts (being built)
+
+Encounters are few, and every one matters. The road holds five named beasts, each with a place, a history and a way to be beaten. There are no packs of small enemies.
+
+- **One at a time.** At most one beast hunts a company in a night, and some nights pass in silence. Signs come first: tracks, silence, a sound that does not belong.
+- **Terrible, but fair.** A beast can kill in two or three blows. Every blow is announced by a pose, a sound and a mark that reads from above, never less than 0.7 s ahead, and the greater the blow the longer the warning. Each beast has four to six moves and changes its manner twice as it weakens.
+- **Lore is a weapon.** What the journal says is true opens real chances: a bell, salt, rowan, fire, silver.
+- **Company.** Health grows with the number of hunters, damage does not. A slain beast stays dead in that world.
+
+| Beast | Place |
+|---|---|
+| The Hollow Hound | The wood's edge |
+| The Marrow Widow | The bridge |
+| The Wychwood Warden | The ninth stone |
+| The Borrowed Voice | The ruined chapel |
+| The Antlered Saint | The pass below the abbey |
+
+## Trophies
+
+Whoever took part, standing or fallen, receives a trophy of their own, made for their calling. Nobody chooses for or competes with anybody. Five beasts and four callings give twenty trophies, each with one strong and unusual effect that changes how its owner plays. They are never a plain bonus to a number. Trophies are worn for good, three at a time, until their owner dies.
+
+## Death is final
+
+A fallen traveller can be raised by a companion for 60 seconds. After that, or at once when nobody is left to help, the character is dead: name, trophies, coin and pack are gone, and a grave stands where they fell. The world goes on. The player may come back at once as someone new, with any calling, and meets the living company on the road, away from any fight.
+
 ## Survival
 
 - **Fire** costs 3 wood and burns 112 s per piece. A full pack lasts from dusk to dawn in dry weather. Rain burns it 1.5 times faster and a storm 2.2 times.
 - **Lantern** oil lasts 13 minutes, a little less than one night.
-- Resting by a fire or inside walls heals slowly. Your last fire is where you wake if you fall. Otherwise you wake in Gravehaven with half your coin.
+- Resting by a fire or inside walls heals slowly.
 - **Salt, rowan, bells, silver and tripwires** each answer one thing. Nothing answers everything.
 
 ## Knowledge
