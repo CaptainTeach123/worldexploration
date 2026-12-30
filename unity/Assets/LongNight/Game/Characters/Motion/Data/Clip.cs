@@ -41,7 +41,7 @@ namespace LongNight.Motion
             float share = time / Seconds, x = (Loop ? Turn.Repeat(share) : Turn.Clamp(share)) * (Frames - 1);
             int f = Math.Min(Frames - 2, (int)x); float k = x - f;
             int a = f * Joints, b = a + Joints;
-            for (int j = 0; j < Joints; j++) into.Q[j] = Turn.Blend(_turns[a + j], _turns[b + j], k);
+            for (int j = 0; j < Joints; j++) { into.Q[j] = _turns[a + j]; Turn.Blend(ref into.Q[j], _turns[b + j], k); }
             into.Hip = Vector3.Lerp(_hips[f], _hips[f + 1], k);
         }
     }

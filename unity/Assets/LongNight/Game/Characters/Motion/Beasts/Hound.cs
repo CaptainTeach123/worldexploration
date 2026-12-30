@@ -124,6 +124,7 @@ namespace LongNight.Motion
                 l.Lift = Turn.Damp(l.Lift, lift, 40, dt); float len = (l.Fore ? _s.Span(l.Up, l.Mid) + _s.Span(l.Mid, l.Paw) : _s.Span(l.Up, l.Mid) + _s.Span(l.Mid, l.Foot) + l.Shin.Length() * 0.94f) * 0.985f, dx = l.At.X - _s.P[l.Up].X, dz = l.At.Y - _s.P[l.Up].Z; if (l.Lift < 0.02f) need = Math.Max(need, _s.P[l.Up].Y - 0.026f - ground(l.At.X, l.At.Y) - (float)Math.Sqrt(Math.Max(0.04f, len * len - dx * dx - dz * dz)));
             }
             need = Turn.Clamp(need, 0, 0.32f) * (1 - limp); int n = Math.Max(1, (int)Math.Ceiling(dt / 0.006f)); float q = dt / n, w = need > _drop ? 50 : 16; for (int i = 0; i < n; i++) { _dropSpeed += ((need - _drop) * w * w - _dropSpeed * 2 * w) * q; _drop += _dropSpeed * q; } _s.Shift(new Vector3(0, -_drop, 0));
+            if (limp > 0) _s.Shift(new Vector3(0, -Lowest() * limp, 0)); // The carcass lies on its flank, and the legs lie wherever that leaves them.
             foreach (Leg l in _legs)
             {
                 var to = new Vector3(l.At.X, 0.026f + ground(l.At.X, l.At.Y) + l.Lift, l.At.Y); if (limp > 0) to = Vector3.Lerp(to, Slack(l), limp); Vector3 root = _s.P[l.Up];
@@ -133,8 +134,15 @@ namespace LongNight.Motion
                 _s.Orient(l.Foot, hock); _s.Reach(l.Up, l.Mid, l.Foot, to + Vector3.Transform(l.Shin, hock), new Vector3(0, 0, 1)); _s.Orient(l.Foot, hock);
             }
             foreach (Hinge h in _hinges) h.Calm(_s, dt);
-            if (limp > 0) { float low = 9; foreach (int j in new[] { _pelvis, _chest, _head }) low = Math.Min(low, _s.P[j].Y - 0.13f); _s.Shift(new Vector3(0, -low * limp, 0)); }
         }
+        /// <summary>Boxes round the parts of the trunk: from the joint to the lowest and to the highest corner at rest.</summary>
+        private static readonly (Vector3 Low, Vector3 High)[] Flesh = { (new Vector3(-0.15f, -0.13f, -0.09f), new Vector3(0.13f, 0.19f, 0.32f)), (new Vector3(-0.21f, -0.27f, -0.10f), new Vector3(0.14f, 0.17f, 0.40f)), (new Vector3(-0.05f, -0.17f, -0.07f), new Vector3(0.20f, 0.14f, 0.28f)) };
+        private float Lowest()
+        {
+            float low = 9; for (int i = 0; i < 3; i++) { int j = i == 0 ? _pelvis : i == 1 ? _chest : _head; Vector3 up = Vector3.Transform(Vector3.UnitY, Quaternion.Conjugate(_s.R[j])), a = Flesh[i].Low * up, b = Flesh[i].High * up; low = Math.Min(low, _s.P[j].Y + (Math.Min(a.X, b.X) + Math.Min(a.Y, b.Y) + Math.Min(a.Z, b.Z)) * 0.82f); }
+            return low;
+        }
+
         /// <summary>Where a paw hangs when nothing holds the leg: as at rest against the trunk, a little drawn in, and never below the ground.</summary>
         private Vector3 Slack(Leg l) { int trunk = l.Fore ? _chest : _pelvis; Vector3 p = _s.At(trunk, (_rest[l.Paw] - _rest[trunk]) * new Vector3(1, 0.86f, 1) + new Vector3(0, 0, l.Fore ? 0.12f : 0.18f)); p.Y = Math.Max(p.Y, 0.03f); return p; }
     }

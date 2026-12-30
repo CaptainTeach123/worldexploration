@@ -16,7 +16,7 @@ namespace LongNight.Motion
         public void Blend(Pose p, float k, float[]? mask = null)
         {
             if (k <= 0) return;
-            for (int j = 0; j < Q.Length; j++) { float w = mask == null ? k : k * mask[j]; if (w > 0) Q[j] = Turn.Blend(Q[j], p.Q[j], w); }
+            for (int j = 0; j < Q.Length; j++) { float w = mask == null ? k : k * mask[j]; if (w > 0) Turn.Blend(ref Q[j], p.Q[j], w); }
             Hip = Vector3.Lerp(Hip, p.Hip, mask == null ? k : k * mask[0]);
         }
 

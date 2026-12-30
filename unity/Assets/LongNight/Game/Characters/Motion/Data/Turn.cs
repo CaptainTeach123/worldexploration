@@ -59,10 +59,13 @@ namespace LongNight.Motion
         }
 
         /// <summary>Normalised blend by the short way.</summary>
-        public static Quaternion Blend(Quaternion a, Quaternion b, float k)
+        public static Quaternion Blend(Quaternion a, Quaternion b, float k) { Blend(ref a, b, k); return a; }
+
+        /// <summary>The same in place. Clips are sampled and mixed with it, so it is written out in single numbers.</summary>
+        public static void Blend(ref Quaternion a, in Quaternion b, float k)
         {
-            float s = Quaternion.Dot(a, b) < 0 ? -k : k, r = 1 - k;
-            return Quaternion.Normalize(new Quaternion(a.X * r + b.X * s, a.Y * r + b.Y * s, a.Z * r + b.Z * s, a.W * r + b.W * s));
+            float r = 1 - k, s = a.X * b.X + a.Y * b.Y + a.Z * b.Z + a.W * b.W < 0 ? -k : k, x = a.X * r + b.X * s, y = a.Y * r + b.Y * s, z = a.Z * r + b.Z * s, w = a.W * r + b.W * s, n = 1 / (float)Math.Sqrt(x * x + y * y + z * z + w * w);
+            a.X = x * n; a.Y = y * n; a.Z = z * n; a.W = w * n;
         }
 
         /// <summary>A share of a turn.</summary>
