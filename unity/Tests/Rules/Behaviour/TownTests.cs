@@ -93,7 +93,7 @@ namespace LongNight.Rules.Tests
             Assert.That(before, Has.Count.EqualTo(31));
             for (int i = 0; i < before.Count; i++) Assert.That((s.Townspeople[i].Info.Id, s.Townspeople[i].Info.Name, s.Townspeople[i].Info.Look), Is.EqualTo((before[i].Id, before[i].Name, before[i].Look)));
             Assert.That(s.Townspeople.Skip(31).Select(n => n.Info.Id), Is.EquivalentTo(new[] { "guard_w_night", "guard_e_night", "sweeper_a", "sweeper_b", "water_a", "water_b", "preacher", "gravedigger", "watch_a", "watch_b", "child_a", "child_b", "child_c", "child_d" }));
-            foreach (Timetable t in Plan.WithPeople().Timetables)
+            foreach (Timetable t in Plan.WithPeople().Timetables.SelectMany(t => t.All))
                 foreach (Duty d in t.Duties)
                     foreach (Stop stop in d.Stops)
                     {
@@ -289,7 +289,7 @@ namespace LongNight.Rules.Tests
             Assert.That(a.Snapshot.Quest.Stage, Is.GreaterThanOrEqualTo(1));
             Dictionary<string, string> names = TownTalk.All.ToDictionary(l => l.Value, l => l.Key);
             var subjects = new HashSet<string>();
-            foreach (string id in new[] { "folk1", "folk3", "folk6", "folk8", "folk11", "folk13", "sweeper_a" })
+            foreach (string id in new[] { "folk1", "folk3", "folk6", "folk8", "folk11", "folk13", "folk16" })
                 for (int i = 0; i < 6; i++) { string said = Ask(s, a, id); if (names.TryGetValue(said, out string? name)) subjects.Add(name.Split('_')[1]); }
             Assert.That(subjects, Does.Contain("rain").And.Contain("cook"));
             Assert.That(subjects.Intersect(new[] { "morning", "noon", "afternoon" }), Is.Not.Empty);

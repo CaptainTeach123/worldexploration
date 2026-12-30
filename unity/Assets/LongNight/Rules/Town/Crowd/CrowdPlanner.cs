@@ -34,10 +34,13 @@ namespace LongNight.Rules
         private readonly List<CrowdMember> _members = new List<CrowdMember>();
         private readonly List<Party> _parties = new List<Party>();
 
-        public CrowdPlanner(WorldMap map)
+        public CrowdPlanner(WorldMap map) : this(map, TownPlan.Of(map).WithPeople(), null, new SolidIndex(map)) { }
+
+        /// <param name="grid">Open ground that nobody else searches at the same time, or null for one of its own.</param>
+        public CrowdPlanner(WorldMap map, TownPlan town, TownGrid? grid, SolidIndex solids)
         {
-            _map = map; _town = TownPlan.Of(map).WithPeople(); Solids = new SolidIndex(map);
-            Grid = new TownGrid(Solids, 0, 0, Gravehaven.WallRadius - 5, Gravehaven.SpawnX, Gravehaven.SpawnZ); Grid.Strew(Litter.InTown);
+            _map = map; _town = town; Solids = solids; Grid = grid!;
+            if (grid == null) { Grid = new TownGrid(Solids, 0, 0, Gravehaven.WallRadius - 5, Gravehaven.SpawnX, Gravehaven.SpawnZ); Grid.Strew(Litter.InTown); }
             _spots = new CrowdSpots(map, _town, Grid, Solids);
         }
 
@@ -62,15 +65,30 @@ namespace LongNight.Rules
 
         public CrowdPlan Make(int day, uint seed, DayCycle cycle)
         {
+            CrowdPlan plan = Begin(day, seed, cycle);
+            TownAffair affair = TownDay.AffairOf(day);
+            Physician(); Beg(); Gather(affair == TownAffair.Market ? 1.25 : 1); Mass(); Errands(affair);
+            return Finish(plan);
+        }
+
+        /// <summary>Only the funeral or the penitents, and the same as in the whole plan, because they come first in it.</summary>
+        public CrowdPlan Solemn(int day, uint seed, DayCycle cycle) => Finish(Begin(day, seed, cycle));
+
+        private CrowdPlan Finish(CrowdPlan plan)
+        {
+            foreach (Party p in _parties) for (int i = 0; i < p.Members.Length; i++) p.Members[i].Legs = p.Legs[i].ToArray();
+            plan.Members = _members.ToArray();
+            return plan;
+        }
+
+        private CrowdPlan Begin(int day, uint seed, DayCycle cycle)
+        {
             _cycle = cycle; _random = new Rng(unchecked(seed * 2654435761u + (uint)day * 40503u + 77u));
             _members.Clear(); _parties.Clear(); Array.Clear(_out, 0, _out.Length); foreach (CrowdSpot s in _spots.All) s.Clear();
             Residents();
             var plan = new CrowdPlan { Day = day };
             TownAffair affair = TownDay.AffairOf(day);
             if (affair == TownAffair.Funeral) Funeral(plan); else if (affair == TownAffair.Penitents) Penitents();
-            Physician(); Beg(); Gather(affair == TownAffair.Market ? 1.25 : 1); Mass(); Errands(affair);
-            foreach (Party p in _parties) for (int i = 0; i < p.Members.Length; i++) p.Members[i].Legs = p.Legs[i].ToArray();
-            plan.Members = _members.ToArray();
             return plan;
         }
 
@@ -130,7 +148,7 @@ namespace LongNight.Rules
         private void Residents()
         {
             _doors.Clear();
-            foreach (Timetable t in _town.Timetables)
+            foreach (Timetable main in _town.Timetables) foreach (Timetable t in main.All)
             {
                 if (t.Home == null) continue;
                 for (int i = 0; i < t.Duties.Count; i++)

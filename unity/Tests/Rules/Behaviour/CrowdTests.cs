@@ -1,0 +1,193 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+
+namespace LongNight.Rules.Tests
+{
+    /// <summary>The people without names, with the real town round them: nobody pops up, walks through a wall or through somebody, and the day has a shape.</summary>
+    public sealed class CrowdTests
+    {
+        private static readonly WorldMap Map = new WorldMap();
+        private static readonly TownPlan Plan = TownPlan.Of(Map);
+        private static readonly DayCycle Cycle = DayCycle.Default;
+        private const uint Seed = 4711;
+
+        private static bool IsInDoorway(double x, double z) => Plan.Houses.Any(h => Math.Min(h.Sill.DistanceTo(x, z), h.Hall.DistanceTo(x, z)) < 1.45);
+
+        /// <summary>A crowd round one player, beside a server that plays those with names.</summary>
+        private sealed class Street
+        {
+            public readonly GameServer Server;
+            public readonly Crowd Crowd = new Crowd(Seed, () => new WorldMap(), true);
+            public readonly List<CrowdOther> Others = new List<CrowdOther>();
+            public double X, Z, Hush;
+            public Weather Weather = Weather.Overcast;
+            private readonly ServerPlayer _me;
+
+            public Street(int day, double seconds, double x, double z)
+            {
+                Server = new GameServer(Map, new GameServerOptions { Seed = 7, AllowDevCommands = true, Hunts = false });
+                _me = Server.Player(Bot.Join(Server, "Watcher"));
+                Server.Clock.Day = day; Server.Clock.Time = seconds / Cycle.Length; X = x; Z = z;
+            }
+
+            public double Seconds => Server.Clock.Seconds;
+
+            public void Run(double seconds, Action? each = null, double vx = 0, double vz = 0)
+            {
+                for (int i = 0; i < seconds * 30; i++)
+                {
+                    X += vx / 30; Z += vz / 30;
+                    Server.Tick(); _me.Body.X = X; _me.Body.Z = Z; _me.Body.VelocityX = vx; _me.Body.VelocityZ = vz; _me.Health = 100;
+                    Others.Clear(); Others.Add(new CrowdOther { X = X, Z = Z, VelocityX = vx, VelocityZ = vz, IsPlayer = true });
+                    foreach (Townsperson t in Server.Townspeople) if (!t.Indoors) Others.Add(new CrowdOther { X = t.X, Z = t.Z, VelocityX = StableMath.Sin(t.Yaw) * t.Speed, VelocityZ = StableMath.Cos(t.Yaw) * t.Speed });
+                    Crowd.Step(1 / 30.0, new CrowdFacts { X = X, Z = Z, Day = Server.Clock.Day, Seconds = Server.Clock.Seconds, Cycle = Cycle, Weather = Weather, Hush = Hush, Others = Others });
+                    each?.Invoke();
+                }
+            }
+
+            public Passer[] People => Enumerable.Range(0, Crowd.Count).Select(i => Crowd.Shown(i)).ToArray();
+        }
+
+        [TestCase(1, 0, -70)]
+        [TestCase(1, 58, -3)]
+        [TestCase(2, 0, -14)]
+        [TestCase(3, -11, -12)]
+        public void NobodyPopsUpClipsOrJumpsInAWholeDay(int day, double x, double z)
+        {
+            var street = new Street(day, 2, x, z);
+            var solids = new SolidIndex(Map);
+            var was = new Dictionary<int, Passer>();
+            var faults = new Dictionary<string, (int Count, string First)>();
+            void Fault(string what, Passer p) { faults.TryGetValue(what, out (int Count, string First) f); faults[what] = (f.Count + 1, f.First ?? $"{p.Id} look {p.Look} at {p.X:F1}, {p.Z:F1}, {street.Seconds:F0} s, {p.Act} {p.Prop}"); }
+            int ticks = 0, most = 0;
+            street.Run(438, () =>
+            {
+                ticks++;
+                Passer[] now = street.People;
+                most = Math.Max(most, now.Length);
+                foreach (Passer p in now)
+                {
+                    double d = GameMath.Distance(p.X, p.Z, street.X, street.Z);
+                    if (was.TryGetValue(p.Id, out Passer b))
+                    {
+                        if (GameMath.Distance(p.X, p.Z, b.X, b.Z) * 30 > 3.8 && d < 27) Fault("jumped", p);
+                        if (Math.Abs(GameMath.WrapAngle(p.Yaw - b.Yaw)) > 0.13 && d < 27) Fault("spun", p);
+                    }
+                    else if (ticks > 3 && d < 27 && !IsInDoorway(p.X, p.Z)) Fault("popped up", p);
+                    if (IsInDoorway(p.X, p.Z)) continue;
+                    if (solids.IsBlocked(p.X, p.Z, 0.22)) Fault("stood in a wall", p);
+                    foreach (Passer o in now) if (o.Id > p.Id && GameMath.Distance(o.X, o.Z, p.X, p.Z) < 0.42) Fault("touched somebody", p);
+                    foreach (CrowdOther o in street.Others) if (GameMath.Distance(o.X, o.Z, p.X, p.Z) < 0.33) Fault(o.IsPlayer ? "walked through the player" : "walked through somebody with a name", p);
+                }
+                foreach (Passer b in was.Values) if (GameMath.Distance(b.X, b.Z, street.X, street.Z) < 27 && !IsInDoorway(b.X, b.Z) && now.All(p => p.Id != b.Id)) Fault("vanished", b);
+                was = now.ToDictionary(p => p.Id);
+            });
+            TestContext.WriteLine($"at most {most} at once; {string.Join("; ", faults.Select(f => $"{f.Key} {f.Value.Count}"))}");
+            Assert.That(most, Is.LessThanOrEqualTo(Crowd.Most + 8));
+            // Among a hundred people in seven minutes a shoulder may brush a post, for a few ticks out of thirteen thousand.
+            Assert.That(faults.Where(f => f.Value.Count > (f.Key == "stood in a wall" || f.Key.StartsWith("touched") ? 25 : f.Key.StartsWith("walked through somebody") ? 25 : 0)).Select(f => $"{f.Key}: {f.Value.Count}, first {f.Value.First}"), Is.Empty);
+        }
+
+        [Test]
+        public void SomebodyWhoRunsThroughTheStreetsSeesNobodyAppear()
+        {
+            var street = new Street(3, 180, 0, -108);
+            var was = new HashSet<int>();
+            int ticks = 0, popped = 0;
+            void Watch()
+            {
+                ticks++;
+                Passer[] now = street.People;
+                foreach (Passer p in now) if (!was.Contains(p.Id) && ticks > 3 && GameMath.Distance(p.X, p.Z, street.X, street.Z) < 26 && !IsInDoorway(p.X, p.Z)) popped++;
+                was = now.Select(p => p.Id).ToHashSet();
+            }
+            street.Run(17, Watch, 0, 5.6); street.Run(10, Watch, 5.6, 0); street.Run(12, Watch, -5.6, 0);
+            Assert.That(popped, Is.Zero);
+        }
+
+        [Test]
+        public void TheDayHasAShapeAndTheNightIsEmpty()
+        {
+            var planner = new CrowdPlanner(new WorldMap());
+            for (int day = 1; day <= 3; day++)
+            {
+                CrowdPlan plan = planner.Make(day, Seed, Cycle);
+                int At(double s) => plan.CountOut(TownDay.Moving(s, Cycle));
+                TestContext.WriteLine($"day {day}: " + string.Join(", ", new double[] { 5, 60, 120, 200, 300, 335, 360, 400, 436 }.Select(s => $"{s:0} s {At(s)}")));
+                Assert.That(At(200), Is.GreaterThan(80)); Assert.That(At(200), Is.GreaterThan(At(335))); Assert.That(At(360), Is.LessThan(65)); Assert.That(At(400), Is.LessThan(20));
+                for (double s = 436; s < 719; s += 20) Assert.That(At(s), Is.Zero, $"day {day} at {s} s");
+                foreach (Quarter q in new[] { Quarter.Main, Quarter.Square, Quarter.East, Quarter.West })
+                    foreach (double s in new double[] { 60, 200, 300 })
+                    {
+                        double t = TownDay.Moving(s, Cycle);
+                        int there = plan.Members.Count(m => { if (m.IsHidden(t)) return false; GroundPoint p = m.PlaceAt(t, out _); return CrowdSpots.QuarterOf(p.X, p.Z) == q; });
+                        Assert.That(there, Is.GreaterThanOrEqualTo(5), $"day {day}, {q} at {s} s");
+                    }
+            }
+        }
+
+        [Test]
+        public void TwoPlayersSeeTheSamePeopleOnTheSameErrands()
+        {
+            Street a = new Street(3, 150, 0, -72), b = new Street(3, 150, 2, -60);
+            // One has been here for a while, and the other comes later.
+            a.Run(40); b.Server.Clock.Time = a.Server.Clock.Time; b.Run(6); a.Run(6);
+            Dictionary<int, Passer> mine = a.People.ToDictionary(p => p.Id), theirs = b.People.ToDictionary(p => p.Id);
+            int[] both = mine.Keys.Intersect(theirs.Keys).ToArray();
+            Assert.That(both.Length, Is.GreaterThan(7));
+            double[] apart = both.Select(i => GameMath.Distance(mine[i].X, mine[i].Z, theirs[i].X, theirs[i].Z)).OrderBy(d => d).ToArray();
+            TestContext.WriteLine($"{both.Length} in both, half of them within {apart[apart.Length / 2]:F1} m, the furthest {apart.Last():F1} m");
+            Assert.That(apart[apart.Length / 2], Is.LessThan(3));
+            Assert.That(both.All(i => mine[i].Look == theirs[i].Look));
+        }
+
+        [Test]
+        public void HalvesRunTogetherAndTheCoffinIsCarried()
+        {
+            var street = new Street(1, 118, 58, -3);
+            double carried = 0, low = 9, high = 0;
+            var there = new HashSet<int>();
+            street.Run(60, () =>
+            {
+                if (!street.Crowd.TryCoffin(out double x, out double y, out double z, out _)) return;
+                carried += 1 / 30.0;
+                double up = y - Map.Height(x, z); low = Math.Min(low, up); high = Math.Max(high, up);
+                Passer[] four = street.People.Where(p => p.Prop == TownProp.CoffinRight || p.Prop == TownProp.CoffinLeft).ToArray();
+                foreach (Passer p in four) { there.Add(p.Id); Assert.That(GameMath.Distance(p.X, p.Z, x, z), Is.LessThan(0.85), $"{p.Id} at {street.Seconds:F1} s"); }
+            });
+            Assert.That(carried, Is.GreaterThan(35)); Assert.That(there, Has.Count.EqualTo(4)); Assert.That(low, Is.GreaterThan(1.3)); Assert.That(high, Is.LessThan(1.6));
+        }
+
+        [Test]
+        public void RainThinsTheStreetsAndFearEmptiesThem()
+        {
+            var dry = new Street(3, 160, 0, -70); dry.Run(40);
+            var wet = new Street(3, 160, 0, -70) { Weather = Weather.Rain }; wet.Run(40);
+            Assert.That(wet.Crowd.Count, Is.LessThan(dry.Crowd.Count * 0.8));
+            Assert.That(wet.People.All(p => p.IsWet));
+            dry.Hush = 1; dry.Run(28);
+            TestContext.WriteLine($"{dry.Crowd.Count} left after 28 seconds of fear, and {wet.Crowd.Count} in the rain");
+            Assert.That(dry.Crowd.Count, Is.LessThan(5));
+        }
+
+        [Test]
+        public void CostsLittle()
+        {
+            var street = new Street(3, 190, -11, -12); street.Run(5);
+            var others = street.Others;
+            var watch = new System.Diagnostics.Stopwatch();
+            var allocated = new List<long>();
+            for (int i = 0; i < 900; i++)
+            {
+                var facts = new CrowdFacts { X = street.X, Z = street.Z, Day = 3, Seconds = street.Seconds + i / 60.0, Cycle = Cycle, Others = others };
+                long before = GC.GetAllocatedBytesForCurrentThread(); watch.Start(); street.Crowd.Step(1 / 60.0, facts); watch.Stop(); allocated.Add(GC.GetAllocatedBytesForCurrentThread() - before);
+            }
+            allocated.Sort();
+            TestContext.WriteLine($"{watch.Elapsed.TotalMilliseconds / 900:F3} ms a frame for {street.Crowd.Count} people, usually {allocated[450]} bytes");
+            Assert.That(watch.Elapsed.TotalMilliseconds / 900, Is.LessThan(1)); Assert.That(allocated[450], Is.LessThan(200));
+        }
+    }
+}

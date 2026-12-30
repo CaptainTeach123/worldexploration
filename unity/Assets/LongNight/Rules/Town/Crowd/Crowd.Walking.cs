@@ -31,7 +31,8 @@ namespace LongNight.Rules
                 else if (a.HasArrived || l.Goal.DistanceTo(a.X, a.Z) < 1.5 || a.Held > 6) { Turn(a, a.Leg + 1); l = m.Legs[a.Leg]; }
             }
             CrowdWay way = a.Flight ?? l.Way;
-            double should = flees ? way.Length : a.Leg < now || a.IsDetour ? way.Length : m.Along(l, _t), pace = flees ? 3.1 : Math.Min(2.7, l.Speed * GameMath.Clamp(1 + (should - a.S) * 0.2, 0.35, 1.34));
+            if (l.IsTogether) Spread(a);
+            double should = flees ? way.Length : a.Leg < now || a.IsDetour ? way.Length : m.Along(l, _t), pace = flees ? 3.1 : Math.Min(2.7, l.Speed * GameMath.Clamp(1 + (should - a.S) * 0.35, 0.35, 1.4));
             bool isInDoor = !a.HasArrived && ((way.From >= 0 && a.S < Doorway) || (way.To >= 0 && a.S > way.Length - Doorway));
             var aim = new Aim { Facing = a.Yaw };
             bool stands = false;

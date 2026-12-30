@@ -48,8 +48,12 @@ namespace LongNight.Session
             if (GameMath.Distance(x, z, 0, 0) > Near) return;
             if (Crowd == null || _seed != _session.WildSeed) { _seed = _session.WildSeed; Crowd = new Crowd(_seed, _map, _waits); }
             Others(me, x, z);
-            Crowd.Step(dt, new CrowdFacts { X = x, Z = z, Day = shown.World.Day, Seconds = seconds, Cycle = cycle, Weather = shown.World.Weather, Hush = shown.World.Hush, Others = _others });
+            Crowd.Step(dt, new CrowdFacts { X = x, Z = z, Day = shown.World.Day, Seconds = seconds, Cycle = cycle, Weather = shown.World.Weather, Hush = Fear(shown, x, z), Others = _others });
         }
+
+        /// <summary>The hush of a hunt somewhere in the forest is no matter of theirs. One before the wall is.</summary>
+        private double Fear(SnapshotMessage shown, double x, double z) =>
+            GameMath.Distance(x, z, 0, 0) > Gravehaven.WallRadius - 8 || Targets.NearestBeast(_session.Remotes, _session.View, 110, out _) != null ? shown.World.Hush : 0;
 
         private void Others(Body me, double x, double z)
         {

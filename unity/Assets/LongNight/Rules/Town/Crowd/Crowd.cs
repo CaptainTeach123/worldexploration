@@ -108,6 +108,8 @@ namespace LongNight.Rules
             public double MarkX, MarkZ, MarkAt;
             /// <summary>The middle of those who go as one body.</summary>
             public double CX, CZ;
+            /// <summary>How far apart they walk, from 0.5 in a door to 1.</summary>
+            public double Spread = 1;
         }
 
         // --- What is drawn ---
@@ -316,6 +318,7 @@ namespace LongNight.Rules
             a.HasArrived = along >= l.Way.Length - 0.3 && l.Way.To < 0; a.Speed = a.HasArrived || along <= 0 ? 0 : l.Speed; a.VelocityX = StableMath.Sin(yaw) * a.Speed; a.VelocityZ = StableMath.Cos(yaw) * a.Speed;
             a.Act = "move"; a.ActBegan = _clock; Dress(a, l); _shown.Add(a);
             if (!l.IsTogether) return;
+            a.Spread = Squeeze(a);
             foreach (Agent o in _agents) if (o.Leader == a && !o.IsShown) { o.IsShown = true; o.Leg = leg; o.Flight = null; o.Speed = 0; o.HasArrived = a.HasArrived; o.Act = "move"; o.ActBegan = _clock; Dress(o, o.M.Legs[leg]); FollowLeader(o); o.WasX = o.X; o.WasY = o.Y; o.WasZ = o.Z; o.WasYaw = o.Yaw; _shown.Add(o); }
             Offset(a); a.WasX = a.X; a.WasZ = a.Z;
         }
@@ -337,7 +340,7 @@ namespace LongNight.Rules
         {
             Agent lead = a.Leader ?? a;
             double back = a.M.Behind - lead.M.Behind - (lead.M.Id == _plan!.Coffin ? Bier.Along : 0);
-            GroundPoint p = GroundPoint.FromLocal(lead.CX, lead.CZ, lead.Yaw, -a.M.Right * Squeeze(lead), -back);
+            GroundPoint p = GroundPoint.FromLocal(lead.CX, lead.CZ, lead.Yaw, -a.M.Right * lead.Spread, -back);
             a.X = p.X; a.Z = p.Z; a.Yaw = lead.Yaw; a.Y = _solids.GroundHeight(p.X, p.Z);
         }
 
@@ -347,6 +350,20 @@ namespace LongNight.Rules
             CrowdWay w = lead.Flight ?? lead.M.Legs[lead.Leg].Way;
             double near = Math.Min(w.From >= 0 ? lead.S : 99, w.To >= 0 ? w.Length - lead.S : 99), least = lead.M.Id == _plan!.Coffin ? 0.8 : 0.5;
             return GameMath.Lerp(least, 1, GameMath.SmoothStep(Doorway, Doorway + 1.8, near));
+        }
+
+        /// <summary>Draws them together or lets them go apart, a little at a time, and never into a wall.</summary>
+        private void Spread(Agent lead)
+        {
+            double want = Squeeze(lead), step = GameMath.Clamp(want - lead.Spread, -0.9 * Fixed, 0.6 * Fixed);
+            if (step > 0)
+                foreach (Agent o in _shown)
+                {
+                    if ((o != lead && o.Leader != lead) || !o.IsShown) continue;
+                    GroundPoint p = GroundPoint.FromLocal(lead.CX, lead.CZ, lead.Yaw, -o.M.Right * (lead.Spread + step + 0.06), 0);
+                    if (_solids.IsBlocked(p.X, p.Z, 0.3)) return;
+                }
+            lead.Spread += step;
         }
 
         private void FollowLeader(Agent a)

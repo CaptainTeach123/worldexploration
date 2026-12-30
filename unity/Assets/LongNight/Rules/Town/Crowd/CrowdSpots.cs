@@ -57,7 +57,7 @@ namespace LongNight.Rules
         private bool TryGive(SpotKind kind, double x, double z, double yaw, double within, double apart, out CrowdSpot spot, int most = 1, int room = 1)
         {
             spot = null!;
-            if (!_grid.TryNearest(x, z, out GroundPoint at, within, room, (px, pz) => _plan.IsGivenOut(px, pz, 1.1) || IsNear(px, pz, apart) || _grid.IsLittered(px, pz) || IsShopFront(px, pz))) return false;
+            if (!_grid.TryNearest(x, z, out GroundPoint at, within, room, (px, pz) => _plan.IsGivenOut(px, pz, most > 1 ? 1.9 : 1.1) || IsNear(px, pz, apart) || _grid.IsLittered(px, pz) || IsShopFront(px, pz))) return false;
             spot = Give(kind, at, yaw, most);
             return true;
         }

@@ -85,7 +85,7 @@ namespace LongNight.Rules
             Party p = Found(Kind.Alone, speed, all); p.FreeAt = 1e9;
             foreach (CrowdMember m in p.Members) { m.IsSolemn = true; m.Hardiness = 0; }
             string? Has(int i) => i == 0 ? TownProp.Cross : i == 7 ? TownProp.Chain : i == 2 ? TownProp.Censer : null;
-            double start = TownDay.Moving(TownDay.PenitentsLeave.In(_cycle), _cycle) - 75, kneels = 0;
+            double start = TownDay.Moving(TownDay.PenitentsLeave.In(_cycle), _cycle) - 92, kneels = 0;
             GroundPoint arch = way.At(way.Length, out double ahead);
             // Everybody comes to a halt in their own place of the line, so the way ends for each of them a little earlier.
             for (int i = 0; i < 8; i++)

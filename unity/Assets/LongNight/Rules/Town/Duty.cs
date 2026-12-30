@@ -70,6 +70,11 @@ namespace LongNight.Rules
         public int Of { get; }
         /// <summary>What they carry on the way here. Null for whatever the duty says.</summary>
         public string? Prop { get; set; }
+        /// <summary>
+        /// Somebody whom they meet here. Whoever comes first waits and looks round. Then both begin at the same moment, each with their own
+        /// half of the act. Whoever is left waiting too long shrugs.
+        /// </summary>
+        public string? With { get; set; }
         /// <summary>Said aloud on arrival, one of these each time.</summary>
         public IReadOnlyList<string>? Calls { get; set; }
     }
@@ -109,6 +114,24 @@ namespace LongNight.Rules
         /// <summary>Null for those who never go indoors.</summary>
         public HouseDoor? Home { get; }
         public IReadOnlyList<Duty> Duties { get; }
+
+        /// <summary>Other days of the same person, which take turns with this one. The lamps, shutters and stalls of all of them are the same.</summary>
+        public IReadOnlyList<Timetable> OtherDays { get; internal set; } = System.Array.Empty<Timetable>();
+        /// <summary>What they do in the rain, and in a storm. Null when it is no matter to them.</summary>
+        public Timetable? InRain { get; internal set; }
+        public Timetable? InStorm { get; internal set; }
+
+        /// <summary>This one and all the others.</summary>
+        internal IEnumerable<Timetable> All { get { yield return this; foreach (Timetable t in OtherDays) yield return t; if (InRain != null) yield return InRain; if (InStorm != null) yield return InStorm; } }
+
+        /// <summary>The day that belongs to a number and a weather.</summary>
+        public Timetable For(int day, Weather weather)
+        {
+            if (weather == Weather.Storm && InStorm != null) return InStorm;
+            if ((weather == Weather.Rain || weather == Weather.Storm) && InRain != null) return InRain;
+            int i = ((day % (OtherDays.Count + 1)) + OtherDays.Count + 1) % (OtherDays.Count + 1);
+            return i == 0 ? this : OtherDays[i - 1];
+        }
 
         /// <summary>The duty of this moment.</summary>
         public int At(double seconds, DayCycle cycle)

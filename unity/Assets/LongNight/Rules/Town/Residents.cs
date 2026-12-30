@@ -11,7 +11,7 @@ namespace LongNight.Rules
     /// version (<see cref="People"/>) come first and keep their names, faces and words. After them come those whom the
     /// city needs to live: sweepers, water carriers, a second watch at the gate, a gravedigger, a preacher and children.
     /// </summary>
-    internal sealed class Residents
+    internal sealed partial class Residents
     {
         private readonly TownPlan _plan;
         private readonly IReadOnlyList<PersonInfo> _folk;
@@ -30,6 +30,7 @@ namespace LongNight.Rules
             Townsfolk();
             Workers();
             Children();
+            Days(map);
             // In the order of the list, so that numbers and faces stay with their people.
             var order = _folk.Select(p => p.Id).ToList();
             foreach (Timetable t in _all) if (!order.Contains(t.Who.Id)) order.Add(t.Who.Id);
@@ -84,7 +85,7 @@ namespace LongNight.Rules
         }
 
         private void Watch(PersonInfo who, HouseDoor home, GroundPoint post, double yaw, Hour from, Hour to) =>
-            Add(who, home, new Duty(from, new[] { Post(post, yaw, Pastime.Guard) }) { AwaitsRelief = true, Prop = TownProp.Halberd }, AtHome(to));
+            Add(who, home, new Duty(from, new[] { new Stop(post, yaw, Pastime.Guard, 34 + _random.Range(0, 14)), new Stop(post, yaw, Pastime.Look, 8.5), new Stop(post, yaw, Pastime.Guard, 26), new Stop(post, yaw, Pastime.Stamp, 4.8) }) { AwaitsRelief = true, Loops = true, Prop = TownProp.Halberd }, AtHome(to));
 
         // --- Light ---
 
@@ -135,14 +136,13 @@ namespace LongNight.Rules
                 double yaw = s.Stall.Yaw, late = i * 0.012;
                 GroundPoint noon = Spot(s.Behind.X * 0.8 + 1, s.Behind.Z * 0.8 + 2);
                 Add(Known(who[i]), home,
-                    new Duty(Dawn(0.2 + i * 0.04), new[]
+                    new Duty(Dawn(0.2 + i * 0.04), new List<Stop>
                     {
                         new Stop(home.Step, home.Yaw + Math.PI, Pastime.Shutter, 2.5, Chore.OpenShutters, home.Number) { Prop = TownProp.Basket },
                         new Stop(s.Behind, yaw, Pastime.Unpack, 9, Chore.SetUpStall, i) { Prop = TownProp.Basket },
-                        Post(s.Behind, yaw, Pastime.Trade),
-                    }),
+                    }.Concat(Selling(s, yaw, i)).ToArray()),
                     At(Day(0.48 + late), new Stop(noon, _random.Range(-3, 3), Pastime.Eat, 30) { Prop = TownProp.Bread }).With(d => d.Prop = TownProp.Bread),
-                    At(Day(0.56 + late), Post(s.Behind, yaw, Pastime.Trade)),
+                    At(Day(0.56 + late), Selling(s, yaw, i + 3).ToArray()),
                     new Duty(Day(0.92 + late * 0.5), new[]
                     {
                         new Stop(s.Behind, yaw, Pastime.Pack, 8, Chore.PackStall, i),
