@@ -28,6 +28,15 @@ namespace LongNight.Play.Tests
         }
 
         [Test]
+        public void AdviceNamesTheKeysOfThePlayer()
+        {
+            foreach (CreatureKind k in Rules.Names.Creatures.All)
+                foreach (string text in new[] { Counsel.Of(k).Shelter, Counsel.Of(k).Weakness, Counsel.Of(k).Escape, Counsel.Marks })
+                    Assert.That(Interface.Words.WithKeys(text, a => a.ToString().ToUpperInvariant()), Does.Not.Contain("{"), text);
+            Assert.That(Interface.Words.WithKeys("Press {Dodge} now.", a => "Space"), Is.EqualTo("Press Space now."));
+        }
+
+        [Test]
         public void UpOnTheScreenIsAwayFromTheCamera()
         {
             // At yaw 0 the rules look along +Z, and their +X lies to the left of that, because the space is right-handed.

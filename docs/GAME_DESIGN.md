@@ -78,11 +78,13 @@ A lamp that nobody reaches stays dark until the next dusk. About one house in si
 
 **Measured with bots** (`JourneyTests`, 12 journeys with a fire from dusk to dawn, 3 with each calling):
 
-- The road takes 35.6 minutes without a stop and sees three nightfalls. Whoever camps through every dusk and night arrives after 66 to 73 minutes and 5 or 6 nights.
-- 31 of 70 nights brought a beast, 2 or 3 on each journey.
+- The road takes 35.4 minutes without a stop and sees three nightfalls. Whoever camps through every dusk and night arrives after 49 to 56 minutes and 5 or 6 nights. The clock of the world then says 67 to 73, which is how long it took before the hours of rest went by faster.
+- 30 of 71 nights brought a beast, 2 or 3 on each journey.
 - A journey burns 40 to 52 pieces of wood. A pack holds 12, and 15 to 30 finds beside the road make up the rest. No oil flask is needed by a camper, one by somebody who walks through.
-- The kit and a shopping trip feed every calling, but a soldier is weak with hunger for the last 5 to 7 minutes. The cook needs two pots of stew for the whole way.
+- The kit and a shopping trip feed every calling all the way, and nobody is weak with hunger any more. A soldier was, for the last 5 to 7 minutes, before rest halved hunger. Whoever walks through every night without a rest is still hungry at the end. The cook needs two pots of stew for the whole way.
 - Whoever dallies on the first day can always reach the gate, a camp's worth of firewood at the Last-Light Shrine, or the first trees before dark. The firewood at the shrine is new and was put there for this.
+
+**Rest.** Whoever kneels by a fire after sunset for a moment rests until they move. When the whole company rests and nothing is about, the hours go by six times as fast: a night of almost five minutes in 48 seconds. Wood, oil, weather and hunger go with the hours, and hunger by half, so a night costs what it did. The first sign of a beast ends it.
 
 ## Detail
 
@@ -98,7 +100,8 @@ Encounters are few, and every one matters. The road holds five named beasts, eac
 - **Terrible, but fair.** A beast can kill in two or three blows. Every blow is announced by a pose, a sound and a mark that reads from above, never less than 0.7 s ahead, and the greater the blow the longer the warning. Each beast has four to six moves and changes its manner twice as it weakens.
 - **Lore is a weapon.** What the journal says is true opens real chances: a bell, salt, rowan, fire, silver.
 - **Company.** Health grows with the number of hunters, damage does not. A slain beast stays dead in that world.
-- **There is always a way out, at a price.** Each beast lets go of something: the hound of a fire, the Widow of whoever leaves her river, the Warden of whoever lays down rowan and walks away, the Voice of a ring of salt, the Saint of whoever outruns him with the lamp out. It comes back up to twice in the night with some of its wounds closed.
+- **Taught before it kills.** The first beast that a new character meets is a warning. The signs come with plain words: something has found you, this is what it cannot bear, this is how you get away. A fire holds that first hunt off for a whole night. If it comes to a meeting, the beast strikes less hard, goes when it has hurt them badly or lost two fifths of its strength, and kills nobody. The next one is met as it is.
+- **There is always a way out, at a price.** Every beast tires of somebody who only runs, after 24 seconds, the Voice after 13. Each also lets go of something at once: the hound of a fire, the Widow of whoever leaves her river, the Warden of whoever lays down rowan and walks away, the Voice of a ring of salt, the Saint of whoever outruns him with the lamp out. It comes back up to twice in the night with some of its wounds closed.
 
 | Beast | Place | What is true of it |
 |---|---|---|

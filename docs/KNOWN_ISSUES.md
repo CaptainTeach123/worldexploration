@@ -26,10 +26,10 @@
 - **Nobody has opened the project in Unity yet.** `unity/README.md` says what was checked outside.
 - **Light, fog and exposure are guesses.** Begin with `tools/unity/detail/day.ts`.
 - **Up to seven lamps with shadows are drawn again in every frame**, with six pictures each, and the lantern and camp fires besides. This is probably the most expensive part, and has not been measured. `NightQuality.LampsWithShadows` sets the number. Together they must not need more than the 64 squares of the shadow atlas.
-- **What townsfolk do with their hands and what they carry is not drawn yet,** and neither are laid-out stalls, the hand cart and the smaller size of children. The rules send all of it.
+- **What townsfolk do with their hands and what they carry is not drawn yet,** and neither are the hand cart and the smaller size of children. The rules send all of it.
 - **The new lines of townsfolk have no recordings,** so they are read and not heard.
-- **Snapshots in the square are large,** about 60 KiB a second for each guest at noon.
 - **Townsfolk do not flee,** shelter from a storm, or react to a fallen traveller in the street.
 - **Open doors cannot be entered.** Eighteen houses show a room behind an open door, and the whole house is still one solid. Nothing tells the player so.
-- **Shutters and doors do not move yet.** The server says which are open, and `NightWorld.HouseTold` passes it on. So far it only changes the light in the windows, since the shutters are part of the mesh of each house.
+- **Doors and shutters stand before the meshes and are not part of them.** The leaf swings outwards, the shutters that belong to the mesh never move, and only windows on the ground floor are closed, so that the town keeps its lights. To do better, `meshes.ts` would have to leave out of each house and write as meshes of their own: the planked door with its ironwork (`door()` in `apps/client/src/kit/house.ts`, with the dark board behind it), each leaf of the shutters (the loop at the end of `casement()`) with its hinge, and of each stall what lies on the counter.
+- **An open door hits nobody.** It is a picture, and people walk through its edge if they come from the side.
 - **Rooms behind panes are guessed.** The shader places floors by the usual storey height, so in grand houses a floor can lie up to 0.7 m too low.

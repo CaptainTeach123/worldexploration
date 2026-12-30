@@ -27,7 +27,7 @@ For Windows 10 or 11 with a graphics card like the RTX 3080. You need about 30 G
 
 **5. Press Play**, the triangle at the top in the middle. It works in the scene *World*, which is open when the build is done. From anywhere else, choose *Long Night > Play* in the menu bar.
 
-- Before you press Play, the scene is dark and has no ground, and the Game window says that no camera is rendering. That is as it should be. Ground, trees, light and camera are made when the game starts.
+- Before you press Play, the scene shows the houses in a plain afternoon light on a bare ground, and a line at the top says that this only stands in. Trees, weather, people and the real light are made when the game starts.
 - In the first minutes many things may be plain blue for a moment, because Unity compiles each shader when it is first seen. Look around, wait, and play again.
 - On the title page, choose who you are and then *Walk alone*. W A S D walk, and you look where the mouse points. The left mouse button strikes, Escape opens the menu, and F3 shows the pictures per second.
 - Turn on *Maximize* in the Game window (the menu that says *Play Focused*) and set its size to 2560 x 1440. The editor is slower than the finished game, so judge the speed there.
@@ -102,14 +102,17 @@ Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera
 | Keys, sounds, ambience, score | The same tests: no key twice, every sound of the server and every layer has a cue, music changes on the bar |
 | Look of marks and effect pictures | Painted with the game's own code and looked at |
 | Layout of the interface | Drawn in a web browser from `Night.uss`. UI Toolkit may break lines elsewhere |
-| Feel, loudness, rumble, DLSS, particles, light of lanterns and fires, the mixing desk | Not seen or heard |
+| Time from a key to the picture, alone at 60 frames a second | `FeelTests`, with the real session and server: 25 ms, at worst 33. The rest of Unity's own way to the screen is not in it |
+| Doors, shutters and covers of stalls | Their shapes, drawn in Blender before the real meshes. Not their motion |
+| Loudness of a busy moment | The recordings added up by script at the levels of the game: at most -5 dBTP before the limiter |
+| Feel, rumble, DLSS, particles, light of lanterns and fires, the mixing desk | Not seen or heard |
 
 | Folder | Holds |
 |---|---|
 | `Game/Contracts` | Interfaces between the parts |
 | `Game/Session` | No engine: prediction, playback, saves in the user's folder, keys, aiming, surroundings, danger |
 | `Game/Play/Flow` | `GameRoot` (title, opening, playing, leaving), `Visit` (one visit to a world), settings, stand-ins |
-| `Game/Play/Stage` | Everybody and everything that the server tells of |
+| `Game/Play/Stage` | Everybody and everything that the server tells of. `TownParts` hangs door leaves, boards and covers before the whole meshes of the town |
 | `Game/Play/Effects` | Marks of coming blows, blood, trails, particles, what pain does to the picture |
 | `Game/Camera`, `Game/Interface` | The view from above. Pages and signs, made in code and styled in `Resources/LongNight/Interface/Night.uss` |
 | `Game/Sound` | `Logic` decides without the engine, the rest plays |
@@ -122,7 +125,12 @@ Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera
 - `tools/unity/cues.txt` and `music.txt` say what each should sound like. `python3 tools/unity/cue-list.py <file>` makes an order from them.
 - `Game/Sound/Resources/LongNight/cues.txt` holds level, reach, spread and priority of each cue. Change it here to mix the game.
 - `LayerTable`, `Interpreter`, `BeastVoices` and `Footsteps` say which cues are played together for what happens.
+- **Loudness.** `Art/Sound/sounds.json` holds what a script measured: a gain for each group and a trim for each file. The step "Sounds and mixing desk" writes them into the library, and level 1 in `cues.txt` means as measured. After adding a line to `Voice`, run `python3 tools/unity/measure-voice.py`. A recording that nobody measured is played at -12 dB.
+- **Room for what matters.** Music and ambience go down by 5 dB while somebody speaks or a beast announces a blow (`Desk.cs`). A limiter behind the ears catches peaks over -1.5 dB (`Logic/Limiter.cs`).
+- **Memory and delay.** Effects are unpacked and start at once. Ambience, stories and the narration are read from the disk. Music lies packed in memory, because the tiers of a fight have to start on the same sample. The audio buffer is 256 samples.
 - The mixing desk is made through classes that Unity does not publish. If a version refuses, the game mixes in code.
+
+**From the hand to the picture.** A press that the next step would act on makes the session take that step in the same frame (`ClientSession.IsUrgent`), and the one after it comes later, so nobody gains steps. `PlayerStep.Accepts` says what a press could begin right now, and any other press waits for up to 0.28 s. The picture runs the time of an act by itself between steps. A blow that lands holds both bodies still for 45 to 135 ms, in place as well, but never the player's next act. Near a beast the body keeps its face to the aim (`Facing`). A world on the same PC draws others 80 ms in the past, a guest 140. Before this, a press was seen after 65 ms, at worst 82.
 
 **Company.** "Open your world" listens on TCP port 7777, and the note at the start names the addresses. Over the internet the host has to forward that port or share a VPN.
 
@@ -175,13 +183,17 @@ The recordings were made without beasts, and leave out clues, folklore, death an
 | Lying fallen | `SelfState.TimeLeft` in seconds |
 | The end | `DeadMessage` with a `DeathReport`. The same connection may then send a new `JoinMessage` without a token |
 
-**Rules worth knowing.** Every blow is decided from the shape that is drawn, and nothing else. A bandage or a meal heals slowly while a beast is near, and the next blow undoes what is still to come. After a parry the one who parried has 1.9 seconds for a riposte. A dodge, or the next stroke, may cut short the recovery of a stroke that has landed. Whoever falls again in the same night has less time and is slower to raise.
+**The first beast** that a company meets in which nobody has met one before is a warning (`Creatures/Counsel.cs`): 70% of the health, 60% of the harm, longer rests, only its first manner. It goes when somebody is badly hurt or when it has lost 40% of its health, and none of its blows kills. `CounselEvent` brings plain advice: at the first sign what can still be done, at the third what the beast cannot bear, with the line for the journal, and at the meeting how to get away. Words in braces are actions, and the client writes the player's own keys there. `CharacterSave.Encounters` counts meetings.
+
+**Rules worth knowing.** Every blow is decided from the shape that is drawn, and nothing else. A bandage or a meal heals slowly while a beast is near, and the next blow undoes what is still to come. After a parry the one who parried has 1.9 seconds for a riposte. A dodge, or the next stroke, may cut short the recovery of a stroke that has landed. Whoever falls again in the same night has less time and is slower to raise. Every beast lets go of somebody who only runs: after 24 seconds, the Voice after 13.
 
 **Saves.** `FilePersistence` keeps a world in a folder. A dead character is saved as a `CharacterSave` whose `Death` is set. Keep that file: it is what stops the token from opening the character again.
 
 **Balance.** Bots with a reaction time of 280 ms, imperfect timing and mistakes fight each beast. Run this after any change to moves, beasts, weapons, callings or healing:
 
     dotnet run -c Release --project unity/Tools/Balance -- 60
+
+Add `first`, `warned`, `alone` or another set to see only that.
 
 The aim is about half of careful first attempts won alone, about 70% for four who help one another, and 2 to 5 minutes for a fight that is won. Last measured, with 40 fights for each team, so give or take 8 points where one team stands alone:
 
@@ -193,11 +205,22 @@ The aim is about half of careful first attempts won alone, about 70% for four wh
 | Practised, alone | 83% | 78% | 88% | 64% | 88% | 80% | 203 |
 | Careless and without the lore, alone | 0% | 0% | 0% | 0% | 1% | 0% | |
 
-Of careful bots that ran when badly hurt, 95% got away with their lives. These are bots. No person has played these numbers.
+Of careful bots that ran once their bandages were used up, 92% did not die on the way out.
+
+**A newcomer** is a careless bot: slow, badly timed, greedy, without the lore. With 40 fights for each beast and calling:
+
+| Careless, alone | Dies | Gets away | Wins | Seconds |
+|---|---|---|---|---|
+| Any beast, and never runs (as before) | 99% | 0% | 0 to 1% | |
+| The first beast of their life | 0% | 100% | 0% | 101 |
+| A later beast, and runs at 60 health, as they were told | 1% | 99% | 0% | 43 |
+| The same, with what the advice named in the pack | 0% | 100% | 0 to 1% | 54 |
+
+These are bots. No person has played these numbers.
 
 ## Playing together
 
-`ServerLoop` with a `Port` opens the game of a host to others over TCP, by default at port 7777. A guest uses `NetClient.ConnectAsync("192.168.1.20")`, and both get an `IServerLink`. `NetHost.LocalAddresses()` lists what the host can tell their friends. Over the internet the host's router has to forward the port. Traffic is not encrypted, so a token could be read by somebody on the same network.
+`ServerLoop` with a `Port` opens the game of a host to others over TCP, by default at port 7777. A guest uses `NetClient.ConnectAsync("192.168.1.20")`, and both get an `IServerLink`. `NetHost.LocalAddresses()` lists what the host can tell their friends. A snapshot is packed as the difference to the last one that was really sent (`Network/SnapshotWire.cs`), so packer and unpacker belong to one connection, and whoever comes back begins with a whole one. Everything else is JSON. What happens is told in the tick in which it happens, and not with the next snapshot. Over the internet the host's router has to forward the port. Traffic is not encrypted, so a token could be read by somebody on the same network.
 
 A server without a screen, for a world that stays open:
 
@@ -228,13 +251,14 @@ The raw exports are not in the repository: `<name>.rig.glb`, `anim.<clip>.glb`, 
 | What follows from it | `Rules/Time/Pace.cs` | `GameServer.Pace`. Derived from the cycle of the server |
 | People | `Rules/Town` | `EntityState.Animation` is "move", "talk" or one of `Pastime`, and `Prop` one of `TownProp`. Both may name something that has no picture yet. A child has `PersonInfo.IsChild` and `Look` 60 to 65 |
 | Lamps, doors, shutters, windows, smoke, stalls, shops | `Rules/Town/TownState.cs` | `ClientSession.Town`. The numbers are those of `TownPlan.Of(map)`, whose placements have the same `Id` as `placements.json`. A world view that has a method `SetTown(TownState, TownPlan)` is told of every change |
+| Resting | `Rules/Server/GameServer.Rest.cs` | `SelfState.IsResting`. Whoever kneels by a fire after sunset rests until they move, and when everybody does, the hours go by six times as fast |
 | The dead cart | `HandCart` | Whoever holds the prop "handcart" pulls it. Call `HandCart.Follow` once a frame |
 | Small animals | `Rules/Wild/WildLife.cs` | `Session/Scene/Wilds.cs` keeps it running. Draw every `Animal` that `IsVisible`, and play `Calls` |
 
 - **A timetable** is a list of duties, and a duty a list of stops, each with a place, an act and perhaps a chore such as lighting a lamp. Hours are shares of dawn, day, dusk or night.
 - **Doors.** `HouseDoor` works out where the mesh has its door. `tools/unity/doors.py` reads the meshes again, and a test compares them. People vanish 2.4 m behind the threshold, never in the street.
 - **Nobody is simulated while nobody can see the town.** When somebody comes within 200 m of the wall, everybody is put where the hour wants them.
-- **Cost.** Measured on a shared server CPU: 0.4 ms for a tick in the square by day, and nothing on the road. The town's lamps and doors take about 100 bytes a second. Snapshots take 60 KiB a second in the square at noon, because each of about 28 people is sent 15 times a second as JSON. Solo play sends nothing.
+- **Cost.** Measured on a shared server CPU: 0.4 ms for a tick in the square by day, and nothing on the road. The town's lamps and doors take about 100 bytes a second. Snapshots take 2 KiB a second for each guest in the square at noon with 28 people. They took 60 while each was sent whole as JSON. Solo play sends nothing.
 - **To add somebody,** write them into `Residents.cs`. `TownTests` then watches a whole day for people who touch, clip, jump, vanish or wait for ever.
 
 Lines that townsfolk say are in `Rules/Town/TownTalk.cs`. Their recordings would be named `say_town_{subject}_{number}`. None exist yet, so these lines are silent.
