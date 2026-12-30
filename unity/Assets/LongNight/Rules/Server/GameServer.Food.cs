@@ -1,0 +1,73 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+
+namespace LongNight.Rules
+{
+    // Hunger, eating and cooking.
+    public sealed partial class GameServer
+    {
+        /// <summary>Faster than this counts as running.</summary>
+        private const double RunningSpeed = 4.5;
+
+        private void StepBelly(ServerPlayer p, double speed)
+        {
+            // Nobody grows hungry while their place is only being held for them.
+            if (!p.IsHere) return;
+            if (p.Sated > 0) p.Sated = Math.Max(0, p.Sated - Dt);
+            else p.Food = Math.Max(0, p.Food - Hunger.Drain * Dt * (speed > RunningSpeed ? Hunger.Sprint : 1) * (p.CallingId == CallingId.Farmer ? Hunger.Farmer : 1));
+            bool wasHungry = p.Body.Hungry;
+            p.Body.Hungry = p.Food < Hunger.Weak;
+            if (p.Body.Hungry && !wasHungry) Toast(p, "You are weak with hunger.");
+            if (p.Food == 0 && p.Health > Hunger.StarveFloor) p.Health = Math.Max(Hunger.StarveFloor, p.Health - Hunger.Starve * Dt);
+            if (p.Cooking != null) StepPot(p, p.Cooking.Value, speed);
+        }
+
+        private void Eat(ServerPlayer p, ItemId item)
+        {
+            Food? food = Items.Get(item).Food;
+            if (food == null) return;
+            // Only refuse what would be wasted: a turnip mends nothing, so a full belly has no use for one.
+            bool full = p.Food > 95 || food.Filling == 0, well = p.Health >= 100 || food.Heal == 0;
+            if (full && well && food.Sated <= p.Sated) { Toast(p, "You could not eat another bite."); return; }
+            SpendOne(p, item);
+            p.Food = Math.Min(Hunger.Max, p.Food + food.Filling);
+            p.Health = Math.Max(p.Health, Math.Min(100, p.Health + food.Heal));
+            p.Sated = Math.Max(p.Sated, food.Sated);
+            if (food.Breath) p.Body.Stamina = Stamina.Max;
+            if (food.Sated > 0) Toast(p, "Warm all the way through. That will last.");
+        }
+
+        private void StartCooking(ServerPlayer p, RecipeId recipe)
+        {
+            if (p.Cooking != null) return;
+            string? why = WhyNotCook(p, recipe);
+            if (why != null) { Toast(p, why); return; }
+            p.Cooking = recipe; p.CookingTime = 0;
+            PlaySound("fire", p.Body.X, p.Body.Y + 0.5, p.Body.Z, 0.5);
+        }
+
+        private void StepPot(ServerPlayer p, RecipeId recipe, double speed)
+        {
+            // Walking off, being hit or losing the fire spoils nothing but the attempt.
+            if (speed > 1 || p.Body.Action != ActionId.Move || WhyNotCook(p, recipe) != null) { p.Cooking = null; Toast(p, "You leave the pot."); return; }
+            p.CookingTime += Dt;
+            if (p.CookingTime < Hunger.CookTime) return;
+            Recipe r = Recipes.Get(recipe);
+            p.Cooking = null;
+            foreach (KeyValuePair<ItemId, int> need in r.Needs) p.Pack.TryTake(need.Key, need.Value);
+            Gain(p, r.Makes, r.Bowls);
+            Toast(p, $"{Items.Get(r.Makes).Name} ×{r.Bowls}");
+        }
+
+        /// <summary>What stops somebody from cooking, or null when nothing does.</summary>
+        private string? WhyNotCook(ServerPlayer p, RecipeId recipe)
+        {
+            if (p.CallingId != CallingId.Cook) return "You would only burn it.";
+            if (FireNear(p.Body.X, p.Body.Z, 3.6) == null) return "You need a camp fire to cook on.";
+            Recipe r = Recipes.Get(recipe);
+            if (!p.Pack.Covers(r.Needs)) return "You do not have what that needs.";
+            return Room(p, r.Makes) < r.Bowls ? "You can carry no more of that." : null;
+        }
+    }
+}

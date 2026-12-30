@@ -1,0 +1,158 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+
+namespace LongNight.Rules
+{
+    // What each client is told.
+    public sealed partial class GameServer
+    {
+        /// <summary>Things on the ground are only sent when close enough to notice.</summary>
+        private const double NoticeRadius = 45;
+        private const double EventRadius = 420;
+
+        private readonly List<QueuedEvent> _events = new List<QueuedEvent>();
+        private readonly List<EntityState> _shown = new List<EntityState>(), _nearby = new List<EntityState>();
+        /// <summary>What only one calling can see, by calling.</summary>
+        private readonly List<EntityState>[] _shownOnlyTo = { new List<EntityState>(), new List<EntityState>(), new List<EntityState>(), new List<EntityState>() };
+        private readonly List<GameEvent> _heard = new List<GameEvent>();
+
+        /// <summary>An event waiting for the next snapshot, and who should hear of it.</summary>
+        private readonly struct QueuedEvent
+        {
+            public readonly GameEvent Event;
+            /// <summary>Zero for everyone near enough.</summary>
+            public readonly int To;
+            public readonly bool HasPlace;
+            public readonly double X, Z;
+
+            public QueuedEvent(GameEvent e, int to) { Event = e; To = to; HasPlace = false; X = Z = 0; }
+            public QueuedEvent(GameEvent e, double x, double z) { Event = e; To = 0; HasPlace = true; X = x; Z = z; }
+
+            public bool Reaches(ServerPlayer p)
+            {
+                if (To != 0) return To == p.Id;
+                double dx = X - p.Body.X, dz = Z - p.Body.Z;
+                return !HasPlace || dx * dx + dz * dz < EventRadius * EventRadius;
+            }
+        }
+
+        /// <summary>Tells everyone.</summary>
+        private void Tell(GameEvent e) => _events.Add(new QueuedEvent(e, 0));
+        /// <summary>Tells one player.</summary>
+        private void Tell(GameEvent e, ServerPlayer to) => _events.Add(new QueuedEvent(e, to.Id));
+        /// <summary>Tells everyone within earshot of a place.</summary>
+        private void Tell(GameEvent e, double x, double z) => _events.Add(new QueuedEvent(e, x, z));
+
+        private void Toast(ServerPlayer p, string text) => Tell(new ToastEvent(text, p.Id), p);
+        private void ToastAll(string text, ServerPlayer? except = null) { foreach (ServerPlayer p in _players) if (p != except) Toast(p, text); }
+
+        private void PlaySound(string sound, double x, double y, double z, double volume) =>
+            Tell(new SoundEvent(sound, GameMath.RoundTo(x), GameMath.RoundTo(y), GameMath.RoundTo(z), volume), x, z);
+
+        private void Broadcast()
+        {
+            DescribeEverything();
+            QuestState quest = Expedition.StateAt(Stage, Map);
+            var world = new WorldState(Clock.Time, Clock.Day, Weather, GameMath.RoundTo(_weather.Wetness), GateOpen);
+            var party = new PartyMember[_players.Count];
+            for (int i = 0; i < party.Length; i++)
+            {
+                ServerPlayer p = _players[i];
+                party[i] = new PartyMember(p.Id, p.Name, p.CallingId, GameMath.RoundTo(p.Health / 100), (int)GameMath.RoundHalfUp(p.Body.X), (int)GameMath.RoundHalfUp(p.Body.Z), !p.IsUp);
+            }
+
+            long timeMs = (long)GameMath.RoundHalfUp(Now * 1000);
+            foreach (ServerPlayer p in _players)
+            {
+                IClientLink? link = p.Connection?.Link;
+                if (link == null) continue;
+                link.Send(new SnapshotMessage(TickCount, timeMs, DescribeSelf(p), EntitiesNear(p), world, quest, party));
+                _heard.Clear();
+                foreach (QueuedEvent e in _events) if (e.Reaches(p)) _heard.Add(e.Event);
+                if (_heard.Count > 0) link.Send(new EventsMessage(_heard.ToArray()));
+            }
+            _events.Clear();
+        }
+
+        private static SelfState DescribeSelf(ServerPlayer p) => new SelfState(p.Id, p.Acknowledged, p.Body.Copy(), p.Weapons, p.SharedPack())
+        {
+            Health = p.Health, Oil = p.Oil, LanternLit = p.LanternLit, Food = GameMath.RoundTo(p.Food), Sated = (int)Math.Ceiling(p.Sated),
+            Cooking = p.Cooking == null ? (double?)null : GameMath.RoundTo(p.CookingTime / Hunger.CookTime),
+        };
+
+        private EntityState[] EntitiesNear(ServerPlayer p)
+        {
+            _nearby.Clear();
+            AddNear(p, _shown);
+            // What only one calling can see is never sent to the others, so no altered client can reveal it.
+            AddNear(p, _shownOnlyTo[(int)p.CallingId]);
+            return _nearby.ToArray();
+        }
+
+        private void AddNear(ServerPlayer p, List<EntityState> from)
+        {
+            foreach (EntityState e in from)
+            {
+                double radius = e.Kind == EntityKind.Gather || e.Kind == EntityKind.Clue ? NoticeRadius : Simulation.InterestRadius;
+                double dx = e.X - p.Body.X, dz = e.Z - p.Body.Z;
+                if (e.Id != p.Id && dx * dx + dz * dz < radius * radius) _nearby.Add(e);
+            }
+        }
+
+        private void DescribeEverything()
+        {
+            _shown.Clear();
+            foreach (List<EntityState> list in _shownOnlyTo) list.Clear();
+            foreach (ServerPlayer p in _players) if (p.IsHere) _shown.Add(Describe(p));
+            foreach (Beast b in _beasts) if (!b.Asleep && !b.Hidden) _shown.Add(Describe(b));
+            foreach (Townsperson n in _people) if (!n.Indoors) _shown.Add(Describe(n));
+            for (int i = 0; i < _things.Count; i++)
+            {
+                Thing t = _things[i];
+                if (t.Kind == EntityKind.Gather && t.Amount == 0) continue;
+                (t.OnlyFor == null ? _shown : _shownOnlyTo[(int)t.OnlyFor.Value]).Add(Describe(t));
+            }
+        }
+
+        private static EntityState Describe(ServerPlayer p)
+        {
+            Body b = p.Body;
+            EntityState e = At(p.Id, EntityKind.Player, b.X, b.Y, b.Z, b.Yaw, 100);
+            e.Animation = b.Action == ActionId.Move && (p.Held & Buttons.Crouch) != 0 ? "crouch" : b.Action.Name();
+            e.AnimationTime = GameMath.RoundTo(b.ActionTime); e.Speed = GameMath.RoundTo(b.Speed); e.Health = GameMath.RoundTo(p.Health / 100);
+            e.Light = p.LanternLit ? 1 : 0; e.Name = p.Name; e.Weapon = b.Weapon; e.Look = p.Id; e.Calling = p.CallingId;
+            return e;
+        }
+
+        private EntityState Describe(Beast b)
+        {
+            EntityKind kind = b.Kind == CreatureKind.Hound ? EntityKind.Hound : b.Kind == CreatureKind.Warden ? EntityKind.Warden : EntityKind.Voice;
+            EntityState e = At(b.Id, kind, b.X, b.Y, b.Z, b.Yaw, 100);
+            e.Animation = b.Animation; e.AnimationTime = GameMath.RoundTo(Now - b.AnimationStart);
+            e.Speed = GameMath.RoundTo(b.Speed); e.Health = GameMath.RoundTo(b.Health / b.Species.Health);
+            return e;
+        }
+
+        private EntityState Describe(Townsperson n)
+        {
+            // Townsfolk walk slowly, and coarser steps would show.
+            EntityState e = At(n.Id, EntityKind.Npc, n.X, n.Y, n.Z, n.Yaw, 1000);
+            e.Animation = n.TalkUntil > Now ? "talk" : "move"; e.Speed = GameMath.RoundTo(n.Speed); e.Name = n.Info.Name; e.Look = n.Info.Look;
+            return e;
+        }
+
+        private EntityState Describe(Thing t)
+        {
+            EntityState e = At(t.Id, t.Kind, t.X, t.Y, t.Z, t.Yaw, 100);
+            e.Animation = t.Sprung ? "sprung" : "idle"; e.AnimationTime = GameMath.RoundTo(Now - t.Since); e.Name = t.Name;
+            if (t.Kind == EntityKind.Fire) e.Light = GameMath.RoundTo(t.Fuel / Survival.FireFuelMax);
+            return e;
+        }
+
+        private static EntityState At(int id, EntityKind kind, double x, double y, double z, double yaw, double parts) => new EntityState
+        {
+            Id = id, Kind = kind, X = GameMath.RoundTo(x, parts), Y = GameMath.RoundTo(y, parts), Z = GameMath.RoundTo(z, parts), Yaw = GameMath.RoundTo(yaw, parts), Animation = "",
+        };
+    }
+}

@@ -1,0 +1,123 @@
+{
+"config": {"cycle":{"daylight":1500,"twilight":300,"night":900},"sim":{"tickRate":30,"dt":0.03333333333333333,"snapshotEvery":2,"interpolationDelayMs":140,"maxInputsPerTick":3,"inputBudgetMax":12,"interestRadius":160,"maxPlayers":4},"move":{"walk":1.7,"travel":3.4,"sprint":5.7,"crouch":1.3,"block":1.5,"dodge":8.2,"dodgeTime":0.42,"dodgeInvuln":[0.05,0.28],"accel":14,"gravity":18,"jump":5.2,"radius":0.34,"height":1.78},"stamina":{"max":100,"regen":24,"regenDelay":0.7,"sprint":9,"dodge":22,"jump":10,"light":16,"heavy":32,"blockHit":24},"hunger":{"max":100,"drain":0.03205128205128205,"sprint":1.6,"farmer":0.75,"weak":20,"weakRegen":0.55,"starve":0.12,"starveFloor":25,"cookTime":4},"survival":{"lanternOilMax":100,"lanternBurn":0.1282051282051282,"fireFuelPerWood":112,"fireFuelMax":560,"fireStartWood":3,"fireRadius":9,"wardRadius":5.5,"wardDuration":420,"bleedOut":60,"reviveTime":3.5},"protocol":2},
+"items": [
+{"id":"wood","name":"Firewood","price":2,"max":12,"blurb":"Three pieces make a camp. More keep it alive.","lot":1,"handful":1},
+{"id":"rowan","name":"Rowan sprig","price":6,"max":9,"blurb":"Hung at thresholds. The old wood remembers a promise made over it.","lot":1,"handful":1},
+{"id":"salt","name":"Blessed salt","price":8,"max":6,"blurb":"Poured in a ring. What has no footprints cannot cross it.","lot":1,"handful":1},
+{"id":"oil","name":"Lamp oil","price":5,"max":4,"blurb":"Half a night of light.","lot":1,"handful":1},
+{"id":"bandage","name":"Linen bandage","price":7,"max":5,"blurb":"Closes a wound, if you are left alone long enough.","lot":1,"handful":1},
+{"id":"bread","name":"Black bread","price":3,"max":6,"blurb":"Eaten walking.","eat":{"food":24,"heal":14,"breath":true},"lot":1,"handful":1},
+{"id":"silver","name":"Silvered dust","price":14,"max":3,"blurb":"Worked along an edge. Hounds bleed from it.","lot":1,"handful":1},
+{"id":"tripwire","name":"Tripwire and bells","price":6,"max":4,"blurb":"Rings before anything else does.","lot":1,"handful":1},
+{"id":"coin","name":"Coin","price":0,"max":999,"blurb":"Good inside walls.","lot":1,"handful":10},
+{"id":"bolt","name":"Quarrel","price":1,"max":30,"blurb":"Iron-headed.","lot":5,"handful":5},
+{"id":"bell","name":"Hand bell","price":12,"max":1,"blurb":"A true voice. It cannot be copied.","lot":1,"handful":1},
+{"id":"yarrow","name":"Yarrow","price":4,"max":6,"blurb":"Chewed and pressed to a cut. Better in a pot.","eat":{"food":2,"heal":12},"lot":1,"handful":1},
+{"id":"mushroom","name":"Penny bun","price":4,"max":6,"blurb":"The brown ones. Only the brown ones.","eat":{"food":9,"heal":0},"lot":1,"handful":1},
+{"id":"berries","name":"Brambles","price":2,"max":8,"blurb":"Sharp, and full of seeds.","eat":{"food":8,"heal":3},"lot":1,"handful":1},
+{"id":"turnip","name":"Turnip","price":3,"max":6,"blurb":"Gone wild, and tougher for it.","eat":{"food":11,"heal":0},"lot":1,"handful":1},
+{"id":"pork","name":"Salt pork","price":6,"max":4,"blurb":"Hard as a boot until it meets a pot.","eat":{"food":14,"heal":0},"lot":1,"handful":1},
+{"id":"pottage","name":"Pottage","price":9,"max":4,"blurb":"Roots and mushrooms, cooked until they agree.","eat":{"food":55,"heal":30,"sated":480,"breath":true},"lot":1,"handful":1},
+{"id":"stew","name":"Hunter’s stew","price":14,"max":4,"blurb":"A bowl that makes the dark wait.","eat":{"food":90,"heal":60,"sated":960,"breath":true},"lot":1,"handful":1},
+{"id":"broth","name":"Yarrow broth","price":11,"max":4,"blurb":"Bitter. Closes wounds from the inside.","eat":{"food":30,"heal":80,"sated":240,"breath":true},"lot":1,"handful":1},
+{"id":"spice","name":"Southern pepper","price":18,"max":4,"blurb":"Cheap in the city. The abbey has not tasted it since spring.","lot":1,"handful":1},
+{"id":"wine","name":"Cask wine","price":12,"max":4,"blurb":"The brothers will say it is for the altar.","lot":1,"handful":1},
+{"id":"relic","name":"Pilgrim badge","price":15,"max":6,"blurb":"Stamped at Saint Veyr’s. In Gravehaven they pin them over the door.","lot":1,"handful":1}
+],
+"weapons": [
+{"id":"sword","name":"Arming sword","price":0,"light":[{"windup":0.2,"active":0.13,"recover":0.26,"dmg":16,"reach":2.3,"arc":1,"lunge":1.5,"stagger":0.3,"stamina":15},{"windup":0.17,"active":0.13,"recover":0.32,"dmg":18,"reach":2.3,"arc":1.1,"lunge":1.5,"stagger":0.35,"stamina":15}],"heavy":{"windup":0.52,"active":0.16,"recover":0.5,"dmg":38,"reach":2.6,"arc":0.75,"lunge":2.2,"stagger":1,"stamina":32},"blockMul":0.25,"blurb":"Balanced. Its guard turns most blows."},
+{"id":"spear","name":"Boar spear","price":40,"light":[{"windup":0.24,"active":0.1,"recover":0.3,"dmg":17,"reach":3.4,"arc":0.3,"lunge":1,"stagger":0.45,"stamina":14},{"windup":0.2,"active":0.1,"recover":0.36,"dmg":19,"reach":3.5,"arc":0.3,"lunge":1.2,"stagger":0.45,"stamina":14}],"heavy":{"windup":0.6,"active":0.14,"recover":0.55,"dmg":40,"reach":4,"arc":0.28,"lunge":3.4,"stagger":1.4,"stamina":34},"blockMul":0.45,"blurb":"Keeps the thing you fear at arm’s length."},
+{"id":"axe","name":"Woodsman’s axe","price":45,"light":[{"windup":0.32,"active":0.14,"recover":0.36,"dmg":25,"reach":2.1,"arc":0.9,"lunge":1.3,"stagger":0.6,"stamina":20},{"windup":0.3,"active":0.14,"recover":0.42,"dmg":27,"reach":2.1,"arc":0.9,"lunge":1.3,"stagger":0.6,"stamina":20}],"heavy":{"windup":0.72,"active":0.18,"recover":0.62,"dmg":58,"reach":2.3,"arc":0.6,"lunge":1.8,"stagger":1.6,"stamina":40},"blockMul":0.5,"blurb":"Slow, and hated by all that grows."},
+{"id":"crossbow","name":"Crossbow","price":60,"light":[{"windup":0.35,"active":0.05,"recover":1.1,"dmg":34,"reach":45,"arc":0.05,"lunge":0,"stagger":0.8,"stamina":12},{"windup":0.35,"active":0.05,"recover":1.1,"dmg":34,"reach":45,"arc":0.05,"lunge":0,"stagger":0.8,"stamina":12}],"heavy":{"windup":0.7,"active":0.05,"recover":1.2,"dmg":48,"reach":55,"arc":0.05,"lunge":0,"stagger":1.2,"stamina":20},"blockMul":0.8,"ranged":true,"blurb":"One answer, then a long silence."},
+{"id":"knife","name":"Long knife","price":12,"light":[{"windup":0.13,"active":0.1,"recover":0.19,"dmg":11,"reach":1.8,"arc":0.9,"lunge":1.3,"stagger":0.2,"stamina":9},{"windup":0.12,"active":0.1,"recover":0.24,"dmg":13,"reach":1.8,"arc":0.9,"lunge":1.4,"stagger":0.25,"stamina":9}],"heavy":{"windup":0.38,"active":0.13,"recover":0.4,"dmg":29,"reach":2,"arc":0.5,"lunge":2.6,"stagger":0.7,"stamina":24},"blockMul":0.65,"blurb":"Quick, and closer than you would like."}
+],
+"callings": [
+{"might":1.25,"hide":0.85,"guard":0.65,"parry":0.3,"pack":1,"sell":0.4,"id":"soldier","name":"Soldier","epithet":"The gate was yours to hold.","story":["Eleven winters on the walls of Gravehaven. On the last night of the last one, your brother Tam came back from the road after dark and beat on the gate with both fists. The order was to keep it shut. You kept it shut.","In the morning there was no body, only his fingernails in the oak. You handed in your badge and kept the crossbow. Three nights ago a sentry swore he heard Tam on the road again, asking to be let in, and walking north."],"perks":["Carries a sword and a crossbow from the start","Strikes a quarter harder, and tires less in a fight","Mail turns some of every blow, and the guard lets less through","More time to parry"],"weapons":["sword","crossbow"],"kit":{"coin":60,"wood":1,"bandage":2,"bread":2,"oil":1,"bolt":14}},
+{"might":1,"hide":1,"guard":1,"parry":0.22,"pack":1.5,"sell":0.6,"id":"merchant","name":"Merchant","epithet":"You signed for those wagons.","story":["Corvin drove the caravan, but the ink on the contract is yours. You sent four wagons and eleven people up that road nine days late in the season, because the price of a reliquary falls after the feast of Saint Veyr.","You have since paid nine of the families. Two would not open the door. What is left of your house fits in one pack, and you have never in your life sold a thing for what it was worth. You mean to walk the route yourself and see what it cost."],"perks":["Paid half as much again for everything sold","Can haggle, once a day with each trader. Push too far and they take offence","Is shown goods that others are not, and can sell them far from where they were bought","Carries half as much again"],"weapons":["knife"],"kit":{"coin":120,"wood":1,"bandage":1,"bread":2,"oil":1,"spice":1}},
+{"might":1,"hide":1,"guard":1,"parry":0.22,"pack":1,"sell":0.4,"id":"farmer","name":"Farmer","epithet":"The field went first.","story":["Your family worked forty acres against the trees at Low Aske. Each spring the wood stood a little closer. Your father said it was the light. Then one morning the far furrow had roots in it as thick as a man, and the plough horse would not go past the hedge.","You buried your father, and after the thaw he was not where you had buried him. You know what grows on that road, what feeds you and what is only pretending to be food. The abbey keeps the old field rolls. Someone there knows what was promised to the wood, and by whom."],"perks":["Sees herbs, roots, berries and mushrooms that no one else can find","Gathers one more of everything","Goes hungry more slowly","Swings a woodsman’s axe"],"weapons":["axe"],"kit":{"coin":35,"wood":3,"bandage":1,"bread":2,"oil":1,"turnip":2,"yarrow":1}},
+{"might":1,"hide":1,"guard":1,"parry":0.22,"pack":1,"sell":0.4,"id":"cook","name":"Cook","epithet":"You fed them their last supper.","story":["You kept the kitchen at the Drowned Lantern for sixteen years. The night before the caravan left, you fed all eleven: mutton, barley, the good butter. The youngest, a boy of twelve, asked for the recipe to take to his mother.","Since then every pot you make tastes of iron, and people who ate at your table have been calling your name from the trees. You can put heart into a frightened company with one onion and a fire. You are going to find that boy, and he is going to eat."],"perks":["Cooks meals at any camp fire, two bowls at a time","Meals heal, fill the belly and hold off hunger for a long while","Anyone in the company can eat them","Carries a kitchen knife, and knows how to use it"],"weapons":["knife"],"kit":{"coin":45,"wood":4,"bandage":1,"bread":1,"oil":1,"turnip":3,"pork":2,"mushroom":1}}
+],
+"greetings": [
+{"who":"warden_captain","cls":"soldier","text":"You did as you were ordered. I gave the order. If one of us has to carry it, let it be me."},
+{"who":"warden_captain","cls":"merchant","text":"Your name is on the contract. I would have come looking for you, if you had not come here first."},
+{"who":"warden_captain","cls":"farmer","text":"Low Aske? We stopped patrolling that far out. I am sorry. We should have said so."},
+{"who":"warden_captain","cls":"cook","text":"You fed them, the night before. I remember. It was the last time I saw anyone in this city laugh."},
+{"who":"innkeep","cls":"cook","text":"Your apron is still on the hook. The new one burns the barley. Bring the boy home and I will burn hers."},
+{"who":"innkeep","cls":"merchant","text":"Corvin’s partner. Your coin is good here. I will not say more than that."},
+{"who":"innkeep","cls":"soldier","text":"Tam drank at that end. I still pour one, some nights. It is always gone by morning."},
+{"who":"apothecary","cls":"farmer","text":"You have earth under your nails, so you will know yarrow from hemlock. Bring me what you find. The road grows better than my garden."},
+{"who":"apothecary","cls":"cook","text":"Garlic, salt, a hot bowl. Half my trade is only your trade with longer words."},
+{"who":"smith","cls":"soldier","text":"Gave back the badge and kept the bow. Good. Badges never stopped a hound."},
+{"who":"smith","cls":"merchant","text":"I know that look. You are about to tell me my own prices."},
+{"who":"prior","cls":"merchant","text":"He speaks of you. Not with anger. I thought you would want to know that before you went in."},
+{"who":"prior","cls":"soldier","text":"There is a man who stands at our gate each night and asks to be let in. We have not. Do you know his name?"},
+{"who":"prior","cls":"farmer","text":"The field rolls. Yes. Sit first. You will want to be sitting."},
+{"who":"prior","cls":"cook","text":"He has eaten nothing since he came. He asks whether you have brought the barley."}
+],
+"lore": [
+{"id":"hound","title":"The Hollow Hound","epithet":"It walks where someone walks alone.","lines":[{"text":"It follows for miles before it closes. It keeps to the one who lags behind, and leaves a tight company be.","source":"Widow Aske's diary","reliable":true},{"text":"Fire in the hand will hold it off. Fire on the ground, better.","source":"Last-Light Shrine","reliable":true},{"text":"Look away and it will lose interest.","source":"Caravan ledger","reliable":false},{"text":"Iron passes through it like a bad dream. Silver does not.","source":"Chapel record","reliable":true}]},
+{"id":"warden","title":"The Wychwood Warden","epithet":"Older than the road that offends it.","lines":[{"text":"It does not hunt. It answers. Fell nothing and burn nothing inside the Reproaches, and pass.","source":"Carving on the ninth stone","reliable":true},{"text":"Set a rowan sprig down before it, as our mothers did, and stand still.","source":"Carving on the ninth stone","reliable":true},{"text":"A great fire will drive it back to root.","source":"Caravan ledger","reliable":false},{"text":"We made our camp inside the stones, for shelter. God forgive us, we cut the oak for kindling.","source":"Caravan journal","reliable":true}]},
+{"id":"voice","title":"The Borrowed Voice","epithet":"It has heard you speak.","lines":[{"text":"My husband called from the trees on the third night. My husband is under the yew.","source":"Widow Aske's diary","reliable":true},{"text":"It leaves no track. What leaves no track cannot step over salt.","source":"Toll stone at the Marrow","reliable":true},{"text":"Answer it, and it must answer truthfully.","source":"Toll stone at the Marrow","reliable":false},{"text":"A struck bell is no one’s voice. It shrinks from the sound and for a moment you will see it.","source":"Chapel record","reliable":true}]}
+],
+"clues": [
+{"id":"shrine_rule","title":"Last-Light Shrine","text":"“Beyond this lamp no ward holds. Carry fire. Go in company. Be under a roof, or be ready.”","teaches":[["hound",1]]},
+{"id":"aske_diary","title":"Widow Aske's Diary","text":"“Third night. He calls me by the name only he used. The dog that is not a dog sits past the well and waits for me to go out alone.”","teaches":[["hound",0],["voice",0]]},
+{"id":"wagon_ledger","title":"Caravan Ledger","text":"“Axle gone. Master Corvin says press on, a large enough fire settles any quarrel with the wood. The dog again. Do not look at it, he says.”","teaches":[["hound",2],["warden",2]]},
+{"id":"bridge_stone","title":"Toll Stone","text":"“Pay the Marrow in salt. It pours a line the voiceless cannot cross.”","teaches":[["voice",1],["voice",2]]},
+{"id":"stones_carving","title":"The Ninth Stone","text":"“Here is the agreement. No blade to living wood. No flame within the ring. Rowan, laid down, says that you remember.”","teaches":[["warden",0],["warden",1]]},
+{"id":"chapel_record","title":"Chapel Record","text":"“Brother Emmerich rang the hand bell until dawn and it could not hold its shape near him. We buried the hound’s work in the north row. The silvered blade is gone with him.”","teaches":[["voice",3],["hound",3]]},
+{"id":"caravan_journal","title":"Master Corvin’s Journal","text":"“We cut the oak. It came at dusk with the stones still on its shoulders. Those who ran, ran toward the voices. I send the reliquary ahead to Saint Veyr’s with the boy. If you read this, do not follow us. Follow the road.”","teaches":[["warden",3]]}
+],
+"recipes": [
+{"id":"pottage","needs":{"turnip":1,"mushroom":1},"makes":2},
+{"id":"broth","needs":{"yarrow":2,"mushroom":1},"makes":2},
+{"id":"stew","needs":{"pork":1,"turnip":2},"makes":2}
+],
+"expedition": [
+{"on":"talk:warden_captain","title":"The Missing Caravan","text":"Speak with Captain Ysolde outside the Guild of Wardens, on the east side of the square."},
+{"on":"leave:gravehaven","title":"Prepare","text":"Abbey Road is longer than any day. Buy firewood, oil and whatever you believe in, then leave by the north gate.","reward":40},
+{"on":"clue:wagon_ledger","title":"The Abbey Road","text":"Follow the road north and look for signs of Master Corvin’s caravan. Be ready to camp before sunset.","poi":"wagon"},
+{"on":"clue:caravan_journal","title":"Past the Marrow","text":"One wagon was abandoned. The rest crossed the toll bridge and went deeper into the Wychwood.","poi":"caravan"},
+{"on":"reach:abbey","title":"Follow the Road","text":"Corvin sent a boy ahead with the reliquary. Reach Saint Veyr’s Abbey, on the crag to the north.","poi":"abbey"},
+{"on":"talk:prior","title":"Sanctuary","text":"Speak with Prior Anselm before the abbey church.","poi":"abbey"},
+{"on":"never","title":"The Long Night","text":"The boy lives. The reliquary is empty. Prior Anselm says that something walked out of it before it ever left Gravehaven.","reward":120}
+],
+"people": [
+{"id":"warden_captain","name":"Captain Ysolde","x":24.5,"z":9,"yaw":-1.5707963267948966,"look":1,"lines":{"day":["Corvin’s caravan is nine days late to Saint Veyr’s. Four wagons, eleven souls. The guild pays forty now, and more for the truth.","No one reaches the abbey in one day. Decide where you will stop before the light decides for you."],"night":["The gate stays shut until dawn. If you are inside, be glad. If you hear knocking, it is not for you."]}},
+{"id":"apothecary","name":"Mother Tansy","x":-24.6,"z":11,"yaw":1.5707963267948966,"look":2,"shop":"apothecary","lines":{"day":["Salt for what walks without feet. Rowan for what never needed them."],"night":["I sell by candle too. Fear keeps no hours."]}},
+{"id":"smith","name":"Harrow the Smith","x":26,"z":-14.4,"yaw":-1.5707963267948966,"look":3,"shop":"smith","lines":{"day":["Iron for wolves. For the other thing, see Tansy about silver."],"night":["Forge stays lit. Folk sleep better hearing it."]}},
+{"id":"innkeep","name":"Bram of the Drowned Lantern","x":-25.4,"z":-14.5,"yaw":1.5707963267948966,"look":4,"shop":"innkeep","lines":{"day":["Bread, wood, oil. You will want three wood for a fire, and more to keep it till morning."],"night":["Sit, then. Nothing out there improves in the dark."]}},
+{"id":"guard_w","name":"Gate Warden","x":-2.6,"z":-110.5,"yaw":3.141592653589793,"look":5,"lines":{"day":["The gate shuts at nightfall and opens at dawn. We do not make exceptions. We tried it once."],"night":["Shut is shut."]}},
+{"id":"guard_e","name":"Gate Warden","x":2.6,"z":-110.5,"yaw":3.141592653589793,"look":6,"lines":{"day":["If you hear the bell from the road, you are already too far."],"night":["Step back from the bars."]}},
+{"id":"priest","name":"Canon Oswin","x":3.8,"z":20.5,"yaw":3.141592653589793,"look":7,"lines":{"day":["The lamp in there has not gone out in four hundred years. I check it more often than I pray."],"night":["Come in out of the dark."]}},
+{"id":"prior","name":"Prior Anselm","x":41.5,"z":-4780.5,"yaw":0,"look":8,"lines":{"day":["You walked it? Through the night? Then sit. The boy is alive. What he carried is another matter.","The reliquary was empty when he set it down. He swears it was heavy when he left."]}},
+{"id":"monk","name":"Sister Hale","x":32,"z":-4775,"yaw":1,"look":9,"roam":5,"shop":"abbey","lines":{"day":["We ring the hour all night, so that anyone out there has something true to walk toward."]}},
+{"id":"folk0","name":"Townsman","x":-10,"z":-8,"yaw":0,"look":20,"roam":7,"indoors":false,"voice":"folk0","lines":{"day":["My cousin drives for Corvin."]}},
+{"id":"folk1","name":"Townswoman","x":12,"z":-14,"yaw":1,"look":21,"roam":7,"indoors":true,"voice":"folk1","lines":{"day":["Dusk comes earlier each week. No one says so."]}},
+{"id":"folk2","name":"Carter","x":6,"z":10,"yaw":2,"look":22,"roam":7,"indoors":true,"voice":"folk2","lines":{"day":["I heard my own name from the wall last night."]}},
+{"id":"folk3","name":"Weaver","x":-14,"z":8,"yaw":3,"look":23,"roam":7,"indoors":false,"voice":"folk3","lines":{"day":["Keep right of the monument. Luck."]}},
+{"id":"folk4","name":"Lamplighter","x":-3,"z":-40,"yaw":4,"look":24,"roam":7,"indoors":true,"voice":"folk4","lines":{"day":["You are going out there? By choice?"]}},
+{"id":"folk5","name":"Townsman","x":3,"z":-72,"yaw":5,"look":25,"roam":7,"indoors":true,"voice":"folk5","lines":{"day":["The birds stop first. Remember that."]}},
+{"id":"folk6","name":"Townswoman","x":-2,"z":-92,"yaw":6,"look":26,"roam":7,"indoors":false,"voice":"folk6","lines":{"day":["They say the wood was here before the ground was."]}},
+{"id":"folk7","name":"Carter","x":16,"z":2,"yaw":7,"look":27,"roam":7,"indoors":true,"voice":"folk7","lines":{"day":["Buy the bell. Trust me."]}},
+{"id":"folk8","name":"Weaver","x":-48,"z":-3,"yaw":8,"look":28,"roam":7,"indoors":true,"voice":"folk8","lines":{"day":["The tavern bars its door from the inside now."]}},
+{"id":"folk9","name":"Lamplighter","x":52,"z":-3,"yaw":9,"look":29,"roam":7,"indoors":false,"voice":"folk9","lines":{"day":["My grandmother left rowan on the sill. I laughed at her."]}},
+{"id":"folk10","name":"Townsman","x":-12,"z":-14,"yaw":10,"look":30,"roam":7,"indoors":true,"voice":"folk0","lines":{"day":["My cousin drives for Corvin."]}},
+{"id":"folk11","name":"Townswoman","x":9,"z":9,"yaw":11,"look":31,"roam":7,"indoors":true,"voice":"folk1","lines":{"day":["Dusk comes earlier each week. No one says so."]}},
+{"id":"folk12","name":"Carter","x":-15,"z":-5,"yaw":12,"look":32,"roam":7,"indoors":false,"voice":"folk2","lines":{"day":["I heard my own name from the wall last night."]}},
+{"id":"folk13","name":"Weaver","x":14,"z":-9,"yaw":13,"look":33,"roam":7,"indoors":true,"voice":"folk3","lines":{"day":["Keep right of the monument. Luck."]}},
+{"id":"folk14","name":"Lamplighter","x":3,"z":-30,"yaw":14,"look":34,"roam":7,"indoors":true,"voice":"folk4","lines":{"day":["You are going out there? By choice?"]}},
+{"id":"folk15","name":"Townsman","x":-3,"z":-55,"yaw":15,"look":35,"roam":7,"indoors":false,"voice":"folk5","lines":{"day":["The birds stop first. Remember that."]}},
+{"id":"folk16","name":"Townswoman","x":2,"z":-84,"yaw":16,"look":36,"roam":7,"indoors":true,"voice":"folk6","lines":{"day":["They say the wood was here before the ground was."]}},
+{"id":"folk17","name":"Carter","x":-9,"z":16,"yaw":17,"look":37,"roam":7,"indoors":true,"voice":"folk7","lines":{"day":["Buy the bell. Trust me."]}},
+{"id":"folk18","name":"Weaver","x":60,"z":-3,"yaw":18,"look":38,"roam":7,"indoors":false,"voice":"folk8","lines":{"day":["The tavern bars its door from the inside now."]}},
+{"id":"folk19","name":"Lamplighter","x":-66,"z":-3,"yaw":19,"look":39,"roam":7,"indoors":true,"voice":"folk9","lines":{"day":["My grandmother left rowan on the sill. I laughed at her."]}},
+{"id":"folk20","name":"Townsman","x":12,"z":17,"yaw":20,"look":40,"roam":7,"indoors":true,"voice":"folk0","lines":{"day":["My cousin drives for Corvin."]}},
+{"id":"folk21","name":"Townswoman","x":-19,"z":14,"yaw":21,"look":41,"roam":7,"indoors":false,"voice":"folk1","lines":{"day":["Dusk comes earlier each week. No one says so."]}}
+],
+"creatures": [
+{"kind":"hound","hp":95,"radius":0.55,"height":1.2,"initial":"prowl"},
+{"kind":"warden","hp":620,"radius":1.3,"height":5.5,"initial":"rooted"},
+{"kind":"voice","hp":80,"radius":0.45,"height":2.3,"initial":"drift"}
+]
+}
