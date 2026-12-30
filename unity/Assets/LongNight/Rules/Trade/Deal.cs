@@ -36,7 +36,7 @@ namespace LongNight.Rules
         public static int Rounds => Odds.Length;
         /// <summary>Gained both ways for each round won.</summary>
         public const double Step = 0.05;
-        /// <summary>Added to prices after an insult, until tomorrow.</summary>
+        /// <summary>Added to prices after an insult, for as many days as <see cref="Pace.SourDays"/> says.</summary>
         public const double SourPenalty = 0.15;
 
         /// <summary>Chance that the next push succeeds, after so many were won.</summary>

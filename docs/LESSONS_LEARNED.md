@@ -26,3 +26,7 @@
 - **Bots that never mistime anything win every fight.** The first bots dodged with perfect timing and beat every beast 9 times in 10. With a spread of 60 ms in their timing, panic as well as neglect as a mistake, and slower reading of blows they had never seen, the same numbers gave half.
 - **Healing decides fights more than damage does.** Instant bandages made every mistake free. Letting them work slowly, and be undone by the next blow, did more than any change of damage.
 - **A checker that finds nothing to check must fail.** A compile check skipped every path with a hidden folder in it, which was all of them, and reported success.
+- **Two open cells are not a way.** A walking grid whose cells were each clear still led people into the corner between them, where they stood for minutes. Test the line between cells, not only the cells.
+- **Look for people who stand still.** Tests for touching and clipping all passed while one person in the market had been stuck for seven minutes.
+- **An ignore rule for one folder name hides every folder of that name.** `Library/` in `.gitignore` was meant for Unity's cache and swallowed a test project. Anchor such rules with a slash.
+- **A shorter day changes prices as well.** Everything that refills "each day" pays almost four times as much for an hour of play.

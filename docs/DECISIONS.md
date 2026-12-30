@@ -20,3 +20,6 @@
 18. **The C# rules lead.** Beasts, trophies, death and the exchange of blows are finished only there. The browser version stays the reference for movement, trade, cooking, the town and the world, and recordings still compare those bit for bit.
 19. **A dead character leaves a tombstone, not nothing.** Deleting the save would let its token begin again unnoticed, and the client could not be told how it ended.
 20. **Length-prefixed JSON over TCP for up to four PCs.** One reliable stream is simple, and a snapshot that still waits is replaced by the next. Unreliable UDP would hide lost packets better, at the cost of a second protocol.
+21. **Lengths of time are relations.** Oil, wood, hunger, weather and hunts are derived from the day in one place (`Pace`), so that another length of day needs one edit. What belongs to a fight stays in seconds.
+22. **The old town lives in the tests.** The new one draws its own random numbers and has more people, so the recordings of the browser version play with a copy of the old townsfolk instead of being thrown away.
+23. **Small animals are played on each client from a seed of the server.** They matter to nobody's safety, and sending them would cost more than everything else in the world together.

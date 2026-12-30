@@ -14,9 +14,12 @@
 - **Snow covers ground instantly at the snow line.** Footprints are not left.
 - **Only Gothic churches, the ruined chapel, the cottage and the smithy can be entered.** The tavern and other houses are exteriors.
 - **Carrying the injured** and **mounts** are not implemented.
-- **Townsfolk vanish indoors at nightfall** without walking to a door.
+- **Townsfolk vanish indoors at nightfall** without walking to a door. In the Unity version they use doors.
 - **Creature paths ignore height,** so a creature may take a steep bank that a player could not.
 - **Players do not collide** with each other, townsfolk or creatures.
 - **The Warden stands visible by day** if you are close when dawn breaks. This is intended, but nothing explains it.
 - **Occlusion** muffles sound by line of sight only. It does not know about doorways.
 - `node:sqlite` prints an experimental warning on start.
+- **Unity: nobody draws the acts, props, shutters, stalls and small animals of the twelve-minute day yet.** The rules and the session provide them.
+- **Unity: snapshots in the square are large,** about 60 KiB a second for each guest at noon.
+- **Unity: townsfolk do not flee,** shelter from a storm, or react to a fallen traveller in the street.

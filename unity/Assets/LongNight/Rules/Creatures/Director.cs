@@ -31,8 +31,8 @@ namespace LongNight.Rules
         private bool _wasOutside, _hasHunted;
         /// <summary>The sun has risen on a fight, and it goes on.</summary>
         private bool _isOvertime;
-        /// <summary>Nights on the road since the last hunt.</summary>
-        private int _silentNights = 1;
+        /// <summary>Nights on the road since the last hunt. None at first, so that the first night is often a quiet one.</summary>
+        private int _silentNights;
 
         public Director(GameServer world, Rng random) { _world = world; _random = random; }
 
@@ -280,7 +280,7 @@ namespace LongNight.Rules
         public bool IsDone { get; set; } = true;
         public bool WasOutside { get; set; }
         public bool HasHunted { get; set; }
-        public int SilentNights { get; set; } = 1;
+        public int SilentNights { get; set; }
         public double Wait { get; set; }
         public List<CreatureKind> Slain { get; } = new List<CreatureKind>();
         public Dictionary<CreatureKind, double> Wounds { get; } = new Dictionary<CreatureKind, double>();

@@ -108,11 +108,11 @@ namespace LongNight.Rules.Tests
         [Test]
         public void AFightGoesOnAfterSunriseWeakerAndEndsWhenTheRoadIsEmpty()
         {
-            GameServer s = World.Server(new DayCycle(1, 0.2, 60));
+            GameServer s = World.Server(new DayCycle(40, 0.2, 60));
             Bot a = Bot.Join(s, "Prey");
-            a.Dev("road", 1240); s.Run(2); a.Dev("summon hound", 0, 8);
+            a.Dev("road", 1240); a.Dev("time", 0.6); s.Run(2); a.Dev("summon hound", 0, 8);
             Beast b = s.BeastOf(CreatureKind.Hound);
-            s.Run(6, () => s.Player(a).Health = 100);
+            b.States.Go(Fight.Close); s.Run(2, () => s.Player(a).Health = 100);
             Assert.That(b.HasMet && !b.Asleep);
             a.Dev("time", 0.9999); s.Run(0.3);
             Assert.That((s.Clock.Phase, b.IsInSun, b.Asleep), Is.EqualTo((DayPhase.Day, true, false)));
@@ -127,9 +127,9 @@ namespace LongNight.Rules.Tests
         [Test]
         public void ABeastThatHasNotShownItselfGoesAtFirstLight()
         {
-            GameServer s = World.Server(new DayCycle(1, 0.2, 60));
+            GameServer s = World.Server(new DayCycle(40, 0.2, 60));
             Bot a = Bot.Join(s, "Prey");
-            a.Dev("road", 1240); s.Run(2);
+            a.Dev("road", 1240); a.Dev("time", 0.6); s.Run(2);
             Beast b = s.BeastOf(CreatureKind.Hound);
             RoadPoint p = World.Map.Terrain.Road.At(1240);
             b.Wake(p.X + 70, p.Z); s.Director.Force(b);

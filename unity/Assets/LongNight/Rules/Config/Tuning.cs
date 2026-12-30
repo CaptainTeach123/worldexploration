@@ -89,7 +89,7 @@ namespace LongNight.Rules
         /// <summary>Nothing wakes nearer than this to anybody, and nothing much further than the second.</summary>
         public const double Clear = 55, Far = 78;
         /// <summary>Chance of a hunt on a night on the road after a night with one, after a silent one, and after two silent ones.</summary>
-        internal static readonly double[] Odds = { 0.45, 0.75, 1 };
+        internal static readonly double[] Odds = { 0.6, 0.9, 1 };
         /// <summary>Signs before the beast itself. How long they take is in <see cref="Pace"/>.</summary>
         public const int OmenCount = 4;
         /// <summary>How often a beast that broke off comes back in one night.</summary>
