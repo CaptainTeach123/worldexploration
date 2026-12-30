@@ -146,3 +146,9 @@ Existing voices: Lily (Captain Ysolde), George (Bram), Jeanette (Mother Tansy), 
 - **whoosh_heavy_5.wav**: Massive greatsword sweep, single deep slow air whoosh, weighty and low, no impact, no ring, isolated
 - **whoosh_light_5.wav, whoosh_light_6.wav**: Fast light sword swing cutting air once, thin sharp whoosh, no impact, no metal ring, dry
 - **whoosh_light_1.wav, whoosh_light_2.wav, whoosh_light_3.wav, whoosh_light_4.wav**: One quick thin rapier slash through air, short airy swish, isolated, dry, no impact
+- **say_apothecary_hail_professor.mp3**: [tired] [quietly] You marked my first herbal, Professor, most of it in red. Pick what the road grows, and tell me again that I dry it too fast.
+- **say_innkeep_hail_professor.mp3**: [tired] [warmly] The wide chair is free, Professor, and there is cheese. [pause] [quietly] Linnet sat across from you there and corrected your Latin. I will leave hers where it is.
+- **say_prior_hail_professor.mp3**: [tired] [quietly] There is a flower on our north wall that opens after dark. A girl drew it before we could stop her. Come in. [pause] Please do not let it see your shadow.
+- **say_smith_hail_professor.mp3**: [tired] [gruffly] You want an edge on that trowel? Give it here. Out there you may have to dig faster than you are used to.
+- **say_warden_captain_hail_professor.mp3**: [tired] [quietly] You wrote to me about the girl. Four letters. I read every one of them, and I had nothing to put in an answer.
+- **story_professor.mp3**: [tired] [slowly] You sent your best pupil. [pause] (the story of the Professor in Callings.cs, word for word)

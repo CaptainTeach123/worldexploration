@@ -388,3 +388,27 @@ Merge `professor-game` and `wayfinding` first, with section 3.4. Then:
 2. **A Professor who can no longer heal: may she still bind her own wound with linen, eat, and pull up the fallen by hand, as everybody can?** Recommended: yes. All her healing arts are gone, but the shadow lives on her blood, and without linen she could hardly play alone.
 3. **May the furthest stretch, the Forsaken Miles, be nearly deadly at night for a young company?** Recommended: yes. It can be crossed in one day from its edge, and the game says so.
 4. **Five new demons need models, which cost Meshy credits. When?** Recommended: after stage 4, once the night has been played with stand-ins. The Ribling first, then the others.
+
+---
+
+## 10. Added by the user after the plan was approved: being struck, and dying
+
+In their words: **"also the demons need death animations and to respond to taking heavy damage"**. This belongs to stage 2 and is not done without it. It wins over anything above that says less.
+
+**Being struck.** Every demon answers every blow, in the frame in which it lands, and from the side it came from.
+
+| Blow | Small demon | Leader |
+|---|---|---|
+| Light | Flinches away from it: ribs, head and near leg give way, one short step. Its announced blow goes on | A shudder through the part that was struck. It never stops for it |
+| Heavy, or a third of its full health at once | **Thrown:** knocked off its feet along the blow, rolls or skids, lies for a moment, scrambles up wrong way round. Loses its announced blow by the rules of 6.2 | **Reels:** a long step back, one knee or hand to the ground, mask or bell swings, a sound of its own. Loses its blow only by 6.2 |
+| Under a third of its health | Limps, drags a leg, holds itself together, and is more careful or more desperate by the temper of its pack | Something is broken for good and seen: the mask cracked, the bell hanging |
+
+Weight comes from more than the pose: a few hundredths of a second of standing still for both, dust, dark blood or straw by its kind, a mark on the ground, the sound of the weapon on what it is made of, the pack looking round.
+
+**Dying.** At least three deaths for each small kind and two for each leader, chosen by what killed it and from where, never the same twice running: cut down in its run and tumbling on, thrown back by a heavy blow and folding up, crawling a little way towards its pack before it lies still, falling to pieces by its kind (the Ribling's basket of ribs springs open, the Gleaner's sack splits and empties, the Snuffer's cone rings on the stones and its two lights go out). Fire, frost and the Professor's shadow each have an end of their own when they come. A leader's death takes longer, and its pack sees it.
+
+**After it.** The body lies for some seconds and then goes, by its kind, into ash, straw or soot. It never stands in anybody's way and costs nothing that matters with twelve at once. At sunrise they burn where they stand, which is another thing than being slain and must look like it.
+
+**In the rules** nothing changes that is not in 6.2: the picture follows what the server says (`HitEvent` with strength and direction, health, the kind of harm). Several can die in one snapshot. Nobody loses the control of their own character for the sake of a picture.
+
+**Tests:** each kind has its flinch, its throw and its deaths, from four sides; no foot or body below the ground or in a wall; nothing jumps between being struck, thrown and dead; no garbage while twelve die at once. Film strips of all of them, looked at.
