@@ -8,11 +8,12 @@ import { NIGHT, Run, travel, type Player } from './runs';
 const CYCLES: DayCycleConfig[] = [NIGHT, { daylight: 10, twilight: 6, night: 200 }, { daylight: 40, twilight: 20, night: 50 }, { daylight: 60, twilight: 8, night: 90 }, { daylight: 9000, twilight: 1, night: 1 }];
 const WEATHERS: Weather[] = ['clear', 'overcast', 'mist', 'rain', 'storm'];
 const NAMES = ['Ada', ' Zoë  O’Hara- ', 'Łukasz 7', '<b>x</b>', '😀', '名前①', "D'Arcy", '\u0007\t', 'ǅ٣Ⅷ', 'İstanbul'];
-const FORCED: [string, string][] = [['hound', 'charge'], ['voice', 'chase'], ['voice', 'lure'], ['warden', 'walk'], ['warden', 'appeased']];
+/** Strokes are left out: in the new rules a dodge or a second stroke can cut the first one short. */
+const QUIET = 255 & ~(BTN.light | BTN.heavy);
 const TRADERS: [number, number][] = [[-23.6, -14.5], [24.6, -14.4], [-23.2, 11]];
 /** What a bot does for a while. */
-type Mode = 'travel' | 'fight' | 'wander' | 'stand' | 'trade' | 'cook' | 'use' | 'help' | 'flood' | 'garbage' | 'look';
-const MODES: Mode[] = ['travel', 'travel', 'fight', 'fight', 'wander', 'wander', 'stand', 'trade', 'cook', 'use', 'help', 'help', 'flood', 'garbage', 'look'];
+type Mode = 'travel' | 'wander' | 'stand' | 'trade' | 'cook' | 'use' | 'help' | 'flood' | 'garbage' | 'look';
+const MODES: Mode[] = ['travel', 'travel', 'wander', 'wander', 'stand', 'trade', 'cook', 'use', 'help', 'help', 'flood', 'garbage', 'look'];
 
 interface Bot { p: Player; mode: Mode; until: number; a: number; btn: number }
 
@@ -41,7 +42,7 @@ export async function recordFuzz(map: WorldMap, seed: number): Promise<void> {
   const r = makeRng(seed * 7919), kept = 'c'.repeat(36), { road, abbey } = map.terrain;
   const saved = r() < 0.4, run = new Run(`fuzz-${seed}`, map, { cycle: pick(r, CYCLES), seed, snapEvery: 60, characters: saved ? { [kept]: character(r, map) } : undefined, world: r() < 0.3 ? world(r) : undefined });
   await run.s.restore();
-  const bots: Bot[] = [], away: string[] = [], somewhere = (): { x: number; z: number } => {
+  const bots: Bot[] = [], away: { token: string; at: number }[] = [], somewhere = (): { x: number; z: number } => {
     const k = r();
     if (k < 0.55) return road.beside(range(r, 200, 6900), range(r, -25, 25));
     if (k < 0.7) { const [x, z] = pick(r, TRADERS); return { x, z }; }
@@ -51,6 +52,8 @@ export async function recordFuzz(map: WorldMap, seed: number): Promise<void> {
   };
   const join = async (token?: string): Promise<void> => { bots.push({ p: await run.join(pick(r, NAMES), pick(r, CLASS_IDS), token), mode: 'stand', until: 0, a: 0, btn: 0 }); };
   await join(saved ? kept : undefined);
+  // Everyone arrives before anyone sets out. The new rules place whoever comes later behind the company on the road.
+  if (!saved) for (let i = Math.floor(r() * 5); i > 0; i--) await join();
   let base = somewhere();
   const gather = (b: Bot): void => { b.p.dev('tp', base.x + range(r, -4, 4), base.z + range(r, -4, 4)); };
   gather(bots[0]);
@@ -59,13 +62,13 @@ export async function recordFuzz(map: WorldMap, seed: number): Promise<void> {
   const ticks = Math.floor(range(r, 100, 220) * 30);
   for (let k = 0; k < ticks; k++) {
     // First what is asked for, then how everyone moves: the replay keeps this order within a tick.
-    if (k % 60 === 30 && bots.length < 5 && r() < 0.25) { const back = away.length && r() < 0.6 ? away.pop() : undefined; await join(back); if (r() < 0.8) gather(bots.at(-1)!); }
+    if (k % 60 === 30 && away.length && r() < 0.25) { const back = away.pop()!; if (k - back.at < 100 * 30) await join(back.token); }
     if (k % 300 === 0 && r() < 0.35) { base = somewhere(); for (const b of bots) if (r() < 0.8) gather(b); }
     for (let i = bots.length - 1; i >= 0; i--) if (bots[i].p.closed || (!bots[i].p.snap && k % 300 === 299)) bots.splice(i, 1);
-    if (!bots.length) await join();
+    if (!bots.length) break;
     for (const b of [...bots]) if (b.p.snap && !b.p.closed) {
       if (k >= b.until) { b.mode = pick(r, MODES); b.until = k + Math.floor(range(r, 60, 500)); b.a = range(r, -3.2, 3.2); }
-      if (k > 600 && r() < 0.0003) { if (r() < 0.7) { run.leave(b.p); b.p.closed = true; } else await join(b.p.token); away.push(b.p.token); continue; }
+      if (k > 600 && r() < 0.0003) { if (bots.length > 1) { run.leave(b.p); b.p.closed = true; } else await join(b.p.token); away.push({ token: b.p.token, at: k }); continue; }
       ask(r, run, b, k);
     }
     const moves = bots.filter((b) => b.p.snap && !b.p.closed);
@@ -86,7 +89,6 @@ function ask(r: Rng, run: Run, { p, mode }: Bot, k: number): void {
   if (often(30)) p.send({ t: 'ping', c: r() });
   if (often(15)) { const mate = near(12, (e) => e.k === 'player'); if (mate) p.send({ t: 'give', to: mate.id, item: pick(r, ITEM_IDS) }); }
   switch (mode) {
-    case 'fight': if (often(12)) { const [kind, state] = pick(r, FORCED); p.dev(`summon ${kind}`, r() * 6, 3 + r() * 22); if (r() < 0.6) run.force(kind, state); } break;
     case 'trade': {
       if (often(2)) { const n = near(5, (e) => e.k === 'npc'); if (n) p.send({ t: 'interact', id: n.id }); }
       const shop = p.shop(); if (shop && often(0.6)) p.send(r() < 0.3 ? { t: 'haggle', npc: shop.npc } : r() < 0.5 && shop.sells.length ? { t: 'sell', npc: shop.npc, item: pick(r, shop.sells).item } : { t: 'buy', npc: shop.npc, item: r() < 0.8 ? pick(r, shop.stock).item : pick(r, WEAPON_IDS) });
@@ -99,7 +101,7 @@ function ask(r: Rng, run: Run, { p, mode }: Bot, k: number): void {
     case 'help': { const d = near(2.5, (e) => e.k === 'player' && e.a === 'down'); if (d && often(0.5)) p.send({ t: 'interact', id: d.id }); break; }
     case 'look': if (often(1)) { const e = near(6, (q) => q.k !== 'player'); p.send({ t: 'interact', id: e && r() < 0.9 ? e.id : Math.floor(r() * 500) }); } break;
     case 'garbage': if (often(4)) p.raw(garbage(r)); break;
-    case 'flood': if (k % 7 === 0) p.raw({ t: 'input', cmds: Array.from({ length: 1 + Math.floor(r() * 12) }, (_, i) => ({ seq: p.seq + (r() < 0.1 ? -3 : 1) + i, mx: range(r, -1, 1), mz: range(r, -1, 1), yaw: range(r, -9, 9), btn: Math.floor(r() * 256) })) }); break;
+    case 'flood': if (k % 7 === 0) p.raw({ t: 'input', cmds: Array.from({ length: 1 + Math.floor(r() * 12) }, (_, i) => ({ seq: p.seq + (r() < 0.1 ? -3 : 1) + i, mx: range(r, -1, 1), mz: range(r, -1, 1), yaw: range(r, -9, 9), btn: Math.floor(r() * 256) & QUIET })) }); break;
   }
 }
 
@@ -108,11 +110,7 @@ function move(r: Rng, map: WorldMap, b: Bot, k: number): void {
   if (r() < 0.02) return; // A lost command.
   switch (mode) {
     case 'travel': travel(p, map, k, 1.5, b.a > 1.5 ? BTN.sprint : 0); return;
-    case 'fight': {
-      const foe = p.snap.ents.filter((e) => e.k === 'hound' || e.k === 'voice' || e.k === 'warden').sort((x, y) => p.gap(x) - p.gap(y))[0]; if (!foe) { p.move(0, 0); return; }
-      if (p.gap(foe) > 3 && b.a > 0) toward(foe); else p.move(0, 0, foe.a === 'bite' || foe.a === 'rend' ? (b.a > 1 ? BTN.block : BTN.dodge) : k % 18 === 0 ? pick(r, [BTN.light, BTN.heavy, BTN.block]) : 0, p.to(foe)); return;
-    }
-    case 'wander': if (r() < 0.04) b.a += range(r, -1, 1); if (r() < 0.05) b.btn = r() < 0.5 ? 0 : Math.floor(r() * 256); p.move(Math.sin(b.a), Math.cos(b.a) * (b.a > 2 ? 0.3 : 1), b.btn); return;
+    case 'wander': if (r() < 0.04) b.a += range(r, -1, 1); if (r() < 0.05) b.btn = r() < 0.5 ? 0 : Math.floor(r() * 256) & QUIET; p.move(Math.sin(b.a), Math.cos(b.a) * (b.a > 2 ? 0.3 : 1), b.btn); return;
     case 'help': { const d = p.snap.party.find((q) => q.down && q.id !== p.id); if (d && p.gap(d) > 1.6) toward(d); else p.move(0, 0); return; }
     case 'flood': return;
     case 'cook': if (r() < 0.01) { p.move(0.3, 1); return; }

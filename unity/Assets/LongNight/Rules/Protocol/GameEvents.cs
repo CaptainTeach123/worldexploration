@@ -3,7 +3,14 @@ using System.Collections.Generic;
 
 namespace LongNight.Rules
 {
-    public enum HitResult { Hit, Block, Parry, Immune }
+    public enum HitResult
+    {
+        Hit, Block, Parry,
+        /// <summary>It hardly felt that.</summary>
+        Immune,
+        /// <summary>The telling blow after a parry.</summary>
+        Riposte,
+    }
 
     /// <summary>Something that happened once.</summary>
     public abstract class GameEvent { }
@@ -22,13 +29,19 @@ namespace LongNight.Rules
 
     public sealed class SoundEvent : GameEvent
     {
-        internal SoundEvent(string sound, double x, double y, double z, double volume) { Sound = sound; X = x; Y = y; Z = z; Volume = volume; }
+        internal SoundEvent(string sound, double x, double y, double z, double volume, double pitch = 1, string? cue = null) { Sound = sound; X = x; Y = y; Z = z; Volume = volume; Pitch = pitch; Cue = cue; }
         /// <summary>Name of the recording.</summary>
         public string Sound { get; }
         public double X { get; }
         public double Y { get; }
         public double Z { get; }
         public double Volume { get; }
+        public double Pitch { get; }
+        /// <summary>
+        /// A name of its own, for sounds that share a recording: "hound_snap_tell", for instance. Play the recording with
+        /// this name when there is one, at its natural pitch, and otherwise <see cref="Sound"/> at <see cref="Pitch"/>.
+        /// </summary>
+        public string? Cue { get; }
     }
 
     public sealed class SayEvent : GameEvent
@@ -100,9 +113,46 @@ namespace LongNight.Rules
         public DayPhase Phase { get; }
     }
 
+    /// <summary>Somebody has fallen, or a beast has died. The end of a character comes as a <see cref="DeadMessage"/>.</summary>
     public sealed class DeathEvent : GameEvent
     {
         internal DeathEvent(int id) => Id = id;
         public int Id { get; }
+    }
+
+    /// <summary>A beast shows itself, changes its manner, goes, or dies.</summary>
+    public sealed class BeastEvent : GameEvent
+    {
+        internal BeastEvent(BeastDeed deed, CreatureKind beast, int id, int manner, double x, double z) { Deed = deed; Beast = beast; Id = id; Manner = manner; X = x; Z = z; }
+        public BeastDeed Deed { get; }
+        public CreatureKind Beast { get; }
+        public int Id { get; }
+        /// <summary>The manner that it has now.</summary>
+        public int Manner { get; }
+        public double X { get; }
+        public double Z { get; }
+    }
+
+    /// <summary>Somebody notices that something is coming. The sounds come as events of their own.</summary>
+    public sealed class OmenEvent : GameEvent
+    {
+        internal OmenEvent(CreatureKind beast, int number, string words, GroundPoint? sign, int to) { Beast = beast; Number = number; Words = words; Sign = sign; To = to; }
+        public CreatureKind Beast { get; }
+        /// <summary>From 0 up to <see cref="Hunting.OmenCount"/>, each closer than the last.</summary>
+        public int Number { get; }
+        public string Words { get; }
+        /// <summary>Where something was left beside the road, if there was room for it.</summary>
+        public GroundPoint? Sign { get; }
+        public int To { get; }
+    }
+
+    /// <summary>A trophy comes into somebody's hands. Its name and history are in <see cref="Trophies"/>.</summary>
+    public sealed class TrophyEvent : GameEvent
+    {
+        internal TrophyEvent(TrophyId id, int degree, int to) { Id = id; Degree = degree; To = to; }
+        public TrophyId Id { get; }
+        /// <summary>2 when it deepens one that they already had.</summary>
+        public int Degree { get; }
+        public int To { get; }
     }
 }

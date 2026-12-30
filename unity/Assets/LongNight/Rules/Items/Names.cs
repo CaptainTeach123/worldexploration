@@ -5,7 +5,7 @@ using System.Collections.Generic;
 namespace LongNight.Rules
 {
     /// <summary>
-    /// Names used in messages and saves: the enum name in lower case, as in the browser version.
+    /// Names used in messages and saves: the enum name in lower case, with an underscore between words.
     /// Only for enums whose values run from zero without gaps.
     /// </summary>
     public sealed class Names<T> where T : struct, Enum
@@ -19,9 +19,20 @@ namespace LongNight.Rules
             _byValue = new string[_values.Length];
             for (int i = 0; i < _values.Length; i++)
             {
-                _byValue[i] = _values[i].ToString().ToLowerInvariant();
+                _byValue[i] = LowerCase(_values[i].ToString());
                 _byName[_byValue[i]] = i;
             }
+        }
+
+        private static string LowerCase(string name)
+        {
+            var text = new System.Text.StringBuilder();
+            foreach (char c in name)
+            {
+                if (char.IsUpper(c) && text.Length > 0) text.Append('_');
+                text.Append(char.ToLowerInvariant(c));
+            }
+            return text.ToString();
         }
 
         public IReadOnlyList<T> All => _values;
@@ -53,6 +64,9 @@ namespace LongNight.Rules
         public static readonly Names<LoreId> Lore = new Names<LoreId>();
         public static readonly Names<CreatureKind> Creatures = new Names<CreatureKind>();
 
+        public static readonly Names<TrophyId> Trophies = new Names<TrophyId>();
+        public static readonly Names<BeastDeed> Deeds = new Names<BeastDeed>();
+
         public static string Name(this ItemId v) => Items[(int)v];
         public static string Name(this WeaponId v) => Weapons[(int)v];
         public static string Name(this CallingId v) => Callings[(int)v];
@@ -65,5 +79,7 @@ namespace LongNight.Rules
         public static string Name(this ShopId v) => Shops[(int)v];
         public static string Name(this LoreId v) => Lore[(int)v];
         public static string Name(this CreatureKind v) => Creatures[(int)v];
+        public static string Name(this TrophyId v) => Trophies[(int)v];
+        public static string Name(this BeastDeed v) => Deeds[(int)v];
     }
 }
