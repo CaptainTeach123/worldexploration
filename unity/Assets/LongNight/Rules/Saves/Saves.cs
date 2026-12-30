@@ -23,6 +23,19 @@ namespace LongNight.Rules
         public double Sated { get; set; }
         /// <summary>Terms agreed with each trader, by the trader's id.</summary>
         public Dictionary<string, Deal> Deals { get; set; } = new Dictionary<string, Deal>();
+        /// <summary>Trophies, and what they remember.</summary>
+        public CharmSave Charm { get; set; } = new CharmSave();
+        /// <summary>Dawns seen.</summary>
+        public int Dawns { get; set; }
+        /// <summary>Seconds that they have already lain dying, and what brought them down. Null for anybody on their feet.</summary>
+        public double? DownFor { get; set; }
+        public CreatureKind? Foe { get; set; }
+        public string? FoeBlow { get; set; }
+        /// <summary>
+        /// Set once the character is dead for good. Everything else is gone then, and the server lets nobody in with
+        /// this save. Keep it in place of the character: deleting it would let the token begin again unnoticed.
+        /// </summary>
+        public DeathReport? Death { get; set; }
     }
 
     /// <summary>Everything kept about the world.</summary>
@@ -36,6 +49,9 @@ namespace LongNight.Rules
         public Dictionary<string, int> Purses { get; set; } = new Dictionary<string, int>();
         /// <summary>Gathered places by number, and seconds until each grows back.</summary>
         public List<KeyValuePair<int, int>> Taken { get; set; } = new List<KeyValuePair<int, int>>();
+        /// <summary>Null in worlds from before there were hunts.</summary>
+        public HuntSave? Hunt { get; set; }
+        public List<Grave> Graves { get; } = new List<Grave>();
     }
 
     /// <summary>

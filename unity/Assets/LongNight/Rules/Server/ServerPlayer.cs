@@ -50,6 +50,20 @@ namespace LongNight.Rules
         public double SilverUntil { get; set; }
         public double LastHurt { get; set; } = -99;
         public double DownSince { get; set; }
+        /// <summary>Health that they could still win back.</summary>
+        public OwedHealth Owed;
+        /// <summary>Where the present stroke began. A lunge may carry them past what it was aimed at.</summary>
+        public double StrokeX { get; set; }
+        public double StrokeZ { get; set; }
+        /// <summary>What struck them last.</summary>
+        public CreatureKind? Foe { get; set; }
+        public string? FoeBlow { get; set; }
+        /// <summary>Dawns seen alive and present.</summary>
+        public int Dawns { get; set; }
+        public CharmState Charm { get; set; } = new CharmState();
+        /// <summary>A trader dealt with from afar, and from where. Zero for none.</summary>
+        public int FarTrader { get; set; }
+        public GroundPoint FarFrom { get; set; }
 
         // What they are busy with.
         /// <summary>The companion being raised, or 0.</summary>
@@ -58,8 +72,6 @@ namespace LongNight.Rules
         public double NextUse { get; set; }
         public RecipeId? Cooking { get; set; }
         public double CookingTime { get; set; }
-        /// <summary>The last fire that they lit or fed, or 0. They wake beside it.</summary>
-        public int CampFire { get; set; }
 
         public double NextNoise { get; set; }
         public Region? Region { get; set; }

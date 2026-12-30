@@ -9,6 +9,8 @@ namespace LongNight.Rules
     /// </summary>
     public static class PlayerStep
     {
+        /// <summary>Seconds for which a net pulls.</summary>
+        internal const double DragTime = 0.5;
         private const double Dt = Simulation.Step;
 
         public static void Run(Body b, in InputCommand command, IPhysics physics)
@@ -23,8 +25,8 @@ namespace LongNight.Rules
             Breathe(b);
             Weapon weapon = Weapons.Get(b.Weapon);
             Attack? attack = weapon.AttackFor(b.Action);
-            FinishAction(b, attack, weapon, command, pressed);
-            if (b.Action == ActionId.Move || b.Action == ActionId.Block) BeginAction(b, weapon, command, pressed, mx, mz, length, moving);
+            FinishAction(b, attack, weapon, command, pressed, mx, mz, moving);
+            if (b.Action == ActionId.Move || b.Action == ActionId.Block) BeginAction(b, weapon, command, pressed, mx, mz, moving);
 
             double speed = TurnAndPace(b, command, mx, mz, moving);
             Accelerate(b, attack, mx * speed, mz * speed);
@@ -43,7 +45,7 @@ namespace LongNight.Rules
         private static void Breathe(Body b)
         {
             b.StaminaDelay = Math.Max(0, b.StaminaDelay - Dt);
-            if (b.StaminaDelay == 0) b.Stamina = Math.Min(Stamina.Max, b.Stamina + Stamina.Regen * (b.Action == ActionId.Block ? 0.4 : 1) * (b.Hungry ? Hunger.WeakRegen : 1) * Dt);
+            if (b.StaminaDelay == 0) b.Stamina = Math.Min(Stamina.Max, b.Stamina + Stamina.Regen * (b.Action == ActionId.Block ? 0.4 : 1) * (b.Hungry ? Hunger.WeakRegen : 1) * ((b.Boons & Boons.Warm) != 0 ? 2 : 1) * Dt);
         }
 
         /// <summary>An action may begin with less stamina than it costs, but not when nearly spent.</summary>
@@ -57,31 +59,46 @@ namespace LongNight.Rules
 
         private static bool SpendOnStroke(Body b, Attack attack) => Spend(b, attack.Stamina * Callings.Get(b.Calling).Effort);
 
-        private static void FinishAction(Body b, Attack? attack, Weapon weapon, in InputCommand command, Buttons pressed)
+        private static void FinishAction(Body b, Attack? attack, Weapon weapon, in InputCommand command, Buttons pressed, double mx, double mz, bool moving)
         {
             if (attack != null)
             {
-                bool mayChain = b.Action == ActionId.Light1 && b.ActionTime > attack.Windup + attack.Active + attack.Recover * 0.45;
-                if (mayChain && (pressed & Buttons.Light) != 0 && SpendOnStroke(b, weapon.FollowUp)) { b.Begin(ActionId.Light2); b.Yaw = command.Yaw; }
-                else if (b.ActionTime >= attack.Length) b.Begin(ActionId.Move);
+                if (CutShort(b, attack, weapon, command, pressed, mx, mz, moving)) return;
+                if (b.ActionTime >= attack.Length) b.Begin(ActionId.Move);
             }
             else if (b.Action == ActionId.Dodge && b.ActionTime >= Moving.DodgeTime) b.Begin(ActionId.Move);
             else if (b.Action == ActionId.Stagger && b.ActionTime >= 0.45) b.Begin(ActionId.Move);
+            else if (b.Action == ActionId.Drag && b.ActionTime >= DragTime) b.Begin(ActionId.Stagger);
         }
 
-        private static void BeginAction(Body b, Weapon weapon, in InputCommand command, Buttons pressed, double mx, double mz, double length, bool moving)
+        /// <summary>
+        /// Once a stroke has landed, its recovery can be cut short: by a dodge at once, or by the next stroke a little
+        /// later. A wind-up can never be taken back, and a crossbow has to be spanned first.
+        /// </summary>
+        private static bool CutShort(Body b, Attack attack, Weapon weapon, in InputCommand command, Buttons pressed, double mx, double mz, bool moving)
         {
-            if ((pressed & Buttons.Dodge) != 0 && b.Grounded && Spend(b, Stamina.Dodge))
-            {
-                if (moving)
-                {
-                    b.DodgeX = mx / Math.Max(length, 1e-4); b.DodgeZ = mz / Math.Max(length, 1e-4);
-                    double n = StableMath.Hypot(b.DodgeX, b.DodgeZ);
-                    b.DodgeX /= n; b.DodgeZ /= n;
-                }
-                else { b.DodgeX = -StableMath.Sin(b.Yaw); b.DodgeZ = -StableMath.Cos(b.Yaw); }
-                b.Begin(ActionId.Dodge);
-            }
+            double past = (b.ActionTime - attack.Windup - attack.Active) / attack.Recover;
+            if (past > Exchange.DodgeCuts && (pressed & Buttons.Dodge) != 0 && b.Grounded && Spend(b, Stamina.Dodge)) { Leap(b, mx, mz, moving); return true; }
+            if (past <= Exchange.StrokeCuts || weapon.Ranged || b.Action == ActionId.Heavy) return false;
+            bool isFirst = b.Action == ActionId.Light1;
+            if ((pressed & Buttons.Heavy) != 0 && SpendOnStroke(b, weapon.Heavy)) b.Begin(ActionId.Heavy);
+            else if ((pressed & Buttons.Light) != 0 && SpendOnStroke(b, isFirst ? weapon.FollowUp : weapon.Light)) b.Begin(isFirst ? ActionId.Light2 : ActionId.Light1);
+            else return false;
+            b.Yaw = command.Yaw;
+            return true;
+        }
+
+        /// <summary>Aside in the direction of travel, or straight back when standing still.</summary>
+        private static void Leap(Body b, double mx, double mz, bool moving)
+        {
+            double n = StableMath.Hypot(mx, mz);
+            b.DodgeX = moving ? mx / n : -StableMath.Sin(b.Yaw); b.DodgeZ = moving ? mz / n : -StableMath.Cos(b.Yaw);
+            b.Begin(ActionId.Dodge);
+        }
+
+        private static void BeginAction(Body b, Weapon weapon, in InputCommand command, Buttons pressed, double mx, double mz, bool moving)
+        {
+            if ((pressed & Buttons.Dodge) != 0 && b.Grounded && Spend(b, Stamina.Dodge)) Leap(b, mx, mz, moving);
             else if ((pressed & Buttons.Heavy) != 0 && b.Grounded && SpendOnStroke(b, weapon.Heavy)) { b.Begin(ActionId.Heavy); b.Yaw = command.Yaw; }
             else if ((pressed & Buttons.Light) != 0 && b.Grounded && SpendOnStroke(b, weapon.Light)) { b.Begin(ActionId.Light1); b.Yaw = command.Yaw; }
             else if ((command.Buttons & Buttons.Block) != 0) { if (b.Action != ActionId.Block) b.Begin(ActionId.Block); }
@@ -99,7 +116,7 @@ namespace LongNight.Rules
             if (b.Action != ActionId.Move) return 0;
             bool crouching = (command.Buttons & Buttons.Crouch) != 0;
             bool sprinting = (command.Buttons & Buttons.Sprint) != 0 && moving && b.Stamina > 1 && !crouching;
-            if (sprinting) { b.Stamina = Math.Max(0, b.Stamina - Stamina.Sprint * Dt); b.StaminaDelay = Math.Max(b.StaminaDelay, 0.25); }
+            if (sprinting && (b.Boons & Boons.Fleet) == 0) { b.Stamina = Math.Max(0, b.Stamina - Stamina.Sprint * Dt); b.StaminaDelay = Math.Max(b.StaminaDelay, 0.25); }
             if (moving) b.Yaw = GameMath.DampAngle(b.Yaw, GameMath.Heading(mx, mz), 11, Dt);
             return crouching ? Moving.Crouch : sprinting ? Moving.Sprint : (command.Buttons & Buttons.Walk) != 0 ? Moving.Walk : Moving.Travel;
         }
@@ -120,6 +137,7 @@ namespace LongNight.Rules
                 wantedX = StableMath.Sin(b.Yaw) * drive; wantedZ = StableMath.Cos(b.Yaw) * drive;
             }
             else if (b.Action == ActionId.Down || b.Action == ActionId.Dead) wantedX = wantedZ = 0;
+            else if (b.Action == ActionId.Drag) { wantedX = b.DodgeX; wantedZ = b.DodgeZ; rate = 30; }
             double k = 1 - StableMath.Exp(-rate * Dt);
             b.VelocityX += (wantedX - b.VelocityX) * k;
             b.VelocityZ += (wantedZ - b.VelocityZ) * k;
