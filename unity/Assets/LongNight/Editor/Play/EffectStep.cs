@@ -29,7 +29,8 @@ namespace LongNight.Editor.Play
             PlayAssets assets = PlayPaths.Open<PlayAssets>(PlayPaths.Assets);
             PlayPaths.Make(PlayPaths.Materials);
             PlayPaths.Make(PlayPaths.Pictures);
-            assets.materials.Clear();
+            // Those of the town are borrowed by a later step.
+            assets.materials.RemoveAll(m => !m.name.StartsWith("town_", StringComparison.Ordinal));
             Decal(assets, "veil", null, 0.3f, true);
             Decal(assets, "mark_blood", "blood_splat", 0.82f, false);
             Decal(assets, "mark_scorch", "scorch", 0.12f, false);
@@ -55,7 +56,7 @@ namespace LongNight.Editor.Play
             AssetDatabase.SaveAssets();
         }
 
-        [BuildStep(560, "List of things for the game", Version = 1)]
+        [BuildStep(560, "List of things for the game", Version = 2)]
         public static void List()
         {
             PlayAssets assets = PlayPaths.Open<PlayAssets>(PlayPaths.Assets);
@@ -64,6 +65,14 @@ namespace LongNight.Editor.Play
             assets.panel.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(PlayPaths.Theme);
             if (assets.panel.themeStyleSheet == null) throw new FileNotFoundException($"{PlayPaths.Theme} was not imported. Reimport Assets/LongNight/Game/Interface.");
             EditorUtility.SetDirty(assets.panel);
+            assets.town = AssetDatabase.LoadAssetAtPath<TextAsset>(PlayPaths.Town);
+            assets.materials.RemoveAll(m => m.name.StartsWith("town_", StringComparison.Ordinal));
+            foreach (string surface in new[] { "board", "dark", "cloth" })
+            {
+                var m = AssetDatabase.LoadAssetAtPath<Material>($"{PlayPaths.Surfaces}/{surface}.mat");
+                if (m != null) assets.materials.Add(new PlayAssets.NamedMaterial { name = "town_" + surface, material = m });
+                else Debug.LogWarning($"[Long Night] The material {surface} is missing in {PlayPaths.Surfaces}, so doors, shutters and stalls of the town stand still.");
+            }
             assets.things.Clear();
             foreach ((string folder, string[] starts) in Things)
             {
