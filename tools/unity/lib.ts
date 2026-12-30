@@ -4,10 +4,11 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
 import { transformSync } from 'esbuild';
 
-export const ROOT = new URL('../../', import.meta.url).pathname;
+export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const UNITY = join(ROOT, 'unity/Assets/LongNight/');
 export const ART = join(UNITY, 'Art/'), WORLD = join(UNITY, 'World/');
 /** Raw character exports and temporary files live outside the repository. */

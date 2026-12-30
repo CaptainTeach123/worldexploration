@@ -1,11 +1,11 @@
-"""What still stands between the camera and the player after the cut, by the formula of Shaders/NightSurface.hlsl."""
+"""What still stands between the camera and the player after the cut, and what it leaves hanging in the air. The sums are in cut.py."""
 import math
 import numpy as np
-import scene as S
+import cut, scene as S
 from solids import away
 
-# Game/World/Cutaway.cs: metres opened round the line of sight, outside and under a roof, and the height above which a church is lifted off.
-RADIUS, INDOORS, CEILING = 2.6, 4.4, 4.4
+# Editor/World/LibraryStep.cs: the height above which a church is lifted off.
+CEILING = 4.4
 
 
 def places(s):
@@ -36,26 +36,60 @@ def places(s):
 BODY = np.array([(dx, h) for h in (0.15, 0.5, 0.9, 1.3, 1.65) for dx in (-0.2, 0, 0.2)])
 
 
+def fates(g, view):
+    """What the cutaway does with each thing of a region, in the order of its items."""
+    return [view.fate(cut.kind_of(i.name, S.CATALOG, S.lnm) if i.group != 'tree' else 0, i.p, i.yaw, i.k[0], i.group == 'tree') for i in g.items]
+
+
+def skipper(g, view, f, r, roof=None):
+    """For Region.through: waves through what the game does not draw. Unity shows front faces only."""
+    def skip(k, w, n, p):
+        out = (n * r[k]).sum(1) > 0
+        for o in np.unique(w[~out]):
+            if o >= 0: m = (w == o) & ~out; out[m] = view.cut(f[o], p[m])
+        return out | ((p[:, 1] > roof) & (w >= 0)) if roof is not None else out
+    return skip
+
+
 def measure(s, place, turns=(0, 45, 90, 135, 180, 225, 270, 315), d=16.0):
     """Worst share of the body that stays hidden over the turns of the camera, by whom, with and without the cut."""
     name, x, z = place; g = S.Region(s, x, z, 17); y = float(s.ground.height(x, z)); t, w, n = g.cast(np.array([[x, y + 1.6, z]]), np.array([0, -1.0, 0]), 4)
     if np.isfinite(t[0]) and n[0, 1] > 0.7: y = max(y, y + 1.6 - float(t[0]))
-    roof = next((i for i in g.items if i.kind == 'church' and (i.lo[[0, 2]] < [x, z]).all() and (i.hi[[0, 2]] > [x, z]).all()), None); worst = None; radius = INDOORS if roof is not None else RADIUS
+    roof = next((i for i in g.items if i.kind == 'church' and (i.lo[[0, 2]] < [x, z]).all() and (i.hi[[0, 2]] > [x, z]).all()), None); worst = None
     for turn in turns:
-        a = math.radians(turn); cam = S.eye((x, y, z), a, d); focus = np.array([x, y + 1, z]); v = focus - cam; L = v @ v; side = np.array([math.cos(a), 0, -math.sin(a)]); q = np.array([x, y, z]) + side * BODY[:, :1] + np.array([0, 1, 0]) * BODY[:, 1:]; r = q - cam; far = np.linalg.norm(r, axis=1); r = r / far[:, None]
-        # Unity shows front faces only.
-        def skip(cut):
-            def f(k, w, n, p):
-                back = (n * r[k]).sum(1) > 0
-                if not cut: return back
-                along = (p - cam) @ v / L; away = np.linalg.norm(p - cam - v * along[:, None], axis=1); R = radius * (0.45 + 0.55 * np.clip(along, 0, 1)); tree = np.array([o >= 0 and g.items[o].group == 'tree' for o in w]); q_ = np.clip((0.92 - along) / 0.22, 0, 1); R = np.where(tree, np.maximum(R, 13 * along * q_ * q_ * (3 - 2 * q_)), R)
-                c = np.clip((R - away) / (R * 0.12), 0, 1) * np.clip((0.965 - along) * 60, 0, 1) * np.clip((p[:, 1] - focus[1] + 0.45) * 6, 0, 1)
-                # Houses on the side of the camera are drawn as a plan.
-                home = np.array([o >= 0 and g.items[o].kind == 'house' for o in w]); rear = np.array([o >= 0 and -math.cos(math.radians(g.items[o].yaw) - a) > 0.25 for o in w]); ahead = (p[:, 0] - x) * math.sin(a) + (p[:, 2] - z) * math.cos(a); c = np.maximum(c, home * np.clip((ahead - 1.2 + 17.2 * rear) * 0.8, 0, 1) * np.clip((p[:, 1] - focus[1] + 0.1) * 1.8, 0, 1))
-                if roof is not None: c = np.maximum(c, np.clip((p[:, 1] - (y + CEILING)) * 1.4, 0, 1))
-                return back | ((c > 0.5) & (w != -1))
-            return f
-        T, W, _ = g.through(cam[None] + 0 * q, r, far - 0.25, skip(True)); hid = W > -2; T0, W0, _ = g.through(cam[None] + 0 * q, r, far - 0.25, skip(False))
+        a = math.radians(turn); cam = S.eye((x, y, z), a, d); view = cut.View((x, y, z), cam, inside=roof is not None); f = fates(g, view); side = np.array([math.cos(a), 0, -math.sin(a)]); q = np.array([x, y, z]) + side * BODY[:, :1] + np.array([0, 1, 0]) * BODY[:, 1:]; r = q - cam; far = np.linalg.norm(r, axis=1); r = r / far[:, None]
+        T, W, _ = g.through(cam[None] + 0 * q, r, far - 0.25, skipper(g, view, f, r, y + CEILING if roof is not None else None)); hid = W > -2; T0, W0, _ = g.through(cam[None] + 0 * q, r, far - 0.25, lambda k, w, n, p: (n * r[k]).sum(1) > 0)
         row = dict(name=name, at=np.array([x, y, z]), turn=turn, hidden=float(hid.mean()), before=float((W0 > -2).mean()), by='ground' if hid.any() and np.bincount(W[hid] + 1).argmax() == 0 else g.items[np.bincount(W[hid] + 1).argmax() - 1] if hid.any() else None)
         if worst is None or row['hidden'] > worst['hidden']: worst = row
     return worst
+
+
+# Where the pictures of the streets were taken that showed what was wrong with the first cutaway, and one place in each kind of street.
+VIEWS = [('gate', 0, -104), ('main north', 0, -85), ('main middle', 0, -66), ('main south', 0, -40), ('west street', 45, -3), ('west end', 80, -3), ('east street', -60, -3), ('east end', -84, -3), ('kerb', 3.9, -76), ('square', -12, -12), ('south row', 0, 96), ('lane', 26, -28.5)]
+
+
+def scraps(s, place, turn, d, r=13.0, step=0.22):
+    """
+    Pieces that the cutaway leaves in the air: what is still drawn, more than a metre up, seen by the camera, and joined to nothing
+    that stands on the ground, although it was before.
+    """
+    from scipy.spatial import cKDTree
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    _, x, z = place; y = float(s.ground.height(x, z)); g = S.Region(s, x, z, r + 6, trees=False, ground=False); a = math.radians(turn); cam = S.eye((x, y, z), a, d); view = cut.View((x, y, z), cam); f = fates(g, view); lo, hi = np.array([x - r, y - 1, z - r]), np.array([x + r, y + 12, z + r]); P, W = [], []
+    for k, i in enumerate(g.items):
+        p = i.points(step, lo, hi)[0]
+        if len(p): P.append(p); W.append(np.full(len(p), k))
+    p, w = np.concatenate(P), np.concatenate(W); gone = np.zeros(len(p), bool)
+    for k in np.unique(w): m = w == k; gone[m] = view.cut(f[k], p[m])
+    # The end of what was looked at is not an end of the thing.
+    held = (p[:, 1] < y + 1) | (np.abs(p[:, [0, 2]] - [x, z]).max(1) > r - 0.6)
+    def loose(m):
+        q = np.flatnonzero(m); e = cKDTree(p[q]).query_pairs(step * 2.4, output_type='ndarray'); n, l = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(q), len(q))), directed=False); stands = np.bincount(l, held[q], n) > 0; o = np.zeros(len(p), bool); o[q] = ~stands[l]; c = np.full(len(p), -1); c[q] = l; return o, c
+    before, _ = loose(np.ones(len(p), bool)); after, piece = loose(~gone); bad = after & ~before; out = []
+    for k in np.unique(piece[bad]):
+        m = bad & (piece == k)
+        if m.sum() < 6: continue
+        v = cam - p[m]; far = np.linalg.norm(v, axis=1); T, _, _ = g.through(p[m] + v / far[:, None] * 0.05, v / far[:, None], far - 0.3, skipper(g, view, f, v / far[:, None])); share = float(np.isinf(T).mean())
+        if share > 0.2: out.append(dict(at=p[m].mean(0), size=float(np.linalg.norm(np.ptp(p[m], 0))), items=sorted({g.items[j].name for j in w[m]}), seen=share))
+    return out

@@ -24,12 +24,12 @@ namespace LongNight.Editor.World
             ["dressed"] = new Vector4(0.54f, 0.30f, 0.36f, 0.84f), ["block"] = new Vector4(0.56f, 0.30f, 0.36f, 0.84f), ["marble"] = new Vector4(0.56f, 0.24f, 0.34f, 0.80f), ["slate"] = new Vector4(0.60f, 0.30f, 0.34f, 0.74f),
             ["rock"] = new Vector4(0.64f, 0.30f, 0.40f, 0.84f), ["boulder"] = new Vector4(0.62f, 0.30f, 0.38f, 0.82f), ["plaster"] = new Vector4(0.50f, 0.30f, 0.46f, 0.96f), ["timber"] = new Vector4(0.58f, 0.22f, 0.55f, 0.88f),
             ["hewn"] = new Vector4(0.62f, 0.20f, 0.55f, 0.88f), ["board"] = new Vector4(0.62f, 0.20f, 0.55f, 0.88f), ["bark"] = new Vector4(0.60f, 0.26f, 0.50f, 0.90f), ["soil"] = new Vector4(0.55f, 0.24f, 0.55f, 0.88f),
-            ["thatch"] = new Vector4(0.66f, 0.16f, 0.60f, 0.96f), ["cloth"] = new Vector4(0.80f, 0.10f, 0.72f, 1f), ["iron"] = new Vector4(0.80f, 0.20f, 0.70f, 0.82f), ["grille"] = new Vector4(0.74f, 0.20f, 0.60f, 0.78f),
+            ["thatch"] = new Vector4(0.66f, 0.16f, 0.60f, 0.96f), ["cloth"] = new Vector4(0.80f, 0.10f, 0.72f, 1f), ["iron"] = new Vector4(0.80f, 0.20f, 0.70f, 0.82f), ["grille"] = new Vector4(0.74f, 0.20f, 0.60f, 0.78f), ["lid"] = new Vector4(0.95f, 0.10f, 0.35f, 0.80f), ["lidstone"] = new Vector4(1.10f, 0.12f, 0.40f, 0.90f),
         };
 
         private static readonly Vector4 FoliageGrade = new Vector4(0.62f, 0.16f, 0.58f, 0.90f);
 
-        [BuildStep(110, "Materials", Version = 5)]
+        [BuildStep(110, "Materials", Version = 6)]
         public static IEnumerator Run()
         {
             Paths.Make(Paths.Materials);
@@ -104,12 +104,14 @@ namespace LongNight.Editor.World
                 m.SetFloat("_DoubleSidedEnable", foliage || building || e.doubleSided ? 1 : 0);
                 // 2 leaves the normal alone, as leaves carry that of their crown. 0 turns it over for cloth, and for the inside of opened walls.
                 m.SetFloat("_DoubleSidedNormalMode", foliage ? 2 : 0);
-                m.SetFloat("_SupportDecals", foliage ? 0 : 1);
+                m.SetFloat("_SupportDecals", foliage || e.lid ? 0 : 1);
             }, m =>
             {
                 m.SetFloat("_VertexTint", e.vertexColour ? 1 : 0);
                 m.SetFloat("_Hollow", e.kind == "surface" && !e.doubleSided ? 1 : 0);
                 m.SetFloat("_Crown", Array.IndexOf(OfTrees, name) >= 0 ? 1 : 0);
+                m.SetFloat("_Cut", e.cut);
+                m.SetFloat("_Lid", e.lid ? 1 : 0);
                 m.SetFloat("_Moss", e.moss);
                 m.SetFloat("_Porous", e.kind == "foliage" ? 0.35f : e.porous);
                 m.SetFloat("_Puddles", e.puddles);

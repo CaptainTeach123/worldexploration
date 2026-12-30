@@ -13,7 +13,6 @@ namespace LongNight.Detail
         public LivingEntry[] living = Array.Empty<LivingEntry>();
         public RoomEntry[] rooms = Array.Empty<RoomEntry>();
         public HomeEntry[] homes = Array.Empty<HomeEntry>();
-        public AcrossEntry[] across = Array.Empty<AcrossEntry>();
 
         public static Vector3 Point(float[] v) => new Vector3(v[0], v[1], v[2]);
     }
@@ -25,10 +24,6 @@ namespace LongNight.Detail
     /// <summary>Something that moves by itself.</summary>
     [Serializable]
     public sealed class LivingEntry { public string kind = ""; public float[] position = Array.Empty<float>(); public float yaw, size = 1; }
-
-    /// <summary>A chain or a line of washing that hangs across a street, and how long it is.</summary>
-    [Serializable]
-    public sealed class AcrossEntry { public float[] position = Array.Empty<float>(), size = Array.Empty<float>(); public float yaw; }
 
     /// <summary>The light of a room behind an open door.</summary>
     [Serializable]

@@ -81,6 +81,9 @@ namespace LongNight.World
             _cutaway = new Cutaway(library);
             _gateHeight = library.gateRaised;
             Shader.SetGlobalTexture(ShaderIds.Noise, library.noise);
+            // The paving of the city lies round its middle.
+            Shader.SetGlobalTexture(ShaderIds.Streets, library.streets != null ? library.streets : Texture2D.grayTexture);
+            Shader.SetGlobalVector(ShaderIds.StreetsRect, new Vector4(-128, -128, 1 / 256f, library.streets != null ? 1 : 0));
             // Snow begins on the climb to the abbey and lies everywhere at its gate.
             Shader.SetGlobalVector(ShaderIds.Snow, new Vector4(library.abbeyCentre.z + 760, library.abbeyCentre.z + 140, 0, 0));
             NightQuality.Changed += ChangeQuality;

@@ -16,8 +16,8 @@ ART, WORLD = lnm.BASE / 'Art', lnm.BASE / 'World'
 load = lambda name: json.loads((WORLD / name).read_text())
 MATERIALS = lnm.materials()['materials']
 CATALOG = {c['name']: c for c in lnm.catalog()}
-# Light, dust and flames have no body. Leaves are measured apart from what is hard.
-AIR = {n for n, d in MATERIALS.items() if d['kind'] in ('beam', 'unlit')} | {'film', 'flame'}
+# Light, dust and flames have no body, and neither has the lid that the cutaway lays over houses. Leaves are measured apart from what is hard.
+AIR = {n for n, d in MATERIALS.items() if d['kind'] in ('beam', 'unlit')} | {'film', 'flame', 'lid', 'lidstone'}
 LEAF = {n for n, d in MATERIALS.items() if d['kind'] == 'foliage'}
 SHEET = {n for n, d in MATERIALS.items() if d.get('doubleSided')}
 

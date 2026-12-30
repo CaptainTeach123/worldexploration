@@ -41,8 +41,8 @@ namespace LongNight.Editor.World.Files
         public string kind = "";
         [JsonProperty("base")] public string? picture;
         public string? normal, mask;
-        public float tile = 1, metallic, roughness = 1, normalStrength = 1, moss, porous, puddles, alphaCutoff = 0.4f, sway, strength = 1, albedo = 1, emissiveStrength;
-        public bool uvInMetres, vertexColour, castShadows = true, doubleSided, hideRepeat;
+        public float tile = 1, metallic, roughness = 1, normalStrength = 1, moss, porous, puddles, alphaCutoff = 0.4f, sway, cut, strength = 1, albedo = 1, emissiveStrength;
+        public bool uvInMetres, vertexColour, castShadows = true, doubleSided, hideRepeat, lid;
         public float[]? tint, color, emissive, glow;
     }
 

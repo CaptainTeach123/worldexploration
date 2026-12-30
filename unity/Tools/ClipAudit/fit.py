@@ -16,7 +16,7 @@ OUT = S.ROOT / 'tools/unity/dressing/fitted.json'
 LOW, HIGH, CELL, WASTE = 0.42, 1.8, 0.04, 0.12
 MORE = {'house', 'church', 'wall', 'gatehouse', 'forge', 'cottage', 'archway', 'yardgate'}
 USUAL = {'house': 1, 'wall': 1, 'gatehouse': 2, 'archway': 2, 'yardgate': 2, 'forge': 5, 'cottage': 5}
-SKIP = {'bridge', 'garland', 'banner', 'm_gargoyle', 'gutter', 'wheelway', 'slabs', 'plaza', 'rosette', 'court', 'mend', 'bed', 'terrace', 'lamp', 'portcullis'}
+SKIP = {'stair', 'pier', 'corner', 'span', 'oriel', 'ironarm', 'turret', 'teeth', 'sluice', 'trench', 'lid', 'bridge', 'garland', 'banner', 'm_gargoyle', 'gutter', 'wheelway', 'slabs', 'plaza', 'rosette', 'court', 'mend', 'bed', 'terrace', 'lamp', 'portcullis'}
 
 
 def cover(o, depth=2, taken=None):

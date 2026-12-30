@@ -5,8 +5,8 @@ import scene as S
 
 STEP, DEEP = 0.05, 0.03
 # Built to be joined: masonry that runs into masonry of the same wall, and things that are fixed to a wall or grow out of a planter.
-JOINED = [{'tower', 'wall'}, {'wall'}, {'gatehouse', 'wall'}, {'m_gargoyle', 'church'}, {'m_gargoyle', 'gatehouse'}, {'m_gargoyle', 'house'}, {'dead', 'terrace'}, {'garland', 'house'}, {'garland', 'archway'}, {'banner', 'church'}, {'banner', 'gatehouse'}, {'banner', 'house'}, {'lamp', 'house'}, {'archway', 'wall'}, {'ruinwall'}, {'fence'}, *({k, 'house'} for k in ('bracket', 'board', 'downpipe', 'ladder', 'washing', 'web', 'nest', 'tools')), {'bracket', 'sign'}, {'bracket', 'hanger'}]
-PAVING = {'rosette', 'wheelway', 'slabs', 'court', 'gutter', 'mend', 'plaza'}
+JOINED = [{'tower', 'wall'}, {'wall'}, {'gatehouse', 'wall'}, {'m_gargoyle', 'church'}, {'m_gargoyle', 'gatehouse'}, {'m_gargoyle', 'house'}, {'dead', 'terrace'}, {'garland', 'house'}, {'garland', 'archway'}, {'banner', 'church'}, {'banner', 'gatehouse'}, {'banner', 'house'}, {'lamp', 'house'}, {'archway', 'wall'}, *({k, 'house'} for k in ('span', 'stair', 'pier', 'oriel', 'ironarm', 'turret')), {'span', 'stair'}, {'teeth', 'archway'}, {'sluice', 'gutter'}, {'ruinwall'}, {'fence'}, *({k, 'house'} for k in ('bracket', 'board', 'downpipe', 'ladder', 'washing', 'web', 'nest', 'tools')), {'bracket', 'sign'}, {'bracket', 'hanger'}]
+PAVING = {'sluice', 'trench', 'rosette', 'wheelway', 'slabs', 'court', 'gutter', 'mend', 'plaza'}
 
 
 def pair(a, b, which=None):

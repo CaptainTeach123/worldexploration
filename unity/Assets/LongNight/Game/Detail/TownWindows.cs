@@ -9,13 +9,13 @@ namespace LongNight.Detail
     /// <summary>
     /// How brightly the windows of each house burn, as a picture of the city with one texel for each metre. The shader of the
     /// panes looks up the house behind it, so houses keep sharing their materials. Written again only when something changes.
-    /// The second channel says where houses stand, for the cutaway: full under a house, half where its eaves
-    /// reach out. The last two say which way its front looks.
+    /// The second channel says how many metres a place lies inside of a house, from -1.5 to 1.5, for the cutaway. The last two say
+    /// which way the front of that house looks. unity/Tools/ClipAudit/cut.py paints the same picture.
     /// </summary>
     public sealed class TownWindows : IDisposable
     {
         private const int Size = 256;
-        private const float Corner = -Size / 2f, Beat = 0.12f, Eaves = 1.5f;
+        private const float Corner = -Size / 2f, Beat = 0.12f, Reach = 1.5f, Seam = 0.35f;
 
         private struct Home { public Vector3 At; public float Order, Shown, Told; public int First, Count; public bool Empty; }
 
@@ -30,6 +30,8 @@ namespace LongNight.Detail
             _curve = curve;
             _picture = new Texture2D(Size, Size, TextureFormat.RGBA32, false, true) { name = "Homes", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             NativeArray<byte> dark = _picture.GetPixelData<byte>(0);
+            var depth = new float[Size * Size];
+            for (int i = 0; i < depth.Length; i++) depth[i] = -Reach;
             // Where no house stands there are churches, and their windows glow through every night.
             for (int i = 0; i < dark.Length; i++) dark[i] = (byte)(i % 4 == 0 ? 255 : i % 4 == 1 ? 0 : 128);
             _homes = new Home[file.homes.Length];
@@ -40,7 +42,7 @@ namespace LongNight.Detail
                 var home = new Home { At = DetailFile.Point(e.position), Told = -1, First = texels.Count, Order = Order(e, i), Shown = -1, Empty = e.open == "stripped" };
                 Quaternion back = Quaternion.Inverse(Quaternion.Euler(0, e.yaw, 0));
                 Vector3 at = home.At, front = Quaternion.Euler(0, e.yaw, 0) * Vector3.forward;
-                float half = Mathf.Max(e.size[0], e.size[1]) + Eaves;
+                float half = Mathf.Max(e.size[0], e.size[1]) + Reach;
                 for (int z = Mathf.FloorToInt(at.z - half - Corner); z <= at.z + half - Corner; z++)
                 {
                     for (int x = Mathf.FloorToInt(at.x - half - Corner); x <= at.x + half - Corner; x++)
@@ -49,10 +51,12 @@ namespace LongNight.Detail
                         Vector3 q = back * new Vector3(x + 0.5f + Corner - at.x, 0, z + 0.5f + Corner - at.z);
                         // Upper floors lean out over the street, and their panes stand further forward.
                         if (Mathf.Abs(q.x) < e.size[0] / 2 && Mathf.Abs(q.z) < e.size[1] / 2 + 0.9f) texels.Add(z * Size + x);
-                        int cover = (z * Size + x) * 4 + 1;
-                        bool inside = Mathf.Abs(q.x) < e.size[0] / 2 - 0.3f && Mathf.Abs(q.z) < e.size[1] / 2 - 0.3f;
-                        if (!inside && (dark[cover] != 0 || Mathf.Abs(q.x) > e.size[0] / 2 + Eaves || Mathf.Abs(q.z) > e.size[1] / 2 + Eaves)) continue;
-                        dark[cover] = (byte)(inside ? 255 : 128);
+                        int texel = z * Size + x, cover = texel * 4 + 1;
+                        // Neighbours share their side walls, and no seam may show between them.
+                        float inside = Mathf.Min(e.size[0] / 2 + Seam - Mathf.Abs(q.x), e.size[1] / 2 - Mathf.Abs(q.z));
+                        if (inside <= depth[texel]) continue;
+                        depth[texel] = inside;
+                        dark[cover] = (byte)Mathf.RoundToInt((Mathf.Clamp(inside / (2 * Reach), -0.5f, 0.5f) + 0.5f) * 255);
                         dark[cover + 1] = (byte)Mathf.RoundToInt((front.x * 0.5f + 0.5f) * 255);
                         dark[cover + 2] = (byte)Mathf.RoundToInt((front.z * 0.5f + 0.5f) * 255);
                     }
@@ -61,20 +65,6 @@ namespace LongNight.Detail
                 _homes[i] = home;
             }
             _texels = texels.ToArray();
-            // Where a chain hangs across a street, the last two channels are full, which no front of a house can be.
-            foreach (AcrossEntry e in file.across)
-            {
-                Vector3 middle = DetailFile.Point(e.position), along = Quaternion.Euler(0, e.yaw, 0) * Vector3.right;
-                for (float k = -e.size[0] / 2; k <= e.size[0] / 2; k += 0.5f)
-                {
-                    for (int side = -1; side <= 1; side++)
-                    {
-                        Vector3 p = middle + along * k + new Vector3(along.z, 0, -along.x) * side * 0.7f;
-                        int x = Mathf.FloorToInt(p.x - Corner), z = Mathf.FloorToInt(p.z - Corner), at = (z * Size + x) * 4;
-                        if (x >= 0 && z >= 0 && x < Size && z < Size && dark[at + 1] == 0) dark[at + 2] = dark[at + 3] = 255;
-                    }
-                }
-            }
             Shader.SetGlobalTexture(DayShader.Homes, _picture);
             Shader.SetGlobalVector(DayShader.HomesRect, new Vector4(Corner, Corner, 1f / Size, 1));
         }
