@@ -68,6 +68,8 @@ namespace LongNight.Rules.Tests
         {
             GameServer s = World.Server(seed: 5, hunts: false);
             Bot a = Bot.Join(s, "Ear");
+            // Within earshot of the cathedral, and too far away for anybody in the city to be simulated for ten days.
+            a.Dev("tp", 0, -380);
             int changes = 0, days = 10;
             Weather was = s.Weather;
             var wet = new List<double>();

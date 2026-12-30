@@ -135,7 +135,7 @@ namespace LongNight.Rules
                 double yaw = s.Stall.Yaw, late = i * 0.012;
                 GroundPoint noon = Spot(s.Behind.X * 0.8 + 1, s.Behind.Z * 0.8 + 2);
                 Add(Known(who[i]), home,
-                    new Duty(Dawn(0.25 + i * 0.05), new[]
+                    new Duty(Dawn(0.2 + i * 0.04), new[]
                     {
                         new Stop(home.Step, home.Yaw + Math.PI, Pastime.Shutter, 2.5, Chore.OpenShutters, home.Number) { Prop = TownProp.Basket },
                         new Stop(s.Behind, yaw, Pastime.Unpack, 9, Chore.SetUpStall, i) { Prop = TownProp.Basket },
@@ -308,7 +308,7 @@ namespace LongNight.Rules
                 for (int k = 0; k < ring.Length; k++) stops.Add(new Stop(Spot(ring[(k + i * 2) % ring.Length].X, ring[(k + i * 2) % ring.Length].Z), _random.Range(-3, 3), k % 3 == 2 ? Pastime.Play : Pastime.Look, k % 3 == 2 ? 9 : 1.5));
                 PersonInfo who = New(all[i].Id, all[i].Name, all[i].Look, new[] { all[i].Line, "You smell of outside." }, new[] { "I am not supposed to open the door." });
                 who.IsChild = true;
-                Add(who, Home(all[i].X, all[i].Z), new Duty(Day(0.1 + i * 0.02), stops) { Loops = true, Speed = 2.1, Prop = i == 0 ? TownProp.Hoop : null }, new Duty(Day(0.8 + i * 0.015), Array.Empty<Stop>()) { Speed = 1.9 });
+                Add(who, Home(all[i].X, all[i].Z), new Duty(Day(0.1 + i * 0.02), stops) { Loops = true, Speed = 2.1, Prop = i == 0 ? TownProp.Hoop : null }, new Duty(Day(0.77 + i * 0.01), Array.Empty<Stop>()) { Speed = 1.9 });
             }
         }
 
