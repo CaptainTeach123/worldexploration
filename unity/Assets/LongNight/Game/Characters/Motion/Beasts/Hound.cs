@@ -134,7 +134,15 @@ namespace LongNight.Motion
                 _s.Orient(l.Foot, hock); _s.Reach(l.Up, l.Mid, l.Foot, to + Vector3.Transform(l.Shin, hock), new Vector3(0, 0, 1)); _s.Orient(l.Foot, hock);
             }
             foreach (Hinge h in _hinges) h.Calm(_s, dt);
+            Trail(_tail1, _s.P[_tail2] - _s.P[_tail1], 0.06f, ground); Trail(_tail2, Vector3.Transform(new Vector3(0.03f, -0.52f, -0.10f), _s.R[_tail2]), 0.03f, ground);
         }
+        /// <summary>A tail that would go through the ground is laid along it.</summary>
+        private void Trail(int joint, Vector3 bone, float above, Func<float, float, float> ground)
+        {
+            Vector3 from = _s.P[joint], end = from + bone; float low = ground(end.X, end.Z) + above; if (end.Y >= low) return; float length = bone.Length(), y = Turn.Clamp((low - from.Y) / length, -1), flat = (float)Math.Sqrt(1 - y * y); Vector3 away = Turn.Unit(new Vector3(bone.X, 0, bone.Z - 0.05f), -Vector3.UnitZ);
+            _s.Rotate(joint, Turn.Arc(bone, away * flat + new Vector3(0, y, 0)));
+        }
+
         /// <summary>Boxes round the parts of the trunk: from the joint to the lowest and to the highest corner at rest.</summary>
         private static readonly (Vector3 Low, Vector3 High)[] Flesh = { (new Vector3(-0.15f, -0.13f, -0.09f), new Vector3(0.13f, 0.19f, 0.32f)), (new Vector3(-0.21f, -0.27f, -0.10f), new Vector3(0.14f, 0.17f, 0.40f)), (new Vector3(-0.05f, -0.17f, -0.07f), new Vector3(0.20f, 0.14f, 0.28f)) };
         private float Lowest()

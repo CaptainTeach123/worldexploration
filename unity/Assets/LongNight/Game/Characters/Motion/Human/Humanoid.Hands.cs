@@ -107,7 +107,7 @@ namespace LongNight.Motion
             _light = Turn.Damp(_light, f.Lantern && !limp && !rolls && _set < 0.3f ? 1 : 0, 9, dt);
             if (_light > 0.01f)
             {
-                float beat = Turn.Cos(_phase * Turn.Tau) * walk; Vector3 hang = LanternName == "bucket" ? new Vector3(-0.080f, -0.285f, 0.020f) : LanternName == "basket" ? new Vector3(-0.085f, -0.175f, 0.115f) : new Vector3(-0.055f, -0.15f, 0.165f), at = _s.P[_la] + (hang + new Vector3(0, 0.09f * _swings + 0.006f * beat, -0.012f * beat)) * _tall;
+                float beat = Turn.Cos(_phase * Turn.Tau) * walk; Vector3 hang = LanternName == "bucket" ? new Vector3(-0.080f, -0.285f, 0.020f) : LanternName == "basket" ? new Vector3(-0.115f, -0.180f, 0.120f) : new Vector3(-0.055f, -0.15f, 0.165f), at = _s.P[_la] + (hang + new Vector3(0, 0.09f * _swings + 0.006f * beat, -0.012f * beat)) * _tall;
                 if (_swings > 0.01f) at = Vector3.Lerp(at, _freeHand, 0.45f * _swings);
                 Hand(false, at, 0.25f, _light);
             }

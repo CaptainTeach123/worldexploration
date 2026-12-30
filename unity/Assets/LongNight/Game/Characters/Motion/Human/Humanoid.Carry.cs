@@ -61,7 +61,7 @@ namespace LongNight.Motion
                     // The axle is drawn along behind, and never slides sideways. The rules keep room for it in the same way.
                     const float Shaft = 1.55f; Quaternion face = Turn.Yaw(f.Yaw), back = Quaternion.Conjugate(face); Vector3 d = _axleBorn ? _axle - f.Place : Vector3.Transform(new Vector3(0, 0, -Shaft), face); d.Y = 0; float l = d.Length(); d = l > 1e-3f ? d / l : Vector3.Transform(-Vector3.UnitZ, face); float before = _axleBorn ? l : Shaft; _axleBorn = true; _axle = f.Place + d * Shaft;
                     _rolled += (before - Shaft) / 0.44f; Vector3 at = Vector3.Transform(d * Shaft, back); Prop.Place = at; Prop.Turn = Turn.Yaw((float)Math.Atan2(-at.X, -at.Z));
-                    foreach (bool right in Sides) Hand(right, at + Vector3.Transform(new Vector3(right ? 0.24f : -0.24f, 0.835f, 1.42f), Prop.Turn), 0.05f, 1); break;
+                    foreach (bool right in Sides) Hand(right, at + Vector3.Transform(new Vector3(right ? 0.24f : -0.24f, 0.815f, 1.28f), Prop.Turn), 0.05f, 1); break;
                 case Load.Rolled:
                     float size = 0.33f / Scale; Vector3 rim = new Vector3(0.150f * _tall, size + 0.012f, 0.26f * _tall); _rolled += _speed * dt / size; Prop.Place = rim; Prop.Turn = Quaternion.Normalize(Turn.Euler(0, 0, 0.05f * Turn.Sin(_rolled * 0.7f)) * Turn.Vector(new Vector3(_rolled, 0, 0)));
                     Hand(true, rim + new Vector3(0, size + 0.06f + 0.02f * Turn.Sin(_rolled * 2), -0.16f), 0.3f, free * (0.4f + 0.6f * walk)); break;

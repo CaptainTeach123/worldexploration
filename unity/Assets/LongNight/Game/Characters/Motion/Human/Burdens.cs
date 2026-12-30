@@ -77,9 +77,9 @@ namespace LongNight.Motion
             b.At(0.12f).Still().Hips(0, 0, -0.02f).Chest(0.14f, 0.3f).Right(0.11f, 0.74f, 0.13f).Aim(-0.05f, -0.80f, 0.60f);
             b.At(0.20f).Still().Hips(0, -0.065f, 0.03f).Hip(0.18f, 0.1f).Chest(0.52f, 0.10f).Head(0.55f, 0).Right(0.07f, 0.52f, 0.20f).Aim(-0.05f, -0.86f, 0.50f);
             b.At(0.34f).Still().Hips(0, -0.085f, 0.035f).Chest(0.58f, 0.10f).Right(0.07f, 0.45f, 0.19f).Aim(-0.05f, -0.78f, 0.62f);
-            b.At(0.48f).Hips(0, -0.09f, 0.01f).Hip(0.16f, 0.1f).Chest(0.48f, 0.0f).Right(0.12f, 0.44f, 0.05f).Aim(-0.10f, -0.22f, 0.97f);
-            b.At(0.60f).Hips(-0.01f, -0.035f, 0).Hip(0.06f, -0.2f).Chest(0.24f, -0.55f, 0.05f).Head(0.25f, -0.4f).Right(0.02f, 0.58f, 0.14f).Aim(-0.80f, 0.05f, 0.60f);
-            b.At(0.66f).Still().Chest(0.18f, -0.85f, 0.06f).Head(0.2f, -0.7f).Right(-0.03f, 0.66f, 0.17f).Aim(-0.96f, 0.18f, 0.20f); b.Again(1, 0);
+            b.At(0.48f).Hips(0, -0.09f, 0.01f).Hip(0.16f, 0.1f).Chest(0.48f, 0.0f).Right(0.17f, 0.46f, 0.10f).Aim(-0.20f, -0.22f, 0.95f);
+            b.At(0.60f).Hips(-0.01f, -0.035f, 0).Hip(0.06f, -0.2f).Chest(0.24f, -0.55f, 0.05f).Head(0.25f, -0.4f).Right(0.06f, 0.58f, 0.23f).Aim(-0.80f, 0.05f, 0.60f);
+            b.At(0.66f).Still().Chest(0.18f, -0.85f, 0.06f).Head(0.2f, -0.7f).Right(0.0f, 0.66f, 0.26f).Aim(-0.97f, 0.18f, 0.16f); b.Again(1, 0);
         }
         private static void Lamp()
         {
@@ -152,7 +152,7 @@ namespace LongNight.Motion
         }
         private static void Book()
         {
-            Blow b = New("read_book", 11); b.At(0).Still().Hips(0, 0, 0).Chest(0.07f, 0).Head(0.42f, -0.08f).Left(-0.05f, 0.68f, 0.20f).Right(0.075f, 0.68f, 0.20f).Elbows(0.2f, 0.25f); b.At(0.45f).Still().Hips(0.008f, 0, 0).Head(0.46f, 0.10f); b.At(0.52f).Right(0.07f, 0.72f, 0.19f); b.At(0.58f).Right(-0.02f, 0.72f, 0.20f).Head(0.42f, -0.05f); b.At(0.66f).Still().Right(0.075f, 0.68f, 0.20f); b.Again(1, 0).Still();
+            Blow b = New("read_book", 11); b.At(0).Still().Hips(0, 0, 0).Chest(0.07f, 0).Head(0.42f, -0.08f).Left(-0.05f, 0.68f, 0.23f).Right(0.075f, 0.68f, 0.23f).Elbows(0.2f, 0.25f); b.At(0.45f).Still().Hips(0.008f, 0, 0).Head(0.46f, 0.10f); b.At(0.52f).Right(0.07f, 0.72f, 0.22f); b.At(0.58f).Right(-0.02f, 0.72f, 0.23f).Head(0.42f, -0.05f); b.At(0.66f).Still().Right(0.075f, 0.68f, 0.23f); b.Again(1, 0).Still();
         }
         private static void Mourn()
         {

@@ -170,13 +170,13 @@ def small():
 
 
 def cart():
-    """The dead cart. The axle is above the origin, and the bar for the hands is 1.42 ahead of it. The wheels turn by themselves, about their own axle."""
+    """The dead cart. The axle is above the origin, and the bar for the hands is 1.28 ahead of it. The wheels turn by themselves, about their own axle."""
     t = Thing(); w = Thing(); R = 0.44
     for s in (-1, 1):
         x = s * 0.46; w.tube('timber', [(x, math.sin(a) * (R - 0.03), math.cos(a) * (R - 0.03)) for a in np.linspace(0, TAU, 25)], 0.030, 6, across=(1, 0, 0), caps=False); w.tube('iron', [(x, math.sin(a) * (R - 0.004), math.cos(a) * (R - 0.004)) for a in np.linspace(0, TAU, 25)], 0.017, 5, across=(1, 0, 0), caps=False, flat=0.35); w.tube('timber', [(x - 0.07, 0, 0), (x, 0, 0), (x + 0.07, 0, 0)], [0.045, 0.062, 0.045], 9)
         for k in range(8): a = k * TAU / 8; w.tube('timber', [(x, math.sin(a) * 0.05, math.cos(a) * 0.05), (x, math.sin(a) * (R - 0.05), math.cos(a) * (R - 0.05))], [0.019, 0.015], 5, colour=(0.8 + 0.3 * rng.random(),) * 3)
-        t.tube('timber', [(s * 0.34, 0.52, -0.85), (s * 0.34, 0.55, 0), (s * 0.33, 0.62, 0.7), (s * 0.29, 0.80, 1.42)], [0.026, 0.030, 0.027, 0.020], 7); t.box('timber', (s * 0.36, 0.70, -0.12), (0.02, 0.17, 1.42), colour=(0.8,) * 3)
-    w.save('cartwheels'); t.tube('timber', [(-0.44, R, 0), (0.44, R, 0)], 0.030, 7); t.tube('timber', [(-0.33, 0.81, 1.42), (0.33, 0.81, 1.42)], 0.017, 7)
+        t.tube('timber', [(s * 0.34, 0.52, -0.85), (s * 0.34, 0.55, 0), (s * 0.33, 0.62, 0.65), (s * 0.29, 0.79, 1.28)], [0.026, 0.030, 0.027, 0.020], 7); t.box('timber', (s * 0.36, 0.70, -0.12), (0.02, 0.17, 1.42), colour=(0.8,) * 3)
+    w.save('cartwheels'); t.tube('timber', [(-0.44, R, 0), (0.44, R, 0)], 0.030, 7); t.tube('timber', [(-0.33, 0.80, 1.28), (0.33, 0.80, 1.28)], 0.017, 7)
     for k in range(9): t.box('timber', (0, 0.585, -0.76 + k * 0.165), (0.70, 0.022, 0.150), colour=(0.8 + 0.35 * rng.random(),) * 3)
     for z in (-0.84, 0.60): t.box('timber', (0, 0.68, z), (0.72, 0.15, 0.02), colour=(0.85,) * 3)
     for x, z, tilt in ((-0.15, -0.10, 0.02), (0.15, -0.16, -0.03)):  # Two who are wrapped, and tied three times.
