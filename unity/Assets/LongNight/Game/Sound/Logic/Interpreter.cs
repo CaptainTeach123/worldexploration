@@ -34,6 +34,7 @@ namespace LongNight.Sound
                     }
                 }
                 if (own == "riposte") return new[] { new Layer("parry", 0.7, 0.8), new Layer(LayerTable.Impact(beast), 1.3, 0.86), new Layer("blow_tail", 0.9, 1, 0.03) };
+                if (own == "spell" || own == "turn_shadow" || own == "turn_light") return LayerTable.Of(own);
                 if (own == "fire_out") return new[] { new Layer("impact_wet", 0.8, 0.7) };
             }
             if (BeastVoices.IsBeast(beast))

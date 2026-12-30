@@ -198,6 +198,9 @@ The recordings were made without beasts, and leave out clues, folklore, death an
 
 - **Send the first two through `ClientSession.Send`.** It begins the act in the predicted body in the same frame, unless `Healer` says that the server will refuse it. `ClientSession.WhyNotCast` and `WhyNotTurn` give the reason in words, or null.
 - **Such a message keeps its place among the commands.** The server acts on it after the command that was sent before it, and `SelfState.Answered` counts those it has dealt with. So prediction runs them again at the right step and never has to be corrected. Any later act that no button asks for should go the same way: `PlayerStep.Begin`.
+- **On the screen** (`Visit.Craft.cs`, `Effects/Auras.cs`). Y, or a side button of the mouse, casts on the wounded companion whom she points at (`Targets.ToMend`), and on herself when it is nobody, with Alt held, or with U. I turns her into the shadow and back, and N shares a herb. On a gamepad these are LB with RB, LT, RT and the right stick pressed. Rings on the ground are painted once (`RingPicture`) and use the material of the marks, so nothing has to be built anew for them. Nobody has seen any of it in Unity yet.
+- **The shadow of herself.** `CharacterState.shadow` goes from 0 to 1 over the act `turn_shadow` and back over `turn_light` (`Shade`). What the body makes of it is up to the character view.
+- **Her sounds** are recipes in `LayerTable`, made of recordings that were there: `cast`, `spell`, `turn_shadow`, `turn_light`.
 - **Her lines are not recorded yet.** `story_professor` and the five `say_*_hail_professor` are silent, and `SoundTests` lists them.
 
 **Saves.** `FilePersistence` keeps a world in a folder. A dead character is saved as a `CharacterSave` whose `Death` is set. Keep that file: it is what stops the token from opening the character again.

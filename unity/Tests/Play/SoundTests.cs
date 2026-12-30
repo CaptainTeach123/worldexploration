@@ -81,6 +81,8 @@ namespace LongNight.Play.Tests
                 foreach (string s in new[] { "groan", "howl", "shriek", "growl", "voice_closer", "bell", "stomp", "flesh", "swing", "branch", "rain", "parry", "fire" }) { Check(s, null, k.Name()); Check(s, null, ""); }
                 Check("groan", k.Name() + "_cry", k.Name()); Check("groan", k.Name() + "_hurt", k.Name());
             }
+            // The Professor's own are made of several recordings, and not of the one that would stand in for them.
+            foreach (string s in new[] { "spell", "turn_shadow", "turn_light" }) { Check("bell", s, ""); Assert.That(Interpreter.Read("bell", s, "", 1), Is.SameAs(LayerTable.Of(s)).And.Length.GreaterThan(1)); }
             Check("fire", "fire_out", ""); Check("flesh", "riposte", "hound"); Check("gate", null, ""); Check("gate_call", null, "");
             void Check(string sound, string? own, string beast)
             {

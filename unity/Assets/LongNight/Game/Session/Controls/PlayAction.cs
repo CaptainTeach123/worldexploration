@@ -9,6 +9,7 @@ namespace LongNight.Session
         Forward, Back, Left, Right, Sprint, Crouch, Walk, Jump, Dodge, Light, Heavy, Guard,
         Interact, Lantern, Camp, Cook, Swap, Rite, Journal, TurnLeft, TurnRight, ZoomIn, ZoomOut, Pause,
         BeltNext, BeltBack, BeltUse,
+        Mend, MendSelf, Shade, Herb,
         Slot1, Slot2, Slot3, Slot4, Slot5, Slot6, Slot7, Slot8, Slot9, Slot10,
         Debug,
     }
@@ -64,6 +65,10 @@ namespace LongNight.Session
             new Binding(PlayAction.BeltNext, "Next thing on the belt", "<Keyboard>/rightBracket", null, "<Gamepad>/dpad/right"),
             new Binding(PlayAction.BeltBack, "Last thing on the belt", "<Keyboard>/leftBracket", null, "<Gamepad>/dpad/left"),
             new Binding(PlayAction.BeltUse, "Use what is chosen", "<Keyboard>/h", null, "<Gamepad>/buttonWest"),
+            new Binding(PlayAction.Mend, "Professor: close a wound", "<Keyboard>/y", "<Mouse>/backButton", "<Gamepad>/rightShoulder", true),
+            new Binding(PlayAction.MendSelf, "Professor: close your own wound", "<Keyboard>/u", null, "<Gamepad>/leftTrigger", true),
+            new Binding(PlayAction.Shade, "Professor: shadow, and back", "<Keyboard>/i", "<Mouse>/forwardButton", "<Gamepad>/rightTrigger", true),
+            new Binding(PlayAction.Herb, "Professor: share a herb", "<Keyboard>/n", null, "<Gamepad>/rightStickPress", true),
             new Binding(PlayAction.Slot1, "Belt, first", "<Keyboard>/1"),
             new Binding(PlayAction.Slot2, "Belt, second", "<Keyboard>/2"),
             new Binding(PlayAction.Slot3, "Belt, third", "<Keyboard>/3"),

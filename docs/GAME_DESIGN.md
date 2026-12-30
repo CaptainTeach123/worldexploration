@@ -44,6 +44,8 @@ A stout botanist with a wide hat, who sent her best pupil with the caravan. She 
 | Mana | Comes back only by walking in through the wall of Gravehaven, all at once, and only after having been 60 m outside it. The abbey gives none. It is saved, and leaving the game gives none |
 | Herbs | About forty places off the road where only she sees yarrow. They stand there again at every dawn. She carries six, and one of them gives everybody hurt within 5 m 25 health over 8 s. For everybody else yarrow is still food, and she may give it away |
 
+- **Whom the spell goes to.** The wounded companion nearest to the aim, who is marked with a ring and named beside the key. Whoever is whole is passed over, and somebody too far away is refused in words, so that a spell is never spent on the wrong person. Herself when she points at nobody, or with a key of its own.
+- **Both auras are seen by everybody.** A wreath of leaves and motes for mending, which is faint until somebody in it is hurt, and torn violet smoke for the shadow. Marks of coming blows are drawn over them.
 - **A blow does not undo her work.** Linen and food are undone by the next blow, a spell and a herb are not. That is what makes her worth a place.
 - **The shadow is a wager, not a second weapon.** It is worth it to finish a beast that is nearly dead. It began at 2.5 health a second, and bots lost fights by every use of it, because a beast has 950 to 1850 health for each hunter. At 6 it costs a careful bot nothing to finish with it, and living in it still loses.
 - **No mana on the road.** A hundred is four spells for the whole way to the abbey, unless the company turns back.

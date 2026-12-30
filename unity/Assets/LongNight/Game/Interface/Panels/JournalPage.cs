@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using LongNight.Rules;
+using LongNight.Session;
 using UnityEngine.UIElements;
 
 namespace LongNight.Interface
@@ -18,6 +19,8 @@ namespace LongNight.Interface
         public Func<bool> AtFire = () => false;
         /// <summary>Companions near enough to be given something.</summary>
         public Func<IReadOnlyList<PartyMember>> Near = Array.Empty<PartyMember>;
+        /// <summary>What is written on the key of an action.</summary>
+        public Func<PlayAction, string> KeyName = a => a.ToString();
     }
 
     /// <summary>The journal: the task, the pack, arms, trophies, folklore and who the player is.</summary>
@@ -76,7 +79,7 @@ namespace LongNight.Interface
         private string KeyOf(SnapshotMessage s)
         {
             SelfState self = s.Self;
-            string key = s_tab + "/" + (int)Math.Ceiling(self.Health) + "/" + (int)Math.Ceiling(self.Food) + "/" + (int)Math.Ceiling(self.Sated / 60.0) + "/" + self.Body.Weapon + "/" + s.Quest.Stage + (s.Quest.Target is GroundPoint to ? Words.Way(to, self.Body.X, self.Body.Z) : "") + "/" + _context.Lessons().Count + "/";
+            string key = s_tab + "/" + (int)Math.Ceiling(self.Health) + "/" + (int)Math.Ceiling(self.Food) + "/" + (int)Math.Ceiling(self.Sated / 60.0) + "/" + self.Body.Weapon + "/" + s.Quest.Stage + (s.Quest.Target is GroundPoint to ? Words.Way(to, self.Body.X, self.Body.Z) : "") + "/" + _context.Lessons().Count + "/" + (int)self.Mana + "/";
             foreach (KeyValuePair<ItemId, int> i in self.Pack) key += i.Value + ",";
             foreach (OwnedTrophy t in self.Trophies) key += "t" + (int)t.Id + t.Degree;
             foreach (TrophyId t in self.Worn) key += "w" + (int)t;
@@ -89,7 +92,7 @@ namespace LongNight.Interface
             SelfState self = s.Self;
             VisualElement left = Ui.Box("column", Ui.Text(s.Quest.Title, "heading fell"), Ui.Text(s.Quest.Target is GroundPoint to ? $"{s.Quest.Text} {Words.Way(to, self.Body.X, self.Body.Z)}" : s.Quest.Text, "epithet"), Ui.Text("Pack", "heading fell"), Ui.Text(Words.State(self), "epithet"));
             IReadOnlyList<PartyMember> near = _context.Near();
-            foreach (KeyValuePair<ItemId, int> i in self.Pack) if (i.Value > 0) left.Add(Carried(i.Key, i.Value, near));
+            foreach (KeyValuePair<ItemId, int> i in self.Pack) if (i.Value > 0) left.Add(Carried(i.Key, i.Value, near, self.Body.Calling));
 
             VisualElement right = Ui.Box("column", Ui.Text("Arms", "heading fell"), Ui.Text("What is chosen here is taken in hand.", "epithet"));
             foreach (WeaponId w in self.Weapons)
@@ -103,18 +106,18 @@ namespace LongNight.Interface
             Body.Add(Ui.Box("columns", left, right));
         }
 
-        private VisualElement Carried(ItemId item, int count, IReadOnlyList<PartyMember> near)
+        private VisualElement Carried(ItemId item, int count, IReadOnlyList<PartyMember> near, CallingId calling)
         {
             ItemInfo info = Items.Get(item);
             VisualElement acts = Ui.Box("row");
             void Act(string text, Action f) { Button b = Ui.Word(text, f, "act"); b.name = item + text; acts.Add(b); }
-            if (Belt.CanUse(item)) Act(info.Food != null ? "Eat" : "Use", () => _context.Ask(new UseMessage(item)));
+            if (Belt.CanUse(item)) Act(Words.Use(item, calling), () => _context.Ask(new UseMessage(item)));
             foreach (PartyMember m in near)
             {
                 int to = m.Id, n = Math.Min(Prices.Handful(item), count);
                 Act($"Give {(n > 1 ? n + " " : "")}to {m.Name}", () => _context.Ask(new GiveMessage(to, item)));
             }
-            return Ui.Box("line", new Icon(item.Name(), 50), Ui.Box("line-text", Ui.Text(count > 1 ? $"{info.Name}, {count}" : info.Name, "line-name"), Ui.Text(info.Blurb, "line-blurb")), acts);
+            return Ui.Box("line", new Icon(item.Name(), 50), Ui.Box("line-text", Ui.Text(count > 1 ? $"{info.Name}, {count}" : info.Name, "line-name"), Ui.Text(Words.Blurb(item, calling), "line-blurb")), acts);
         }
 
         private void TrophiesOf(SelfState self)
@@ -161,6 +164,11 @@ namespace LongNight.Interface
             foreach (string t in c.Story) left.Add(Ui.Text(t, "tale-text"));
             VisualElement right = Ui.Box("column", Ui.Text("What only you can do", "heading fell"));
             foreach (string t in c.Perks) right.Add(Ui.Text(t, "perk"));
+            if (s.Self.MaxMana > 0)
+            {
+                right.Add(Ui.Text("Your craft", "heading fell")); right.Add(Ui.Text(Words.Strength(s.Self), "epithet"));
+                foreach (string t in Words.CraftLines) right.Add(Ui.Text(Words.WithKeys(t, _context.KeyName), "perk"));
+            }
             right.Add(Ui.Text("The company", "heading fell"));
             foreach (PartyMember m in s.Party) right.Add(Ui.Text(m.Id == s.Self.Id ? $"{m.Name}, {Callings.Get(m.Calling).Name.ToLowerInvariant()}, which is you" : Words.Mate(m, (int)GameMath.Distance(m.X, m.Z, s.Self.Body.X, s.Self.Body.Z)), "perk"));
             Body.Add(Ui.Box("columns", left, right));

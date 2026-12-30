@@ -46,6 +46,7 @@ namespace LongNight.Play
             _light.intensity = _level * Brightness * (1 - flicker * (0.7f * (1 - breath) + 0.6f * (1 - shiver)));
         }
 
+        public Color Colour { set => _light.color = value; }
         public void Shadows(bool on) { if (on != (_light.shadows != LightShadows.None)) _data.EnableShadows(on); }
         public void Dispose() { if (_light != null) Object.Destroy(_light.gameObject); }
     }

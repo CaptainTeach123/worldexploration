@@ -25,6 +25,10 @@ namespace LongNight.Interface
             }
         }
 
+        /// <summary>Whether no more of a thing can be carried by somebody with an ordinary pack.</summary>
+        public static bool IsFull(string? thing, Inventory pack) => thing == "yarrow" && pack[ItemId.Yarrow] >= Items.Get(ItemId.Yarrow).Max;
+        public static string FullPrompt(string thing) => $"You carry all the {thing} you can";
+
         /// <summary>How far and which way a place lies, as a traveller would say it. North is -Z.</summary>
         public static string Way(GroundPoint to, double x, double z)
         {
@@ -70,6 +74,64 @@ namespace LongNight.Interface
             if (!hasHelp) return "The night has you.";
             return self.TimeLeft is double t ? $"Hold on. They are coming. {(int)Math.Ceiling(t)}" : "Hold on. They are coming.";
         }
+
+        // --- The craft of the Professor ---
+
+        /// <summary>What her spell, her aura and her herbs would do now, in that order.</summary>
+        /// <param name="whom">The companion whom she points at, or null for herself.</param>
+        public static void Crafts(SelfState self, string? whom, Craft[] into)
+        {
+            bool shadow = self.Aura == AuraKind.Shadow, whole = whom == null && self.Health >= self.MaxHealth;
+            into[0] = new Craft(PlayAction.Mend, shadow ? "The shadow heals nobody" : self.Mana < Healing.SpellCost ? "Spent, until Gravehaven" : self.SpellWait > 0 ? $"Mend, in {Whole(self.SpellWait)}" : whom != null ? $"Mend {whom}" : "Mend yourself",
+                !shadow && !whole && self.Mana >= Healing.SpellCost && self.SpellWait <= 0);
+            string turn = shadow ? "Be yourself" : "Be the shadow";
+            into[1] = new Craft(PlayAction.Shade, self.AuraWait > 0 ? $"{turn}, in {Whole(self.AuraWait)}" : turn, self.AuraWait <= 0 && (shadow || self.Health > Healing.ShadowLeaves));
+            int herbs = self.Pack[ItemId.Yarrow];
+            into[2] = new Craft(PlayAction.Herb, herbs > 0 ? $"Share yarrow, {herbs}" : "No yarrow", herbs > 0);
+        }
+
+        /// <summary>A number that changes whenever <see cref="Crafts"/> would say something else.</summary>
+        public static int CraftKey(SelfState self, int whom)
+        {
+            int key = whom;
+            void Add(int n) => key = unchecked(key * 397 + n);
+            Add((int)(self.Mana / Healing.SpellCost)); Add(Whole(self.SpellWait)); Add(Whole(self.AuraWait)); Add(self.Pack[ItemId.Yarrow]);
+            Add((self.Aura == AuraKind.Shadow ? 1 : 0) + (self.Health >= self.MaxHealth ? 2 : 0) + (self.Health > Healing.ShadowLeaves ? 4 : 0));
+            return key;
+        }
+
+        private static int Whole(double seconds) => (int)Math.Ceiling(seconds);
+
+        /// <summary>Why no herb can be shared, or null when the server has to say.</summary>
+        public static string? WhyNoHerb(SelfState self)
+        {
+            if (self.Body.Calling != CallingId.Professor) return "Leaves are leaves to you. That is work for a professor.";
+            return self.Pack[ItemId.Yarrow] > 0 ? null : "You have no yarrow left. It grows away from the road.";
+        }
+
+        /// <summary>What a thing in the pack is good for, which for yarrow depends on who carries it.</summary>
+        public static string Blurb(ItemId item, CallingId calling) =>
+            item == ItemId.Yarrow && calling == CallingId.Professor ? $"Bruised in your hands, one closes the wounds of everybody within {Healing.HerbRadius:0} paces." : Items.Get(item).Blurb;
+
+        /// <summary>What using it is called.</summary>
+        public static string Use(ItemId item, CallingId calling) =>
+            item == ItemId.Yarrow && calling == CallingId.Professor ? "Share" : Items.Get(item).Food != null ? "Eat" : "Use";
+
+        /// <summary>Her strength, for the journal.</summary>
+        public static string Strength(SelfState self)
+        {
+            int spells = (int)(self.Mana / Healing.SpellCost);
+            string left = spells == 0 ? "Not one spell is left in you" : spells == 1 ? "There is one more spell in you" : $"There are {spells} more spells in you";
+            return $"{left}. Your strength is {self.Mana:0} of {self.MaxMana:0}, and only walking home into Gravehaven gives it back.";
+        }
+
+        /// <summary>How her craft is used, for the journal. The names of actions stand in braces.</summary>
+        public static readonly IReadOnlyList<string> CraftLines = new[]
+        {
+            "{Mend} closes a wound of the companion you point at, or your own when it is nobody. With {Walk} held, or with {MendSelf}, it is always your own.",
+            "{Shade} turns you into your shadow, and back. You stand still for it, and a blow breaks it off.",
+            "{Herb} shares one yarrow with everybody who stands near.",
+        };
 
         // --- Trade ---
 
@@ -141,6 +203,16 @@ namespace LongNight.Interface
 
         /// <summary>How long a line stays, by its length.</summary>
         public static float ReadingTime(string text) => 2.6f + text.Length * 0.052f;
+    }
+
+    /// <summary>One thing that a Professor can do, as the screen tells it.</summary>
+    public readonly struct Craft
+    {
+        public Craft(PlayAction action, string text, bool isReady) { Action = action; Text = text; IsReady = isReady; }
+        public PlayAction Action { get; }
+        public string Text { get; }
+        /// <summary>False while it would be refused.</summary>
+        public bool IsReady { get; }
     }
 
     /// <summary>What the belt holds, and which of it has a key.</summary>
