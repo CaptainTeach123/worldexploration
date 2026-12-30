@@ -1,6 +1,6 @@
 #nullable enable
 using System;
-using LongNight.Day;
+using LongNight.World;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
@@ -9,30 +9,30 @@ namespace LongNight.Detail
 {
     /// <summary>
     /// The part of the detail that moves or shines: small life, crows and rats, marks on walls, windows, and rooms behind open
-    /// doors. Everything that stands still comes with the placements of the world. Call <see cref="Show"/> once in each frame.
+    /// doors. Everything that stands still comes with the placements of the world. Lives beside <see cref="NightWorld"/>, and
+    /// runs after it in every frame.
     /// </summary>
-    [RequireComponent(typeof(DayLight))]
+    [RequireComponent(typeof(NightWorld)), DefaultExecutionOrder(50)]
     public sealed class DetailWorld : MonoBehaviour
     {
         /// <summary>Metres within which the light of a room is worth its cost.</summary>
         private const float RoomReach = 34;
+        /// <summary>From the candela of the exported files to those of the exposures in World/day.json, as for lamps.</summary>
+        private const float Brightness = 5.2f;
 
         [SerializeField] private TextAsset file = null!;
         [SerializeField] private Material smallLife = null!, wallMarks = null!;
         [SerializeField] private int wallMarksAcross = 4;
         [SerializeField] private CritterLook critters = new CritterLook();
-        /// <summary>Brings the candela of the exported lights to the exposure of the day.</summary>
-        [SerializeField] private float lampScale = 3;
 
-        private DayLight _day = null!;
+        private NightWorld _world = null!;
         private SmallLife _life = null!;
         private Critters _animals = null!;
         private TownWindows _windows = null!;
         private Light[] _rooms = Array.Empty<Light>();
         private float[] _roomLight = Array.Empty<float>();
 
-        /// <summary>Set by the session when the rules keep the hours of each house.</summary>
-        public IHomeLights? HomeLights { get; set; }
+        /// <summary>A crow has flown up. The sound of wings belongs here.</summary>
         public event Action<Vector3>? CrowsRose;
 
         /// <summary>For the builder of the scene.</summary>
@@ -43,12 +43,14 @@ namespace LongNight.Detail
 
         private void Start()
         {
-            _day = GetComponent<DayLight>();
+            _world = GetComponent<NightWorld>();
+            if (_world.Library == null || file == null) { enabled = false; return; }
             DetailFile detail = JsonUtility.FromJson<DetailFile>(file.text);
             _life = new SmallLife(detail, smallLife);
             _animals = new Critters(detail, critters);
             _animals.CrowsRose += at => CrowsRose?.Invoke(at);
-            _windows = new TownWindows(detail, _day.Curve);
+            _windows = new TownWindows(detail, _world.Curve);
+            _world.HouseTold += Told;
             MakeRooms(detail);
             StartCoroutine(WallMarks.Place(detail, wallMarks, wallMarksAcross, transform));
         }
@@ -69,7 +71,7 @@ namespace LongNight.Detail
                 l.color = new Color(r.color[0], r.color[1], r.color[2]);
                 l.range = r.radius;
                 l.shadows = LightShadows.None;
-                _roomLight[i] = r.intensity * lampScale;
+                _roomLight[i] = r.intensity * Brightness;
                 HDAdditionalLightData d = o.AddComponent<HDAdditionalLightData>();
                 d.affectsVolumetric = true;
                 l.enabled = false;
@@ -77,16 +79,22 @@ namespace LongNight.Detail
             }
         }
 
-        /// <param name="ground">The point on the ground under the player.</param>
-        /// <param name="hush">1 silences the world before a beast arrives.</param>
-        public void Show(Vector3 ground, float cycle, float hush, Camera? camera, float dt)
+        private void Told(Vector3 at, bool windows, bool shutters, bool door, bool hearth)
+        {
+            // Behind closed shutters a lit room shows only through the cracks.
+            _windows.Tell(at, windows ? shutters ? 1 : 0.3f : 0);
+            _life.TellHearth(at, hearth);
+        }
+
+        private void LateUpdate()
         {
             if (_life == null) return;
-            // Night as animals feel it: from the light and not from the clock.
-            float light = _day.Look.sunLux * _day.Look.sun.share, night = 1 - Mathf.Clamp01(light / 40);
-            _windows.Show(cycle, HomeLights, dt);
+            Vector3 ground = _world.Focus;
+            Camera? camera = Camera.main;
+            float dt = Time.deltaTime;
+            _windows.Show(_world.Cycle, dt);
             _life.Draw(ground, camera);
-            _animals.Draw(ground, night, hush, Time.time, dt, camera);
+            _animals.Draw(ground, _world.Night, _world.Silence, Time.time, dt, camera);
             for (int i = 0; i < _rooms.Length; i++)
             {
                 Light l = _rooms[i];
@@ -98,6 +106,11 @@ namespace LongNight.Detail
             }
         }
 
-        private void OnDestroy() { _life?.Dispose(); _windows?.Dispose(); }
+        private void OnDestroy()
+        {
+            if (_world != null) _world.HouseTold -= Told;
+            _life?.Dispose();
+            _windows?.Dispose();
+        }
     }
 }

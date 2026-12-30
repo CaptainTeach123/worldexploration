@@ -4,6 +4,7 @@
     "references": [
         "LongNight.Contracts",
         "LongNight.Day",
+        "LongNight.World",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.HighDefinition.Runtime",
         "Unity.RenderPipelines.HighDefinition.Config.Runtime"

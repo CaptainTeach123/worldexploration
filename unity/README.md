@@ -95,6 +95,7 @@ Run the tests with .NET 8 or newer:
 | `meshes.ts` | `Art/Meshes`: buildings, props, trees, plants, weapons and sculpted props |
 | `world.ts` | `World`: terrain, placements, trees, undergrowth, colliders, lights, stains, places, people |
 | `dressing/` | What the plague left: kit, plan, decals, flowers, and `Rules/World/Dressing.Table.cs` |
+| `detail/` | What people left behind, and the light of the day: see "The day and the detail" |
 | `motion.ts`, then `characters.py` | `Art/Characters`: people, the hound and their motion as FBX |
 | `textures.ts`, then `materials.ts` | `Art/Textures` and `Art/materials.json` |
 | `check.py` | Nothing. Reads every file back and fails when something is wrong |
@@ -129,6 +130,41 @@ The raw exports are not in the repository: `<name>.rig.glb`, `anim.<clip>.glb`, 
 
 **Quality levels** (`NightQuality.Set`): Low, Medium, High and Ray traced. High is meant for an RTX 3080 at 1440p: DLSS Quality, shadows of 4096 texels, eight lamps with shadows. Where DLSS is missing, HDRP falls back to STP. Ray traced adds reflections and bounced light and needs Direct3D 12.
 
-**Numbers to turn first** if the picture is too dark, too bright or too foggy: `Game/World/SkyLook.cs` (light, exposure, fog and grade for night, dusk and day), `Brightness` in `LampField.cs`, `Grades` in `MaterialStep.cs`.
+**Numbers to turn first** if the picture is too dark, too bright or too foggy: `tools/unity/detail/day.ts` (light, exposure, fog and grade for twelve moments of the day), `Brightness` in `LampField.cs`, `Grades` in `MaterialStep.cs`.
 
 **Dressing.** `tools/unity/dressing/plan.ts` lays about 800 solid things and 3,000 flat ones over the world of the browser game, which it does not change. After an edit: `npx tsx tools/unity/meshes.ts dressing`, `world.ts`, `dressing/rules.ts`, then both test projects. `new WorldMap()` is the dressed world. `WorldMap.Bare()` is the one that the recordings were made in.
+
+## The day and the detail
+
+**One curve for the light.** `tools/unity/detail/day.ts` describes twelve moments, from first grey over noon, sunset and moonrise to the hour of the wolf: sun, moon, sky, fog, ground mist, exposure, grade, rime, dew, smoke. Each belongs to a phase and a share of it, so the curve fits any length of day. `Game/Day/Curve/DayCurve.cs` runs a smooth line through them, and `Game/World/Atmosphere.cs` turns it into HDRP. After an edit run `day.ts` and `day.py`, then `dotnet test unity/Tests/Day`, which compares the game with the pictures and fails when brightness jumps, swings or steps.
+
+**The exposure is part of the curve** and is never measured from the picture, so nothing can make it pump. The only other change is a third of a stop on the way through a door.
+
+**One light is sun and moon.** HDRP lets a single directional light throw shadows. It changes over in the blue hour, while neither gives any light. It turns in every frame, by at most 0.75 degrees a second.
+
+| Shadows that always move | Choice |
+|---|---|
+| No steps | At 60 frames a second an edge moves by about a tenth of a pixel in each frame |
+| No shimmer | The roll of the light follows the pole of its path, so texels slide along one axis. The soft edge (2.1 to 2.6 degrees) is wider than two texels |
+| Cascades | Two, with wide borders. Their length changes only with the zoom, in steps of ten metres |
+| Cost | They cannot be cached, so both are drawn in every frame: 1.0 to 3.1 million triangles in all. An estimate for an RTX 3080 is 1.2 to 2.0 ms, against 0.3 ms for a still light |
+| If that is too much | Medium quality halves the texels. Then take the second cascade away, or raise the size below which props throw no shadow |
+
+**Windows, lamps and chimneys follow the rules.** `TownWatch` passes on what the server tells about each house and lamp. Until it speaks, and on the title page, they keep the hours of `day.json`. A picture of the city with one texel for each metre holds the light of every house, so all panes share one material. Behind lit panes the shader draws a shallow room with floor, shelf, table, a flame and sometimes a person. Eighteen doors stand open on modelled rooms.
+
+**The detail** is laid over the dressing by `tools/unity/detail/plan.ts`. `stories.ts` holds 69 scenes made by hand, and `docs/DETAIL_CATALOGUE.md` lists them. The rest follows from rules: who lives behind a door, what gathers round a statue or a gallows, what the road collects. Everything is tested for room, steps before doors stay free, and `Tests/Day` checks that three metres of every street and of the road stay open.
+
+After an edit: `meshes.ts detail`, `materials.ts`, `world.ts`, `detail/life.ts`, `dressing/rules.ts`.
+
+**Small motion costs almost nothing.** `SmallLife.shader` works out smoke, drips, moths, flies, leaves, motes and mist from the clock: one draw call for each kind, no particle system, no garbage. Hanging things swing in the vertex shader (`_Sway` below 0). Only crows and rats are moved by the processor.
+
+| Estimate at the widest zoom (`detail/budget.py`) | Densest place | Of it detail |
+|---|---|---|
+| Triangles in view | 740,000 (the square) | up to 28,000 |
+| Mesh and material pairs in view | 409 (main street) | up to 103 |
+| Meshes in memory | 582 MB | 19 MB |
+| Pictures added | | 6 MB |
+
+That leaves room for about three times as many triangles at 60 frames a second and 1440p on an RTX 3080. **None of it has been measured on a graphics card.**
+
+**Pictures.** `python tools/unity/detail/picture.py <folder> <name> x,z [turn] [distance] [minutes ...]` draws a place at the camera of the game, by default at four times of day. It keeps the light in `.npz` files, so that `picture.py <folder> again <files>` tries another exposure or fog within seconds.

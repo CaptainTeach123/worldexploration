@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using LongNight.Day;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
 
@@ -13,7 +14,7 @@ namespace LongNight.World
     {
         private const int Lights = 28, Shadowed = 8;
         private const float Reach = 42, Fade = 9;
-        /// <summary>From the candela of the browser game to those of SkyLook's exposures.</summary>
+        /// <summary>From the candela of the browser game to those of the exposures in World/day.json.</summary>
         private const float Brightness = 5.2f;
 
         private readonly WorldLibrary _library;
@@ -21,14 +22,19 @@ namespace LongNight.World
         private readonly Light[] _lights = new Light[Lights];
         private readonly int[] _holds = new int[Lights], _near;
         private readonly float[] _distance;
-        private float _burning = -1;
+        /// <summary>How far each lamp has caught, from 0 to 1, and what the server said: 1 burns, 0 is dark, -1 nothing yet.</summary>
+        private readonly float[] _burning;
+        private readonly sbyte[] _told;
+        private bool _first = true;
 
         public LampField(WorldLibrary library, Transform parent)
         {
             _library = library;
             _near = new int[library.lamps.Length];
             _distance = new float[library.lamps.Length];
-            for (int i = 0; i < _near.Length; i++) _near[i] = i;
+            _burning = new float[library.lamps.Length];
+            _told = new sbyte[library.lamps.Length];
+            for (int i = 0; i < _near.Length; i++) { _near[i] = i; _told[i] = -1; }
             for (int i = 0; i < Lights; i++)
             {
                 var o = new GameObject("Lamp");
@@ -47,14 +53,28 @@ namespace LongNight.World
             }
         }
 
-        /// <param name="night">0 by day and 1 at night, when street lamps burn.</param>
-        public void Update(Vector3 focus, float night, float wind, float time)
+        /// <summary>The lamplighter has been at a lamp. Lamps that nobody tells of keep the hours of World/day.json, one after another.</summary>
+        public void Tell(Vector3 at, bool burns)
         {
-            _burning = _burning < 0 ? night : Mathf.MoveTowards(_burning, night, Time.deltaTime * 0.4f);
+            for (int i = 0; i < _told.Length; i++)
+            {
+                Vector3 to = _library.lamps[i].position - at;
+                if (!_library.lamps[i].always && to.x * to.x + to.z * to.z < 1.5f) _told[i] = (sbyte)(burns ? 1 : 0);
+            }
+        }
+
+        public void Update(Vector3 focus, DayCurve curve, double cycle, float wind, float time, float dt)
+        {
+            for (int i = 0; i < _burning.Length; i++)
+            {
+                float on = _library.lamps[i].always ? 1 : _told[i] >= 0 ? _told[i] : curve.Lamp(cycle, Mathf.Repeat(i * 0.618034f, 1));
+                _burning[i] = _first ? on : Mathf.MoveTowards(_burning[i], on, dt * 0.9f);
+            }
+            _first = false;
             for (int i = 0; i < _distance.Length; i++)
             {
                 Vector3 to = _library.lamps[i].position - focus;
-                _distance[i] = to.magnitude + (!_library.lamps[i].always && _burning < 0.02f ? 1000 : 0);
+                _distance[i] = to.magnitude + (_burning[i] < 0.02f ? 1000 : 0);
             }
             Nearest();
 
@@ -100,7 +120,7 @@ namespace LongNight.World
             // Slow breathing, a quick shiver, and now and then a gust that almost takes the flame.
             float seed = lamp * 12.7f, breath = Mathf.PerlinNoise(time * 1.7f, seed), shiver = Mathf.PerlinNoise(time * 9, seed + 5), gust = Mathf.InverseLerp(0.72f, 0.95f, Mathf.PerlinNoise(time * 0.45f, seed + 9)) * wind;
             float flame = 1 - l.flicker * (0.7f * (1 - breath) + 0.6f * (1 - shiver) + 0.9f * gust);
-            float near = Mathf.Clamp01((Reach - _distance[lamp]) / Fade), on = l.always ? 1 : _burning;
+            float near = Mathf.Clamp01((Reach - _distance[lamp]) / Fade), on = _burning[lamp];
             _lights[slot].intensity = l.intensity * Brightness * flame * near * on;
             bool shadows = rank < Shadowed + (_lights[slot].shadows != LightShadows.None ? 2 : 0);
             if (shadows != (_lights[slot].shadows != LightShadows.None)) _pool[slot].EnableShadows(shadows);

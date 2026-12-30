@@ -1,4 +1,4 @@
-import type { Placement } from '@tln/game/world/types';
+import type { Collider, Placement } from '@tln/game/world/types';
 import { toWorld } from '@tln/game/world/types';
 import { placementId } from '@tln/game/world/worldMap';
 import { makeRng, pick, range } from '@tln/shared/math';
@@ -37,6 +37,8 @@ export function detailed(): Detail {
   const keepFree = (x: number, z: number, r: number): void => { const k = key(x, z), l = cells.get(k); if (l) l.push([x, z, r]); else cells.set(k, [[x, z, r]]); small.push([x, z, r]); };
   // Things of the dressing that have no solid, but that something else must not stand in.
   for (const p of d.flat) if (['mend', 'rosette', 'roots'].includes(p.kind)) keepFree(p.x, p.z, 0.35);
+  /** People come and go through their own doors, so the step before each stays free of anything solid. */
+  const steps = base.settlements.filter((h) => h.kind === 'house').map((h) => before(h, front(h).x, 1.15)), onStep = (c: Collider): boolean => { const R = c.t === 'cyl' ? c.r : Math.hypot(c.hx, c.hz); return steps.some(([x, z]) => { if (Math.hypot(x - c.x, z - c.z) > R + 0.95) return false; if (c.t === 'cyl') return true; const s = Math.sin(c.yaw), k = Math.cos(c.yaw), dx = x - c.x, dz = z - c.z; return Math.abs(dx * k - dz * s) < c.hx + 0.85 && Math.abs(dx * s + dz * k) < c.hz + 0.85; }); };
   /** Slope over the footprint of a thing, in metres. Nothing is set down where one side would hang in the air. */
   const tilt = (x: number, z: number, r: number): number => { const h = [0, 1, 2, 3].map((i) => ground(x + Math.sin(i * HP) * r, z + Math.cos(i * HP) * r)); return Math.max(...h) - Math.min(...h); };
   const add = (p: Placement, into: Placement[]): void => { into.push(p); count[p.kind] = (count[p.kind] ?? 0) + 1; };
@@ -45,7 +47,7 @@ export function detailed(): Detail {
   const put = (kind: string, x: number, z: number, yaw: number, p?: Record<string, number>, o: { scale?: number; near?: number; steep?: number } = {}): boolean => {
     const k = DETAIL_KINDS[kind], R = k.room * (o.scale ?? 1), pl: Placement = { kind, x, y: ground(x, z), z, yaw, scale: o.scale ?? 1, seed: seed(), p }, own = solidsFor(pl);
     if (tilt(x, z, Math.max(0.3, R * 0.8)) > (o.steep ?? 0.16) + R * 0.1 || crowded(x, z, R * (o.near ?? 1))) return false;
-    if (own.length) { if (!own.every((c) => free(c, 0.08))) return false; own.forEach(block); add(pl, d.solid); }
+    if (own.length) { if (!own.every((c) => free(c, 0.08) && !onStep(c))) return false; own.forEach(block); add(pl, d.solid); }
     else { for (let i = 0; i < 9; i++) { const a = (i / 8) * TAU, e = i < 8 ? R * 0.85 : 0; if (hit(x + Math.sin(a) * e, z + Math.cos(a) * e, 0.05)) return false; } if (inWay(x, z, R * 0.6)) return false; add(pl, d.flat); }
     keepFree(x, z, R); return true;
   };
@@ -60,7 +62,7 @@ export function detailed(): Detail {
     const b = s.s === undefined ? { x: s.x!, z: s.z!, yaw: s.yaw ?? 0 } : t.road.beside(s.s, s.off!), missing: string[] = [];
     // A scene may move a little along its wall or its verge to find room, but it stays whole.
     const spots: [number, number][] = [[0, 0]]; for (let i = 1; i <= 18; i++) for (const e of [1, -1]) for (const o of [0, 0.3, -0.25]) spots.push([e * i * 0.45, o]);
-    const fits = ([ox, oz]: [number, number]): number => { let n = 0; for (const part of s.parts ?? []) { const [x, z] = toWorld(b.x, b.z, b.yaw, part[1] + ox, part[2] + oz), k = DETAIL_KINDS[part[0]], own = solidsFor({ kind: part[0], x, y: ground(x, z), z, yaw: b.yaw + (part[3] ?? 0), scale: 1, seed: 1, p: { v: part[4] ?? 0 } }); if (crowded(x, z, 0.1) || tilt(x, z, Math.max(0.3, k.room * 0.8)) > 0.3 || (own.length ? !own.every((c) => free(c, 0.08)) : inWay(x, z, k.room * 0.6) || Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * TAU, e = i < 8 ? k.room * 0.85 : 0; return hit(x + Math.sin(a) * e, z + Math.cos(a) * e, 0.05); }).some(Boolean))) n++; } return n; };
+    const fits = ([ox, oz]: [number, number]): number => { let n = 0; for (const part of s.parts ?? []) { const [x, z] = toWorld(b.x, b.z, b.yaw, part[1] + ox, part[2] + oz), k = DETAIL_KINDS[part[0]], own = solidsFor({ kind: part[0], x, y: ground(x, z), z, yaw: b.yaw + (part[3] ?? 0), scale: 1, seed: 1, p: { v: part[4] ?? 0 } }); if (crowded(x, z, 0.1) || tilt(x, z, Math.max(0.3, k.room * 0.8)) > 0.3 || (own.length ? !own.every((c) => free(c, 0.08) && !onStep(c)) : inWay(x, z, k.room * 0.6) || Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * TAU, e = i < 8 ? k.room * 0.85 : 0; return hit(x + Math.sin(a) * e, z + Math.cos(a) * e, 0.05); }).some(Boolean))) n++; } return n; };
     let best = spots[0], least = 99; for (const o of spots) { const n = fits(o); if (n < least) { least = n; best = o; } if (!n) break; }
     const to = (dx: number, dz: number): [number, number] => toWorld(b.x, b.z, b.yaw, dx + best[0], dz + best[1]);
     for (const [kind, dx, dz, turn, v, more] of (s.parts ?? []) as Part[]) { const [x, z] = to(dx, dz); if (!put(kind, x, z, b.yaw + (turn ?? 0), { v: v ?? 0, ...(more?.r ? { r: more.r } : {}) }, { scale: more?.s, near: 0.15, steep: 0.3 })) missing.push(kind); if (kind === 'vermin' || (kind === 'bones' && v !== 2)) live('fly', x, ground(x, z) + 0.2, z); }
@@ -111,6 +113,30 @@ export function detailed(): Detail {
     if (q() < 0.22) stand('hitch', range(q, -end, end), 1.55);
     if (q() < 0.5) { const [x, z] = P(range(q, -end, end), 1.2); live('rat', x, y0, z, h.yaw); }
   }
+  // --- What gathers round things ------------------------------------------------------------------------------------------
+  // Nothing that people care about, fear or use stands alone for long. Each kind draws its own small company.
+  const COMPANY: Record<string, { most: number; share: number; of: [string, number[]][] }> = {
+    statue: { most: 2, share: 0.75, of: [['clutch', [0, 1, 2]], ['offering', [0, 1, 2, 4]], ['clutch', [1]]] }, vigil: { most: 2, share: 0.7, of: [['clutch', [0, 1]], ['offering', [0, 1, 2, 3]], ['toy', [1]]] }, shrine: { most: 3, share: 0.95, of: [['offering', [0, 1, 4]], ['clutch', [0, 1, 2]], ['exvoto', [0]], ['bones', [2]]] },
+    lychlamp: { most: 2, share: 0.6, of: [['offering', [1, 4]], ['clutch', [1]], ['dropped', [0, 5]], ['shoes', [0]]] }, cairn: { most: 2, share: 0.7, of: [['bones', [1, 2, 4]], ['offering', [3]], ['clutch', [1]]] }, crosses: { most: 1, share: 0.5, of: [['clutch', [1]], ['shoes', [0, 1]], ['toy', [1]], ['offering', [1]]] }, grave: { most: 1, share: 0.4, of: [['clutch', [0, 1]], ['offering', [1, 2]], ['web', []]] }, tomb: { most: 2, share: 0.8, of: [['clutch', [2]], ['offering', [0]]] }, cross: { most: 1, share: 0.5, of: [['clutch', [1]], ['offering', [1]]] },
+    coffins: { most: 2, share: 0.75, of: [['shoes', [0, 1]], ['clutch', [0, 1]], ['tools', [1]], ['offering', [1, 2]], ['dropped', [3]]] }, bier: { most: 2, share: 0.7, of: [['clutch', [0]], ['shoes', [0]], ['offering', [1]]] }, deadcart: { most: 2, share: 0.85, of: [['shoes', [0, 1, 2]], ['dropped', [3, 4]], ['vermin', [0]], ['bones', [1, 4]]] }, carriage: { most: 3, share: 1, of: [['chattel', [0]], ['dropped', [4]], ['shoes', [0]]] }, kneeler: { most: 1, share: 0.6, of: [['clutch', [1]], ['shoes', [0]], ['offering', [1]]] },
+    gibbet: { most: 2, share: 0.9, of: [['bones', [1, 4]], ['vermin', [1]], ['nest', [0]], ['shoes', [0]]] }, wheelpole: { most: 1, share: 0.7, of: [['bones', [1, 4]], ['vermin', [1]]] }, barricade: { most: 2, share: 0.6, of: [['dropped', [0, 2, 3]], ['rubbish', [0]], ['bones', [0]]] }, fallen: { most: 2, share: 0.7, of: [['nest', [0]], ['rubbish', [0]], ['web', []]] }, lowwall: { most: 1, share: 0.45, of: [['rubbish', [0]], ['nest', [2]], ['bones', [1]], ['web', []]] }, ruinwall: { most: 1, share: 0.7, of: [['rubbish', [0]], ['nest', [0, 2]], ['bones', [0]]] },
+    well: { most: 2, share: 1, of: [['tools', [3]], ['dropped', [3]], ['shoes', [0]]] }, cistern: { most: 2, share: 1, of: [['tools', [3]], ['vermin', [2]]] }, m_stallfood: { most: 3, share: 1, of: [['bushel', [0, 1, 3]], ['dropped', [4]], ['vermin', [0]]] }, m_stallcloth: { most: 2, share: 1, of: [['bushel', [3]], ['chattel', [3]], ['shoes', [2]]] }, stall: { most: 2, share: 1, of: [['bushel', [0, 1]], ['goods', [5]], ['barrow', [1]]] }, monument: { most: 3, share: 1, of: [['offering', [0, 3]], ['clutch', [2]], ['bones', [2]]] }, obelisk: { most: 3, share: 1, of: [['offering', [0]], ['clutch', [2]], ['clutch', [1]]] },
+    barrel: { most: 1, share: 0.5, of: [['bushel', [2, 4]], ['vermin', [0]], ['tools', [0]]] }, crates: { most: 1, share: 0.5, of: [['dropped', [3, 4]], ['vermin', [0]], ['web', []]] }, m_clutter: { most: 1, share: 0.5, of: [['nest', [2]], ['dropped', [1, 3]], ['shoes', [0]]] }, woodpile: { most: 1, share: 0.8, of: [['tools', [2]], ['nest', [2]], ['web', []]] }, brazier: { most: 2, share: 0.9, of: [['meal', [0]], ['tools', [2]], ['shoes', [0]]] }, bench: { most: 1, share: 0.6, of: [['dropped', [0, 5]], ['shoes', [0]], ['toy', [0]]] }, urn: { most: 1, share: 0.5, of: [['clutch', [0, 1]], ['offering', [1]]] }, cage: { most: 1, share: 0.7, of: [['bones', [1, 4]], ['vermin', [0]]] }, log: { most: 1, share: 0.6, of: [['nest', [0]], ['web', []], ['bones', [1]]] }, m_horsecart: { most: 2, share: 1, of: [['bushel', [0]], ['tools', [4]]] }, wagon: { most: 2, share: 1, of: [['dropped', [3, 4]], ['bones', [1]], ['shoes', [1]]] }, tent: { most: 2, share: 1, of: [['shoes', [1]], ['chattel', [3]]] },
+  };
+  for (const p of [...base.settlements, ...d.solid.slice()]) {
+    const c = COMPANY[p.kind]; if (!c) continue; const own = solidsFor(p).filter((s) => s.y - (s.t === 'cyl' ? s.hh : s.hy) < p.y + 1.2);
+    let left = 0; for (let i = 0; i < c.most; i++) if (q() < c.share) left++;
+    for (let t0 = 0; t0 < 14 && left > 0 && own.length; t0++) {
+      const [kind, vs] = c.of[Math.floor(q() * c.of.length)], s = own[Math.floor(q() * own.length)], front0 = t0 < 8 ? range(q, -1.1, 1.1) : q() * TAU, a = p.yaw + front0;
+      // Just outside of the thing, on the side that people come from first.
+      const rim = s.t === 'cyl' ? s.r : ((): number => { const l = a - s.yaw, x = Math.abs(Math.sin(l)), z = Math.abs(Math.cos(l)); return Math.min(s.hx / Math.max(x, 1e-3), s.hz / Math.max(z, 1e-3)); })();
+      if (kind === 'web') { hang('web', s.x + Math.sin(a) * (rim + 0.1), p.y + range(q, 0.35, 0.6), s.z + Math.cos(a) * (rim + 0.1), a, { v: 1, s: 0.6 }); left--; continue; }
+      const off = rim + DETAIL_KINDS[kind].room * 0.95 + range(q, 0.04, 0.3); if (put(kind, s.x + Math.sin(a) * off, s.z + Math.cos(a) * off, a + range(q, -0.35, 0.35), { v: vs[Math.floor(q() * vs.length)] }, { steep: 0.26, near: 0.8 })) left--;
+    }
+  }
+  // The paving itself: small losses wherever many people pass.
+  for (let i = 0; i < 150; i++) { const a = q() * TAU, e = range(q, 6, 26), sq = i < 60, x = sq ? Math.sin(a) * e : (i % 2 ? 1 : -1) * range(q, 28, 96), z = sq ? -3 + Math.cos(a) * e : -3 + (q() < 0.5 ? -1 : 1) * range(q, 1.6, 2.6), k = q(); if (k < 0.2) put('drain', x, z, Math.round(q() * 4) * HP); else if (k < 0.36) put('dropped', x, z, q() * TAU, { v: Math.floor(q() * 6) }); else if (k < 0.48) put('shoes', x, z, q() * TAU, { v: 0 }); else if (k < 0.6) put('vermin', x, z, q() * TAU, { v: Math.floor(q() * 2) }); else if (k < 0.7) put('toy', x, z, q() * TAU, { v: Math.floor(q() * 3) }); else if (k < 0.85) put('clutch', x, z, 0, { v: Math.floor(q() * 2) }); else put('hitch', x, z, Math.round(q() * 4) * HP); }
+
   // Washing across the streets where two fronts face each other. It hangs above every head.
   for (const a of houses) for (const c of houses) {
     if (a.x >= c.x && a.z >= c.z) continue; const fa = Math.sin(a.yaw - c.yaw - Math.PI), dx = c.x - a.x, dz = c.z - a.z; if (Math.abs(fa) > 0.05 || Math.cos(a.yaw - c.yaw) > 0) continue;
@@ -132,7 +158,7 @@ export function detailed(): Detail {
   // --- The road ---------------------------------------------------------------------------------------------------------
   // Between the scenes, each stretch keeps small things from whoever passed: more near the town, fewer and stranger further out.
   const last = t.road.length, near = STORIES.filter((s) => s.s !== undefined).map((s) => s.s!);
-  for (let s = 140; s < last - 80; s += range(q, 13, 27)) {
+  for (let s = 140; s < last - 80; s += range(q, 7, 15)) {
     if (Math.abs(s - t.bridge.s) < 30 || near.some((n) => Math.abs(n - s) < 11)) continue;
     const side = q() < 0.5 ? -1 : 1, b = t.road.beside(s, side * range(q, 3.7, 5.3)), wild = s > 700 && s < last - 700, k = q(), turn = q() * TAU; if (t.riverDist(b.x, b.z) < 20) continue;
     if (k < 0.13) put('bones', b.x, b.z, turn, { v: pick(q, wild ? [0, 1, 1, 3, 4] : [0, 1]) }, { steep: 0.26 }); else if (k < 0.24) put('dropped', b.x, b.z, turn, { v: pick(q, [0, 2, 3, 4, 5]) }, { steep: 0.26 }); else if (k < 0.33) put('shoes', b.x, b.z, b.yaw, { v: 0 }, { steep: 0.26 }); else if (k < 0.43) put('offering', b.x, b.z, b.yaw, { v: Math.floor(q() * 5) }, { steep: 0.26 });

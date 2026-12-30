@@ -16,7 +16,7 @@ const gilt = (b: MeshBuilder, k = 1): MeshBuilder => b.mat('hang_iron').tint(1.9
 
 function emblem(b: MeshBuilder, r: Rng, v: number): void {
   // Cut from sheet iron and gilded once, riveted on both faces of the board.
-  const cut = (p: V2[], d = 0.012): void => { for (const s of [0, 1]) { b.push().rotY(s * Math.PI).move(0, 0, 0.024); gilt(b, 0.8 + r() * 0.2).prism(p, 0, d, 0.004, { sides: true }); b.pop(); } };
+  const cut = (p: V2[], d = 0.012): void => { for (const s of [0, 1]) { b.push().rotY(s * Math.PI).move(0, 0, 0.024); gilt(b, 0.8 + r() * 0.2).extrude(p, [], 0, d, { back: false }); b.pop(); } };
   const ring = (x: number, y: number, R: number, t: number, a0 = 0, a1 = TAU): void => { for (const s of [0, 1]) { b.push().rotY(s * Math.PI).move(0, 0, 0.032); gilt(b).tube(Array.from({ length: 13 }, (_, i): V3 => { const a = a0 + ((a1 - a0) * i) / 12; return [x + Math.sin(a) * R, y + Math.cos(a) * R, 0]; }), Array(13).fill(t) as number[], 5, { cap: true }); b.pop(); } };
   const y = -0.52;
   switch (v) {
@@ -46,7 +46,7 @@ export const STREET: Record<string, Build> = {
   /** Trade sign: board, frame and gilded emblem, hung on two short chains. */
   sign: (b, r, pl) => {
     const v = pl.p?.v ?? 0, c = SIGN[v % SIGN.length], round = v % 3 === 1, w = 0.29, k = range(r, 0.8, 1.05); b.sway = 1;
-    b.mat('hang_iron').tint(0.4, 0.43, 0.46); for (const s of [-1, 1]) b.beam([s * 0.17, 0, 0], [s * 0.17, -0.24, 0], 0.014);
+    b.mat('hang_iron').tint(0.4, 0.43, 0.46); for (const s of [-1, 1]) b.beam([s * 0.17, 0, 0], [s * 0.17, round ? -0.3 : -0.26, 0], 0.014);
     const O: V2[] = round ? Array.from({ length: 16 }, (_, i): V2 => { const a = (i / 16) * TAU; return [Math.sin(-a) * w, -0.52 + Math.cos(a) * w]; }) : [[-w, -0.78], [w, -0.78], [w, -0.28], [0.12, -0.24], [0, -0.19], [-0.12, -0.24], [-w, -0.28]];
     // Paint that has flaked off in patches, and a dark foot where rain collects.
     b.stain = (x, y) => (0.66 + 0.5 * noise2(x * 9 + v, y * 9, 3)) * (y < -0.7 ? 0.7 : 1);

@@ -82,6 +82,7 @@ UVs are in **metres** for materials with `uvInMetres`, so their tiling is `1 / t
 | `Buildings` | Houses, three churches, forge, cottage, gatehouse, city wall, towers, archways, bridge and the portcullis. No two houses are alike, so all 87 that stand are here |
 | `Props` | Street furniture, graves, ruins, wagons. Common kinds are cut down to 2 to 12 individuals that repeat (table `INDIVIDUALS` in `tools/unity/prototypes.ts`) |
 | `Dressing` | Statues, coffins, carts, shrines, railings, terraces and paving, made by `tools/unity/dressing`. Drawn as `Props` are |
+| `Detail` | What people left behind, trade signs, washing, and the parts of crows and rats. See `docs/DETAIL_CATALOGUE.md` |
 | `Trees` | Four levels each. `tints` colour leaves only. Wood takes the brightness `0.4 + 0.2 * (r + g + b)` |
 | `Undergrowth` | Plants, sticks, stones and leaves on the ground |
 | `Things` | `fire`, `ward` (ring of salt at its true radius), `tripwire`, `bolt`, `clue_*`, and `gather_<item>_*` |
@@ -157,6 +158,21 @@ Tall plants reach 40 m from the road or the edge of a place, and litter reaches 
 - `river`: water at height `y`, `width` metres across. `points` are [x, z] along its middle from low to high x. `bridge` is a flat floor at `position`, which lies above the terrain.
 - `road`: points every `spacing` metres from the city to the abbey. `roadDistance` elsewhere is the distance along it.
 - `places`, `territories` (creature and radius), `clues`, `gather` (`only` names the calling that sees it), and `people` with name, `look`, shop, `roam` radius, `indoors` at night, `voice` and lines.
+
+## The day
+
+`day.json` holds the look of a day. `moments`: `name`, `phase` (dawn, day, dusk or night) and `at`, the share of that phase that has passed. Lux for `sunLux` and `moonLux`, nits for `skyNits`, EV at ISO 100 for `ev`, linear colours with a brightness near 1. `fogMetres` is the mean free path at the ground. `sun` and `moon` give the path over the sky: `rise`, `set`, `azimuth` from north over east, the greatest height `top`, and `fade`, the height below which the light dies away. `windows` and `lamps` say when the first and the last are lit and put out. `Game/Day/Curve/DayCurve.cs` shows how to read between the moments.
+
+## The detail
+
+`detail.json`:
+
+- `walls`: marks on walls. `picture` counts through the atlas `wallMarks` of `materials.json` from the upper left. The wall faces the way of `yaw`, `position` is the middle and `size` is width and height.
+- `living`: what moves by itself. `kind` is smoke, drip, moth, crow, rat, eddy (leaves), candle, runnel or fly. For drips `size` is the height of the fall.
+- `rooms`: lights of rooms behind open doors, in the same units as `lights.json`.
+- `homes`: every house, with `id` as in the rules, footprint, `label` of its sign, and `open`, the kind of room behind a door that stands open.
+
+Things that stand or hang still are ordinary `placements`, in the mesh group `Detail`. A material whose `sway` is below 0 swings the whole mesh about its origin, which lies at the hinge, by that many radians in a full wind. `flow` marks water that runs.
 
 ## Characters
 

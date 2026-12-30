@@ -26,6 +26,8 @@ namespace LongNight.Detail
         {
             public int Number, Each, First, Count;
             public Emitter[] All = Array.Empty<Emitter>();
+            /// <summary>True for places that rest, such as chimneys above a cold hearth.</summary>
+            public bool[] Rests = Array.Empty<bool>();
             public readonly MaterialPropertyBlock Values = new MaterialPropertyBlock();
         }
 
@@ -52,7 +54,7 @@ namespace LongNight.Detail
         {
             int n = 0;
             foreach (LivingEntry e in file.living) if (e.kind == name) n++;
-            var kind = new Kind { Number = number, Each = each, All = new Emitter[n] };
+            var kind = new Kind { Number = number, Each = each, All = new Emitter[n], Rests = new bool[n] };
             n = 0;
             foreach (LivingEntry e in file.living)
             {
@@ -61,6 +63,20 @@ namespace LongNight.Detail
                 n++;
             }
             return kind;
+        }
+
+        /// <summary>The server says whether a hearth burns in the house at a place. Its chimney smokes accordingly.</summary>
+        public void TellHearth(Vector3 house, bool burns)
+        {
+            Kind smoke = _kinds[0];
+            for (int i = 0; i < smoke.All.Length; i++)
+            {
+                Vector3 to = smoke.All[i].position - house;
+                // Chimneys stand on the ridge. Braziers in the street are lower and no concern of a house.
+                if (to.y < 6 || to.x * to.x + to.z * to.z > 30 || smoke.Rests[i] == !burns) continue;
+                smoke.Rests[i] = !burns;
+                _chosenAt = new Vector3(float.MaxValue, 0, 0);
+            }
         }
 
         /// <param name="ground">The point on the ground under the player.</param>
@@ -92,8 +108,10 @@ namespace LongNight.Detail
             foreach (Kind k in _kinds)
             {
                 k.First = n;
-                foreach (Emitter e in k.All)
+                for (int i = 0; i < k.All.Length; i++)
                 {
+                    if (k.Rests[i]) continue;
+                    Emitter e = k.All[i];
                     float x = e.position.x - ground.x, z = e.position.z - ground.z;
                     if (x * x + z * z < far && n < Most) _near[n++] = e;
                 }

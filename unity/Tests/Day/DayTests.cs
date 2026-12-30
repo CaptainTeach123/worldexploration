@@ -9,7 +9,7 @@ namespace LongNight.Day.Tests
 {
     public sealed class DayTests
     {
-        private static readonly string Root = Find();
+        internal static readonly string Root = Find();
         private static readonly DayFile File_ = JsonConvert.DeserializeObject<DayFile>(File.ReadAllText(Path.Combine(Root, "Assets/LongNight/World/day.json")))!;
         private static readonly DayPhases Twelve = DayPhases.FromLengths(45, 315, 75, 285);
         private static DayCurve Curve() => new DayCurve(File_, Twelve);

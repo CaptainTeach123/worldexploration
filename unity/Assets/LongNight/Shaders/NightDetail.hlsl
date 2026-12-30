@@ -64,11 +64,7 @@ float NightHome(float3 p, float3 n)
     // One and a half metres behind the pane lies the house that it belongs to.
     float2 at = (p.xz - n.xz * 1.5 - _LN_HomesRect.xy) * _LN_HomesRect.z;
     if (any(at < 0) || any(at > 1)) return 1;
-#ifdef SHADER_STAGE_RAY_TRACING
     return SAMPLE_TEXTURE2D_LOD(_LN_Homes, s_point_clamp_sampler, at, 0).r;
-#else
-    return SAMPLE_TEXTURE2D(_LN_Homes, s_point_clamp_sampler, at).r;
-#endif
 }
 
 /// Light that comes out of a room, seen through a pane at `uv` (metres along the wall, and above the ground of the house).
@@ -77,6 +73,7 @@ float3 NightRoom(float3 p, float3 n, float3 view, float2 uv, float lead)
     float3 right = normalize(float3(n.z, 0, -n.x) + 1e-5);
     float3 d = float3(dot(view, right), view.y, -dot(view, n));
     if (d.z <= 0.02) return 0.35;
+    d.xy = abs(d.xy) < 1e-4 ? 1e-4 : d.xy;
     const float3 size = float3(3.1, 2.85, 3.0);
     float storey = uv.y < 3.4 ? 0 : 1 + floor((uv.y - 3.45) / 3.05), base = storey < 0.5 ? 0.15 : 3.45 + (storey - 1) * 3.05;
     float along = dot(p, right), cell = floor(along / size.x);
@@ -87,7 +84,7 @@ float3 NightRoom(float3 p, float3 n, float3 view, float2 uv, float lead)
     float3 lamp = float3(0.6 + 1.9 * second, 1.15 + 0.5 * who, 1.1 + 1.1 * frac(who * 17.3));
 
     // The far side of the box that the ray leaves.
-    float3 side = float3(d.x > 0 ? size.x : 0, d.y > 0 ? size.y : 0, size.z), t3 = (side - o) / (abs(d) < 1e-4 ? 1e-4 : d);
+    float3 side = float3(d.x > 0 ? size.x : 0, d.y > 0 ? size.y : 0, size.z), t3 = (side - o) / d;
     float t = min(t3.x, min(t3.y, t3.z));
     float3 q = o + d * t, wall = lerp(float3(0.62, 0.50, 0.36), float3(0.44, 0.46, 0.40), step(0.7, second)), face = t == t3.y ? float3(0, -sign(d.y), 0) : t == t3.x ? float3(-sign(d.x), 0, 0) : float3(0, 0, -1);
     if (t == t3.y) wall = d.y < 0 ? 0.30 * float3(1, 0.72, 0.46) * (0.75 + 0.35 * step(0.06, frac(q.x * 4))) : 0.16 * float3(1, 0.75, 0.5);
@@ -107,8 +104,8 @@ float3 NightRoom(float3 p, float3 n, float3 view, float2 uv, float lead)
     if (tt > 0 && tt < t && abs(m.x - 1.55) < 0.7 && abs(m.z - 1.55) < 0.42) { t = tt; q = m; wall = float3(0.42, 0.27, 0.15) * (0.8 + 0.4 * step(0.5, NightHash(floor(m.xz * 5)))); face = float3(0, 1, 0); }
 
     float3 l = lamp - q;
-    float far = dot(l, l), shine = (0.35 + 0.65 * saturate(dot(face, l) / sqrt(far))) / (0.45 + far);
-    float3 light = wall * shine * 3.4;
+    float far = dot(l, l), shine = (0.35 + 0.65 * saturate(dot(face, l) / sqrt(far))) / (0.30 + 1.5 * far);
+    float3 light = wall * shine * 2.7;
 
     // The flame itself, and in some rooms somebody who walks up and down before it.
     float along2 = dot(lamp - o, d), miss = length(lamp - o - d * along2);
