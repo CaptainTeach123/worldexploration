@@ -712,6 +712,78 @@
    "metallic": 0,
    "roughness": 1
   },
+  "soldier_body": {
+   "kind": "character",
+   "base": "Textures/Characters/soldier_body_base.jpg",
+   "normal": "Textures/Characters/soldier_body_normal.jpg",
+   "mask": "Textures/Characters/soldier_body_mask.png",
+   "uvInMetres": false,
+   "castShadows": true,
+   "doubleSided": true,
+   "metallic": 1,
+   "roughness": 1,
+   "maskBlue": "1 on cloth, 0 on skin"
+  },
+  "merchant_body": {
+   "kind": "character",
+   "base": "Textures/Characters/merchant_body_base.jpg",
+   "normal": "Textures/Characters/merchant_body_normal.jpg",
+   "mask": "Textures/Characters/merchant_body_mask.png",
+   "uvInMetres": false,
+   "castShadows": true,
+   "doubleSided": true,
+   "metallic": 1,
+   "roughness": 1,
+   "maskBlue": "1 on cloth, 0 on skin"
+  },
+  "farmer_body": {
+   "kind": "character",
+   "base": "Textures/Characters/farmer_body_base.jpg",
+   "normal": "Textures/Characters/farmer_body_normal.jpg",
+   "mask": "Textures/Characters/farmer_body_mask.png",
+   "uvInMetres": false,
+   "castShadows": true,
+   "doubleSided": true,
+   "metallic": 1,
+   "roughness": 1,
+   "maskBlue": "1 on cloth, 0 on skin"
+  },
+  "cook_body": {
+   "kind": "character",
+   "base": "Textures/Characters/cook_body_base.jpg",
+   "normal": "Textures/Characters/cook_body_normal.jpg",
+   "mask": "Textures/Characters/cook_body_mask.png",
+   "uvInMetres": false,
+   "castShadows": true,
+   "doubleSided": true,
+   "metallic": 1,
+   "roughness": 1,
+   "maskBlue": "1 on cloth, 0 on skin"
+  },
+  "marrow_body": {
+   "kind": "character",
+   "base": "Textures/Characters/marrow_body_base.jpg",
+   "normal": "Textures/Characters/marrow_body_normal.jpg",
+   "mask": "Textures/Characters/marrow_body_mask.png",
+   "uvInMetres": false,
+   "castShadows": true,
+   "doubleSided": true,
+   "metallic": 1,
+   "roughness": 1,
+   "maskBlue": "1 on cloth, 0 on skin"
+  },
+  "saint_body": {
+   "kind": "character",
+   "base": "Textures/Characters/saint_body_base.jpg",
+   "normal": "Textures/Characters/saint_body_normal.jpg",
+   "mask": "Textures/Characters/saint_body_mask.png",
+   "uvInMetres": false,
+   "castShadows": true,
+   "doubleSided": true,
+   "metallic": 1,
+   "roughness": 1,
+   "maskBlue": "1 on cloth, 0 on skin"
+  },
   "hunter_body": {
    "kind": "character",
    "base": "Textures/Characters/hunter_body_base.jpg",
@@ -828,10 +900,10 @@
   "townswoman": "look 2 or 9, or look >= 20 with look mod 5 = 1 or 3",
   "townsman": "every other look",
   "callings": {
-   "soldier": "guard",
-   "merchant": "hunter",
-   "farmer": "townsman",
-   "cook": "townswoman"
+   "soldier": "soldier",
+   "merchant": "merchant",
+   "farmer": "farmer",
+   "cook": "cook"
   }
  }
 }

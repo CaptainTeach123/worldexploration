@@ -4,11 +4,13 @@ Builds the FBX files of people, creatures and their motion from the data that to
 Needs `pip install bpy`. Reads $TLN_TMP/characters.json and writes unity/Assets/LongNight/Art/Characters.
 Every node is written with the axes of FBX itself (+Y up, facing +Z), so Unity adds no rotation or scale.
 """
-import base64, datetime, json, os, re, sys
+import base64, datetime, json, os, re, struct, sys
 from pathlib import Path
 import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cloth import dress
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'unity/Assets/LongNight/Art/Characters'
@@ -69,7 +71,7 @@ def body(name, d, rig):
     m.polygons.foreach_set('material_index', kind.astype('i4')); m.polygons.foreach_set('use_smooth', np.ones(len(F), bool))
     m.normals_split_custom_set(N[C.reshape(-1)].tolist())
     o = bpy.data.objects.new(name, m); bpy.context.collection.objects.link(o); o.parent = rig
-    names = [j['name'] for j in d['joints']]; J = arr(d['skinJoint'], 'u2', 4)[first]; W = arr(d['skinWeight'], 'f4', 4)[first]
+    names = [j['name'] for j in d['joints']]; J = d['J'][first]; W = d['W'][first]
     groups = [o.vertex_groups.new(name=k) for k in names]
     for i in range(len(first)):
         s = {}
@@ -131,6 +133,7 @@ def tpose(joints):
         elif n.endswith('Foot'):
             d = M[n.replace('Foot', 'ToeBase')].translation - M[n].translation; turn[n] = Vector((d.x, 0, d.z)).rotation_difference(Vector((0, 0, 1)))
         elif n.endswith('ToeBase'): turn[n] = turn[n.replace('ToeBase', 'Foot')]
+        elif n not in HUMAN: turn[n] = turn[j['parent']]
         else: turn[n] = Quaternion()
     world = {n: (turn[n] @ M[n].to_quaternion()) for n in M}; out = []
     for j in joints:
@@ -140,16 +143,59 @@ def tpose(joints):
     return out
 
 
-only = set(sys.argv[1:]); people = data['people']; facts = {}
+# --- What the motion system in Game/Characters/Motion reads, already in Unity space ---------------------------------------
+
+def shape(d, P, J, W):
+    """Outline of the body from knee to neck: height, half width, and reach ahead and behind. Hands are kept outside it."""
+    names = [j['name'] for j in d['joints']]; arm = np.array([bool(re.search('Arm|Hand|Rag|Sleeve', n)) for n in names]); of = (arm[J] * W).sum(1); at = {j['name']: j['p'] for j in d['joints']}; tall = d['height']; out = []
+    low, high = (at['LeftLeg'][1] + at['RightLeg'][1]) / 2, at['neck'][1] - 0.01 * tall
+    for i in range(9):
+        y = low + (high - low) * i / 8; m = (np.abs(P[:, 1] - y) < 0.02 * tall) & (of < 0.25); x, z = P[m, 0] - at['Hips'][0], P[m, 2]
+        out.append([round(float(v), 4) for v in (y, np.percentile(np.abs(x), 92), np.percentile(z, 95), np.percentile(z, 5))] if m.sum() > 8 else [*([round(float(y), 4)] + out[-1][1:])] if out else [round(float(y), 4), 0.12 * tall, 0.08 * tall, -0.08 * tall])
+    return out
+
+
+def foot(d, P, J, W):
+    """Length of the sole behind the ankle and ahead of the ball, and half of its width."""
+    names = [j['name'] for j in d['joints']]; own = np.array([n in ('LeftFoot', 'LeftToeBase') for n in names]); m = ((own[J] * W).sum(1) > 0.6) & (P[:, 1] < 0.05 * d['height']); at = {j['name']: np.array(j['p']) for j in d['joints']}; a, b = at['LeftFoot'], at['LeftToeBase']; f = np.array([b[0] - a[0], b[2] - a[2]]); f /= np.linalg.norm(f); q = (P[m][:, [0, 2]] - a[[0, 2]]) @ f; w = (P[m][:, [0, 2]] - a[[0, 2]]) @ np.array([f[1], -f[0]])
+    return [round(float(v), 4) for v in (max(0.02, -np.percentile(q, 3)), max(0.03, np.percentile(q, 97) - (b - a)[[0, 2]] @ f), np.percentile(np.abs(w), 85))]
+
+
+def rig(name, d, chains):
+    index = {j['name']: i for i, j in enumerate(d['joints'])}; r = lambda v, k=5: round(float(v), k) + 0.0
+    joints = [[j['name'], index[j['parent']] if j['parent'] else -1, *(r(v) for v in (-j['p'][0], j['p'][1], j['p'][2])), *(r(v, 6) for v in (j['q'][0], -j['q'][1], -j['q'][2], j['q'][3]))] for j in d['joints']]
+    out = {'height': r(d['height'], 4), 'joints': joints}
+    if name != 'hound': out['shape'] = shape(d, d['P'], d['J'], d['W']); out['foot'] = foot(d, d['P'], d['J'], d['W'])
+    out['chains'] = [dict(c, joints=[index[n] for n in c['joints']], tip=[r(-c['tip'][0]), r(c['tip'][1]), r(c['tip'][2])]) for c in chains]
+    return out
+
+
+def clips(path, sets):
+    """See MotionLibrary.cs. Rotations are 16-bit, hips are in heights of the hips at rest."""
+    text = lambda t: struct.pack('<H', len(t)) + t.encode(); out = [b'LNMO', struct.pack('<II', 1, len(sets))]
+    for joints, library in sets:
+        out += [struct.pack('<I', len(joints))] + [text(j) for j in joints] + [struct.pack('<I', len(library))]
+        for n, c in library.items():
+            g = c.get('gait'); k = len(joints); q = arr(c['rot'], 'f4', 4).reshape(-1, k, 4) * [1, -1, -1, 1]; h = arr(c['hips'], 'f4', 3) * [-1, 1, 1]; sign = np.ones((len(q), k, 1))
+            for f in range(1, len(q)): sign[f] = np.where((q[f] * sign[f] * q[f - 1] * sign[f - 1]).sum(-1, keepdims=True) < 0, -1, 1) * 1.0
+            q = q * sign; speed = g['speed'] if g else c.get('speed') or 0
+            out += [text(n), struct.pack('<IIf', len(q), int(c['loop']), FPS), struct.pack('<5f', speed, -g['heading'] if g else 0, *((g['lOff'], g['rOn'], g['rOff']) if g else (0, 0, 0))), h.astype('<f4').tobytes(), np.round(q * 32767).astype('<i2').tobytes()]
+    path.write_bytes(b''.join(out)); print(path.name, path.stat().st_size, 'bytes')
+
+
+only = set(sys.argv[1:]); people = data['people']; facts, rigs = {}, {}; bare = people['hunter']['joints']
 for name, d in people.items():
+    d['P'] = arr(d['position'], 'f4', 3); chains = []; J, W = arr(d['skinJoint'], 'u2', 4), arr(d['skinWeight'], 'f4', 4); d['joints'], d['J'], d['W'], chains = dress(name, d, d['P'], J, W, arr(d['index'], 'u4', 3)); rigs[name] = rig(name, d, chains)
     facts[name] = {'file': f'{name}.fbx', 'height': round(d['height'], 4), 'materials': [d['material']] + ([d['second']['material']] if 'second' in d else []), 'rig': 'Generic' if name == 'hound' else 'Humanoid', 'triangles': len(arr(d['index'], 'u4', 3))}
     if name != 'hound': facts[name]['tPose'] = tpose(d['joints'])
     if only and name not in only: continue
     reset(); body(name, d, skeleton(d['joints'])); save(OUT / f'{name}.fbx', False)
 for name, c in data['clips'].items():
-    if not only or name in only: clip(OUT / 'Motion' / f'{name}.fbx', people['hunter']['joints'], data['joints'], c)
+    if not only or name in only: clip(OUT / 'Motion' / f'{name}.fbx', bare, data['joints'], c)
 for name, c in data['hound']['clips'].items():
     if not only or f'hound_{name}' in only: clip(OUT / 'Motion' / f'hound_{name}.fbx', people['hound']['joints'], data['hound']['joints'], c)
+clips(OUT / 'motion.bytes', [(data['joints'], data['clips']), (data['hound']['joints'], data['hound']['clips'])])
+(OUT / 'rigs.json').write_text('{\n' + ',\n'.join(f' "{n}": ' + json.dumps(q, separators=(',', ':')) for n, q in rigs.items()) + '\n}\n')
 bones = lambda n: '[\n    ' + ',\n    '.join(json.dumps(b) for b in facts[n]['tPose']) + '\n   ]'
 text = '{\n "version": 1,\n "note": "Bone name to Unity HumanBodyBones name. tPose lists local transforms in Unity space for HumanDescription.skeleton.",\n "human": ' + json.dumps(HUMAN) + ',\n "clipSkeleton": "hunter",\n "characters": {\n' + ',\n'.join(f'  "{n}": {{' + ', '.join(f'"{k}": {json.dumps(v)}' for k, v in f.items() if k != 'tPose') + (f',\n   "tPose": {bones(n)}' if 'tPose' in f else '') + '}' for n, f in facts.items()) + '\n }\n}\n'
 json.loads(text); (OUT / 'avatars.json').write_text(text)
