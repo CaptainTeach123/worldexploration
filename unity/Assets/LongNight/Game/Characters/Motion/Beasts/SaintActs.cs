@@ -45,7 +45,7 @@ namespace LongNight.Motion
             b.At(0).Hips(0, -0.02f, 0).Hip(0, 0).Chest(0.08f, 0.05f).Head(0.1f, 0).Right(0.24f, 0.64f, 0.15f).Aim(0.05f, 0.98f, 0.1f).Left(-0.18f, 0.68f, 0.2f).Elbows(0.4f, 0.4f);
             b.At(0.55f).Hips(0.04f, -0.11f, -0.03f).Hip(0.10f, 0.6f).Chest(0.50f, 1.10f, -0.30f).Head(0.8f, 1.3f, -0.5f).Right(0.30f, 0.56f, -0.06f).Aim(0.35f, 0.90f, -0.25f).Left(-0.24f, 0.56f, 0.24f).Elbows(0.6f, 0.8f);
             b.At(0.86f).Still().Hips(0.05f, -0.13f, -0.04f).Hip(0.12f, 0.7f).Chest(0.55f, 1.30f, -0.34f).Head(0.9f, 1.55f, -0.6f).Right(0.30f, 0.54f, -0.10f);
-            b.At(1.35f).Hips(0, -0.13f, 0.06f).Hip(0.22f, -0.1f).Chest(0.85f, -0.1f).Head(1.25f, -0.1f, 0.1f).Right(0.30f, 0.52f, 0.14f).Aim(0.30f, 0.93f, 0.2f).Left(-0.28f, 0.52f, 0.10f);
+            b.At(1.3f).Hips(0, -0.13f, 0.06f).Hip(0.22f, -0.1f).Chest(0.85f, -0.1f).Head(1.25f, -0.1f, 0.1f).Right(0.30f, 0.52f, 0.14f).Aim(0.30f, 0.93f, 0.2f).Left(-0.28f, 0.52f, 0.10f);
             b.At(2.0f).Hips(-0.05f, -0.10f, 0.05f).Hip(0.10f, -0.6f).Chest(0.45f, -1.05f, 0.28f).Head(0.65f, -1.4f, 0.45f).Right(0.22f, 0.56f, 0.24f).Aim(0.10f, 0.95f, 0.3f).Left(-0.24f, 0.60f, -0.14f);
             b.At(2.35f).Still().Chest(0.35f, -1.2f, 0.28f).Head(0.45f, -1.55f, 0.4f);
             b.At(3).Hips(0, -0.02f, 0).Hip(0, 0).Chest(0.08f, 0).Head(0.1f, 0).Right(0.24f, 0.65f, 0.16f).Aim(0.03f, 1, 0.05f).Left(-0.17f, 0.70f, 0.2f).Elbows(0.4f, 0.3f);
@@ -58,7 +58,7 @@ namespace LongNight.Motion
             Blow b = Base("saint candles"); b.Strain = 0.4f; b.Lands = 1.1f;
             b.At(0).Hips(0, -0.02f, 0).Chest(0.10f, 0).Head(0.1f, 0).Right(0.24f, 0.65f, 0.16f).Aim(0.03f, 1, 0.05f).Left(-0.12f, 0.56f, 0.24f).Elbows(0.4f, 0.2f);
             b.At(0.3f).Hips(0, -0.07f, 0.01f).Hip(0.05f, 0).Chest(0.35f, 0.15f).Head(0.5f, -0.1f).Left(-0.04f, 0.50f, 0.28f);
-            b.At(0.86f).Still().Hips(0, 0.02f, -0.03f).Hip(-0.05f, 0).Chest(-0.20f, -0.15f, -0.08f).Head(-0.5f, -0.2f).Right(0.28f, 0.66f, 0.10f).Aim(0.10f, 0.99f, -0.05f).Left(-0.20f, 1.08f, 0.10f).Elbows(0.5f, 0.6f);
+            b.At(0.86f).Still().Hips(0, 0.02f, -0.03f).Hip(-0.05f, 0).Chest(-0.20f, -0.15f, -0.08f).Head(-0.5f, -0.2f).Right(0.35f, 0.84f, 0.02f).Aim(0.14f, 0.99f, -0.03f).Left(-0.20f, 1.10f, 0.08f).Elbows(0.5f, 0.6f);
             b.At(1.1f).Hips(0, -0.04f, 0.02f).Chest(0.18f, 0.15f).Head(0.2f, 0).Left(-0.18f, 0.62f, 0.30f).Elbows(0.5f, 0.3f);
             b.At(2.0f).Still().Hips(0, -0.05f, 0.02f).Chest(0.24f, 0.18f).Left(-0.18f, 0.54f, 0.30f);
             b.At(3).Hips(0, -0.02f, 0).Hip(0, 0).Chest(0.06f, 0).Head(0.1f, 0).Right(0.24f, 0.65f, 0.16f).Aim(0.03f, 1, 0.05f).Left(-0.16f, 0.72f, 0.21f);
@@ -72,7 +72,7 @@ namespace LongNight.Motion
             b.At(0).Hips(0, -0.02f, 0).Chest(0.08f, 0).Head(0.1f, 0).Right(0.24f, 0.65f, 0.15f).Aim(0.03f, 1, 0.05f).Left(-0.14f, 0.70f, 0.22f).Elbows(0.4f, 0.4f);
             b.At(0.5f).Hips(-0.03f, -0.07f, -0.04f).Hip(0, -0.6f).Chest(0.10f, -1.05f, 0.15f).Head(0.1f, 0).Right(0.12f, 0.62f, 0.30f).Aim(0.10f, 0.97f, 0.2f).Left(-0.33f, 0.62f, -0.14f).Elbows(0.4f, 0.8f);
             b.At(0.86f).Still().Hips(-0.05f, -0.07f, -0.06f).Hip(-0.04f, -0.72f).Chest(-0.08f, -1.35f, 0.28f).Right(0.08f, 0.64f, 0.31f).Left(-0.24f, 0.98f, -0.20f).Elbows(0.4f, 1);
-            b.At(1.2f).Hips(0, -0.10f, 0.08f).Hip(0.12f, 0.1f).Chest(0.36f, 0.25f, -0.05f).Right(0.28f, 0.60f, 0.05f).Aim(0.15f, 0.98f, -0.05f).Left(-0.06f, 0.66f, 0.37f).Elbows(0.5f, 0.5f);
+            b.At(1.12f).Hips(0, -0.10f, 0.08f).Hip(0.12f, 0.1f).Chest(0.36f, 0.25f, -0.05f).Right(0.28f, 0.60f, 0.05f).Aim(0.15f, 0.98f, -0.05f).Left(-0.06f, 0.66f, 0.37f).Elbows(0.5f, 0.5f);
             b.At(1.9f).Still().Hips(0.02f, -0.10f, 0.08f).Chest(0.34f, 0.55f, -0.08f).Right(0.30f, 0.62f, -0.02f).Left(0.08f, 0.62f, 0.35f);
             b.At(3).Hips(0, -0.02f, 0).Hip(0, 0).Chest(0.06f, 0).Right(0.24f, 0.65f, 0.16f).Aim(0.03f, 1, 0.05f).Left(-0.16f, 0.72f, 0.21f).Elbows(0.4f, 0.3f);
             return b;
@@ -111,7 +111,7 @@ namespace LongNight.Motion
             b.At(0).Hips(0, -0.03f, 0).Chest(0.10f, 0).Head(0.1f, 0).Right(0.22f, 0.64f, 0.18f).Aim(0.02f, 1, 0.05f).Both(-0.35f).Elbows(0.5f, 0.5f);
             b.At(0.6f).Hips(0, 0.03f, -0.04f).Hip(-0.06f, 0).Chest(-0.28f, 0).Head(-0.4f, 0).Right(0.06f, 1.06f, 0.06f).Aim(0, 0.75f, -0.66f).Elbows(1, 1);
             b.At(0.86f).Still().Hips(0, 0.04f, -0.05f).Chest(-0.36f, 0).Head(-0.5f, 0).Right(0.06f, 1.08f, 0.02f).Aim(0, 0.62f, -0.78f);
-            b.At(1.15f).Hips(0, -0.33f, 0.03f).Hip(0.18f, 0).Chest(0.62f, 0).Head(0.7f, 0).Right(0.05f, 0.42f, 0.34f).Aim(0, 0.35f, 0.94f).Elbows(0.4f, 0.4f);
+            b.At(1.1f).Hips(0, -0.33f, 0.03f).Hip(0.18f, 0).Chest(0.62f, 0).Head(0.7f, 0).Right(0.05f, 0.42f, 0.34f).Aim(0, 0.35f, 0.94f).Elbows(0.4f, 0.4f);
             b.At(2.3f).Still().Hips(0, -0.35f, 0.03f).Chest(0.72f, 0).Head(0.8f, 0).Right(0.05f, 0.38f, 0.33f).Aim(0, 0.32f, 0.95f);
             b.At(3).Hips(0, -0.04f, 0).Hip(0, 0).Chest(0.10f, 0).Head(0.1f, 0).Right(0.23f, 0.64f, 0.17f).Aim(0.03f, 0.98f, 0.18f).Left(-0.17f, 0.68f, 0.2f).Elbows(0.4f, 0.3f);
             return b;

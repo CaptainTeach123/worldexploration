@@ -66,13 +66,13 @@ namespace LongNight.Motion
         /// <summary>Overhead in both hands, with the whole weight behind it.</summary>
         public static Blow Cleave()
         {
-            var b = new Blow("sword cleave").Stance(-0.09f, 0.12f, -0.05f, 0.10f, -0.13f, 0.5f).Foot(0.12f, false, 0.11f, -0.18f, 0.55f).Foot(0.70f, false, 0.09f, 0.22f, 0.05f).Foot(0.86f, true, -0.10f, -0.14f, -0.5f);
+            var b = new Blow("sword cleave").Stance(-0.09f, 0.12f, -0.05f, 0.10f, -0.13f, 0.5f).Foot(0.12f, false, 0.11f, -0.18f, 0.55f).Foot(0.5f, false, 0.09f, 0.22f, 0.05f).Foot(0.92f, true, -0.10f, -0.14f, -0.5f);
             b.Ease = 0.16f; b.Strain = 0.6f;
             b.At(0).Hips(0, -0.025f, 0).Hip(0, 0.15f).Chest(0.02f, 0.2f).Right(0.07f, 0.70f, 0.17f).Aim(0, 0.75f, 0.65f).Both(-0.08f).Elbows(0.2f, 0.2f);
             b.At(0.25f).Hips(0.01f, -0.055f, -0.02f).Hip(0.04f, 0.25f).Chest(0.10f, 0.35f).Right(0.14f, 0.70f, 0.13f).Aim(0.15f, 0.9f, 0.3f).Elbows(0.3f, 0.3f);
             b.At(0.62f).Hips(0.01f, 0.0f, -0.07f).Hip(-0.10f, 0.3f).Chest(-0.30f, 0.35f, -0.04f).Right(0.09f, 1.07f, 0.02f).Aim(0.12f, 0.45f, -0.88f).Elbows(1, 1);
             b.At(0.80f).Still().Hips(0.01f, 0.01f, -0.085f).Hip(-0.12f, 0.3f).Chest(-0.38f, 0.32f, -0.04f).Right(0.08f, 1.09f, -0.01f).Aim(0.12f, 0.18f, -0.97f);
-            b.At(1.0f).Hips(0, -0.02f, 0.0f).Hip(0, 0.1f).Chest(0.02f, 0.12f).Right(0.05f, 1.06f, 0.17f).Aim(0.03f, 0.98f, 0.15f).Elbows(0.7f, 0.7f);
+            b.At(0.94f).Hips(0, -0.02f, 0.0f).Hip(0, 0.1f).Chest(0.02f, 0.12f).Right(0.05f, 1.06f, 0.17f).Aim(0.03f, 0.98f, 0.15f).Elbows(0.7f, 0.7f);
             b.At(1.4f).Hips(0, -0.09f, 0.08f).Hip(0.16f, -0.05f).Chest(0.46f, -0.08f).Right(0.02f, 0.70f, 0.33f).Aim(0, -0.10f, 0.99f).Elbows(0.3f, 0.3f);
             b.At(2.0f).Hips(0, -0.125f, 0.085f).Hip(0.22f, -0.1f).Chest(0.66f, -0.12f).Right(0.0f, 0.50f, 0.30f).Aim(-0.02f, -0.50f, 0.86f).Elbows(0.1f, 0.1f);
             b.At(2.28f).Still().Hips(0, -0.13f, 0.08f).Chest(0.70f, -0.12f).Right(0.0f, 0.47f, 0.28f).Aim(-0.03f, -0.52f, 0.85f);
@@ -83,12 +83,12 @@ namespace LongNight.Motion
         /// <summary>A half turn of the whole body, low and level, in both hands.</summary>
         public static Blow Reap()
         {
-            var b = new Blow("sword reap").Stance(-0.09f, 0.12f, 0, 0.10f, -0.13f, 0.6f).Foot(0.12f, false, 0.13f, -0.16f, 0.8f).Foot(0.72f, false, 0.12f, 0.20f, -0.2f).Foot(0.88f, true, -0.12f, -0.10f, -0.8f);
+            var b = new Blow("sword reap").Stance(-0.09f, 0.12f, 0, 0.10f, -0.13f, 0.6f).Foot(0.12f, false, 0.13f, -0.16f, 0.8f).Foot(0.5f, false, 0.12f, 0.20f, -0.2f).Foot(0.92f, true, -0.12f, -0.10f, -0.8f);
             b.Ease = 0.16f; b.Strain = 0.6f;
             b.At(0).Hips(0, -0.025f, 0).Hip(0, 0.2f).Chest(0.02f, 0.25f).Right(0.09f, 0.69f, 0.17f).Aim(0.1f, 0.75f, 0.65f).Both(-0.08f).Elbows(0.2f, 0.2f);
             b.At(0.6f).Hips(0.04f, -0.08f, -0.05f).Hip(0.04f, 0.75f).Chest(0.14f, 1.3f, -0.08f).Right(0.25f, 0.68f, -0.13f).Aim(0.30f, 0.28f, -0.9f).Elbows(0.7f, 0.2f);
             b.At(0.80f).Still().Hips(0.045f, -0.09f, -0.06f).Hip(0.04f, 0.82f).Chest(0.16f, 1.42f, -0.08f).Right(0.24f, 0.69f, -0.17f).Aim(0.10f, 0.25f, -0.96f);
-            b.At(1.0f).Hips(0.02f, -0.09f, 0).Hip(0.05f, 0.35f).Chest(0.18f, 0.75f).Right(0.27f, 0.67f, 0.08f).Aim(0.95f, 0.02f, 0.12f).Elbows(0.5f, 0.3f);
+            b.At(0.94f).Hips(0.02f, -0.09f, 0).Hip(0.05f, 0.35f).Chest(0.18f, 0.75f).Right(0.27f, 0.67f, 0.08f).Aim(0.95f, 0.02f, 0.12f).Elbows(0.5f, 0.3f);
             b.At(1.4f).Hips(0, -0.095f, 0.05f).Hip(0.08f, -0.2f).Chest(0.24f, -0.1f, 0.05f).Right(0.06f, 0.66f, 0.31f).Aim(-0.05f, -0.06f, 1).Elbows(0.4f, 0.4f);
             b.At(2.0f).Hips(-0.03f, -0.09f, 0.05f).Hip(0.06f, -0.65f).Chest(0.22f, -0.95f, 0.05f).Right(-0.16f, 0.68f, 0.21f).Aim(-0.95f, 0.05f, 0.05f).Elbows(0.4f, 0.4f);
             b.At(2.28f).Still().Hip(0.05f, -0.7f).Chest(0.18f, -1.15f).Right(-0.22f, 0.71f, 0.10f).Aim(-0.72f, 0.18f, -0.68f);
