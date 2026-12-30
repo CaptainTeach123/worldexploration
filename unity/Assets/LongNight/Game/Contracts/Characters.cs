@@ -44,6 +44,15 @@ namespace LongNight.Contracts
         void Struck(Vector3 from, float strength);
     }
 
+    /// <summary>Optional. A demon, which can go out like a candle and whose eyes shine by themselves.</summary>
+    public interface IShadeView
+    {
+        /// <summary>Whether its body and its eyes are to be seen. Nothing of it moves on while it is gone.</summary>
+        void Veil(bool body, bool eyes);
+        /// <summary>For what rises from it: some place in its body, in the space of the scene.</summary>
+        Vector3 Inside(float k);
+    }
+
     public interface ICharacterFactory
     {
         ICharacterView Create(string kind, string look, int seed);

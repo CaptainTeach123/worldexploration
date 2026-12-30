@@ -123,6 +123,10 @@ TextField:focus .unity-base-text-field__input, TextField .unity-base-text-field_
 .craft-key { font-size: 20px; margin-right: 10px; padding: 1px 9px; }
 .middle { position: absolute; left: 0; right: 0; top: 40%; align-items: center; font-size: 52px; }
 .omen { position: absolute; left: 0; right: 0; bottom: 33%; align-items: center; font-size: 34px; }
+.whisper { position: absolute; width: 520px; margin-left: -260px; align-items: center; }
+.whisper-text { font-size: 27px; color: rgb(196, 210, 232); -unity-text-align: upper-center; white-space: normal; text-shadow: 0 0 12px rgba(0, 0, 0, 1); }
+.mate-name { flex-direction: row; align-items: center; }
+.eye-chosen { position: absolute; left: 50%; bottom: 30%; margin-left: -23px; }
 .pot { position: absolute; left: 50%; bottom: 31%; width: 300px; margin-left: -150px; align-items: center; }
 .measure { position: absolute; left: 44px; top: 300px; font-size: 21px; background-color: rgba(0, 0, 0, 0.55); padding: 10px 14px; white-space: nowrap; }
 

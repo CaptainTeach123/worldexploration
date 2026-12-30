@@ -27,6 +27,7 @@ namespace LongNight.Rules
         private readonly GameServer _world;
         private readonly Rng _random;
         private readonly List<List<ServerPlayer>> _groups = new List<List<ServerPlayer>>();
+        private readonly Stack<List<ServerPlayer>> _spare = new Stack<List<ServerPlayer>>();
         private double _nightFrom = -1;
 
         public PackDirector(GameServer world, Rng random) { _world = world; _random = random; }
@@ -66,14 +67,21 @@ namespace LongNight.Rules
         {
             if (_world.Clock.Phase != DayPhase.Night || !_world.Director.IsCalm) return;
             if (_nightFrom < 0) BeginPhase(DayPhase.Night);
-            if (UntilDawn < LastWave) return;
+            if (UntilDawn < LastWave || !IsAnyoneDue()) return;
             FindGroups();
             for (int i = 0; i < _groups.Count; i++) if (TryWave(_groups[i])) return;
+        }
+
+        private bool IsAnyoneDue()
+        {
+            foreach (ServerPlayer p in _world.Players) if (p.Waves < Waves && _world.Now >= p.NextWaveAt) return true;
+            return false;
         }
 
         /// <summary>Everybody who is out there, by chains of <see cref="Together"/>.</summary>
         private void FindGroups()
         {
+            foreach (List<ServerPlayer> g in _groups) { g.Clear(); _spare.Push(g); }
             _groups.Clear();
             foreach (ServerPlayer p in _world.Players)
             {
@@ -82,12 +90,18 @@ namespace LongNight.Rules
                 for (int i = _groups.Count - 1; i >= 0; i--)
                 {
                     List<ServerPlayer> g = _groups[i];
-                    if (!g.Exists(q => q.DistanceTo(p.Body.X, p.Body.Z) < Together)) continue;
-                    if (into == null) into = g; else { into.AddRange(g); _groups.RemoveAt(i); }
+                    if (!IsAmong(g, p)) continue;
+                    if (into == null) into = g; else { into.AddRange(g); _groups.RemoveAt(i); g.Clear(); _spare.Push(g); }
                 }
-                if (into == null) _groups.Add(into = new List<ServerPlayer>());
+                if (into == null) _groups.Add(into = _spare.Count > 0 ? _spare.Pop() : new List<ServerPlayer>());
                 into.Add(p);
             }
+        }
+
+        private static bool IsAmong(List<ServerPlayer> group, ServerPlayer p)
+        {
+            foreach (ServerPlayer q in group) if (q.DistanceTo(p.Body.X, p.Body.Z) < Together) return true;
+            return false;
         }
 
         private bool TryWave(List<ServerPlayer> group)
@@ -109,7 +123,6 @@ namespace LongNight.Rules
         /// <summary>For tools and tests: a wave for whoever this one walks with, here and now.</summary>
         public bool Call(ServerPlayer p, int wave)
         {
-            _groups.Clear();
             if (_world.Map.IsSanctuary(p.Body.X, p.Body.Z)) return false;
             var group = new List<ServerPlayer> { p };
             foreach (ServerPlayer q in _world.Players) if (q != p && q.IsUp && q.DistanceTo(p.Body.X, p.Body.Z) < Together) group.Add(q);

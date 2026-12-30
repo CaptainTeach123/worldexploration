@@ -126,7 +126,7 @@ namespace LongNight.Rules
 
         /// <summary>Works out how the crowd leans on a body that wants to go one way.</summary>
         /// <param name="wayX">Unit direction in which it wants to go, or 0.</param>
-        /// <param name="pace">Metres per second at which it wants to.</param>
+        /// <param name="pace">Metres per second at which it wants to. Infinity for a stroke, which holds nobody against a press.</param>
         internal Pressure On(Body b, double wayX, double wayZ, double pace)
         {
             var p = new Pressure();

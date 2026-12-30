@@ -74,7 +74,8 @@ namespace LongNight.Play.Tests
         {
             CueTable table = Table();
             foreach (Move m in Moves.All)
-                foreach (SoundCue c in new[] { m.Cue, m.Land }) Check(c.Like, c.Name, m.Beast.Name());
+                foreach (SoundCue c in new[] { m.Cue, m.Land }) Check(c.Like, c.Name, m.Of);
+            foreach (FiendKind k in LongNight.Rules.Names.Fiends.All) foreach (string s in new[] { "growl", "voice_lost", "voice_closer", "groan", "flesh", "swing", "branch", "parry" }) Check(s, null, k.Name());
             foreach (CreatureKind k in LongNight.Rules.Names.Creatures.All)
             {
                 foreach (SoundCue c in Omens.Of(k).Sounds) Check(c.Like, c.Name, "");
@@ -89,7 +90,9 @@ namespace LongNight.Play.Tests
                 Layer[] layers = Interpreter.Read(sound, own, beast, 1);
                 Assert.That(layers, Is.Not.Empty);
                 foreach (Layer l in layers) Assert.That(table.TryGet(l.Cue, out _), $"{sound} {own} of {beast} needs {l.Cue}");
-                if (own != null && own.EndsWith("_tell")) Assert.That(layers[0].Cue, Is.EqualTo(beast + "_warn").Or.EqualTo(beast + "_doom"));
+                if (own != null && own.EndsWith("_tell")) Assert.That(layers[0].Cue, BeastVoices.IsFiend(beast) ? Does.EndWith("_warn") : (NUnit.Framework.Constraints.IResolveConstraint)Is.EqualTo(beast + "_warn").Or.EqualTo(beast + "_doom"));
+                // A pack never warns as loudly as a great beast.
+                if (own != null && own.EndsWith("_tell") && BeastVoices.IsFiend(beast)) Assert.That(layers[0].Level, Is.LessThan(0.75));
             }
         }
 

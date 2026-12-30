@@ -9,12 +9,14 @@ namespace LongNight.Balance
     /// <summary>
     /// Tables of fights between bots and beasts.
     ///   dotnet run -c Release -- [rounds] [names of beasts] [names of callings, for those who are alone] [alone] [two] [four] [careless] [practised] [escape] [first] [warned] [helped] [mindful]
+    /// With "night" as the first word it plays whole nights among the packs instead: see <see cref="Night"/>.
     /// Without names it plays all. Run it after any change to moves, beasts, weapons, callings or trophies.
     /// </summary>
     internal static class Program
     {
         private static void Main(string[] args)
         {
+            if (args.Length > 0 && (args[0] == "night" || args[0] == "trace")) { Night.Run(args); return; }
             int rounds = args.Select(a => int.TryParse(a, out int n) ? n : 0).Append(0).Max();
             if (rounds == 0) rounds = 60;
             List<CreatureKind> beasts = Names.Creatures.All.Where(k => args.Contains(k.Name())).ToList();

@@ -24,13 +24,21 @@ namespace LongNight.Rules.Tests
 
         public static Pack Puppets(this GameServer s, ServerPlayer p, FiendKind kind, params (double X, double Z)[] at)
         {
-            Pack k = s.MakePack(p, PackTemper.Hunters);
+            Pack k = s.PackOf(p, kind, 0, at);
             k.Mind.Go(Puppet);
+            return k;
+        }
+
+        /// <summary>A pack with a mind of its own, already upon somebody.</summary>
+        /// <param name="health">0 for the usual.</param>
+        public static Pack PackOf(this GameServer s, ServerPlayer p, FiendKind kind, double health, params (double X, double Z)[] at)
+        {
+            Pack k = s.MakePack(p, PackTemper.Hunters);
             int id = 50000 + s.FiendCount;
             foreach ((double x, double z) in at)
             {
                 var f = new Fiend(id++, kind, 0, k, s);
-                f.PutAt(p.Body.X + x, p.Body.Z + z, GameMath.Heading(-x, -z), FiendNature.Of(kind).Health * k.Numbers.SmallHealth);
+                f.PutAt(p.Body.X + x, p.Body.Z + z, GameMath.Heading(-x, -z), health > 0 ? health : FiendNature.Of(kind).Health * k.Numbers.SmallHealth);
                 s.PutFiend(f);
             }
             k.Look();

@@ -46,6 +46,8 @@ namespace LongNight.Play
         private readonly Picture _picture;
         private readonly IntentMaker _intent = new IntentMaker();
         private readonly Danger _danger = new Danger();
+        private readonly PackSense _pack = new PackSense();
+        private readonly TauntBook _taunts = new TauntBook(new System.Random());
         private readonly Action<WildLife?>? _showWild;
         private readonly Wilds _wilds;
         private readonly Surroundings _places;
@@ -138,11 +140,15 @@ namespace LongNight.Play
             }
             bool up = s.Self.Health > 0 && _session.Body != null;
             Remote? beast = Targets.NearestBeast(_session.Remotes, _session.View, 90, out double distance);
-            _danger.Step(distance, beast == null ? (CreatureKind?)null : KindOf(beast.State.Kind), beast?.State.Manner ?? 0, s.Telegraphs.Count > 0, s.World.Hush, dt);
+            _danger.Step(distance, beast == null ? (CreatureKind?)null : Targets.CreatureOf(beast.State.Kind), beast?.State.Manner ?? 0, s.Telegraphs.Count > 0, s.World.Hush, dt);
+
+            Remote? fiend = Targets.NearestFiend(_session.Remotes, _session.View, 60, out double fiendDistance);
+            _pack.Step(fiendDistance, dt);
+            _stage.SinceHush = _pack.SinceHush;
 
             Vector3 player = Space.Point(_session.View);
             _t.Specks.Ground((float)_session.View.Y);
-            _stage.Step(_session, now, _intent.Yaw, distance < 28, dt);
+            _stage.Step(_session, now, _intent.Yaw, distance < 28 || fiendDistance < 13, dt);
             _town?.Step(player, dt);
             _wilds.Step(paused ? 0 : dt);
             _showWild?.Invoke(_wilds.Life);
@@ -155,15 +161,15 @@ namespace LongNight.Play
             StepCraft(up, dt);
             _target = up ? Targets.ToUse(_session.Remotes, _session.View, _intent.Yaw) : null;
             Look(player, beast, up, dt);
-            _ways.Step(s, up, _danger.Level > 0.35, dt);
+            StepWhisper(dt);
+            ReadShortcuts(up);
+            _ways.Step(s, up, _danger.Level > 0.35 || _pack.Press == PackPress.Pressed, dt);
             Mood(s, player, up, dt);
             ShowHud(s, beast, up, dt);
             ShowTrophy(up);
         }
 
         private DayPhase PhaseOf(SnapshotMessage s) { DayCycle c = _session.Cycle; return DayClock.PhaseAt(s.World.Time, c.Daylight / c.Length, (c.Daylight + c.Twilight) / c.Length); }
-
-        private static CreatureKind KindOf(EntityKind k) => k == EntityKind.Marrow ? CreatureKind.Marrow : k == EntityKind.Warden ? CreatureKind.Warden : k == EntityKind.Voice ? CreatureKind.Voice : k == EntityKind.Saint ? CreatureKind.Saint : CreatureKind.Hound;
 
         // --- Endings ---
 
@@ -172,7 +178,7 @@ namespace LongNight.Play
         {
             _t.Interface.Close();
             _intent.Clear(); _aimed = false; _belt = 0;
-            _danger.Reset(); _feedback.Reset(); _trophies.Clear();
+            _danger.Reset(); _pack.Reset(); _feedback.Reset(); _trophies.Clear();
             _auras.Clear(); _wish = null; _patient = null;
             _t.Veils.ClearAll();
         }

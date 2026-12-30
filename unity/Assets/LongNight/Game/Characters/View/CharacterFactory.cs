@@ -43,6 +43,7 @@ namespace LongNight.Characters
         /// <param name="look">The calling of a player, or the number of a townsperson's look.</param>
         public ICharacterView Create(string kind, string look, int seed)
         {
+            if (FiendForm.Is(kind)) return Fiend(kind, seed);
             bool town = kind == "npc"; string model = Models.Of(kind, look, out int number), trade = town ? Models.TradeOf(number) : ""; Cast cast = Cast.Of(number, seed);
             if (!_models.TryGetValue(model, out CharacterLibrary.Model? m)) { Tell($"There is no model for {kind} {look}. Choose Long Night > Build Everything."); foreach (CharacterLibrary.Model any in _models.Values) { m = any; model = any.kind; break; } }
             GameObject body = UnityEngine.Object.Instantiate(m!.prefab!); body.name = $"{model} {seed}";
@@ -52,6 +53,71 @@ namespace LongNight.Characters
             float scale = town ? cast.Stature : 1; BoneBinding? bones = BoneBinding.Make(body, figure.Bones, out string problem); if (bones != null && town) Build(bones, figure.Bones.Rig, cast);
             if (bones == null) Tell($"{model} stands still, because {problem}. Select Assets/LongNight/Art/Characters/{model}.fbx, choose Reimport, and then Long Night > Build Everything.");
             return new CharacterView(body, figure, bones, _ground, this, kind == "npc" && (number == 5 || number == 6) ? "spear" : "", scale, kind == "npc", seed);
+        }
+
+        // --- Demons ---
+
+        private readonly Dictionary<(string, string), Material> _blackened = new Dictionary<(string, string), Material>();
+        private readonly Dictionary<string, Material?> _eyes = new Dictionary<string, Material?>();
+        private Mesh? _ball;
+
+        /// <summary>A demon in a body of its own when there is one, and otherwise in that of somebody else: see <see cref="FiendForm"/>.</summary>
+        private ICharacterView Fiend(string kind, int seed)
+        {
+            FiendForm form = FiendForm.Of(kind); string model = form.Body(seed, m => _models.ContainsKey(m) && _rigs.ContainsKey(m), out bool isOwn);
+            if (!_models.TryGetValue(model, out CharacterLibrary.Model? m)) { Tell($"There is no body for the demon {kind}, not even {model}. Choose Long Night > Build Everything."); foreach (CharacterLibrary.Model any in _models.Values) { m = any; model = any.kind; break; } }
+            GameObject body = UnityEngine.Object.Instantiate(m!.prefab!); body.name = $"{kind} {seed}";
+            var figure = Figures.Fiend(kind, model, seed, _rigs, _clips); BoneBinding? bones = BoneBinding.Make(body, figure.Bones, out string problem);
+            if (bones == null) Tell($"{kind} stands still, because {problem}.");
+            var lights = new List<Renderer>();
+            foreach (SkinnedMeshRenderer r in body.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                r.renderingLayerMask |= 1u << 1; if (isOwn) continue;
+                Material[] all = r.sharedMaterials; for (int i = 0; i < all.Length; i++) if (all[i] != null) all[i] = Blackened(all[i], kind, form.Tint);
+                r.sharedMaterials = all;
+            }
+            if (bones != null && FiendForm.TryEyes(model, out (System.Numerics.Vector3 A, System.Numerics.Vector3 B) eyes) && EyesOf(kind, form) is Material shine)
+            {
+                Transform head = bones.Bone(figure.Bones.Rig.Of("Head"));
+                foreach (System.Numerics.Vector3 at in new[] { eyes.A, eyes.B })
+                {
+                    var eye = new GameObject("Eye"); eye.layer = body.layer; eye.AddComponent<MeshFilter>().sharedMesh = Ball(); MeshRenderer light = eye.AddComponent<MeshRenderer>(); light.sharedMaterial = shine; light.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; light.receiveShadows = false; lights.Add(light);
+                    eye.transform.position = head.position + body.transform.rotation * new Vector3(at.X, at.Y, at.Z); eye.transform.localScale = Vector3.one * form.EyeSize; eye.transform.SetParent(head, true);
+                }
+            }
+            return new CharacterView(body, figure, bones, _ground, this, "", form.Size, false, seed, lights.ToArray());
+        }
+
+        /// <summary>What is left of a picture when hardly any light comes back from it. One material for each body and kind.</summary>
+        private Material Blackened(Material plain, string kind, int tint)
+        {
+            (string, string) key = (plain.name, kind); if (_blackened.TryGetValue(key, out Material? known) && known != null) return known;
+            var made = new Material(plain) { name = $"{plain.name} of {kind}", hideFlags = HideFlags.DontSave }; Color c = Rgb(tint);
+            if (made.HasProperty("_BaseColor")) made.SetColor("_BaseColor", c); if (made.HasProperty("_SmoothnessRemapMax")) made.SetFloat("_SmoothnessRemapMax", 0.45f);
+            // The burning eyes of the hound are not theirs.
+            if (made.HasProperty("_EmissiveColor")) made.SetColor("_EmissiveColor", Color.black); if (made.HasProperty("_UnlitColor")) made.SetColor("_UnlitColor", Color.black);
+            _blackened[key] = made; return made;
+        }
+
+        /// <summary>Made after the eyes of the hound, because a finished game holds only shaders that something in it uses.</summary>
+        private Material? EyesOf(string kind, FiendForm form)
+        {
+            if (_eyes.TryGetValue(kind, out Material? known)) return known;
+            Material? like = null; if (_models.TryGetValue("hound", out CharacterLibrary.Model? h)) foreach (Renderer r in h.prefab!.GetComponentsInChildren<Renderer>(true)) foreach (Material m in r.sharedMaterials) if (m != null && m.name.StartsWith("hound_eyes", StringComparison.Ordinal)) like = m;
+            Shader? shader = like == null ? Shader.Find("HDRP/Unlit") : null; if (like == null && shader == null) return _eyes[kind] = null;
+            Color c = Rgb(form.Eyes); var made = like != null ? new Material(like) : new Material(shader!); made.name = "eyes of " + kind; made.hideFlags = HideFlags.DontSave; made.SetColor("_UnlitColor", c); made.SetColor("_EmissiveColor", c.linear * form.Shine);
+            return _eyes[kind] = made;
+        }
+
+        private static Color Rgb(int rgb) => new Color((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f);
+
+        /// <summary>A ball of twenty triangles. An eye is a few pixels wide.</summary>
+        private Mesh Ball()
+        {
+            if (_ball != null) return _ball; float t = (1 + Mathf.Sqrt(5)) / 2; var p = new[] { new Vector3(-1, t, 0), new Vector3(1, t, 0), new Vector3(-1, -t, 0), new Vector3(1, -t, 0), new Vector3(0, -1, t), new Vector3(0, 1, t), new Vector3(0, -1, -t), new Vector3(0, 1, -t), new Vector3(t, 0, -1), new Vector3(t, 0, 1), new Vector3(-t, 0, -1), new Vector3(-t, 0, 1) };
+            for (int i = 0; i < p.Length; i++) p[i] = p[i].normalized * 0.5f;
+            _ball = new Mesh { name = "Eye", hideFlags = HideFlags.DontSave, vertices = p, triangles = new[] { 0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1 } };
+            _ball.RecalculateNormals(); return _ball;
         }
 
         private readonly Dictionary<(string, int, int), Material> _dyed = new Dictionary<(string, int, int), Material>();

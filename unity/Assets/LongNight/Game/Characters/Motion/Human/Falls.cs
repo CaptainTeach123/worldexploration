@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 
 namespace LongNight.Motion
@@ -29,7 +30,11 @@ namespace LongNight.Motion
         {
             "roll" => Roll, "drag" => Drag, "gather" => Gathers[(count & 0x7fffffff) % Gathers.Length], "kneel" => Kneel, "revive" => Kneel, "cook" => Kneel, _ => null,
         };
-        public static bool IsFall(string act) => act == "down" || act == "dead";
+        public static bool IsFall(string act) => act == "down" || act == "thrown" || IsDead(act);
+        /// <summary>There may be a number behind it, for one of several deaths.</summary>
+        public static bool IsDead(string act) => act.StartsWith("dead", System.StringComparison.Ordinal);
+        /// <summary>The same in another time.</summary>
+        public Single In(float seconds) => new Single(Clip, From, To, seconds, Ease, Hold, Tail, Free) { OnBack = OnBack, Half = Half };
 
         public static readonly Single Roll = new Single("roll", 0.48f, 1.53f, 0.56f, 0.1f, tail: true, free: true);
         /// <summary>From lying on the belly, and from lying on the back.</summary>
@@ -52,6 +57,9 @@ namespace LongNight.Motion
             if (way < 0.9f) return strength > 0.85f ? Thrown : Ahead[n % Ahead.Length];
             return way > 2.2f ? Behind[n % Behind.Length] : Aside[n % Aside.Length];
         }
+        /// <summary>Knocked off its feet, and up again before anybody would believe it.</summary>
+        private static readonly Dictionary<Single, Single> Quick = new Dictionary<Single, Single>();
+        public static Single Quickly(Single s, float seconds) { lock (Quick) return Quick.TryGetValue(s, out Single? q) ? q : Quick[s] = s.In(seconds); }
         public static Single DragFrom(bool onBack) => onBack ? DragOnBack : Drag;
     }
 

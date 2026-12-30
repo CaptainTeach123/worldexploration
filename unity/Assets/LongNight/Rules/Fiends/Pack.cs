@@ -92,6 +92,10 @@ namespace LongNight.Rules
         public bool IsGentle { get; set; }
         /// <summary>It has come at somebody.</summary>
         public bool IsMet { get; set; }
+        /// <summary>False only to measure what pressing is worth: then whoever has no turn just goes round.</summary>
+        public bool MayPress { get; set; } = true;
+        /// <summary>False only to measure what it is worth that those who wait stand away from the friends of the one they want.</summary>
+        public bool MayLure { get; set; } = true;
 
         /// <summary>Whom it has chosen, since when, and how weak they are.</summary>
         public int Chosen { get; set; }
@@ -135,8 +139,9 @@ namespace LongNight.Rules
 
         public Fiend? Leader { get { foreach (Fiend f in Members) if (f.Nature.IsLeader) return f; return null; } }
 
-        public double X { get; private set; }
-        public double Z { get; private set; }
+        /// <summary>Its middle.</summary>
+        public double X { get; set; }
+        public double Z { get; set; }
 
         /// <summary>Its middle, and what around it will not be crossed. Before every thought.</summary>
         public void Look()

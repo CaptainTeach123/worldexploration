@@ -105,6 +105,21 @@ namespace LongNight.Session
             return best;
         }
 
+        /// <summary>The nearest demon that can be seen, within a distance.</summary>
+        public static Remote? NearestFiend(Dictionary<int, Remote> remotes, in DrawnPose at, double within, out double distance)
+        {
+            Remote? best = null;
+            distance = double.PositiveInfinity;
+            foreach (KeyValuePair<int, Remote> pair in remotes)
+            {
+                Remote r = pair.Value;
+                if (!IsFiend(r.State.Kind) || r.State.Animation == "burn") continue;
+                double d = GameMath.Distance(r.Pose.X, r.Pose.Z, at.X, at.Z);
+                if (d < within && d < distance) { distance = d; best = r; }
+            }
+            return best;
+        }
+
         /// <summary>The nearest beast within a distance.</summary>
         public static Remote? NearestBeast(Dictionary<int, Remote> remotes, in DrawnPose at, double within, out double distance)
         {

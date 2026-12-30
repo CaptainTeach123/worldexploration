@@ -37,6 +37,8 @@ namespace LongNight.Motion
         public float Facing { get; private set; }
         public Held Weapon, Lantern;
         public float Stature => _tall;
+        /// <summary>What it never lets go of, or null.</summary>
+        public string? Holds => _style.Holds;
         /// <summary>Name of the motion that plays, for tests and for looking at strips.</summary>
         public MotionKey Playing => _key;
         /// <summary>The blow that is under way, for sound and light.</summary>
@@ -70,13 +72,13 @@ namespace LongNight.Motion
         public void Update(in ActorFrame told, float dt, IGround? ground)
         {
             if (dt <= 0) return;
-            ActorFrame f = told; TakeUp(ref f); _dt = dt; string act = string.IsNullOrEmpty(f.Act) || f.Act == "talk" ? "move" : f.Act;
+            ActorFrame f = told; TakeUp(ref f); _dt = dt; string act = string.IsNullOrEmpty(f.Act) || f.Act == "talk" ? "move" : f.Act; if (_style.Falls && act == "thrown" && f.ActTime > 0.78f) act = "thrown_up";
             Vector3 step = f.Place - _place; float speed = Turn.Length(f.Velocity.X, f.Velocity.Z);
             // After a gap the body is simply somewhere else, and feet must not stretch across it.
             if (!_born || Turn.Length(step.X, step.Z) > 0.6f + speed * dt * 3) { Forget(); _born = true; step = Vector3.Zero; _speed = speed; _yaw = f.Yaw; _act = ""; _air = 0; }
             Vector3 velocity = f.Velocity; float covered = Turn.Length(step.X, step.Z) / dt;
             if (speed < 0.05f && covered > 0.3f) { velocity = step / dt; speed = covered; }
-            _move = step; _turned = Turn.Wrap(f.Yaw - _yaw); _place = f.Place; _yaw = f.Yaw; _clock += dt;
+            _move = step; _turned = Turn.Wrap(f.Yaw - _yaw); _place = f.Place; _yaw = f.Yaw; if (!_style.Falls || act != "still" && act != "stare" && act != "tilt") _clock += dt; // A shade that stands does not breathe.
             float before = _speed; _speed = Turn.Damp(_speed, speed, 16, dt);
             float c = Turn.Cos(f.Yaw), s = Turn.Sin(f.Yaw); var own = new Vector2(velocity.X * c - velocity.Z * s, velocity.X * s + velocity.Z * c);
 
@@ -99,7 +101,7 @@ namespace LongNight.Motion
             Hold(f, act, walk, dt); foreach (Hinge h in _hinges) h.Calm(_s, dt);
             Turnabout(f, act, dt);
             if (!f.Far) { _body.Update(); Cloth.Simple = f.Plain; Cloth.Update(f.Place, Turn.Yaw(Facing), dt, _air < 0.5f ? ground : null); } else for (int j = _s.Core; j < _s.P.Length; j++) _s.Follow(j);
-            bool limp = act == "dead" || act == "down"; float claws = _style.Beast != null ? 0.12f : 0.3f; if (_style.Beast != null && Blow != null && f.ActTime < Blow.Warn) claws = 0;
+            bool limp = Single.IsFall(act); float claws = _style.Beast != null ? 0.12f : 0.3f; if (_style.Beast != null && Blow != null && f.ActTime < Blow.Warn) claws = 0;
             _rightFingers?.Update(_s, Weapon.Shown && !Weapon.Loose && _drawn > 0.5f || PropName.Length > 0 && Prop.Shown && _load != Load.Left || Other.Shown && _load == Load.Pair ? 0.95f : limp ? 0.35f : claws, dt); _leftFingers?.Update(_s, _light > 0.3f || _shownBoth > 0.5f || Prop.Shown && (_load == Load.Left || _load == Load.Arms || _load == Load.Cart) ? 0.95f : limp ? 0.35f : _guard > 0.5f || Blow != null && _style.Beast == null ? 0.65f : claws, dt);
         }
 
@@ -116,13 +118,23 @@ namespace LongNight.Motion
                 _dodge = own.Length() > 0.5f ? (float)Math.Atan2(own.X, own.Y) : Turn.Pi;
                 single = Math.Abs(_dodge) > 2.1f ? "spring" : "roll"; if (single == "spring") _hop = 0;
             }
-            bool wasFlat = was == "down" || was == "drag" || was == "dead";
-            bool rises = wasFlat && act == "move"; Single? next = _style.Beast != null ? null : rises ? _onBack ? Single.SitUp : Single.GetUp : Single.IsFall(act) ? wasFlat ? _single : Fallen() : act == "drag" ? Single.DragFrom(_onBack) : Single.Of(single, _count);
+            bool wasFlat = was == "drag" || Single.IsFall(was);
+            bool rises = wasFlat && (act == "move" || act == "thrown_up"); Single? next = _style.Beast != null ? OfFiend(act, wasFlat) : rises ? _onBack ? Single.SitUp : Single.GetUp : Single.IsFall(act) ? wasFlat ? _single : Fallen() : act == "drag" ? Single.DragFrom(_onBack) : Single.Of(single, _count);
             if (next != null && next.Free && next != Single.Roll) _onBack = next.OnBack; if (wasFlat && !Single.IsFall(act) && act != "drag" && Arsenal.GripOf(f.Weapon)?.StowJoint != null) _drawn = 0; // Whoever has just been on the ground has put the weapon away, or it would swing through them on the way up.
             if (next != null) { if (next != _single) _singleTime = rises ? 0 : f.ActTime; _single = next; }
             else if (_single != null && !(_single.Tail && act == "move")) _single = null;
             if (act == "stagger") Stagger();
-            if (act != "down" && act != "dead") _dropped = false;
+            if (!Single.IsFall(act)) _dropped = false;
+        }
+
+        /// <summary>A shade falls as people do. The number behind a death says which of them it is, so that no two in a row are the same.</summary>
+        private Single? OfFiend(string act, bool wasFlat)
+        {
+            if (!_style.Falls) return null;
+            if (act == "thrown_up") return Single.Quickly(_onBack ? Single.SitUp : Single.GetUp, 0.66f);
+            if (act == "thrown") return Single.Quickly(Fallen(), 0.68f);
+            if (!Single.IsDead(act)) return null;
+            char last = act[act.Length - 1]; return wasFlat && _single != null ? _single : Single.FallFrom(_hurtFrom, _hurtHard, char.IsDigit(last) ? last - '0' : _count);
         }
 
         private bool _onBack;

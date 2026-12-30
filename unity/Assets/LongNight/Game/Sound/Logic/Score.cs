@@ -96,7 +96,8 @@ namespace LongNight.Sound
             change = new ScoreChange
             {
                 Piece = wanted, Tier = tier, At = start,
-                FadeOut = m.Hush > 0.5 ? 1.2 : urgent ? 0.7 : 5,
+                // Before a rush everything stops at once.
+                FadeOut = m.Hush > 0.99 && wanted == Piece.None ? 0.15 : m.Hush > 0.5 ? 1.2 : urgent ? 0.7 : 5,
                 FadeIn = wanted == Piece.Explore || wanted == Piece.Dread ? 4 : 0.05,
             };
             PieceInfo info = PieceInfo.Of(wanted);

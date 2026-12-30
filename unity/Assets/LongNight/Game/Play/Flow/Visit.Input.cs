@@ -16,7 +16,7 @@ namespace LongNight.Play
             Buttons accepted = Accepted;
             Intent want = _intent.Step(accepted);
             // The rules refuse whoever has no breath left.
-            if (_session.Body is Body b && (want.Buttons & ~b.Held & accepted & efforts) != 0 && b.Stamina < 8) _isBreathless = true;
+            if (_session.Body is Body b && (want.Buttons & ~b.Held & accepted & efforts) != 0 && b.Stamina < 8 && !((want.Buttons & Buttons.Dodge) != 0 && b.Hemmed >= Bodies.HemmedTime)) _isBreathless = true;
             return want;
         }
         private bool _isBreathless;
@@ -51,6 +51,8 @@ namespace LongNight.Play
             if (input.Gamepad && _t.Settings.Assists && _session.Body != null)
             {
                 Remote? beast = Targets.NearestBeast(_session.Remotes, _session.View, Weapons.Get(_session.Body.Weapon).Ranged ? 24 : 8, out double d);
+                Remote? small = Targets.NearestFiend(_session.Remotes, _session.View, Weapons.Get(_session.Body.Weapon).Ranged ? 20 : 5, out double near);
+                if (small != null && near < d) { beast = small; d = near; }
                 if (beast != null) help = new AimTarget { X = beast.Pose.X, Z = beast.Pose.Z, Distance = d };
             }
             RawInput raw = input.Read(pointer);
@@ -102,6 +104,21 @@ namespace LongNight.Play
             if (input.Pressed(PlayAction.BeltBack)) { _belt = Belt.Next(self.Pack, _belt, -1); _t.Sound.Play("ui_move"); }
             if (input.Pressed(PlayAction.BeltUse)) Use(_belt, self);
             for (int i = 0; i < Belt.Keys; i++) if (input.Pressed(PlayAction.Slot1 + i)) Use(i, self);
+        }
+
+        /// <summary>
+        /// For trying the night out, only in the editor, alone, and while the measurements are shown (F3): F6 is nightfall, F7
+        /// calls a wave, with Shift the third one, F8 is half a minute before first light, and F9 makes whole again.
+        /// </summary>
+        private void ReadShortcuts(bool up)
+        {
+            UnityEngine.InputSystem.Keyboard? keys = UnityEngine.InputSystem.Keyboard.current;
+            if (!Application.isEditor || !_t.Settings.ShowsMeasure || keys == null || _t.Interface.IsBusy) return;
+            void Say(string command, double a = 0) { _session.Send(new DevMessage(command, a)); _t.Interface.Hud.Note(command + (a == 0 ? "" : " " + a)); }
+            if (keys.f6Key.wasPressedThisFrame) Say("night");
+            if (keys.f7Key.wasPressedThisFrame) Say("wave", keys.shiftKey.isPressed ? 3 : 1);
+            if (keys.f8Key.wasPressedThisFrame) Say("dawn");
+            if (keys.f9Key.wasPressedThisFrame) Say("whole");
         }
 
         private void Use(int place, SelfState self)

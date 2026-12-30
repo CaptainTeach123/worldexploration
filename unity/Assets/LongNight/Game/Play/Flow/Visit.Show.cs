@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using LongNight.Contracts;
 using LongNight.Interface;
 using LongNight.Rules;
@@ -59,10 +60,23 @@ namespace LongNight.Play
             }
             _solemn = Mathf.MoveTowards(_solemn, _t.Interface.Moments.IsTrophyOpen || !up ? 1 : 0, dt * 0.35f);
             bool fight = _danger.Phase > 0 && beast != null;
-            _t.Camera.Follow(new Shot { player = player, lead = Space.Heading(_intent.Yaw) * lead, beast = fight ? Space.Point(beast!.Pose) : (Vector3?)null, bossPhase = fight ? _danger.Phase : 0, solemn = Mathf.SmoothStep(0, 1, _solemn) }, dt);
+            Vector3? lean = fight ? Space.Point(beast!.Pose) : _pack.Press == PackPress.Pressed ? MiddleOfPack() : (Vector3?)null;
+            _t.Camera.Follow(new Shot { player = player, lead = Space.Heading(_intent.Yaw) * lead, beast = lean, bossPhase = fight ? _danger.Phase : 0, solemn = Mathf.SmoothStep(0, 1, _solemn) }, dt);
             _t.World.SetFocus(player);
             _t.World.SetIndoor(_shelter);
             _t.Sound.Listen(player + Vector3.up * 1.6f, _t.Camera.Yaw);
+        }
+
+        /// <summary>Where most of them are, for the view to lean to.</summary>
+        private Vector3? MiddleOfPack()
+        {
+            Vector3 sum = Vector3.zero; int n = 0;
+            foreach (KeyValuePair<int, Remote> r in _session.Remotes)
+            {
+                if (!Targets.IsFiend(r.Value.State.Kind) || GameMath.Distance(r.Value.Pose.X, r.Value.Pose.Z, _session.View.X, _session.View.Z) > 12) continue;
+                sum += Space.Point(r.Value.Pose); n++;
+            }
+            return n < 2 ? (Vector3?)null : sum / n;
         }
 
         private void Mood(SnapshotMessage s, Vector3 player, bool up, float dt)
@@ -76,12 +90,12 @@ namespace LongNight.Play
             _t.Sound.Mood(new SoundMood
             {
                 listener = player, place = _place, cycle = (float)s.World.Time, night = PhaseOf(s) == DayPhase.Night, weather = s.World.Weather.Name(), wetness = (float)s.World.Wetness,
-                danger = (float)_danger.Level, beast = _danger.Beast?.Name() ?? "", bossPhase = _danger.Phase, hush = (float)_danger.Hush, health = up ? (float)(s.Self.Health / s.Self.MaxHealth) : 1,
+                danger = Mathf.Max((float)_danger.Level, (float)_pack.Level), beast = _danger.Beast?.Name() ?? "", bossPhase = _danger.Phase, hush = Mathf.Max(_pack.Press == PackPress.Pressed ? 0 : (float)_danger.Hush, (float)_pack.Hush), health = up ? (float)(s.Self.Health / s.Self.MaxHealth) : 1,
                 breath = (float)((_session.Body?.Stamina ?? s.Self.MaxStamina) / s.Self.MaxStamina), dead = !up, victory = _danger.Victory, indoors = _shelter > 0.5f,
             });
             _picture.Step(new PictureState
             {
-                hurt = _feedback.Hurt, weak = up ? Mathf.Clamp01((0.35f - (float)(s.Self.Health / s.Self.MaxHealth)) / 0.35f) : 0, dead = !up, pact = s.Self.IsUnderPact, spared = s.Self.IsSpared, dread = (float)_danger.Level, threat = _heralds.Threat,
+                hurt = _feedback.Hurt, weak = up ? Mathf.Clamp01((0.35f - (float)(s.Self.Health / s.Self.MaxHealth)) / 0.35f) : 0, dead = !up, pact = s.Self.IsUnderPact, spared = s.Self.IsSpared, dread = Mathf.Max((float)_danger.Level, (float)_pack.Level * 0.7f), threat = _heralds.Threat,
             }, dt);
             if (up && _wasDown) _t.Sound.Play("parry", player + Vector3.up);
             _wasDown = !up;
@@ -104,10 +118,13 @@ namespace LongNight.Play
             hud.Step(new HudFrame
             {
                 snapshot = s, cycle = _session.Cycle, stamina = _session.Body?.Stamina ?? 0, prompt = up ? prompt : null, belt = _belt, tracks = _tracks, gamepad = _t.Input.Gamepad, dt = dt,
+                chosen = up && IsChosen(s),
                 boss = fight ? Species.Of(_danger.Beast!.Value).Name : null, bossHealth = (float)(beast?.State.Health ?? 0), patient = _patient?.State.Name, patientId = _patient?.Id ?? 0, canMendPatient = _patient != null && Words.CanMend(_patient.State), bossWord = beast != null && beast.State.Bare ? "Laid bare" : "",
             });
             if (_t.Settings.ShowsMeasure && Time.frameCount % 20 == 0) hud.Measure(Measure()); else if (!_t.Settings.ShowsMeasure) hud.Measure(null);
         }
+
+        private static bool IsChosen(SnapshotMessage s) { foreach (PartyMember m in s.Party) if (m.Id == s.Self.Id) return m.Chosen; return false; }
 
         private readonly System.Collections.Generic.List<Vector2> _tracks = new System.Collections.Generic.List<Vector2>();
 
@@ -135,7 +152,7 @@ namespace LongNight.Play
         {
             _frameTime = Mathf.Lerp(_frameTime, Time.smoothDeltaTime, 0.5f);
             Prediction? p = _session.Prediction;
-            return $"{1 / Mathf.Max(0.0001f, _frameTime):0} pictures a second, {_frameTime * 1000:0.0} ms\nanswer in {_session.Ping:0} ms, {p?.Pending ?? 0} steps ahead\n{p?.Corrections ?? 0} corrections, last {(p?.Error ?? 0) * 100:0.0} cm\n{_session.Remotes.Count} things near\nat {_session.View.X:0}, {_session.View.Y:0}, {_session.View.Z:0}, {_place}";
+            return $"{1 / Mathf.Max(0.0001f, _frameTime):0} pictures a second, {_frameTime * 1000:0.0} ms\nanswer in {_session.Ping:0} ms, {p?.Pending ?? 0} steps ahead\n{p?.Corrections ?? 0} corrections, last {(p?.Error ?? 0) * 100:0.0} cm\n{_session.Remotes.Count} things near{(Application.isEditor ? "\nF6 night, F7 a wave (Shift: the third), F8 first light, F9 whole again" : "")}\nat {_session.View.X:0}, {_session.View.Y:0}, {_session.View.Z:0}, {_place}";
         }
 
         /// <summary>The trophy comes when the dust has settled, and never during a fight.</summary>

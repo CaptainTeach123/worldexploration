@@ -21,7 +21,7 @@ namespace LongNight.Motion
             _hot = fights ? 6 : Math.Max(_hot - dt, f.Alert ? 1.5f : 0);
             _armed = Turn.Damp(_armed, _hot > 0 && f.Weapon != null && _style.Beast == null ? 1 : 0, 7, dt);
             _toldOfBlow = Math.Max(0, _toldOfBlow - dt); _hurtAgo += dt; _reel.Time += dt; if (_hurtAgo > 1.5f) { _hurtFrom = Vector3.UnitZ; _hurtHard = 0.6f; }
-            if (f.Health < _healthBefore - 0.004f && act != "dead" && _toldOfBlow <= 0) Hurt(Vector3.Zero, Turn.Clamp((_healthBefore - f.Health) * (_style.Beast == null ? 2.2f : 7)));
+            if (f.Health < _healthBefore - 0.004f && !Single.IsDead(act) && _toldOfBlow <= 0) Hurt(Vector3.Zero, Turn.Clamp((_healthBefore - f.Health) * (_style.Beast == null ? 2.2f : 7)));
             _healthBefore = f.Health;
             // The body gives way like a stiff spring, and swings back once.
             int n = Math.Max(1, (int)Math.Ceiling(dt / 0.01f)); float q = dt / n, stiff = 190 / _style.Weight, drag = 15 / (float)Math.Sqrt(_style.Weight);
@@ -41,7 +41,7 @@ namespace LongNight.Motion
             _flinchSpeed += Away(own) * (1.6f + 5.5f * strength) / _style.Weight;
             // The news of the blow and that of its effect may come in either order.
             if (_act == "stagger" && _actTime < 0.15f && told) Stagger();
-            else if (Single.IsFall(_act) && _actTime < 0.15f && told && _style.Beast == null) { _single = Fallen(); _onBack = _single.OnBack; _count++; }
+            else if (Single.IsFall(_act) && _actTime < 0.15f && told && (_style.Beast == null || _style.Falls)) { _single = _act == "thrown" ? Single.Quickly(Fallen(), 0.68f) : Fallen(); _onBack = _single.OnBack; _count++; }
         }
 
         private void Stagger()
@@ -96,7 +96,7 @@ namespace LongNight.Motion
         {
             Blow = null; _grips = 0; float stance = 0; _raiseLeft = _raiseRight = 0;
             if (_hop >= 0) { _hop += dt / 0.72f; if (_hop >= 1) _hop = -1; }
-            if (_style.Beast != null) return Beast(f, act, walk, dt, ref stance);
+            if (_style.Beast != null && !(_style.Falls && _single != null)) return Beast(f, act, walk, dt, ref stance);
 
             if (Arsenal.IsBlow(f.Weapon, act))
             {

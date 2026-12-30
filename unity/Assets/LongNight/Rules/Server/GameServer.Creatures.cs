@@ -150,7 +150,7 @@ namespace LongNight.Rules
                 p.IsWarded = ThingNear(EntityKind.Ward, b.X, b.Z, Survival.WardRadius) != null;
                 p.IsMired = ((ICreatureWorld)this).IsMired(b.X, b.Z);
             }
-            q.Gaze = p.Aim; q.Breath = b.Stamina;
+            q.Gaze = p.Aim; q.VelocityX = b.VelocityX; q.VelocityZ = b.VelocityZ; q.Breath = b.Stamina;
             q.IsRaising = p.Reviving != 0; q.IsBusy = p.Reviving != 0 || p.Cooking != null || p.Mending > 0 || b.Action == ActionId.Cast;
             q.IsLit = (p.LanternLit && p.DimUntil < Now) || p.FireGap < 8;
             foreach (ServerPlayer o in _players) if (o != p && o.LanternLit && o.DimUntil < Now && o.DistanceTo(b.X, b.Z) < 6) q.IsLit = true;

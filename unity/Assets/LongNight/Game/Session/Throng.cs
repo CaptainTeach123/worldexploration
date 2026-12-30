@@ -16,7 +16,7 @@ namespace LongNight.Session
         /// <summary>A little more than what <see cref="Crowd"/> asks for, so that those who come near are drawn right before they touch.</summary>
         private const double Reach = 7;
         /// <summary>Nobody goes on for ever as they last went. For each step.</summary>
-        private const double Fades = 0.97, ThrownFades = 0.79;
+        private const double Fades = 0.88, ThrownFades = 0.79;
         /// <summary>Further than this from one snapshot to the next is no walk.</summary>
         private const double Fastest = 25;
 

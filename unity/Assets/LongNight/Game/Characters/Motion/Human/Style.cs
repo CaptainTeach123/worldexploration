@@ -28,6 +28,9 @@ namespace LongNight.Motion
         /// <summary>How far the blow of a beast bends its walk, and how heavy its body is.</summary>
         public float Weight = 1;
 
+        /// <summary>Goes down as people do, with their own movements, although it otherwise moves as a beast.</summary>
+        public bool Falls;
+
         private static readonly Pace[] Man = { new Pace("walk", 0.62f), new Pace("stride", 1.45f), new Pace("jog", 3.1f, 0.82f), new Pace("sprint", 5.5f) };
         private static readonly Pace[] Thinker = { new Pace("walk_ponder", 0.62f), new Pace("stride", 1.45f), new Pace("jog_loose", 3.3f, 0.8f), new Pace("sprint", 5.5f) };
         private static readonly Pace[] Woman = { new Pace("walkw", 1f, 0.86f), new Pace("walkw", 1.7f, 0.95f), new Pace("jog", 3.1f, 0.6f), new Pace("jog", 5.5f, 0.68f) };
@@ -52,6 +55,11 @@ namespace LongNight.Motion
             Style s = All.TryGetValue(kind, out Style? found) ? found : All["townsman"];
             return kind == "townsman" && seed % 3 == 1 ? new Style { Paces = Thinker, Stands = new[] { "stand2", "stand" } } : s;
         }
+        /// <summary>A demon goes by its own name on the body of somebody else.</summary>
+        public static Style OfFiend(string kind, string body) => kind == "murmur"
+            ? new Style { Paces = body == "townswoman" || body == "murmur_her" ? Woman : Man, Beast = "murmur", Falls = true, Hem = All.TryGetValue(body, out Style? s) ? s.Hem : 0.3f }
+            : new Style { Glide = body == "voice", Paces = body == "voice" ? Array.Empty<Pace>() : new[] { new Pace("walk_ponder", 1.6f, 0.8f), new Pace("walk", 2.6f, 0.95f), new Pace("stride", 5f, 1) }, Beast = "reeve", Holds = "crook", Hem = 0.5f, Weight = 2 };
+
         public static bool Has(string kind) => All.ContainsKey(kind);
     }
 }

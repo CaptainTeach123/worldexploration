@@ -45,6 +45,9 @@ namespace LongNight.Rules
             }
         }
 
+        /// <summary>For tests that count what is made in a tick.</summary>
+        internal int QueuedEvents => _events.Count;
+
         /// <summary>Tells everyone.</summary>
         private void Tell(GameEvent e) => _events.Add(new QueuedEvent(e, 0));
         /// <summary>Tells one player.</summary>

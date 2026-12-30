@@ -58,6 +58,9 @@ namespace LongNight.Play
                     case EntityKind.Marrow: return 2;
                     case EntityKind.Warden: return 30;
                     case EntityKind.Saint: return 8;
+                    case EntityKind.Ribling: return 0.35f;
+                    case EntityKind.Murmur: return 0.6f;
+                    case EntityKind.Reeve: return 2.2f;
                     default: return 1;
                 }
             }
@@ -75,7 +78,7 @@ namespace LongNight.Play
             _view.Show(state, (float)bodyTime);
             StepLamp(f, dt);
             StepTrail(f);
-            if (f.act != "dodge" && f.act != "down" && f.act != "dead") Tread(f, stage, dt);
+            if (f.act != "dodge" && f.act != "down" && f.act != "thrown" && !f.act.StartsWith("dead", System.StringComparison.Ordinal)) Tread(f, stage, dt);
         }
 
         private Vector3 _heldBack;
@@ -90,6 +93,11 @@ namespace LongNight.Play
             else _heldBack = _heldBack.sqrMagnitude < 0.0001f ? Vector3.zero : _heldBack * Mathf.Exp(-dt * 14);
             return to + _heldBack;
         }
+
+        /// <summary>Of a demon: whether its body and its eyes are to be seen.</summary>
+        public void Veil(bool body, bool eyes) => (_view as IShadeView)?.Veil(body, eyes);
+        /// <summary>Somewhere in its body, from the hips at 0 to the head at 1.</summary>
+        public Vector3 Inside(float k) => _view is IShadeView v ? v.Inside(k) : Position + Vector3.up;
 
         public void Struck(Vector3 from, float strength) => (_view as IBodyView)?.Struck(from, strength);
 

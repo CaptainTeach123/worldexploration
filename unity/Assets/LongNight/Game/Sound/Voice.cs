@@ -19,6 +19,8 @@ namespace LongNight.Sound
         public float Gain = 1;
         /// <summary>For loops: the level that it moves towards, and when somebody last asked for it.</summary>
         public float Wanted, Asked;
+        /// <summary>How much of it is lost whatever stands between, from 0 to 1.</summary>
+        public float Veil;
 
         public Voice(Transform parent, string name)
         {
@@ -40,7 +42,7 @@ namespace LongNight.Sound
 
         public void Prepare(Cue cue, AudioClip clip, float gain, Desk desk, Vector3 at)
         {
-            Cue = cue; Gain = gain;
+            Cue = cue; Gain = gain; Veil = 0;
             Began = Time.unscaledTime;
             bool placed = cue.Reach > 0;
             Source.clip = clip;
