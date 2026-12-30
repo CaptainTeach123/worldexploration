@@ -79,6 +79,8 @@ namespace LongNight.Rules
         /// <summary>Pieces of wood that begin a camp, and the most that a fire holds.</summary>
         public const int FireStartWood = 3, FireMostWood = 5;
         public const double WardRadius = 5.5;
+        /// <summary>Health that a bandage gives, and seconds for which an edge stays silvered.</summary>
+        public const double BandageHeals = 45, SilverLasts = 240;
         public const double BleedOut = 60;
         public const double ReviveTime = 3.5;
         /// <summary>Health per second from bandages and food while a beast is near.</summary>

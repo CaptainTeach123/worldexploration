@@ -21,32 +21,57 @@ namespace LongNight.Interface
         public Func<IReadOnlyList<PartyMember>> Near = Array.Empty<PartyMember>;
         /// <summary>What is written on the key of an action.</summary>
         public Func<PlayAction, string> KeyName = a => a.ToString();
+        /// <summary>Uses something that is carried, as from the belt.</summary>
+        public Action<ItemId> Use = _ => { };
+        public Pace Pace = Pace.Default;
+        /// <summary>One for all characters of this player, like the keys.</summary>
+        public BeltPlaces Belt { get; } = new BeltPlaces();
     }
 
-    /// <summary>The journal: the task, the pack, arms, trophies, folklore and who the player is.</summary>
+    /// <summary>The leaves of the book. The first is the pack, which is a page of its own.</summary>
+    internal static class Leaves
+    {
+        public static readonly string[] Names = { "Pack", "Errand", "Trophies", "Accounts", "Yourself" };
+
+        public static VisualElement Row(Action<int> open, int chosen)
+        {
+            VisualElement row = Ui.Box("panel-tabs");
+            for (int i = 0; i < Names.Length; i++)
+            {
+                int leaf = i;
+                Button b = Ui.Word(Names[i], () => open(leaf), "word-small");
+                b.EnableInClassList("word-chosen", i == chosen);
+                row.Add(b);
+            }
+            return row;
+        }
+    }
+
+    /// <summary>The journal: the errand, trophies, folklore and who the player is. A word at the top leads to the pack.</summary>
     internal sealed class JournalPage : Page
     {
-        private static readonly string[] Tabs = { "Pack", "Trophies", "Accounts", "Yourself" };
-        private static int s_tab;
+        private static int s_tab = 1;
 
         private readonly PageContext _context;
-        private readonly Button[] _tabs;
-        private readonly Action _close;
+        private readonly VisualElement _tabs;
+        private readonly Action _pack;
         private string _shown = "";
 
-        public JournalPage(PageContext context, Action close) : base("Journal")
+        /// <param name="tab">Which leaf to open, or 0 for the last one.</param>
+        public JournalPage(PageContext context, Action pack, int tab) : base("Journal")
         {
-            _context = context; _close = close;
-            _tabs = Tabs.Select((t, i) => Ui.Word(t, () => Open(i), "word-small")).ToArray();
-            VisualElement row = Ui.Box("panel-tabs").Put(_tabs);
+            _context = context; _pack = pack;
+            if (tab > 0) s_tab = tab;
+            _tabs = Leaves.Row(Open, s_tab);
             Head.Clear();
-            Head.Put(Ui.Box("grow", Title, row));
+            Head.Put(Ui.Box("grow", Title, _tabs));
         }
 
-        public override void Turn(int step) => Open((s_tab + step + Tabs.Length) % Tabs.Length);
+        public override void Turn(int step) => Open((s_tab + step + Leaves.Names.Length) % Leaves.Names.Length);
 
         private void Open(int tab)
         {
+            if (tab == 0) { _pack(); return; }
             s_tab = tab; _shown = "";
             Ui.Sound("ui_page");
             Refresh();
@@ -61,15 +86,15 @@ namespace LongNight.Interface
             string key = KeyOf(s);
             if (key == _shown) return;
             _shown = key;
-            for (int i = 0; i < _tabs.Length; i++) _tabs[i].EnableInClassList("word-chosen", i == s_tab);
+            for (int i = 0; i < _tabs.childCount; i++) _tabs[i].EnableInClassList("word-chosen", i == s_tab);
             Relist(() =>
             {
                 Body.Clear();
                 switch (s_tab)
                 {
-                    case 0: Pack(s); break;
-                    case 1: TrophiesOf(s.Self); break;
-                    case 2: Accounts(); break;
+                    case 1: Errand(s); break;
+                    case 2: TrophiesOf(s.Self); break;
+                    case 3: Accounts(); break;
                     default: Yourself(s); break;
                 }
             });
@@ -79,45 +104,24 @@ namespace LongNight.Interface
         private string KeyOf(SnapshotMessage s)
         {
             SelfState self = s.Self;
-            string key = s_tab + "/" + (int)Math.Ceiling(self.Health) + "/" + (int)Math.Ceiling(self.Food) + "/" + (int)Math.Ceiling(self.Sated / 60.0) + "/" + self.Body.Weapon + "/" + s.Quest.Stage + (s.Quest.Target is GroundPoint to ? Words.Way(to, self.Body.X, self.Body.Z) : "") + "/" + _context.Lessons().Count + "/" + (int)self.Mana + "/";
-            foreach (KeyValuePair<ItemId, int> i in self.Pack) key += i.Value + ",";
+            string key = s_tab + "/" + s.Quest.Stage + (s.Quest.Target is GroundPoint to ? Words.Way(to, self.Body.X, self.Body.Z) : "") + "/" + _context.Lessons().Count + "/" + (int)self.Mana + "/" + s.Party.Count + "/";
             foreach (OwnedTrophy t in self.Trophies) key += "t" + (int)t.Id + t.Degree;
             foreach (TrophyId t in self.Worn) key += "w" + (int)t;
-            foreach (PartyMember m in _context.Near()) key += "n" + m.Id;
             return key;
         }
 
-        private void Pack(SnapshotMessage s)
+        private void Errand(SnapshotMessage s)
         {
-            SelfState self = s.Self;
-            VisualElement left = Ui.Box("column", Ui.Text(s.Quest.Title, "heading fell"), Ui.Text(s.Quest.Target is GroundPoint to ? $"{s.Quest.Text} {Words.Way(to, self.Body.X, self.Body.Z)}" : s.Quest.Text, "epithet"), Ui.Text("Pack", "heading fell"), Ui.Text(Words.State(self), "epithet"));
-            IReadOnlyList<PartyMember> near = _context.Near();
-            foreach (KeyValuePair<ItemId, int> i in self.Pack) if (i.Value > 0) left.Add(Carried(i.Key, i.Value, near, self.Body.Calling));
-
-            VisualElement right = Ui.Box("column", Ui.Text("Arms", "heading fell"), Ui.Text("What is chosen here is taken in hand.", "epithet"));
-            foreach (WeaponId w in self.Weapons)
-            {
-                WeaponId weapon = w;
-                bool held = w == self.Body.Weapon;
-                Button b = Ui.Line(w.Name(), Weapons.Get(w).Name + (held ? ", in hand" : ""), Weapons.Get(w).Blurb, "", () => { _context.Ask(new EquipMessage(weapon)); _close(); }, held ? "line-rare" : "");
-                b.name = "arm-" + w;
-                right.Add(b);
-            }
+            QuestState now = s.Quest;
+            VisualElement left = Ui.Box("column", Ui.Text(now.Title, "heading fell"), Ui.Text(now.Text, "tale-text"));
+            if (now.Target is GroundPoint to) left.Add(Ui.Text(Words.Way(to, s.Self.Body.X, s.Self.Body.Z), "epithet"));
+            Button pack = Ui.Word($"Look into your pack ({_context.KeyName(PlayAction.Pack)})", _pack, "word-small");
+            pack.name = "to-pack"; pack.style.alignSelf = Align.FlexStart; pack.style.marginTop = 22;
+            left.Add(pack);
+            VisualElement right = Ui.Box("column", Ui.Text("The way so far", "heading fell"));
+            if (now.Stage == 0) right.Add(Ui.Text("It has not begun.", "epithet italic"));
+            for (int i = 0; i < now.Stage; i++) right.Add(Ui.Box("lore", Ui.Text(Expedition.Get(i).Title, "ember"), Ui.Text(Expedition.Get(i).Text, "line-blurb")));
             Body.Add(Ui.Box("columns", left, right));
-        }
-
-        private VisualElement Carried(ItemId item, int count, IReadOnlyList<PartyMember> near, CallingId calling)
-        {
-            ItemInfo info = Items.Get(item);
-            VisualElement acts = Ui.Box("row");
-            void Act(string text, Action f) { Button b = Ui.Word(text, f, "act"); b.name = item + text; acts.Add(b); }
-            if (Belt.CanUse(item)) Act(Words.Use(item, calling), () => _context.Ask(new UseMessage(item)));
-            foreach (PartyMember m in near)
-            {
-                int to = m.Id, n = Math.Min(Prices.Handful(item), count);
-                Act($"Give {(n > 1 ? n + " " : "")}to {m.Name}", () => _context.Ask(new GiveMessage(to, item)));
-            }
-            return Ui.Box("line", new Icon(item.Name(), 50), Ui.Box("line-text", Ui.Text(count > 1 ? $"{info.Name}, {count}" : info.Name, "line-name"), Ui.Text(Words.Blurb(item, calling), "line-blurb")), acts);
         }
 
         private void TrophiesOf(SelfState self)

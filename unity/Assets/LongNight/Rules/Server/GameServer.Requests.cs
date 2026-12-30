@@ -166,16 +166,16 @@ namespace LongNight.Rules
             switch (item)
             {
                 case ItemId.Bandage:
-                    if (p.Health >= p.FullHealth) Toast(p, "You have no wound to bind.");
-                    else { SpendOne(p, item); Mend(p, 45); HasHelped(p); }
+                    if (WhyNot(p, item) is string wound) Toast(p, wound);
+                    else { SpendOne(p, item); Mend(p, Survival.BandageHeals); HasHelped(p); }
                     break;
                 case ItemId.Oil:
-                    if (p.Oil >= 95) Toast(p, "The lantern is full.");
+                    if (WhyNot(p, item) is string lamp) Toast(p, lamp);
                     else { SpendOne(p, item); p.Oil = Math.Min(Survival.LanternOilMax, p.Oil + Survival.OilInFlask); }
                     break;
                 case ItemId.Silver:
                     SpendOne(p, item);
-                    p.SilverUntil = Now + 240;
+                    p.SilverUntil = Now + Survival.SilverLasts;
                     Toast(p, "The edge takes a pale sheen.");
                     break;
                 case ItemId.Salt:
@@ -194,6 +194,8 @@ namespace LongNight.Rules
                 default: Eat(p, item); break;
             }
         }
+
+        private string? WhyNot(ServerPlayer p, ItemId item) => Uses.WhyNot(item, p.Health, p.FullHealth, p.Oil, p.Food, p.Sated, _pace);
 
         private void SpendOne(ServerPlayer p, ItemId item)
         {

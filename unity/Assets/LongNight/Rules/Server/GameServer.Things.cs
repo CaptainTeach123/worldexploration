@@ -17,7 +17,7 @@ namespace LongNight.Rules
             if (Physics.IsBlocked(x, z, 0.7) || Map.Terrain.Slope(x, z) > 0.45 || Map.Terrain.Bridge.Covers(x, z)) { Toast(p, "The ground here will not hold a fire."); return; }
             if (FireNear(x, z, 6) != null) { Toast(p, "There is a fire here already."); return; }
             int wood = _charms.CampWood(p);
-            if (!p.Pack.TryTake(ItemId.Wood, wood)) { Toast(p, wood == 1 ? "A camp needs a piece of firewood." : $"A camp needs {wood} pieces of firewood."); return; }
+            if (!p.Pack.TryTake(ItemId.Wood, wood)) { Toast(p, Uses.NoWood(wood)); return; }
             Thing fire = Place(EntityKind.Fire, x, z);
             fire.Yaw = b.Yaw; fire.Owner = p.Id; fire.Fuel = Survival.FireStartWood * _pace.FirePerWood;
             Offend(x, z);

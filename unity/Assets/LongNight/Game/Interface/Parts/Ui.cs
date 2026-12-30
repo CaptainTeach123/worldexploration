@@ -31,7 +31,7 @@ namespace LongNight.Interface
         public static Label Text(string text, string classes = "") => new Label(text) { pickingMode = PickingMode.Ignore, enableRichText = false }.With(classes);
 
         /// <summary>A word that can be pressed with mouse, key or gamepad.</summary>
-        public static Button Word(string text, Action pressed, string classes = "") => Pressable(new Button { text = text }, pressed).With("word " + classes);
+        public static Button Word(string text, Action pressed, string classes = "", string cue = "ui_accept") => Pressable(new Button { text = text }, pressed, cue).With("word " + classes);
 
         /// <summary>A row of a list that can be pressed.</summary>
         public static Button Line(string icon, string name, string blurb, string price, Action pressed, string classes = "")
@@ -40,9 +40,9 @@ namespace LongNight.Interface
             return b.Put(new Icon(icon, 50), Box("line-text", Text(name, "line-name"), blurb.Length > 0 ? Text(blurb, "line-blurb") : null), price.Length > 0 ? Text(price, "line-price") : null);
         }
 
-        private static Button Pressable(Button b, Action pressed)
+        private static Button Pressable(Button b, Action pressed, string cue = "ui_accept")
         {
-            b.clicked += () => { Sound("ui_accept"); pressed(); };
+            b.clicked += () => { Sound(cue); pressed(); };
             b.RegisterCallback<FocusInEvent>(_ => Sound("ui_move"));
             b.RegisterCallback<PointerEnterEvent>(_ => { if (b.enabledInHierarchy) Sound("ui_move"); });
             return b;

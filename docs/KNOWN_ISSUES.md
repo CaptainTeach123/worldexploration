@@ -52,3 +52,6 @@
 - **Deep in the woods the way is only a direction.** Further than 52 m from the road nobody searches round trees, so the dots may cross them. Within 48 m the guide searches again and finds a real way, or tries again every 8 m where the wood is too dense. The river is never crossed except by the bridge.
 - **The way to Widow Aske's cottage ends at its door,** because the gap between the things in it is narrower than what the search allows.
 - **The map shows people where they live and work,** not where they are. Captain Ysolde may be on her way home while the mark still points at her post.
+- **The page of the pack has not been seen in Unity.** It was drawn in a web browser from the same style sheet. How the focus goes from slot to slot is left to UI Toolkit. Laying out the belt with mouse, Enter and gamepad A, and a mouse that lies still while the shelves scroll, were put right from the code alone and should be tried first.
+- **The pack took the last free pair of buttons but one on a gamepad:** left shoulder and Start. `docs/night/plan.md` 3.4 wanted it for the craft page, which now needs another way, for example a leaf of the journal.
+- **The figures in the pack are pictures.** They do not show the weapon in the hand, and have to be rendered again when a body changes. The script for it is not in the repository.
