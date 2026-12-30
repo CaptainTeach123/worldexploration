@@ -1,0 +1,131 @@
+#nullable enable
+using LongNight.Contracts;
+using LongNight.Rules;
+using LongNight.Session;
+using LongNight.Sound;
+using UnityEngine;
+
+namespace LongNight.Play
+{
+    /// <summary>What the stage needs to show one body in a frame.</summary>
+    internal struct ActorFrame
+    {
+        public Vector3 position, velocity, lookAt;
+        public float yaw, health;
+        public string act;
+        public double actTime;
+        public WeaponId? weapon;
+        public bool lantern, crouching, talking, alert;
+    }
+
+    /// <summary>Somebody on the stage: a player, a townsperson or a beast.</summary>
+    internal sealed class Actor
+    {
+        private static readonly Color Oil = new Color(1, 0.58f, 0.24f);
+        private readonly ICharacterView _view;
+        private readonly Transform _parent;
+        private readonly BladeTrail? _trail;
+        private readonly bool _isSelf;
+        private Glow? _lamp;
+        private float _walked;
+        private int _foot;
+
+        public Actor(ICharacterView view, EntityKind kind, Transform parent, Material? trail, bool isSelf)
+        {
+            _view = view; Kind = kind; _parent = parent; _isSelf = isSelf;
+            if (kind == EntityKind.Player) _trail = new BladeTrail(parent, trail);
+        }
+
+        public EntityKind Kind { get; }
+        public ActClock Clock { get; } = new ActClock();
+        public Vector3 Position { get; private set; }
+        public Transform Head => _view.Head;
+        public Transform Weapon => _view.Weapon;
+        /// <summary>The act of the last frame and its shown time, to notice when something begins.</summary>
+        public string Act { get; private set; } = "";
+        public float ActTime { get; private set; }
+
+        private float Weight
+        {
+            get
+            {
+                switch (Kind)
+                {
+                    case EntityKind.Hound: return 3;
+                    case EntityKind.Marrow: return 2;
+                    case EntityKind.Warden: return 30;
+                    case EntityKind.Saint: return 8;
+                    default: return 1;
+                }
+            }
+        }
+
+        public void Show(in ActorFrame f, Stage stage, float dt)
+        {
+            double shown = Clock.Show(f.act, f.actTime, dt, out double bodyTime);
+            Position = f.position; Act = f.act; ActTime = (float)shown;
+            var state = new CharacterState
+            {
+                position = f.position, yaw = f.yaw, velocity = f.velocity, act = f.act, actTime = (float)shown, weapon = f.weapon?.Name() ?? "",
+                lantern = f.lantern, alert = f.alert, talking = f.talking, crouching = f.crouching, health = f.health, lookAt = f.lookAt,
+            };
+            _view.Show(state, (float)bodyTime);
+            StepLamp(f, dt);
+            StepTrail(f);
+            if (f.act != "dodge" && f.act != "down" && f.act != "dead") Tread(f, stage, dt);
+        }
+
+        private void StepLamp(in ActorFrame f, float dt)
+        {
+            if (!f.lantern && _lamp == null) return;
+            // Beside the hip and a little ahead, where the hand holds it.
+            Vector3 hand = f.position + Quaternion.Euler(0, f.yaw, 0) * new Vector3(-0.42f, f.crouching ? 0.7f : 1.02f, 0.34f);
+            _lamp ??= new Glow(_parent, Oil, 17, _isSelf) { Position = hand };
+            _lamp.Position = Vector3.Lerp(_lamp.Position, hand, 1 - Mathf.Exp(-dt * 22));
+            _lamp.Step(f.lantern ? 24 : 0, 0.12f, dt);
+        }
+
+        private void StepTrail(in ActorFrame f)
+        {
+            if (_trail == null) return;
+            bool cutting = false;
+            float length = 1;
+            if (f.weapon is WeaponId w && Names.Actions.TryParse(f.act, out ActionId action) && Weapons.Get(w).AttackFor(action) is Attack a && !Weapons.Get(w).Ranged)
+            {
+                cutting = ActTime > a.Windup - 0.05 && ActTime < a.Windup + a.Active + 0.05;
+                length = w == WeaponId.Spear ? 1.5f : w == WeaponId.Axe ? 0.78f : w == WeaponId.Knife ? 0.38f : 0.9f;
+            }
+            _trail.Step(_view.Weapon, length, cutting && !Clock.IsHeld);
+        }
+
+        /// <summary>Footsteps follow the distance walked, on whatever lies underfoot.</summary>
+        private void Tread(in ActorFrame f, Stage stage, float dt)
+        {
+            float speed = new Vector2(f.velocity.x, f.velocity.z).magnitude;
+            // The Voice makes no sound when it walks. That is how one knows it.
+            if (Kind == EntityKind.Voice || speed < 0.5f || speed > 30) return;
+            _walked += speed * dt;
+            if (_walked < Footsteps.Stride(speed, Weight)) return;
+            _walked = 0;
+            _foot = 1 - _foot;
+            if ((f.position - stage.Ear).sqrMagnitude > (Weight > 5 ? 60 * 60 : 26 * 26)) return;
+            stage.World.Surface(f.position, out string surface);
+            Vector3 at = f.position + Quaternion.Euler(0, f.yaw, 0) * new Vector3(_foot == 0 ? -0.12f : 0.12f, 0.05f, 0);
+            stage.Sound.Step(new Footfall { Surface = surface, Speed = speed, Weight = Weight, Wetness = stage.Wetness, Creeping = f.crouching, Armoured = f.weapon == WeaponId.Sword }, at);
+            if (Weight >= 8)
+            {
+                stage.Shake(at, 0.14f * Mathf.Sqrt(Weight / 8), 24);
+                stage.Specks.Throw(Speck.Dust, at, Vector3.up * 0.4f, 0.8f, Weight > 20 ? 9 : 4, 0.5f, 1.1f, 0.5f);
+                if (Weight > 20) stage.Sound.PlayLayer(new Layer("warden_blow", 0.32, 1.15), at, 1);
+            }
+            else if (surface == "water") stage.Specks.Throw(Speck.Splash, at, Vector3.up * (0.6f + speed * 0.2f), 0.7f, 5, 0.03f, 0.4f);
+        }
+
+        public void Dispose()
+        {
+            _view.Dispose();
+            _trail?.Dispose();
+            _lamp?.Dispose();
+        }
+    }
+}

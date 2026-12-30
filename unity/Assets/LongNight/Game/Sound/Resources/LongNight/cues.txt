@@ -1,0 +1,90 @@
+# How each sound is played. What it should sound like is in tools/unity/cues.txt.
+# cue | bus | level | reach in metres | pitch and level stray by | voices | priority | loop
+step_stone | steps | 0.5 | 26 | 0.07 | 0.18 | 6 | 200 | 
+step_earth | steps | 0.5 | 26 | 0.07 | 0.18 | 6 | 200 | 
+step_leaves | steps | 0.5 | 26 | 0.07 | 0.18 | 6 | 200 | 
+step_wood | steps | 0.5 | 26 | 0.07 | 0.18 | 6 | 200 | 
+step_wet | steps | 0.5 | 26 | 0.07 | 0.18 | 6 | 200 | 
+step_snow | steps | 0.5 | 26 | 0.07 | 0.18 | 6 | 200 | 
+cloth_move | steps | 0.35 | 12 | 0.08 | 0.2 | 4 | 220 | 
+gear_rattle | steps | 0.35 | 14 | 0.08 | 0.2 | 4 | 220 | 
+body_fall | combat | 0.9 | 34 | 0.05 | 0.1 | 3 | 90 | 
+whoosh_light | combat | 0.55 | 22 | 0.08 | 0.12 | 5 | 120 | 
+whoosh_heavy | combat | 0.75 | 30 | 0.07 | 0.1 | 4 | 110 | 
+impact_flesh | combat | 0.95 | 38 | 0.07 | 0.1 | 5 | 70 | 
+impact_bone | combat | 0.95 | 38 | 0.07 | 0.1 | 5 | 70 | 
+impact_wood | combat | 0.95 | 38 | 0.07 | 0.1 | 5 | 70 | 
+impact_wet | combat | 0.95 | 38 | 0.07 | 0.1 | 5 | 70 | 
+impact_shade | combat | 0.95 | 38 | 0.07 | 0.1 | 5 | 70 | 
+blow_tail | combat | 0.8 | 90 | 0.05 | 0.1 | 3 | 80 | 
+parry | combat | 1 | 46 | 0.04 | 0.06 | 3 | 40 | 
+block | combat | 0.85 | 36 | 0.06 | 0.1 | 4 | 60 | 
+dodge | combat | 0.55 | 18 | 0.07 | 0.12 | 3 | 120 | 
+crossbow_shot | combat | 0.9 | 55 | 0.05 | 0.08 | 3 | 80 | 
+hurt | combat | 0.7 | 30 | 0.05 | 0.1 | 3 | 90 | 
+effort | combat | 0.4 | 16 | 0.05 | 0.15 | 3 | 150 | 
+heartbeat | body | 0.7 | 0 | 0 | 0 | 1 | 30 | loop
+breath_tired | body | 0.45 | 0 | 0 | 0 | 1 | 40 | loop
+lamp_loop | place | 0.16 | 7 | 0.03 | 0 | 4 | 190 | loop
+fire_loop | place | 0.75 | 30 | 0.04 | 0 | 6 | 130 | loop
+gather | place | 0.6 | 16 | 0.06 | 0.12 | 3 | 140 | 
+eat_drink | place | 0.6 | 12 | 0.05 | 0.1 | 3 | 140 | 
+pot_loop | place | 0.6 | 16 | 0 | 0 | 3 | 140 | loop
+salt_pour | place | 0.7 | 18 | 0.05 | 0.1 | 2 | 130 | 
+hand_bell | place | 0.8 | 90 | 0.02 | 0.06 | 3 | 70 | 
+bell_toll | place | 0.9 | 620 | 0.01 | 0.04 | 3 | 60 | 
+gate_move | place | 0.9 | 150 | 0 | 0.04 | 1 | 60 | 
+ui_move | interface | 0.5 | 0 | 0.03 | 0.08 | 3 | 20 | 
+ui_accept | interface | 0.5 | 0 | 0.03 | 0.08 | 3 | 20 | 
+ui_page | interface | 0.5 | 0 | 0.03 | 0.08 | 3 | 20 | 
+coin | interface | 0.55 | 0 | 0.05 | 0.1 | 3 | 30 | 
+trophy_gain | interface | 0.9 | 0 | 0 | 0 | 1 | 10 | 
+amb_city_day | beds | 0.8 | 0 | 0 | 0 | 1 | 60 | loop
+amb_city_night | beds | 0.8 | 0 | 0 | 0 | 1 | 60 | loop
+amb_forest_day | beds | 0.8 | 0 | 0 | 0 | 1 | 60 | loop
+amb_forest_night | beds | 0.8 | 0 | 0 | 0 | 1 | 60 | loop
+amb_moor | beds | 0.8 | 0 | 0 | 0 | 1 | 60 | loop
+amb_river | beds | 0.8 | 0 | 0 | 0 | 1 | 60 | loop
+amb_church | beds | 0.8 | 0 | 0 | 0 | 1 | 60 | loop
+amb_rain | beds | 0.7 | 0 | 0 | 0 | 1 | 60 | loop
+thunder | place | 1 | 900 | 0.06 | 0.15 | 2 | 60 | 
+shot_city | place | 0.5 | 70 | 0.05 | 0.2 | 2 | 170 | 
+shot_forest | place | 0.5 | 70 | 0.05 | 0.2 | 2 | 170 | 
+hound_cry | beasts | 1 | 260 | 0.02 | 0.05 | 2 | 10 | 
+hound_warn | beasts | 1 | 80 | 0 | 0.03 | 3 | 5 | 
+hound_doom | beasts | 1 | 120 | 0 | 0.03 | 2 | 5 | 
+hound_blow | beasts | 1 | 70 | 0.04 | 0.08 | 3 | 20 | 
+marrow_cry | beasts | 1 | 260 | 0.02 | 0.05 | 2 | 10 | 
+marrow_warn | beasts | 1 | 80 | 0 | 0.03 | 3 | 5 | 
+marrow_doom | beasts | 1 | 120 | 0 | 0.03 | 2 | 5 | 
+marrow_blow | beasts | 1 | 70 | 0.04 | 0.08 | 3 | 20 | 
+warden_cry | beasts | 1 | 260 | 0.02 | 0.05 | 2 | 10 | 
+warden_warn | beasts | 1 | 80 | 0 | 0.03 | 3 | 5 | 
+warden_doom | beasts | 1 | 120 | 0 | 0.03 | 2 | 5 | 
+warden_blow | beasts | 1 | 70 | 0.04 | 0.08 | 3 | 20 | 
+voice_cry | beasts | 1 | 260 | 0.02 | 0.05 | 2 | 10 | 
+voice_warn | beasts | 1 | 80 | 0 | 0.03 | 3 | 5 | 
+voice_doom | beasts | 1 | 120 | 0 | 0.03 | 2 | 5 | 
+voice_blow | beasts | 1 | 70 | 0.04 | 0.08 | 3 | 20 | 
+saint_cry | beasts | 1 | 260 | 0.02 | 0.05 | 2 | 10 | 
+saint_warn | beasts | 1 | 80 | 0 | 0.03 | 3 | 5 | 
+saint_doom | beasts | 1 | 120 | 0 | 0.03 | 2 | 5 | 
+saint_blow | beasts | 1 | 70 | 0.04 | 0.08 | 3 | 20 | 
+# Recorded lines. Every other line that begins with say_ is played like say_line.
+voice_hello | voice | 1 | 80 | 0 | 0 | 1 | 30 | 
+voice_lost | voice | 1 | 80 | 0 | 0 | 1 | 30 | 
+voice_closer | voice | 1 | 30 | 0 | 0 | 1 | 30 | 
+voice_innkeep | voice | 1 | 80 | 0 | 0 | 1 | 30 | 
+voice_captain | voice | 1 | 80 | 0 | 0 | 1 | 30 | 
+voice_priest | voice | 1 | 80 | 0 | 0 | 1 | 30 | 
+voice_sister | voice | 1 | 80 | 0 | 0 | 1 | 30 | 
+say_line | voice | 1 | 26 | 0 | 0 | 3 | 30 | 
+narration | voice | 0.9 | 0 | 0 | 0 | 1 | 10 | 
+gate_call | voice | 1 | 120 | 0 | 0 | 1 | 40 | 
+# Music. Tempo and bars are in Score.cs.
+music_explore | music | 0.55 | 0 | 0 | 0 | 3 | 0 | 
+music_dread | music | 0.6 | 0 | 0 | 0 | 3 | 0 | 
+music_hunt | music | 0.7 | 0 | 0 | 0 | 3 | 0 | 
+music_boss | music | 0.8 | 0 | 0 | 0 | 3 | 0 | 
+music_victory | music | 0.75 | 0 | 0 | 0 | 3 | 0 | 
+music_death | music | 0.7 | 0 | 0 | 0 | 3 | 0 | 

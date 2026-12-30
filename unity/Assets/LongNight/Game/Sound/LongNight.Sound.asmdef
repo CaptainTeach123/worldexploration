@@ -1,0 +1,14 @@
+{
+    "name": "LongNight.Sound",
+    "rootNamespace": "LongNight.Sound",
+    "references": ["LongNight.Contracts", "LongNight.Sound.Logic"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

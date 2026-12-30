@@ -1,0 +1,127 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using LongNight.Rules;
+using LongNight.Session;
+using NUnit.Framework;
+
+namespace LongNight.Play.Tests
+{
+    public class SessionTests
+    {
+        private static ClientSession Join(GameServer server, int delay, out SlowLink link)
+        {
+            link = new SlowLink(server, delay);
+            var map = new WorldMap();
+            var session = new ClientSession(link, map, new PlainPhysics(map));
+            session.Join("Mara", null, CallingId.Soldier);
+            return session;
+        }
+
+        /// <summary>Runs both ends with frames of an uneven length, as a real game does.</summary>
+        private static void Play(ClientSession session, SlowLink link, double seconds, ref double now, Action? each = null)
+        {
+            var random = new Random(5);
+            double owed = 0;
+            for (double end = now + seconds; now < end;)
+            {
+                double dt = 0.006 + random.NextDouble() * 0.014;
+                now += dt; owed += dt;
+                while (owed >= Simulation.Step) { owed -= Simulation.Step; link.Tick(); }
+                each?.Invoke();
+                session.Update(now, dt);
+            }
+        }
+
+        [TestCase(0), TestCase(3), TestCase(6)]
+        public void PredictionAgreesWithTheServer(int delay)
+        {
+            GameServer server = Worlds.Server();
+            ClientSession session = Join(server, delay, out SlowLink link);
+            double now = 1;
+            Play(session, link, 1.5, ref now);
+            Assert.That(session.Body, Is.Not.Null);
+            double start = now, worst = 0, walked = 0, x = session.View.X, z = session.View.Z;
+            var random = new Random(3);
+            var want = new Intent();
+            double next = 0;
+            session.Controls = () => want;
+            // Every kind of movement, among the walls of the city, where sliding is hardest to agree on.
+            Play(session, link, 60, ref now, () =>
+            {
+                worst = Math.Max(worst, session.Prediction!.Error);
+                walked += GameMath.Distance(x, z, session.View.X, session.View.Z); x = session.View.X; z = session.View.Z;
+                if (now < next) return;
+                next = now + 0.2 + random.NextDouble() * 0.8;
+                double a = random.NextDouble() * Math.PI * 2;
+                Buttons[] some = { Buttons.None, Buttons.Sprint, Buttons.Dodge, Buttons.Light, Buttons.Heavy, Buttons.Block, Buttons.Jump, Buttons.Crouch, Buttons.Walk };
+                want = new Intent { MoveX = Math.Sin(a), MoveZ = Math.Cos(a), Yaw = a, Buttons = some[random.Next(some.Length)] };
+            });
+            Assert.That(session.Prediction!.Corrections, Is.LessThanOrEqualTo(2), "The server had to correct the player.");
+            Assert.That(worst, Is.LessThan(0.35));
+            Assert.That(walked, Is.GreaterThan(60));
+            Assert.That(now - start, Is.GreaterThan(59));
+        }
+
+        [Test]
+        public void OthersMoveEvenly()
+        {
+            GameServer server = Worlds.Server();
+            ClientSession session = Join(server, 2, out SlowLink link);
+            double now = 1;
+            Play(session, link, 3, ref now);
+            Assert.That(session.Remotes, Is.Not.Empty);
+            var last = session.Remotes.ToDictionary(r => r.Key, r => r.Value.Pose);
+            double longest = 0;
+            Play(session, link, 20, ref now, () =>
+            {
+                foreach (KeyValuePair<int, Remote> r in session.Remotes)
+                {
+                    if (last.TryGetValue(r.Key, out DrawnPose p)) longest = Math.Max(longest, GameMath.Distance(p.X, p.Z, r.Value.Pose.X, r.Value.Pose.Z));
+                    last[r.Key] = r.Value.Pose;
+                }
+            });
+            // Townsfolk walk at about 1.2 m/s and no frame here lasts over 20 ms.
+            Assert.That(longest, Is.LessThan(0.08));
+        }
+
+        [Test]
+        public void ATeleportIsShownAtOnce()
+        {
+            GameServer server = Worlds.Server();
+            ClientSession session = Join(server, 1, out SlowLink link);
+            double now = 1;
+            Play(session, link, 1, ref now);
+            session.Send(new DevMessage("road", 900));
+            Play(session, link, 0.4, ref now);
+            RoadPoint there = server.Map.Terrain.Road.At(900);
+            Assert.That(GameMath.Distance(session.View.X, session.View.Z, there.X, there.Z), Is.LessThan(1));
+        }
+
+        [Test]
+        public void TheClockNeverRunsBackwards()
+        {
+            var playback = new Playback(140);
+            var random = new Random(1);
+            double last = double.MinValue, local = 0, server = 0;
+            for (int i = 0; i < 4000; i++)
+            {
+                local += 16;
+                if (i % 4 == 0) { server = local - 40; playback.Arrived(server, local + random.NextDouble() * 30); }
+                double t = playback.Advance(local);
+                if (i > 60) { Assert.That(t, Is.GreaterThanOrEqualTo(last)); Assert.That(t, Is.LessThan(server + 61)); }
+                last = t;
+            }
+        }
+
+        [Test]
+        public void ALeapIsNotDrawnAsAWalk()
+        {
+            var track = new PoseTrack();
+            track.Add(0, new DrawnPose(0, 0, 0, 0));
+            track.Add(100, new DrawnPose(50, 0, 0, 0));
+            Assert.That(track.At(50).X, Is.EqualTo(0));
+            Assert.That(track.At(100).X, Is.EqualTo(50));
+        }
+    }
+}
