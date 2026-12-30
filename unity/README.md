@@ -140,3 +140,33 @@ The raw exports are not in the repository: `<name>.rig.glb`, `anim.<clip>.glb`, 
 **Numbers to turn first** if the picture is too dark, too bright or too foggy: `Game/World/SkyLook.cs` (light, exposure, fog and grade for night, dusk and day), `Brightness` in `LampField.cs`, `Grades` in `MaterialStep.cs`.
 
 **Dressing.** `tools/unity/dressing/plan.ts` lays about 800 solid things and 3,000 flat ones over the world of the browser game, which it does not change. After an edit: `npx tsx tools/unity/meshes.ts dressing`, `world.ts`, `dressing/rules.ts`, then both test projects. `new WorldMap()` is the dressed world. `WorldMap.Bare()` is the one that the recordings were made in.
+
+## People and beasts in motion
+
+Nothing here uses the Animator of Unity. A motion system in plain C# works out every bone, and Unity only draws the result. It was made this way so that it can be run, measured and looked at without the editor.
+
+| Folder in `Assets/LongNight` | Holds |
+|---|---|
+| `Game/Characters/Motion` | The motion system. No `UnityEngine`. Start with `Human/Humanoid.cs` and `Beasts/Hound.cs` |
+| `Game/Characters/Motion/Acts` and `Beasts` | Every blow and every warning, written as key poses |
+| `Game/Characters/View` | `CharacterFactory`, `CharacterView`, weapons in the hand |
+| `Editor/Characters` | Import rules, materials, weapons, prefabs, and the gallery |
+
+- **The server's act and time are the truth.** A new act shows at once. Only the gap to the old motion is eased, in place and in speed.
+- **Blows** are key poses in the order warning, landing, recovery. Their lengths come from `Weapons` and `Moves` in the rules, so a changed number there moves the animation with it. Lengths are shares of body height.
+- **Feet** are held where they land, and follow the ground of `IWorldView.Surface`.
+- **`CharacterView.Struck(from, strength)`** makes a body give way to the side from which it was hit. Without it the view guesses from the health that is lost.
+- **To look at everything:** build, then choose Long Night > Characters > Gallery and press Play.
+
+Tests, with the real skeletons and clips: feet that carry weight stand still, blows land while the server counts them, no blade passes through its owner, nothing jumps, and no garbage is made.
+
+    dotnet test unity/Tests/Motion
+
+Film strips, without Unity. The first command is needed once, and after every change of a model. Each line of input is one row of pictures.
+
+    python tools/unity/strip_mesh.py /tmp/strips
+    echo "soldier sword | on alert, wait 1, heavy, wait 1 | 1:2.3:9 | iso 40" | dotnet run -c Release --project unity/Tests/Motion/Strips /tmp/strips /tmp/strips/out.ppm
+
+The exporter needs `<name>.rig.glb` of `soldier`, `merchant`, `farmer`, `cook`, `marrow` and `saint` as well. `tools/unity/cloth.py` says which clothes swing.
+
+**Not run in a real Unity editor:** the import rules, the materials, the prefabs, the gallery and `CharacterView`. They compile against the assemblies of Unity 6000.3.

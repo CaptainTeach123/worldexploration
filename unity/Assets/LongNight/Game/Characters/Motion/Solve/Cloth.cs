@@ -1,0 +1,163 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+
+namespace LongNight.Motion
+{
+    /// <summary>
+    /// Coats, capes, hair, sleeves and hats. Each bone of a chain ends in a weight that swings behind the body, is
+    /// drawn back towards the cut of the cloth, and is kept out of the legs, the arms and the ground. Chains of one
+    /// ring hold on to their neighbours. Steps are of a fixed length, so the cloth behaves alike at every frame rate.
+    /// </summary>
+    public sealed class Cloth
+    {
+        private const float Step = 1 / 90f;
+        private const int MostSteps = 4;
+
+        private sealed class Chain
+        {
+            public ChainInfo Info = null!;
+            public int Root;
+            public int First;
+            public float Reach;
+        }
+
+        private readonly Solver _s;
+        private readonly Body? _body;
+        private readonly Chain[] _chains;
+        private readonly Vector3[] _at, _was, _root;
+        private readonly Vector3[] _rest;
+        private readonly float[] _length;
+        /// <summary>The weight beside this one in the next chain of its ring, or -1, and how far away it belongs.</summary>
+        private readonly int[] _beside; private readonly float[] _besideLength;
+        private float _left; private bool _fresh = true;
+        private Vector3 _placeBefore; private Quaternion _faceBefore = Quaternion.Identity;
+        private readonly int[] _solids;
+
+        /// <summary>Direction and strength of the wind in the world, in metres per second squared.</summary>
+        public Vector3 Wind;
+        private float _time;
+
+        public Cloth(Solver s, Body? body)
+        {
+            _s = s; _body = body; ChainInfo[] all = s.Rig.Chains; _chains = new Chain[all.Length]; int n = 0;
+            for (int i = 0; i < all.Length; i++) { _chains[i] = new Chain { Info = all[i], First = n, Root = s.Parent(all[i].Joints[0]) }; n += all[i].Joints.Length; }
+            _at = new Vector3[n]; _was = new Vector3[n]; _rest = new Vector3[n]; _length = new float[n]; _root = new Vector3[all.Length]; _beside = new int[n]; _besideLength = new float[n];
+            foreach (Chain c in _chains) for (int k = 0; k < c.Info.Joints.Length; k++)
+            {
+                // Bones of cloth stand upright at rest, so offsets are the same in every frame of the chain.
+                Vector3 bone = k + 1 < c.Info.Joints.Length ? s.Offset(c.Info.Joints[k + 1]) : c.Info.Tip;
+                _rest[c.First + k] = bone; _length[c.First + k] = Math.Max(0.01f, bone.Length()); c.Reach += _length[c.First + k]; _beside[c.First + k] = -1;
+            }
+            var rings = new Dictionary<string, List<Chain>>();
+            foreach (Chain c in _chains) if (c.Info.Loop >= 0) { if (!rings.TryGetValue(c.Info.Group, out List<Chain>? l)) rings[c.Info.Group] = l = new List<Chain>(); l.Add(c); }
+            foreach (List<Chain> ring in rings.Values) for (int i = 0; i < ring.Count; i++)
+            {
+                Chain a = ring[i], b = ring[(i + 1) % ring.Count];
+                for (int k = 0; k < a.Info.Joints.Length; k++) { _beside[a.First + k] = b.First + k; _besideLength[a.First + k] = Vector3.Distance(RestEnd(a, k), RestEnd(b, k)); }
+            }
+            _solids = body == null ? Array.Empty<int>() : new[] { Body.LeftThigh, Body.RightThigh, Body.LeftShin, Body.RightShin, Body.Belly, Body.Trunk, Body.LeftArm, Body.RightArm };
+        }
+
+        private Vector3 RestEnd(Chain c, int k) => _s.Rig.Joints[c.Info.Joints[k]].Position + _rest[c.First + k];
+
+        public void Forget() => _fresh = true;
+
+        /// <param name="place">Where the character stands in the world.</param>
+        /// <param name="ground">Height of the ground above the origin of the character.</param>
+        public void Update(Vector3 place, Quaternion face, float dt, float ground = 0)
+        {
+            if (_chains.Length == 0) return;
+            // Weights live in the space of the character. When it moves, they lag behind by most of the way.
+            Quaternion back = Quaternion.Conjugate(face), turn = back * _faceBefore; Vector3 slip = Vector3.Transform(_placeBefore - place, back);
+            if (slip.LengthSquared() > 4 || dt > 0.25f) _fresh = true;
+            _placeBefore = place; _faceBefore = face; _time += dt;
+            if (_fresh) { Settle(); _fresh = false; _left = 0; Write(); return; }
+            const float Carry = 0.5f; // Share of the way that the cloth takes part in at once. Without it a sprint would tear coats off.
+            slip *= 1 - Carry; Quaternion half = Turn.Part(turn, 1 - Carry * 0.5f);
+            for (int i = 0; i < _at.Length; i++) { _at[i] = Vector3.Transform(_at[i], half) + slip; _was[i] = Vector3.Transform(_was[i], half) + slip; }
+            _left += dt; int steps = Math.Min(MostSteps, (int)(_left / Step));
+            if (steps == MostSteps) _left = 0; else _left -= steps * Step;
+            Vector3 wind = Vector3.Transform(Wind, back);
+            for (int i = 0; i < steps; i++) Advance(wind * (0.75f + 0.25f * Turn.Wander(_time * 2.3f, 1)), ground);
+            Write();
+        }
+
+        private Quaternion Hang(Chain c) => Quaternion.Normalize(_s.R[c.Root] * _s.Q[c.Info.Joints[0]]);
+
+        private void Settle()
+        {
+            foreach (Chain c in _chains)
+            {
+                Vector3 p = _s.P[c.Root] + Vector3.Transform(_s.Offset(c.Info.Joints[0]), _s.R[c.Root]); Quaternion q = Hang(c);
+                for (int k = 0; k < c.Info.Joints.Length; k++) { p += Vector3.Transform(_rest[c.First + k], q); _at[c.First + k] = _was[c.First + k] = p; }
+            }
+        }
+
+        private void Advance(Vector3 wind, float ground)
+        {
+            for (int n = 0; n < _chains.Length; n++)
+            {
+                Chain c = _chains[n]; ChainInfo f = c.Info; Quaternion q = Hang(c);
+                Vector3 from = _root[n] = _s.P[c.Root] + Vector3.Transform(_s.Offset(f.Joints[0]), _s.R[c.Root]);
+                float keep = (float)Math.Exp(-f.Drag * Step); Vector3 pull = new Vector3(0, -9.8f * f.Heavy, 0) + wind * (f.Heavy > 0 ? 1 : 0); Quaternion bent = q;
+                for (int k = 0; k < f.Joints.Length; k++)
+                {
+                    int i = c.First + k; Vector3 now = _at[i], cut = from + Vector3.Transform(_rest[i], bent);
+                    Vector3 next = now + (now - _was[i]) * keep + ((cut - now) * f.Stiff * 4 + pull) * (Step * Step);
+                    // Cloth is cut to hang. It never folds further than this from the way it was made.
+                    Vector3 way = Turn.Unit(next - from, cut - from), made = Vector3.Transform(_rest[i], bent) / _length[i]; float most = f.Loop >= 0 ? k == 0 ? 0.75f : 0.6f : 1.3f, apart = (float)Math.Acos(Turn.Clamp(Vector3.Dot(way, made), -1));
+                    if (apart > most) { way = Vector3.Transform(made, Turn.Part(Turn.Arc(made, way), most / apart)); next = from + way * _length[i]; now = Vector3.Lerp(now, next, 0.5f); }
+                    _was[i] = now; _at[i] = next = from + way * _length[i];
+                    bent = Quaternion.Normalize(Turn.Arc(Vector3.Transform(_rest[i], bent), next - from) * bent); from = next;
+                }
+            }
+            float floor = 0.012f * _s.Rig.Height;
+            // Neighbours of a ring neither drift apart nor pass through each other.
+            for (int i = 0; i < _at.Length; i++)
+            {
+                int b = _beside[i]; if (b < 0) continue;
+                Vector3 d = _at[b] - _at[i]; float l = d.Length(), want = Turn.Clamp(l, _besideLength[i] * 0.45f, _besideLength[i] * 1.18f);
+                if (l > 1e-4f && l != want) { d *= (l - want) / l * 0.35f; _at[i] += d; _at[b] -= d; }
+            }
+            for (int n = 0; n < _chains.Length; n++)
+            {
+                Chain c = _chains[n]; ChainInfo f = c.Info; Vector3 from = _root[n]; Quaternion q = Hang(c);
+                if (f.Heavy <= 0) continue;
+                Vector3 outward = Vector3.Transform(_s.Offset(f.Joints[0]), _s.R[c.Root]); outward = Turn.Unit(new Vector3(outward.X, 0, outward.Z), Vector3.UnitZ);
+                for (int k = 0; k < f.Joints.Length; k++)
+                {
+                    int i = c.First + k; Vector3 p = _at[i];
+                    if (_body != null) for (int s = 0; s < _solids.Length; s++)
+                    {
+                        // Sleeves do not mind the arm they hang on.
+                        if (f.Loop < 0 && _solids[s] >= Body.LeftArm) continue;
+                        if (f.Loop >= 0 && _solids[s] >= Body.LeftArm && c.Root == 0) continue;
+                        Vector3 push = _body.Parts[_solids[s]].Push(p, f.Radius, outward);
+                        if (push == Vector3.Zero) continue;
+                        // Cloth leaves a leg on the side on which it hangs, and never through it.
+                        if (f.Loop >= 0 && Vector3.Dot(push, outward) < 0) push -= outward * (Vector3.Dot(push, outward) * 2);
+                        p += push; _was[i] += push * 0.85f;
+                    }
+                    if (p.Y < ground + floor) { p.Y = ground + floor; _was[i] += (p - _was[i]) * 0.3f; }
+                    _at[i] = from + Turn.Unit(p - from, -Vector3.UnitY) * _length[i]; from = _at[i];
+                }
+            }
+        }
+
+        private void Write()
+        {
+            foreach (Chain c in _chains)
+            {
+                Vector3 from = _s.P[c.Root] + Vector3.Transform(_s.Offset(c.Info.Joints[0]), _s.R[c.Root]); Quaternion q = Hang(c);
+                for (int k = 0; k < c.Info.Joints.Length; k++)
+                {
+                    int i = c.First + k, j = c.Info.Joints[k];
+                    q = Quaternion.Normalize(Turn.Arc(Vector3.Transform(_rest[i], q), _at[i] - from) * q);
+                    _s.P[j] = from; _s.R[j] = q; from += Vector3.Transform(_rest[i], q);
+                }
+            }
+        }
+    }
+}
