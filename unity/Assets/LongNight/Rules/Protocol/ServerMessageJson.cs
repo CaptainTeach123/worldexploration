@@ -22,6 +22,10 @@ namespace LongNight.Rules
                     break;
                 case DeadMessage m: w.Field("t", "dead"); w.Name("report"); SaveJson.Write(m.Report, w); break;
                 case WaitMessage m: w.Field("t", "wait"); w.Field("why", m.Reason); break;
+                case TownMessage m:
+                    w.Field("t", "town"); w.Field("lamps", m.State.Lamps.ToText()); w.Field("doors", m.State.Doors.ToText()); w.Field("shutters", m.State.Shutters.ToText()); w.Field("windows", m.State.Windows.ToText());
+                    w.Field("smoke", m.State.Smoke.ToText()); w.Field("stalls", m.State.Stalls.ToText()); w.Field("shops", m.State.Shops.ToText());
+                    break;
                 case PongMessage m: w.Field("t", "pong"); w.Field("c", m.Clock); break;
                 default: throw new ArgumentException($"Unknown message: {message.GetType().Name}.", nameof(message));
             }
@@ -110,7 +114,7 @@ namespace LongNight.Rules
             w.BeginObject();
             w.Field("id", e.Id); w.Field("k", e.Kind.Name()); w.Field("x", e.X); w.Field("y", e.Y); w.Field("z", e.Z); w.Field("yaw", e.Yaw); w.Field("a", e.Animation); w.Field("at", e.AnimationTime);
             w.Optional("s", e.Speed); w.Optional("hp", e.Health); w.Optional("l", e.Light); w.Optional("n", e.Name);
-            w.Optional("w", e.Weapon?.Name()); w.Optional("v", e.Look); w.Optional("c", e.Calling?.Name());
+            w.Optional("w", e.Weapon?.Name()); w.Optional("v", e.Look); w.Optional("p", e.Prop); w.Optional("c", e.Calling?.Name());
             w.Optional("m", e.Manner); w.Optional("look", e.Target); if (e.Bare) w.Field("bare", true);
             w.EndObject();
         }

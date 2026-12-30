@@ -2,28 +2,38 @@
 using System;
 using System.Collections.Generic;
 
-namespace LongNight.Rules
+namespace LongNight.Rules.Tests
 {
     /// <summary>
-    /// How townsfolk move. They move on every tick, so that snapshots show them advancing evenly. They turn before
+    /// The townsfolk of the browser version, who wander about their places and vanish at nightfall. The Unity version
+    /// has <see cref="TownFolk"/> instead. They live on here because its recordings of nights, trade and cooking hold
+    /// their positions and the random numbers that they draw.
+    /// How they move: they move on every tick, so that snapshots show them advancing evenly. They turn before
     /// they walk, walk the way they face, ease in and out of each stop, and give way to people and to one another.
     /// </summary>
-    internal sealed class TownLife
+    internal sealed class BrowserTown : ITown
     {
         private const double PersonalSpace = 1.9;
         /// <summary>Beyond this nobody can see them, and they run at a fifth of the rate.</summary>
         private const double FarAway = 120;
         private const int FarRate = 5;
 
-        private readonly List<Townsperson> _people;
+        private IReadOnlyList<Townsperson> _people = new List<Townsperson>();
         private readonly List<ServerPlayer> _players;
         private readonly IPhysics _physics;
         private readonly Rng _random;
 
-        public TownLife(List<Townsperson> people, List<ServerPlayer> players, IPhysics physics, Rng random)
+        public BrowserTown(GameServer world, List<ServerPlayer> players, Rng random)
         {
-            _people = people; _players = players; _physics = physics; _random = random;
+            _players = players; _physics = world.Physics; _random = random; Residents = People.In(world.Map);
         }
+
+        public IReadOnlyList<PersonInfo> Residents { get; }
+        public TownState? State => null;
+        public int Version => 0;
+        public int UsualEvery => 1;
+        public void Begin(IReadOnlyList<Townsperson> people) => _people = people;
+        public TownLine? Topic(ServerPlayer p, Townsperson n) => null;
 
         /// <summary>Somebody said something. A longer line takes longer to say.</summary>
         public void Speak(Townsperson n, int textLength, double now)
@@ -37,8 +47,9 @@ namespace LongNight.Rules
             }
         }
 
-        public void Step(double dt, double now, long tick, bool night)
+        public void Step(double dt, double now, long tick, DayClock clock)
         {
+            bool night = clock.Phase == DayPhase.Night;
             foreach (Townsperson n in _people)
             {
                 ServerPlayer? visitor = Nearest(n, out double near);

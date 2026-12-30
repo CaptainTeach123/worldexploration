@@ -18,7 +18,7 @@ namespace LongNight.Rules
         private readonly Rng _random;
         private readonly Pace _pace;
         private readonly WeatherSystem _weather;
-        private readonly TownLife _town;
+        private readonly ITown _town;
         private readonly List<ServerPlayer> _players = new List<ServerPlayer>();
         private readonly List<Beast> _beasts = new List<Beast>();
         private readonly List<Townsperson> _people = new List<Townsperson>();
@@ -43,7 +43,6 @@ namespace LongNight.Rules
             _random = new Rng(options.Seed);
             _devCommands = options.AllowDevCommands;
             _persistence = options.Persistence;
-            _town = new TownLife(_people, _players, Physics, _random);
             _huntRandom = new Rng(unchecked(options.Seed * 2654435761u + 97));
             _charms = new Charms(this);
             Director = new Director(this, _huntRandom);
@@ -51,12 +50,14 @@ namespace LongNight.Rules
 
             // The order below decides every id and the first random numbers.
             foreach (Territory t in map.Territories) { _beasts.Add(new Beast(NextId(), t, this)); _musters.Add(new Muster()); }
-            foreach (PersonInfo info in People.In(map))
+            _town = options.Town?.Invoke(this, _players, _random) ?? new TownFolk(this, _players, options.Seed);
+            foreach (PersonInfo info in _town.Residents)
             {
                 var person = new Townsperson(NextId(), info, map.Height(info.X, info.Z), _random.Next() * 6);
                 _people.Add(person);
                 _peopleById.Add(person.Id, person);
             }
+            _town.Begin(_people);
             foreach (GatherSpot g in map.Gather) AddGatherSpot(g, _random.Next() * 6, null);
             foreach (GatherSpot g in Forage.Build(map)) AddGatherSpot(g, (g.X * 7 + g.Z) % 6.28, CallingId.Farmer);
             foreach (ClueSpot c in map.Clues) Place(EntityKind.Clue, c.X, c.Z).Clue = c.Id;
@@ -179,7 +180,23 @@ namespace LongNight.Rules
             // Events wait for the next snapshot, so a line may be heard here twice. That changes nothing.
             foreach (QueuedEvent e in _events)
                 if (e.Event is SayEvent say && _peopleById.TryGetValue(say.Speaker, out Townsperson? speaker)) _town.Speak(speaker, say.Text.Length, Now);
-            _town.Step(Dt, Now, TickCount, Clock.Phase == DayPhase.Night);
+            _town.Step(Dt, Now, TickCount, Clock);
+        }
+
+        /// <summary>Lamps, doors, shutters, windows, smoke and stalls. Null in a world without a town of its own.</summary>
+        public TownState? Town => _town.State;
+
+        /// <summary>Somebody calls out in the street. Only those close by are told. True when anybody was.</summary>
+        internal bool CallOut(Townsperson n, string line, double reach)
+        {
+            bool heard = false;
+            foreach (ServerPlayer p in _players)
+            {
+                if (!p.IsHere || p.DistanceTo(n.X, n.Z) > reach) continue;
+                Tell(new SayEvent(n.Id, n.Info.Name, line), p);
+                heard = true;
+            }
+            return heard;
         }
 
         // --- The expedition ---

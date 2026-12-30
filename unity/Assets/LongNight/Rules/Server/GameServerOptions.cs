@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 
 namespace LongNight.Rules
 {
@@ -15,6 +16,8 @@ namespace LongNight.Rules
         /// <summary>False keeps every beast asleep, for tests of everything else.</summary>
         public bool Hunts { get; set; } = true;
         public uint Seed { get; set; } = 1337;
+        /// <summary>Makes the people. Null is the town as it is played.</summary>
+        internal Func<GameServer, List<ServerPlayer>, Rng, ITown>? Town { get; set; }
         /// <summary>Makes the physics. Null uses <see cref="PlainPhysics"/>.</summary>
         public Func<WorldMap, IPhysics>? Physics { get; set; }
     }

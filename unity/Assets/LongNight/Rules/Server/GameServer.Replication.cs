@@ -75,8 +75,17 @@ namespace LongNight.Rules
                 _heard.Clear();
                 foreach (QueuedEvent e in _events) if (e.Reaches(p)) _heard.Add(e.Event);
                 if (_heard.Count > 0) link.Send(new EventsMessage(_heard.ToArray()));
+                TellOfTown(p, link);
             }
             _events.Clear();
+        }
+
+        /// <summary>The town is told whole, but only to those who could see it, and not more often than anybody could notice.</summary>
+        private void TellOfTown(ServerPlayer p, IClientLink link)
+        {
+            if (_town.State == null || p.TownVersion == _town.Version || Now - p.TownSentAt < 0.5 || p.DistanceTo(0, 0) > Gravehaven.WallRadius + Simulation.InterestRadius) return;
+            p.TownVersion = _town.Version; p.TownSentAt = Now;
+            link.Send(new TownMessage(_town.State.Copy()));
         }
 
         private TelegraphState[] DescribeTelegraphs()
@@ -172,7 +181,8 @@ namespace LongNight.Rules
         {
             // Townsfolk walk slowly, and coarser steps would show.
             EntityState e = At(n.Id, EntityKind.Npc, n.X, n.Y, n.Z, n.Yaw, 1000);
-            e.Animation = n.TalkUntil > Now ? "talk" : "move"; e.Speed = GameMath.RoundTo(n.Speed); e.Name = n.Info.Name; e.Look = n.Info.Look;
+            e.Animation = n.TalkUntil > Now ? Pastime.Talk : n.Act; e.AnimationTime = n.ActSince == 0 ? 0 : GameMath.RoundTo(Now - n.ActSince, 10); e.Prop = n.Prop;
+            e.Speed = GameMath.RoundTo(n.Speed); e.Name = n.Info.Name; e.Look = n.Info.Look;
             return e;
         }
 

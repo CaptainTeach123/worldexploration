@@ -82,13 +82,20 @@ namespace LongNight.Rules
             PersonInfo info = n.Info;
             string? greeting = Greetings.For(info.Id, p.CallingId);
             if (greeting != null && p.Greeted.Add(info.Id)) Tell(new SayEvent(n.Id, info.Name, greeting), n.X, n.Z);
+            else if (_town.Topic(p, n) is TownLine topic)
+            {
+                p.TimesSpoken.TryGetValue(info.Id, out int before);
+                p.TimesSpoken[info.Id] = before + 1;
+                Tell(new SayEvent(n.Id, info.Name, topic.Text), n.X, n.Z);
+                PlaySound("say_" + topic.Voice, n.X, n.Y + 1.6, n.Z, 1);
+            }
             else
             {
                 bool night = Clock.Phase == DayPhase.Night && info.ByNight != null;
                 IReadOnlyList<string> lines = night ? info.ByNight! : info.ByDay;
                 p.TimesSpoken.TryGetValue(info.Id, out int times);
                 p.TimesSpoken[info.Id] = times + 1;
-                int line = times % lines.Count;
+                int line = times / _town.UsualEvery % lines.Count;
                 Tell(new SayEvent(n.Id, info.Name, lines[line]), n.X, n.Z);
                 PlaySound($"say_{info.Voice}_{(night ? 'n' : 'd')}{line}", n.X, n.Y + 1.6, n.Z, 1);
             }

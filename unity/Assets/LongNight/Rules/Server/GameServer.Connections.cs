@@ -98,6 +98,7 @@ namespace LongNight.Rules
                 FocusOnPlayers();
                 ToastAll($"{p.Name} the {p.Calling.Name.ToLowerInvariant()} joins the company{(behind == null ? "" : ", a little way behind you on the road")}.", p);
             }
+            p.TownVersion = 0; p.TownSentAt = -99;
             p.Connection = from;
             from.Player = p;
             from.Link.Send(new WelcomeMessage(p.Id, p.Token, Clock.Cycle, new Journal(p.Journal), TickCount));
