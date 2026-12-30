@@ -56,7 +56,7 @@ RIBLING = [('Pelvis', None, (0, .60, .80)), ('Spine', 'Pelvis', (0, .27, .71)), 
     ('Tail1', 'Pelvis', (0, .76, .84)), ('Tail2', 'Tail1', (0, .85, .83)),
     ('HindThighL', 'Pelvis', (.095, .62, .76)), ('HindShinL', 'HindThighL', (.155, .50, .54)), ('HindFootL', 'HindShinL', (.175, .645, .235)), ('HindPawL', 'HindFootL', (.200, .545, .024)), ('HindThighR', 'Pelvis', (-.095, .62, .76)), ('HindShinR', 'HindThighR', (-.140, .655, .53)), ('HindFootR', 'HindShinR', (-.160, .915, .235)), ('HindPawR', 'HindFootR', (-.200, .875, .024)),
     ('Jaw', 'Head', (0, -.672, .628))]
-EYES = (np.array([.052, -.756, .707]), np.array([-.076, -.752, .706]))
+EYES = (np.array([.052, -.756, .707]), np.array([-.120, -.724, .702]))
 
 
 def eyes(raw, tone, near, far, inner, deep=.021, wide=.031, light=.0050):
