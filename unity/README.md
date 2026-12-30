@@ -29,7 +29,7 @@ For Windows 10 or 11 with a graphics card like the RTX 3080. You need about 30 G
 
 - Before you press Play, the scene shows the houses in a plain afternoon light on a bare ground, and a line at the top says that this only stands in. Trees, weather, people and the real light are made when the game starts.
 - In the first minutes many things may be plain blue for a moment, because Unity compiles each shader when it is first seen. Look around, wait, and play again.
-- On the title page, choose who you are and then *Walk alone*. W A S D walk, and you look where the mouse points. The left mouse button strikes, Escape opens the menu, and F3 shows the pictures per second.
+- On the title page, choose who you are and then *Walk alone*. W A S D walk, and you look where the mouse points. The left mouse button strikes, M opens the map, O shows the way out of the city, Escape opens the menu, and F3 shows the pictures per second.
 - Set the size of the Game window (the menu that says *Free Aspect*) to *Full HD* or *QHD*. Left alone, the game is drawn as small as the window and stretched, which looks soft and grainy. The editor is slower than the finished game, so judge the speed there.
 
 **6. Make a game that runs without Unity.** Choose *Long Night > Make a Windows Game*. Or close Unity, open PowerShell in the folder `unity`, and run:
@@ -103,6 +103,8 @@ Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera
 | Prediction, interpolation, joining, death and return, saves | `dotnet test unity/Tests/Play`, against the real server, also over TCP |
 | Marks on the ground | Every move of every beast: what is painted is what the server strikes, at thousands of points and moments |
 | Keys, sounds, ambience, score | The same tests: no key twice, every sound of the server and every layer has a cue, music changes on the bar |
+| Ways | `WayTests`: 160 places inside the walls to the gate, every shop, every landmark and every stage, step by step against the real solids. No way through the river, from both banks. An answer at 700 places in the wood |
+| Maps | `ChartTests` for places, turning, secrets and seams. The page and the small map drawn in a web browser from the game's own pieces and `Night.uss`, and looked at. Not seen in Unity |
 | Look of marks and effect pictures | Painted with the game's own code and looked at |
 | Layout of the interface | Drawn in a web browser from `Night.uss`. UI Toolkit may break lines elsewhere |
 | Time from a key to the picture, alone at 60 frames a second | `FeelTests`, with the real session and server: 25 ms, at worst 33. The rest of Unity's own way to the screen is not in it |
@@ -134,6 +136,24 @@ Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera
 - The mixing desk is made through classes that Unity does not publish. If a version refuses, the game mixes in code.
 
 **From the hand to the picture.** A press that the next step would act on makes the session take that step in the same frame (`ClientSession.IsUrgent`), and the one after it comes later, so nobody gains steps. `PlayerStep.Accepts` says what a press could begin right now, and any other press waits for up to 0.28 s. The picture runs the time of an act by itself between steps. A blow that lands holds both bodies still for 45 to 135 ms, in place as well, but never the player's next act. Near a beast the body keeps its face to the aim (`Facing`). A world on the same PC draws others 80 ms in the past, a guest 140. Before this, a press was seen after 65 ms, at worst 82.
+
+**Map and way.** M opens the map (left shoulder and Select on a gamepad), and O (left shoulder and A) leads to the north gate, or home to it from outside. A second press goes back to the errand.
+
+| Part | Does |
+|---|---|
+| `Rules/World/Ways.cs` | Finds a way on foot from anywhere to anywhere: over the open ground of the city, which comes from the real solids, then along the road and off it |
+| `Game/Session/Wayfinding` | `Goals`: whom each stage of the expedition leads to, also the first two, which the rules leave without a target. `Guide`: the present goal and the way there, found again when the player strays by 5 m, or when a stretch through the wood that was only a direction comes within reach. `Discovery`: what the company has come near, 74 m to each side. `Study`: the one thread at the back that searches and draws |
+| `Game/Interface/Logic/Chart` | `ChartPainter` draws the map with pen and wash from the placements of the world, in pieces of 512 points. `Parchment` makes the sheet. `ChartLens` is the only way between places and points of the screen. `ChartOrders` knows which pieces are out of date, `ChartDots` which dots lie under the window, `ChartNames` which names have room |
+| `Game/Interface/Chart` | `ChartView` moves the finished pieces, `MapPage` is the page, `MapViews` the small map and the mark on the ground |
+| `Game/Play/Flow/WayKeeper.cs` | Joins them to one visit |
+
+- **Up on the map is up on the screen,** and a needle shows north. The view of the game starts with north at the lower left, so a map with north up would have to be turned in the head at every corner. A button on the page puts north up for those who prefer it.
+- Nothing is baked into files. The study needs about a tenth of a second for the ground of the city and one to three seconds for all pieces, measured with .NET 8 and not in Unity. Ways go first.
+- In a frame the maps only move elements, which costs no layout and makes no garbage. Dots are laid again as the player passes them, and words only when they would say something else.
+- What is known is kept in `profile.json` under `map.<world>`, for each world and not for each character. The course of the road beyond that is not shown, not even by the dots.
+- *Settings > Play* has *Small map* (no, usual, large) and *Show the way* (no, on the maps, on the ground too). The key for the way out shows that way whatever is set.
+- The map does not stop the world, not even alone. The journal does not either.
+- To look at the maps without Unity: `dotnet run -c Release -- <folder>` in `unity/Tools/MapPreview` writes every piece as PNG and both maps as web pages.
 
 **Company.** "Open your world" listens on TCP port 7777, and the note at the start names the addresses. Over the internet the host has to forward that port or share a VPN.
 

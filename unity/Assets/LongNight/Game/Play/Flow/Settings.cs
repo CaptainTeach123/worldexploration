@@ -39,6 +39,8 @@ namespace LongNight.Play
         /// <summary>Blood may be thinned for those who would rather not see it.</summary>
         public float Blood => (float)_profile.Number("blood", 1);
         public bool ShowsMeasure { get; private set; }
+        /// <summary>0 hides the way to the goal, 1 draws it on the maps, and 2 also marks it on the ground ahead.</summary>
+        public int Way { get; private set; } = 2;
         public void ToggleMeasure() { Set("measure", ShowsMeasure ? 0 : 1); Save(); }
 
         private int Whole(string key, int otherwise) => (int)Math.Round(_profile.Number(key, otherwise));
@@ -74,6 +76,8 @@ namespace LongNight.Play
             Choice(play, "Rumble", "rumble", no, 1, "Only with a gamepad.");
             Choice(play, "Aim is drawn to beasts", "assist", no, 1, "Only with a gamepad.");
             Choice(play, "The view leads the aim", "lead", no, 1);
+            Choice(play, "Small map", "smallmap", new[] { "No", "Usual", "Large" }, 1, "In the corner. It turns with the view.");
+            Choice(play, "Show the way", "way", new[] { "No", "On the maps", "On the ground too" }, 2, "The way to your goal through the streets. Without it you find your own. The key for the way out always shows that way.");
             Choice(play, "Show measurements", "measure", no, 0, "Pictures a second, and how the connection is doing.");
 
             foreach (Session.Binding b in Bindings.All)
@@ -123,6 +127,8 @@ namespace LongNight.Play
             foreach (string slider in SoundBoard.Sliders) _sound.SetVolume(slider, (float)_profile.Number("volume." + slider, slider == "MusicVolume" ? 0.75 : slider == "InterfaceVolume" ? 0.7 : 1));
             _input.Rumbles = Whole("rumble", 1) != 0;
             ShowsMeasure = Whole("measure", 0) != 0;
+            Way = Whole("way", 2);
+            _interface.Maps.Size = (SmallMapSize)Mathf.Clamp(Whole("smallmap", 1), 0, 2);
             _interface.Scale = new[] { 0.85f, 1, 1.18f, 1.4f }[Mathf.Clamp(Whole("scale", 1), 0, 3)];
         }
 

@@ -49,6 +49,7 @@ namespace LongNight.Play
         private readonly Action<WildLife?>? _showWild;
         private readonly Wilds _wilds;
         private readonly Surroundings _places;
+        private readonly WayKeeper _ways;
         private readonly Queue<(TrophyId Id, int Degree)> _trophies = new Queue<(TrophyId, int)>();
         private readonly List<PartyMember> _near = new List<PartyMember>();
         private readonly Action _noMoreLightning;
@@ -63,7 +64,7 @@ namespace LongNight.Play
         private float _nextPlace, _shelter;
 
         /// <param name="world">The name under which characters of this world are remembered.</param>
-        public Visit(Tools tools, ClientSession session, Action leave, Action quit)
+        public Visit(Tools tools, ClientSession session, string world, Action leave, Action quit)
         {
             _t = tools; _session = session; _leave = leave; _quit = quit;
             _places = new Surroundings(session.Map);
@@ -84,6 +85,7 @@ namespace LongNight.Play
             _showTown = WorldExtras.TownOf(tools.World);
             _showWild = WorldExtras.WildOf(tools.World);
             _wilds = new Wilds(session);
+            _ways = new WayKeeper(tools, session, world);
             ConnectPages();
             tools.Interface.Hud.Reset();
         }
@@ -153,6 +155,7 @@ namespace LongNight.Play
             StepCraft(up, dt);
             _target = up ? Targets.ToUse(_session.Remotes, _session.View, _intent.Yaw) : null;
             Look(player, beast, up, dt);
+            _ways.Step(s, up, _danger.Level > 0.35, dt);
             Mood(s, player, up, dt);
             ShowHud(s, beast, up, dt);
             ShowTrophy(up);
@@ -180,6 +183,7 @@ namespace LongNight.Play
         public void Dispose()
         {
             _noMoreLightning();
+            _ways.Dispose();
             _session.Happened -= Hear;
             _session.Left -= _stage.Remove;
             _t.Sound.Occlusion = null;

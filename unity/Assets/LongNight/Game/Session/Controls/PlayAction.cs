@@ -7,7 +7,7 @@ namespace LongNight.Session
     public enum PlayAction
     {
         Forward, Back, Left, Right, Sprint, Crouch, Walk, Jump, Dodge, Light, Heavy, Guard,
-        Interact, Lantern, Camp, Cook, Swap, Rite, Journal, TurnLeft, TurnRight, ZoomIn, ZoomOut, Pause,
+        Interact, Lantern, Camp, Cook, Swap, Rite, Journal, Map, WayOut, TurnLeft, TurnRight, ZoomIn, ZoomOut, Pause,
         BeltNext, BeltBack, BeltUse,
         Mend, MendSelf, Shade, Herb,
         Slot1, Slot2, Slot3, Slot4, Slot5, Slot6, Slot7, Slot8, Slot9, Slot10,
@@ -57,6 +57,8 @@ namespace LongNight.Session
             new Binding(PlayAction.Swap, "Change weapon", "<Keyboard>/q", null, "<Gamepad>/dpad/up"),
             new Binding(PlayAction.Rite, "Call on a trophy", "<Keyboard>/t", null, "<Gamepad>/buttonNorth", true),
             new Binding(PlayAction.Journal, "Journal and pack", "<Keyboard>/tab", "<Keyboard>/j", "<Gamepad>/select"),
+            new Binding(PlayAction.Map, "Map", "<Keyboard>/m", null, "<Gamepad>/select", true),
+            new Binding(PlayAction.WayOut, "Show the way out of the city", "<Keyboard>/o", null, "<Gamepad>/buttonSouth", true),
             new Binding(PlayAction.TurnLeft, "Turn the view left", "<Keyboard>/z", null, "<Gamepad>/dpad/left", true),
             new Binding(PlayAction.TurnRight, "Turn the view right", "<Keyboard>/x", null, "<Gamepad>/dpad/right", true),
             new Binding(PlayAction.ZoomIn, "Closer", "<Keyboard>/equals", null, "<Gamepad>/dpad/up", true),
