@@ -107,6 +107,9 @@ namespace LongNight.Rules
             return found;
         }
 
+        /// <summary>Somebody with a name stands here at some hour.</summary>
+        internal bool IsGivenOut(double x, double z, double apart) => IsTaken(x, z, apart);
+
         private bool IsTaken(double x, double z, double apart)
         {
             foreach (GroundPoint t in _taken) if (t.DistanceTo(x, z) < apart) return true;

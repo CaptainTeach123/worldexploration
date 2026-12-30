@@ -20,7 +20,7 @@ namespace LongNight.Motion
         /// <summary>In the right hand, and in the left one against the breast.</summary>
         Right, Left,
         Cart, Rolled,
-        /// <summary>A coffin on the shoulders of four, and a hamper between two. One of them shows it, and the others only hold on.</summary>
+        /// <summary>A coffin on the shoulders of four, which is drawn by itself, and a hamper between two, which one of them shows.</summary>
         Bier, Between,
     }
 
@@ -31,7 +31,7 @@ namespace LongNight.Motion
             TownProp.Pole => Load.Staff, TownProp.Broom => Load.Staff, TownProp.Shovel => Load.Staff, TownProp.Halberd => Load.Staff, TownProp.Basket => Load.Hung, TownProp.WatchLight => Load.Hung, TownProp.Buckets => Load.Pair,
             TownProp.Crate => Load.Arms, TownProp.Barrel => Load.Shoulder, TownProp.Bread => Load.Right, TownProp.Mug => Load.Right, TownProp.Book => Load.Left, TownProp.Flowers => Load.Left, TownProp.Handcart => Load.Cart, TownProp.Hoop => Load.Rolled,
             TownProp.Cane => Load.Staff, TownProp.Cross => Load.Staff, TownProp.Bowl => Load.Right, TownProp.HandBell => Load.Right, TownProp.Censer => Load.Hung, TownProp.Chain => Load.Hung, TownProp.Bundle => Load.Arms, TownProp.Sack => Load.Shoulder, TownProp.Infant => Load.Left,
-            TownProp.Coffin => Load.Bier, TownProp.CoffinRight => Load.Bier, TownProp.CoffinLeft => Load.Bier, TownProp.Hamper => Load.Between, TownProp.HamperEnd => Load.Between, _ => Load.None,
+            TownProp.CoffinRight => Load.Bier, TownProp.CoffinLeft => Load.Bier, TownProp.Hamper => Load.Between, TownProp.HamperEnd => Load.Between, _ => Load.None,
         };
 
         /// <summary>The mesh in Art/Characters/Gear.</summary>

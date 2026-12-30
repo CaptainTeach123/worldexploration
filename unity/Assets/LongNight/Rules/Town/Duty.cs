@@ -40,19 +40,19 @@ namespace LongNight.Rules
         public const string Pole = "lamp_pole", Broom = "broom", Buckets = "buckets", Shovel = "shovel", Handcart = "handcart", Crate = "crate", Barrel = "barrel", Halberd = "halberd",
             WatchLight = "watch_light", Book = "book", Bread = "bread", Mug = "mug", Basket = "basket", Flowers = "flowers", Hoop = "hoop",
             Cane = "cane", Cross = "procession_cross", Bowl = "bowl", HandBell = "hand_bell", Censer = "censer", Chain = "chain", Bundle = "bundle", Sack = "sack", Infant = "infant",
-            Coffin = "coffin", CoffinRight = "coffin_right", CoffinLeft = "coffin_left", Hamper = "hamper", HamperEnd = "hamper_end";
+            CoffinRight = "coffin_right", CoffinLeft = "coffin_left", Hamper = "hamper", HamperEnd = "hamper_end";
 
-        public static readonly IReadOnlyList<string> All = new[] { Pole, Broom, Buckets, Shovel, Handcart, Crate, Barrel, Halberd, WatchLight, Book, Bread, Mug, Basket, Flowers, Hoop, Cane, Cross, Bowl, HandBell, Censer, Chain, Bundle, Sack, Infant, Coffin, CoffinRight, CoffinLeft, Hamper, HamperEnd };
+        public static readonly IReadOnlyList<string> All = new[] { Pole, Broom, Buckets, Shovel, Handcart, Crate, Barrel, Halberd, WatchLight, Book, Bread, Mug, Basket, Flowers, Hoop, Cane, Cross, Bowl, HandBell, Censer, Chain, Bundle, Sack, Infant, CoffinRight, CoffinLeft, Hamper, HamperEnd };
 
         /// <summary>Held by one who helps, and shown by another.</summary>
         public static bool IsShare(string prop) => prop == CoffinRight || prop == CoffinLeft || prop == HamperEnd;
     }
 
     /// <summary>
-    /// Where four stand under a coffin, from its middle. Those on its left carry it on the right shoulder. The one ahead on the left
-    /// holds the prop "coffin", and it is drawn from there.
+    /// Where four stand under a coffin, from its middle. Those on its left carry it on the right shoulder. The coffin itself is a thing of
+    /// its own, whose place the crowd knows. See <see cref="Crowd.TryCoffin"/>.
     /// </summary>
-    public static class Bier { public const float Side = 0.46f, Along = 0.62f; }
+    internal static class Bier { public const double Side = 0.40, Along = 0.62, Shoulder = 1.45; }
 
     /// <summary>One thing to do in one place.</summary>
     internal sealed class Stop

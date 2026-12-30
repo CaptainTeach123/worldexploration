@@ -104,10 +104,6 @@ namespace LongNight.Motion
                     Vector3 mid = Vector3.Lerp(Before(), (right + left) / 2 + new Vector3(0, 0.035f, 0.01f), _busy); Quaternion turn = _load == Load.Arms ? face : Quaternion.Normalize(face * Turn.Frame(Vector3.UnitX, Vector3.UnitZ)), lies = Quaternion.Normalize(face * Turn.Frame(new Vector3(-0.06f, 0.10f, 1), Vector3.UnitX));
                     if (_work?.Blow.Name == "pour_cask") turn = Turn.Blend(turn, Quaternion.Normalize(Turn.Vector(new Vector3(0.35f * _busy, 0, 0)) * lies), _busy);
                     Prop = new Held { Shown = true, Place = Vector3.Lerp(mid, OnShoulder(), _onShoulder) + new Vector3(0.10f, 0.06f, 0.16f) * (4 * _onShoulder * (1 - _onShoulder)), Turn = Turn.Blend(turn, lies, _onShoulder) }; break;
-                case Load.Bier:
-                    if (f.Prop != LongNight.Rules.TownProp.Coffin) return;
-                    // It lies still above four who walk, at the height that their shoulders have when they stand.
-                    Prop = new Held { Shown = true, Place = new Vector3(LongNight.Rules.Bier.Side / Scale, _rig.Joints[_ra].Position.Y + 0.052f * _tall, -LongNight.Rules.Bier.Along / Scale), Turn = Quaternion.Identity }; break;
                 case Load.Between: if (f.Prop != LongNight.Rules.TownProp.Hamper) return; Prop = new Held { Shown = true, Place = right + new Vector3(0.300f / Scale, 0, 0), Turn = Turn.Vector(new Vector3(0.05f * Turn.Sin(_phase * Turn.Tau) * _going, 0, 0)) }; break;
                 case Load.Cart: Prop.Shown = true; OtherName = "cartwheels"; Other = new Held { Shown = true, Place = Prop.Place + new Vector3(0, 0.44f, 0), Turn = Quaternion.Normalize(Prop.Turn * Turn.Vector(new Vector3(_rolled, 0, 0))) }; break;
                 case Load.Rolled: Prop.Shown = true; break;
