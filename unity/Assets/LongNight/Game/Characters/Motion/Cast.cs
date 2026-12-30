@@ -32,6 +32,14 @@ namespace LongNight.Motion
             [7] = new Cast("soldier", 0x1d1b1e, 0x55534e, 0.98f, 0.95f, 1, 1), // Canon Oswin
             [8] = new Cast("hunter", 0x23211f, 0x2e2a26, 0.97f, 0.95f, 1.04f, 1), // Prior Anselm
             [9] = new Cast("townswoman", 0x1e1d20, 0xb9b3a4, 1, 1, 1, 1), // Sister Hale
+            [70] = new Cast("townswoman", 0xa89a7c, 0x7a3f22, 0.97f, 1.09f, 1.05f, 1), // Marthe the Baker, white to the elbows
+            [71] = new Cast("townsman", 0x2f4668, 0x4a3a2a, 1.03f, 1.05f, 1.02f, 1), // Oswald Reeve
+            [72] = new Cast("hunter", 0x1c1c20, 0x3a3438, 1.05f, 0.91f, 0.93f, 1.02f), // Silas Quill
+            [73] = new Cast("townswoman", 0x6a5f48, 0xb8a888, 1.02f, 0.95f, 0.97f, 1.01f), // Hedwig Tallow
+            [74] = new Cast("townswoman", 0x5a2f3a, 0x8c8474, 0.95f, 1.03f, 1, 1), // shoppers
+            [75] = new Cast("farmer", 0x4c4a34, 0x5e3a26, 1.01f, 1, 1, 1),
+            [76] = new Cast("townsman", 0x6b5a3c, 0x33302e, 0.96f, 0.96f, 1, 1.02f),
+            [77] = new Cast("townswoman", 0x2c3f44, 0x6e6250, 1.04f, 0.96f, 0.98f, 1),
             [20] = new Cast("merchant", 0x5b2f2a, 0x3a3330, 0.95f, 1, 1.08f, 1), // townsman
             [21] = new Cast("townswoman", 0x6a3030, 0xa08f6c, 1.01f, 1.03f, 1.05f, 1), // townswoman
             [22] = new Cast("farmer", 0x3a4a2e, 0x57503f, 0.95f, 1.05f, 1, 1), // carter

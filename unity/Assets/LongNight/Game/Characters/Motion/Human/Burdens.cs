@@ -38,7 +38,7 @@ namespace LongNight.Motion
     }
 
     /// <summary>Work and small occupations that the rules name, as endless movements over a standing body.</summary>
-    internal static class Works
+    internal static partial class Works
     {
         private static readonly Dictionary<string, Track> All = new Dictionary<string, Track>();
         /// <summary>The movement of an act, or nothing when people just stand while they do it.</summary>
@@ -58,6 +58,7 @@ namespace LongNight.Motion
         static Works()
         {
             Sweep(); Dig(); Lamp(); Well(); Pour(); Cask(); Lift(Pastime.Load, 3.2f, 0); Lift(Pastime.Unpack, 2.9f, 0.6f); Lift(Pastime.Pack, 3, -0.6f); Buy(); Trade(); Eat(); Drink(); Argue(); Read(); Book(); Mourn(); Lay(); Pray(); Preach(); Shutter(); Knock(); Look(); Play(); Guard();
+            Crafts();
             foreach ((Blow b, float seconds) in Later) All[b.Name] = new Track(b, seconds, 1, 1);
         }
 
