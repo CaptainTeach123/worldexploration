@@ -1,0 +1,14 @@
+{
+    "name": "LongNight.Editor.Characters",
+    "rootNamespace": "LongNight.Editor.Characters",
+    "references": ["LongNight.Editor.Build", "LongNight.Rules", "LongNight.Motion", "LongNight.Characters", "LongNight.Contracts", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.HighDefinition.Runtime"],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -27,7 +27,7 @@ namespace LongNight.Motion
         private readonly Quaternion[] _rest;
 
         private bool _born; private Vector3 _place; private float _yaw, _clock, _speed, _dt;
-        private string _act = "", _key = ""; private float _actTime; private int _count;
+        private string _act = ""; private MotionKey _key; private float _actTime; private int _count;
         private Vector3 _move; private float _turned;
 
         public Solver Bones => _s;
@@ -38,7 +38,7 @@ namespace LongNight.Motion
         public Held Weapon, Lantern;
         public float Stature => _tall;
         /// <summary>Name of the motion that plays, for tests and for looking at strips.</summary>
-        public string Playing => _key;
+        public MotionKey Playing => _key;
         /// <summary>The blow that is under way, for sound and light.</summary>
         public Track? Blow { get; private set; }
 
@@ -65,7 +65,7 @@ namespace LongNight.Motion
         private uint _random;
         private float Chance() { _random ^= _random << 13; _random ^= _random >> 17; _random ^= _random << 5; return (_random & 0xffffff) / (float)0x1000000; }
 
-        public void Forget() { _born = false; _fresh = true; _key = ""; _feet.Forget(); Cloth.Forget(); _inertia.Forget(); _rightEase.Forget(); _leftEase.Forget(); foreach (Hinge h in _hinges) h.Forget(); }
+        public void Forget() { _born = false; _fresh = true; _key = default; _feet.Forget(); Cloth.Forget(); _inertia.Forget(); _rightEase.Forget(); _leftEase.Forget(); foreach (Hinge h in _hinges) h.Forget(); }
 
         public void Update(in ActorFrame f, float dt, IGround? ground)
         {
@@ -83,14 +83,14 @@ namespace LongNight.Motion
             Begin(act, f, own); Airborne(f, ground, dt);
             Temper(f, act, dt);
             float walk = Travel(f, act, own, dt);
-            string key = Perform(f, act, walk, dt);
+            MotionKey key = Perform(f, act, walk, dt);
             Lean(velocity, before, own, dt);
             Look(f, own, dt);
 
             // Everything above may change from one frame to the next. Here it becomes one movement.
             for (int i = 0; i < _s.Core; i++) _pose.Q[i] = _s.Q[i];
             _pose.Hip = _s.P[_hips] / _h; _pose.Q[_tool] = _toolTurn;
-            bool changed = key != _key && _key.Length > 0; if (changed) _inertia.Start(_pose, _ease); _key = key;
+            bool changed = !_key.IsNone && !key.Equals(_key); if (changed) _inertia.Start(_pose, _ease); _key = key;
             _rightEase.Read(_s, changed, _ease); _leftEase.Read(_s, changed, _ease);
             _inertia.Apply(_pose, dt); _s.Load(_pose); _toolTurn = _pose.Q[_tool]; _rightEase.Write(_s, dt); _leftEase.Write(_s, dt);
 

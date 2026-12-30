@@ -26,7 +26,7 @@ namespace LongNight.Characters
         internal CharacterView(GameObject body, IFigure figure, BoneBinding? bones, WorldGround ground, CharacterFactory factory, string always)
         {
             _body = body; _figure = figure; _person = figure as Humanoid; _bones = bones; _ground = ground; _factory = factory; _always = always; _skins = body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-            _weapon = new HeldItem("Weapon", body.transform, factory); _lantern = new HeldItem("Lantern", body.transform, factory); _tool = new HeldItem("Tool", body.transform, factory);
+            _figure.Cloth.Wind = new System.Numerics.Vector3(0.9f, 0, 0.6f); _weapon = new HeldItem("Weapon", body.transform, factory); _lantern = new HeldItem("Lantern", body.transform, factory); _tool = new HeldItem("Tool", body.transform, factory);
             Head = bones != null ? bones.Bone(figure.Bones.Rig.Of("Head")) : body.transform;
         }
 

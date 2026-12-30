@@ -98,3 +98,33 @@ A server without a screen, for a world that stays open:
 | `preview.py` | Pictures of the exported files, to be looked at after every change |
 
 The raw exports are not in the repository: `<name>.rig.glb`, `anim.<clip>.glb`, `hound.low.glb` and `props/<name>.low.glb`, as for `npm run import-models`. `world.ts` and `materials.ts` work without them. The exporters read private tables out of the source of the browser game, so that it needs no change. They stop with a message when such a table has moved.
+
+## People and beasts in motion
+
+Nothing here uses the Animator of Unity. A motion system in plain C# works out every bone, and Unity only draws the result. It was made this way so that it can be run, measured and looked at without the editor.
+
+| Folder in `Assets/LongNight` | Holds |
+|---|---|
+| `Game/Characters/Motion` | The motion system. No `UnityEngine`. Start with `Human/Humanoid.cs` and `Beasts/Hound.cs` |
+| `Game/Characters/Motion/Acts` and `Beasts` | Every blow and every warning, written as key poses |
+| `Game/Characters/View` | `CharacterFactory`, `CharacterView`, weapons in the hand |
+| `Editor/Characters` | Import rules, materials, weapons, prefabs, and the gallery |
+
+- **The server's act and time are the truth.** A new act shows at once. Only the gap to the old motion is eased, in place and in speed.
+- **Blows** are key poses in the order warning, landing, recovery. Their lengths come from `Weapons` and `Moves` in the rules, so a changed number there moves the animation with it. Lengths are shares of body height.
+- **Feet** are held where they land, and follow the ground of `IWorldView.Surface`.
+- **`CharacterView.Struck(from, strength)`** makes a body give way to the side from which it was hit. Without it the view guesses from the health that is lost.
+- **To look at everything:** build, then choose Long Night > Characters > Gallery and press Play.
+
+Tests, with the real skeletons and clips: feet that carry weight stand still, blows land while the server counts them, no blade passes through its owner, nothing jumps, and no garbage is made.
+
+    dotnet test unity/Tests/Motion
+
+Film strips, without Unity. The first command is needed once, and after every change of a model. Each line of input is one row of pictures.
+
+    python tools/unity/strip_mesh.py /tmp/strips
+    echo "soldier sword | on alert, wait 1, heavy, wait 1 | 1:2.3:9 | iso 40" | dotnet run -c Release --project unity/Tests/Motion/Strips /tmp/strips /tmp/strips/out.ppm
+
+The exporter needs `<name>.rig.glb` of `soldier`, `merchant`, `farmer`, `cook`, `marrow` and `saint` as well. `tools/unity/cloth.py` says which clothes swing.
+
+**Not run in a real Unity editor:** the import rules, the materials, the prefabs, the gallery and `CharacterView`. They compile against the assemblies of Unity 6000.3.

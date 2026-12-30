@@ -33,7 +33,7 @@ namespace LongNight.Characters
         public static BoneBinding? Make(GameObject model, Solver solver, out string problem)
         {
             var byName = new Dictionary<string, Transform>(); foreach (Transform t in model.GetComponentsInChildren<Transform>(true)) if (!byName.ContainsKey(t.name)) byName[t.name] = t;
-            Joint[] joints = solver.Rig.Joints; var bones = new Transform[joints.Length]; float worst = 0; string far = ""; problem = "";
+            Motion.Joint[] joints = solver.Rig.Joints; var bones = new Transform[joints.Length]; float worst = 0; string far = ""; problem = "";
             for (int i = 0; i < joints.Length; i++)
             {
                 if (!byName.TryGetValue(joints[i].Name, out bones[i])) { problem = $"the model has no bone \"{joints[i].Name}\""; return null; }

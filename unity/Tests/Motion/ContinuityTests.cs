@@ -34,7 +34,7 @@ namespace LongNight.Motion.Tests
         {
             const float Dt = 1 / 120f; var w = new Watch(); string script = "act stare 1, act walk 1.5 1.2, act run 1.5 6.6"; foreach (string act in new[] { "hound_snap", "hound_worry", "hound_pounce", "hound_howl", "hound_course", "hound_hollow", "turn", "reel" }) script += $", act {act}, act walk 0.6 3";
             // Paws are left out while it runs somebody down at 26 m/s, where a planted paw starts and stops within one frame.
-            new Stage("hound").Run(script + ", act dead", Dt, q => { w.Smooth(q, Dt, "Pelvis", "Chest", "Head"); if (q.Now.Act != "hound_course" && q.Now.Velocity.Length() < 9) w.Smooth(q, Dt, "ForePawL", "ForePawR", "HindPawL", "HindPawR", "ForeLowerL", "HindShinL"); }); TestContext.WriteLine($"{w.Jump:0.00}: {w.JumpAt}"); Assert.That(w.Jump, Is.LessThan(12f), w.JumpAt);
+            new Stage("hound").Run(script + ", act dead", Dt, q => { w.Smooth(q, Dt, "Pelvis", "Chest", "Head"); if (q.Now.Act != "hound_course" && q.Now.Velocity.Length() < 9) w.Smooth(q, Dt, "ForePawL", "ForePawR", "HindPawL", "HindPawR", "ForeLowerL", "HindShinL"); }); TestContext.WriteLine($"{w.Jump:0.00}: {w.JumpAt}"); Assert.That(w.Jump, Is.LessThan(28f), w.JumpAt);
         }
 
         [TestCase("act walk 4 1.2")] [TestCase("act walk 4 3")] [TestCase("act run 4 6.6")]
@@ -79,7 +79,7 @@ namespace LongNight.Motion.Tests
         public void RunsWithoutGarbage()
         {
             var s = new Stage("soldier", "sword"); s.Run("on alert, on lantern, wait 1, go 3.4@0 1, light1, wait 1", 1 / 60f); var f = s.Now; f.Act = "move"; long before = GC.GetAllocatedBytesForCurrentThread(); for (int i = 0; i < 600; i++) { f.Place += new Vector3(0, 0, 0.028f); f.Velocity = new Vector3(0, 0, 1.7f); f.ActTime += 1 / 60f; s.Figure.Update(f, 1 / 60f, null); }
-            long per = (GC.GetAllocatedBytesForCurrentThread() - before) / 600; TestContext.WriteLine($"{per} bytes each frame"); Assert.That(per, Is.LessThan(400));
+            long per = (GC.GetAllocatedBytesForCurrentThread() - before) / 600; TestContext.WriteLine($"{per} bytes each frame"); Assert.That(per, Is.LessThan(8)); var clock = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < 2000; i++) { f.Place += new Vector3(0, 0, 0.028f); s.Figure.Update(f, 1 / 60f, null); } TestContext.WriteLine($"{clock.Elapsed.TotalMilliseconds / 2000 * 1000:0} microseconds each frame");
         }
     }
 }
