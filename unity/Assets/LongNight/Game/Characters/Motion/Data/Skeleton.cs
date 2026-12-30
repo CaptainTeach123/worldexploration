@@ -35,7 +35,9 @@ namespace LongNight.Motion
     public readonly struct Slice
     {
         public readonly float Y, Side, Front, Back;
-        public Slice(float y, float side, float front, float back) { Y = y; Side = side; Front = front; Back = back; }
+        /// <summary>The furthest that anything on the back stands out: a collar, a hood or a pleat.</summary>
+        public readonly float Rear;
+        public Slice(float y, float side, float front, float back, float rear = 0) { Y = y; Side = side; Front = front; Back = back; Rear = Math.Min(back, rear); }
     }
 
     /// <summary>The body of one kind of character at rest. Written by tools/unity/characters.py as rigs.json.</summary>
@@ -93,7 +95,7 @@ namespace LongNight.Motion
             }
             IReadOnlyList<JsonValue> outline = v["shape"]?.Items ?? Array.Empty<JsonValue>();
             var shape = new Slice[outline.Count];
-            for (int i = 0; i < shape.Length; i++) { IReadOnlyList<JsonValue> s = outline[i].Items; shape[i] = new Slice(F(s[0]), F(s[1]), F(s[2]), F(s[3])); }
+            for (int i = 0; i < shape.Length; i++) { IReadOnlyList<JsonValue> s = outline[i].Items; shape[i] = new Slice(F(s[0]), F(s[1]), F(s[2]), F(s[3]), s.Count > 4 ? F(s[4]) : 0); }
             IReadOnlyList<JsonValue>? foot = v["foot"]?.Items, limbs = v["limbs"]?.Items, thick = v["legs"]?.Items; float height = F(Need(v, "height"));
             var legs = new Vector3[4]; for (int i = 0; i < 4; i++) legs[i] = thick == null ? new Vector3(0, 0, (i < 2 ? 0.055f : 0.045f) * height) : new Vector3(F(thick[i].Items[0]), F(thick[i].Items[1]), F(thick[i].Items[2]));
             return new Skeleton(name, height, joints, chains, shape, foot == null ? Vector3.Zero : new Vector3(F(foot[0]), F(foot[1]), F(foot[2])),

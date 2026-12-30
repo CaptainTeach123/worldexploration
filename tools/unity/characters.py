@@ -146,12 +146,12 @@ def tpose(joints):
 # --- What the motion system in Game/Characters/Motion reads, already in Unity space ---------------------------------------
 
 def shape(d, P, J, W):
-    """Outline of the body from knee to neck: height, half width, and reach ahead and behind. Hands are kept outside it."""
+    """Outline of the body from knee to neck: height, half width, reach ahead and behind, and the furthest that anything stands out behind. Hands are kept outside it."""
     names = [j['name'] for j in d['joints']]; arm = np.array([bool(re.search('Arm|Hand|Rag|Sleeve', n)) for n in names]); of = (arm[J] * W).sum(1); at = {j['name']: j['p'] for j in d['joints']}; tall = d['height']; out = []
     low, high = (at['LeftLeg'][1] + at['RightLeg'][1]) / 2, at['neck'][1] - 0.01 * tall
     for i in range(9):
         y = low + (high - low) * i / 8; m = (np.abs(P[:, 1] - y) < 0.02 * tall) & (of < 0.25); x, z = P[m, 0] - at['Hips'][0], P[m, 2]
-        out.append([round(float(v), 4) for v in (y, np.percentile(np.abs(x), 92), np.percentile(z, 95), np.percentile(z, 5))] if m.sum() > 8 else [*([round(float(y), 4)] + out[-1][1:])] if out else [round(float(y), 4), 0.12 * tall, 0.08 * tall, -0.08 * tall])
+        out.append([round(float(v), 4) for v in (y, np.percentile(np.abs(x), 92), np.percentile(z, 95), np.percentile(z, 5), z[np.abs(x) < 0.09 * tall].min() if (np.abs(x) < 0.09 * tall).any() else z.min())] if m.sum() > 8 else [*([round(float(y), 4)] + out[-1][1:])] if out else [round(float(y), 4), 0.12 * tall, 0.08 * tall, -0.08 * tall, -0.09 * tall])
     return out
 
 

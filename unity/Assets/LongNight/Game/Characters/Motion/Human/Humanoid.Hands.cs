@@ -206,16 +206,16 @@ namespace LongNight.Motion
             for (int i = 0; i <= 12; i++)
             {
                 Vector3 p = at + aim * (Turn.Mix(-g.Butt, Math.Min(g.Tip, side ? 0.55f : g.Tip), i / 12f) * size); if (p.Y < _rig.Shape[0].Y) continue; Slice s = Outline(p.Y);
-                if (!side) { if (Math.Abs(p.X) < s.Side) most = Math.Max(most, p.Z - (s.Back - thick)); continue; }
+                if (!side) { if (Math.Abs(p.X) < s.Side) most = Math.Max(most, p.Z - ((Math.Abs(p.X) < 0.09f * _tall ? s.Rear : s.Back) - thick)); continue; }
                 float deep = p.Z > 0 ? s.Front : -s.Back, z = p.Z / Math.Max(0.05f, deep + thick); if (Math.Abs(z) < 1) most = Math.Max(most, p.X + (s.Side + thick) * (float)Math.Sqrt(1 - z * z));
             }
-            return side ? new Vector3(-Math.Min(most, 0.12f * _tall), 0, 0) : new Vector3(0, 0, -Math.Min(most, 0.12f * _tall));
+            return side ? new Vector3(-Math.Min(most, 0.12f * _tall), 0, 0) : new Vector3(0, 0, -Math.Min(most, 0.14f * _tall));
         }
 
         private Slice Outline(float y)
         {
             Slice[] s = _rig.Shape; if (s.Length == 0) return new Slice(y, 0.1f * _tall, 0.07f * _tall, -0.07f * _tall);
-            for (int i = 1; i < s.Length; i++) if (y <= s[i].Y) { float t = Turn.Clamp((y - s[i - 1].Y) / (s[i].Y - s[i - 1].Y)); return new Slice(y, Turn.Mix(s[i - 1].Side, s[i].Side, t), Turn.Mix(s[i - 1].Front, s[i].Front, t), Turn.Mix(s[i - 1].Back, s[i].Back, t)); }
+            for (int i = 1; i < s.Length; i++) if (y <= s[i].Y) { float t = Turn.Clamp((y - s[i - 1].Y) / (s[i].Y - s[i - 1].Y)); return new Slice(y, Turn.Mix(s[i - 1].Side, s[i].Side, t), Turn.Mix(s[i - 1].Front, s[i].Front, t), Turn.Mix(s[i - 1].Back, s[i].Back, t), Turn.Mix(s[i - 1].Rear, s[i].Rear, t)); }
             return s[s.Length - 1];
         }
 
