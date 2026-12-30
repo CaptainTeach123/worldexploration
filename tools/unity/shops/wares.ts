@@ -1,4 +1,4 @@
-import type { MeshBuilder, V2, V3 } from '@nocturne/engine/renderer/meshBuilder';
+import type { MeshBuilder, V2 } from '@nocturne/engine/renderer/meshBuilder';
 import { makeRng, noise2, range, type Rng } from '@tln/shared/math';
 import { barrel } from '../../../apps/client/src/kit/house';
 import { basket, clay, coil, copper, glaze, JUG, linen, loaf, metal, TAU, turned, W, type Tone } from '../detail/kit/base';

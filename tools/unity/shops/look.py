@@ -161,6 +161,7 @@ if ROOM:
     if lz[0] < 90: boxes.append(bx(-X - 0.1, X + 0.1, lz[0], D + 1.4, low))
     if lz[1] > -90: boxes.append(bx(-X - 0.1, X + 0.1, -D - 0.1, lz[1], low))
     boxes.append(bx(-X - 0.1, X + 0.1, -D - 0.1, D + 1.4, high))
+if not ROOM and cz < -0.3: boxes = [(-60, 60, -60, 60, 0.95)]  # The street stands behind this house, so all of it ends at the hip.
 P = json.loads((BASE / 'World/placements.json').read_text())['placements']; seen = lambda p: math.hypot(p['position'][0] - at[0], p['position'][2] - at[2])
 for p in P:
     if p['kind'] in ('garland', 'washing') and (ROOM or (p['position'][0] - at[0]) * away[0] + (p['position'][2] - at[2]) * away[1] > 0): continue

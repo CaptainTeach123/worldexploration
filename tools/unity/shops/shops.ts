@@ -110,7 +110,7 @@ export const SHOPS: Shop[] = [
     works: [{ x: -3.35, z: 2.2, yaw: -HP, act: 'tap' }, { x: -3.3, z: -0.3, yaw: HP, act: 'wipe' }, { x: 3.3, z: 2.75, yaw: PI, act: 'stoke' }, { x: 4.3, z: 3.5, yaw: HP, act: 'wipe', prop: 'mug' }],
     looks: [{ x: -1.2, z: 2.2, yaw: -HP }, { x: 4.55, z: 0.3, yaw: -1.0 }],
     seats: [{ x: 2.3, z: 2.55, yaw: 2.4, act: 'seated', prop: 'mug' }, { x: 4.52, z: 2.55, yaw: -2.35, act: 'seated', prop: 'mug' }, { x: 1.95, z: 0.3, yaw: 1.0, act: 'seated', prop: 'mug' }],
-    lights: [{ x: 3.2, y: 1.5, z: 1.3, c: [1, 0.5, 0.2], i: 11, r: 6.5 }, { x: -2.4, y: 2.2, z: 1.6, c: [1, 0.68, 0.34], i: 7, r: 5 }],
+    lights: [{ x: 3.2, y: 1.8, z: 1.3, c: [1, 0.5, 0.2], i: 15, r: 7 }, { x: -2.4, y: 2.2, z: 1.6, c: [1, 0.68, 0.34], i: 7, r: 5 }],
   },
   {
     shop: 'Smith', key: 'smith', house: 'forge@32.5,-17.0', w: 13, d: 11, room: [-6, 6, -5, 5.5], h: 2.8, door: { x: 0, w: 5, h: 4 }, top: 0, open: true,

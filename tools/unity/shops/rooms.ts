@@ -74,7 +74,7 @@ function barrelOf(b: MeshBuilder, r: Rng, x: number, z: number, h: number, fill:
 
 const ROOMS: Record<string, (b: MeshBuilder, r: Rng, s: Shop) => void> = {
   baker: (b, r, s) => {
-    const [x0, x1, z0, z1] = s.room; shell(b, r, s, 'flags', [1.05, 0.86, 0.62]);
+    const [, x1, z0, z1] = s.room; shell(b, r, s, 'flags', [1.05, 0.86, 0.62]);
     // The oven: a hump of stone and brick with a chimney breast, and its mouth full of embers.
     const ox = -1.7, of = z0 + 0.95; b.grimeBase = 0;
     for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) { if (j > 1 && i > 0 && i < 4) continue; const w = 2.3 / 5; if (j === 3 && i > 0 && i < 4) continue; slab(b, r, 0.85).box(ox - 1.15 + (i + 0.5) * w, j * 0.36, z0 + 0.47, w - 0.01, 0.35, 0.95 + r() * 0.02, 0.02); } b.uvShift = [0, 0]; b.grimeBase = null;
