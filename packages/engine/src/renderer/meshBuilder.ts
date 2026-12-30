@@ -44,7 +44,9 @@ export class MeshBuilder {
   readonly marks: { name: string; x: number; y: number; z: number }[] = [];
   mark(name: string, x: number, y: number, z: number): this { this.v.set(x, y, z).applyMatrix4(this.m); this.marks.push({ name, x: this.v.x, y: this.v.y, z: this.v.z }); return this; }
 
-  mat(key: string, shade = 1): this { let b = this.bufs.get(key); if (!b) this.bufs.set(key, (b = new Buf())); this.b = b; this.tile = this.tiles[key] ?? 1; this.col = [shade, shade, shade]; return this; }
+  /** Set for things that must never be cut open to show the player. Their materials get a `!` after the name. */
+  whole = false;
+  mat(name: string, shade = 1): this { const key = this.whole ? `${name}!` : name; let b = this.bufs.get(key); if (!b) this.bufs.set(key, (b = new Buf())); this.b = b; this.tile = this.tiles[name] ?? 1; this.col = [shade, shade, shade]; return this; }
   tint(r: number, g: number, b: number): this { this.col = [r, g, b]; return this; }
   push(): this { this.stack.push(this.m.clone()); return this; }
   pop(): this { this.m = this.stack.pop()!; return this; }

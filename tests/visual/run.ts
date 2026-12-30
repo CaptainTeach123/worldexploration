@@ -22,7 +22,7 @@ for (const d of ['output', 'baseline']) mkdirSync(resolve(here, d), { recursive:
 
 const vite = await createServer({ configFile: resolve(here, '../../apps/client/vite.config.ts'), server: { port: Number(arg('port', '5199')), strictPort: false, hmr: false }, logLevel: 'error' });
 await vite.listen();
-const url = `${vite.resolvedUrls!.local[0]}?shots&webgl&q=${quality}`, errors: string[] = [];
+const url = `${vite.resolvedUrls!.local[0]}?shots&webgl&q=${quality}${args.includes('--iso') ? '&iso' : ''}`, errors: string[] = [];
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const probe = await browser.newPage({ viewport: { width: 64, height: 64 } });
 await probe.goto(url); await probe.waitForFunction('window.__ready', null, { timeout: 180000 });

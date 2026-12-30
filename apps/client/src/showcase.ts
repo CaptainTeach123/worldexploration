@@ -4,9 +4,10 @@ import { makeRng } from '@tln/shared/math';
 import type { WorldMap } from '@tln/game/world/worldMap';
 import type { Cast } from './characters/cast';
 import type { Stage } from './view/stage';
+import { leaveOverhead, placeOverhead, ZOOM } from './view/overhead';
 import { buildThing } from './view/things';
 
-export interface Shot { cam: [number, number, number]; look: [number, number, number]; t: number; weather: Weather; wet?: number; fov?: number; /** Heights are relative to the ground under each point. */ ground?: boolean; gate?: boolean; actors?: { kind: string; look?: number; at: [number, number]; yaw: number; act: string; t: number; speed?: number; lantern?: boolean; weapon?: WeaponId }[]; fire?: [number, number]; /** Light carried at the camera, as in play. */ lantern?: boolean; /** Lightning at the moment of the picture. */ flash?: number }
+export interface Shot { cam: [number, number, number]; look: [number, number, number]; t: number; weather: Weather; wet?: number; fov?: number; /** Heights are relative to the ground under each point. */ ground?: boolean; gate?: boolean; actors?: { kind: string; look?: number; at: [number, number]; yaw: number; act: string; t: number; speed?: number; lantern?: boolean; weapon?: WeaponId }[]; fire?: [number, number]; /** Light carried at the camera, as in play. */ lantern?: boolean; /** Lightning at the moment of the picture. */ flash?: number; /** Seen from above, with this point in the middle. Needs ?iso. */ iso?: { at: [number, number]; yaw?: number; zoom?: number } }
 const DUSK = 25 / 45, NIGHT = 30 / 45;
 
 /** Repeatable compositions for visual regression tests and review. */
@@ -39,6 +40,9 @@ export function shots(map: WorldMap): Record<string, Shot> {
     near_trunk: { ...along(1706, 3.2, 1.7, 1.5, D, 'overcast', -5.2), fov: 55 }, near_ground: { ...along(1690, 2.6, 1.5, 0.1, D, 'overcast', -2.6), fov: 55 }, near_brush: { ...along(1990, 5, 1.1, 0.7, 0.36, 'clear', -5), fov: 55 },
     near_wall: { cam: [2.2, 1.7, -70], look: [6.4, 2.1, -73.5], t: 0.36, weather: 'clear', ground: true, fov: 55 }, near_house: { cam: [-1.5, 1.8, -74], look: [-6.2, 3.4, -78], t: 0.36, weather: 'overcast', ground: true, fov: 60 }, canopy_day: { ...along(1960, 9, 1.8, 9, 0.36, 'clear', -2), fov: 66 },
     near_people: { cam: [2.2, 1.65, -14.7], look: [2.2, 1.35, -17], t: D, weather: 'overcast', ground: true, fov: 46, actors: [{ kind: 'player', at: [1, -16.8], yaw: 0.15, act: 'move', t: 0, weapon: 'sword' }, { kind: 'npc', look: 5, at: [1.9, -17], yaw: 0, act: 'move', t: 0 }, { kind: 'npc', look: 21, at: [2.7, -16.9], yaw: 0, act: 'move', t: 0 }, { kind: 'npc', look: 20, at: [3.5, -17], yaw: -0.2, act: 'move', t: 0 }] },
+    ...Object.fromEntries(Object.entries({
+      iso_square: { at: [-6, -16], t: 0.36, weather: 'overcast' }, iso_street: { at: [1, -74], t: N, weather: 'mist', wet: 0.8 }, iso_church: { at: [0, 44], t: N, weather: 'clear' }, iso_road: { at: at(1246), t: 0.36, weather: 'overcast' }, iso_night: { at: at(1250), t: N, weather: 'mist', wet: 0.7, fire: at(1253, 1.6) }, iso_rain: { at: [-8, -6], t: N, weather: 'storm', wet: 1 }, iso_gate: { at: [0, -128], t: T, weather: 'overcast' },
+    } as const).map(([k, v]) => [k, { cam: [0, 0, 0], look: [0, 0, 1], t: v.t, weather: v.weather, wet: 'wet' in v ? v.wet : 0.4, fire: 'fire' in v ? v.fire : undefined, iso: { at: v.at as [number, number] }, actors: [{ kind: 'player', at: v.at as [number, number], yaw: 2.4, act: 'move', t: 0, weapon: 'sword', lantern: v.t > 0.6 }, { kind: k === 'iso_road' || k === 'iso_night' ? 'hound' : 'npc', look: 22, at: [v.at[0] + 4.5, v.at[1] + 2.5], yaw: 4, act: k.includes('night') ? 'stare' : 'move', t: 1 }] } satisfies Shot])),
     moonlit_field: { cam: [-60, 7, -300], look: [0, 22, -40], t: 0.86, weather: 'clear', ground: true },
   };
 }
@@ -47,7 +51,8 @@ export function shots(map: WorldMap): Record<string, Shot> {
 export async function compose(stage: Stage, cast: Cast, s: Shot, frames = 2): Promise<void> {
   const c = stage.renderer.camera, y = (p: [number, number, number]): number => (s.ground ? Math.max(stage.map.height(p[0], p[2]), 0) : 0) + p[1];
   c.position.set(s.cam[0], y(s.cam), s.cam[2]); c.fov = s.fov ?? 54; c.updateProjectionMatrix(); c.lookAt(s.look[0], y(s.look), s.look[2]); c.updateMatrixWorld(true);
-  const dir = c.getWorldDirection(new THREE.Vector3()), f = c.position.clone().addScaledVector(dir, 12);
+  if (s.iso) placeOverhead(c, new THREE.Vector3(s.iso.at[0], stage.map.height(...s.iso.at), s.iso.at[1]), s.iso.yaw ?? Math.PI / 4, s.iso.zoom ?? ZOOM.start); else leaveOverhead(c);
+  const dir = c.getWorldDirection(new THREE.Vector3()), f = s.iso ? new THREE.Vector3(s.iso.at[0], stage.map.height(...s.iso.at), s.iso.at[1]) : c.position.clone().addScaledVector(dir, 12);
   const sky = { t: s.t, duskAt: DUSK, nightAt: NIGHT, weather: s.weather, wet: s.wet ?? 0.35, gate: s.gate ?? true };
   const lamp = s.lantern ? stage.pool.add({ x: c.position.x + dir.x * 3.4 + dir.z * 0.5, y: c.position.y - 0.7, z: c.position.z + dir.z * 3.4 - dir.x * 0.5, intensity: 22, radius: 15, priority: 50, air: 0.2, flicker: 0 }) : null;
   stage.time = 40; stage.world.flora.update(c.position, true); stage.update(sky, f, 0, true);

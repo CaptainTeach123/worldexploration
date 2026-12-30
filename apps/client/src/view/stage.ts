@@ -35,9 +35,10 @@ export class Stage {
   private readonly look = new THREE.Vector3();
   private bolt = 9;
 
-  constructor(canvas: HTMLCanvasElement, readonly map: WorldMap, preset: Preset, o: { webgl?: boolean } = {}) {
-    this.quality = QUALITY[preset]; const q = this.quality;
-    Object.assign(features, { parallax: q.parallax, detail: q.detail, volumetric: q.volumeSteps > 0, volumeSteps: q.volumeSteps, reliefSteps: q.reliefSteps, softShadow: q.softShadow, reflect: q.reflect });
+  constructor(canvas: HTMLCanvasElement, readonly map: WorldMap, preset: Preset, o: { webgl?: boolean; overhead?: boolean } = {}) {
+    // From above only the ground near the player is seen: no far cascades, no relief that needs a close eye, and a much smaller world.
+    this.quality = o.overhead ? { ...QUALITY[preset], cascades: 1, shadowRange: 38, parallax: false, detail: preset !== 'low', shafts: false, treeRadius: 90, buildingDetail: preset === 'low' ? 40 : preset === 'medium' ? 59 : QUALITY[preset].buildingDetail, propRadius: 75 } : QUALITY[preset]; const q = this.quality;
+    Object.assign(features, { overhead: !!o.overhead, parallax: q.parallax, detail: q.detail, volumetric: q.volumeSteps > 0, volumeSteps: q.volumeSteps, reliefSteps: q.reliefSteps, softShadow: q.softShadow, reflect: q.reflect });
     this.assets = new Assets('assets/', preset === 'low' ? 2 : preset === 'medium' ? 4 : 8, q.textureMax);
     this.lib = new Library(this.assets);
     this.renderer = new NocturneRenderer(canvas, this.quality, o.webgl);
@@ -45,7 +46,7 @@ export class Stage {
     this.pool = new LightPool(scene, this.quality.lights, this.quality.lanternShadow);
     this.sky = new Atmosphere(scene, this.quality.shadowMap, this.quality.shadowRange, this.quality.cascades, this.quality.cascadeFar);
     this.renderer.onLens = () => this.sky.lensChanged();
-    this.world = new WorldView(scene, map, this.lib, this.pool, this.quality);
+    this.world = new WorldView(scene, map, this.lib, this.pool, this.quality, o.overhead ? 190 : 640);
   }
   async init(): Promise<void> {
     await this.renderer.init();
@@ -63,7 +64,7 @@ export class Stage {
     const light = daylightAt(s.t, s.duskAt, s.nightAt), dusk = smoothstep(s.duskAt - 0.05, s.duskAt + 0.02, s.t) * (1 - smoothstep(s.nightAt - 0.035, s.nightAt, s.t)) + Math.max(0, 1 - s.t / 0.035) * 0.55 + smoothstep(0.985, 1, s.t) * 0.55;
     const night = clamp(1 - light - dusk * 0.35), region = this.map.region(focus.x, focus.z), cam = this.renderer.camera;
     if (n.storm > 0.5 && (this.bolt -= dt) < 0) { this.bolt = 6 + Math.random() * 16; this.onThunder(this.sky.strike(cam.position)); }
-    env.wet.value = s.wet; (env.focus.value as THREE.Vector3).copy(focus);
+    env.wet.value = Math.max(s.wet, 0.66 * night); (env.focus.value as THREE.Vector3).copy(focus);
     this.shelter(focus, cut ? 1 : 1 - Math.exp(-dt * 1.5));
     const inside = this.indoor(focus), { terrain } = this.map, forest = clamp(this.map.forest(focus.x, focus.z) * 1.15 - 0.1) * (region === 'gravehaven' || region === 'abbey' ? 0 : 1);
     // Rain turns to snow as the road climbs towards the abbey.
@@ -72,7 +73,12 @@ export class Stage {
     this.sky.dome.position.copy(cam.position);
     cam.getWorldDirection(this.look);
     this.world.update(focus, { dt: cut ? 100 : dt, lampsLit: light < 0.62 || n.rain > 0.5, rain: wetSky * (1 - inside) * (1 - cold), snow: (wetSky + 0.16) * cold * (1 - inside), leaves: forest * (0.45 + n.storm * 0.5) * (1 - cold), flies: forest * clamp(dusk + night * 0.6) * (n.rain > 0.2 ? 0 : 1) * (1 - cold), time: this.time, gateOpen: s.gate, day: s.t < s.duskAt - 0.01 && s.t > 0.02, budget: cut ? 1000 : 6 });
-    if (cut) this.pool.settle(cam.position, this.look, this.time); else this.pool.update(cam.position, this.look, this.time, dt);
+    // Sight shrinks at night and in bad weather. Above ground lamps matter by distance from the player, not from the lens.
+    const above_ = env.over.value === 1; if (!above_) (env.centre.value as THREE.Vector3).copy(cam.position);
+    const sight = (46 - night * 17 - n.mist * 9 - n.storm * 5) * (region === 'gravehaven' ? 1.15 : 1); env.sight.value += (sight - (env.sight.value as number)) * (cut ? 1 : 1 - Math.exp(-dt * 0.5));
+    if (above_) this.look.set(0, 0, 0);
+    const eye = above_ ? focus : cam.position;
+    if (cut) this.pool.settle(eye, this.look, this.time); else this.pool.update(eye, this.look, this.time, dt);
   }
   /** Share of open sky around the player, for people and loose props, which carry no baked value. */
   private shelter(p: THREE.Vector3, k: number): void {

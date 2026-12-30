@@ -213,7 +213,7 @@ const KIT: Record<string, Build> = {
 };
 export const PREFABS: readonly string[] = Object.keys(KIT);
 /** Append the geometry of a placement to a builder that is already positioned. */
-export function buildProp(b: MeshBuilder, pl: Placement): void { const was = b.level; if (pl.kind === 'church' && was) b.level = 2; KIT[pl.kind]?.(b, makeRng(pl.seed), pl); b.level = was; }
+export function buildProp(b: MeshBuilder, pl: Placement): void { const was = b.level; if (pl.kind === 'church' && was) b.level = 2; b.whole = pl.kind === 'lamp' || pl.kind === 'brazier'; KIT[pl.kind]?.(b, makeRng(pl.seed), pl); b.whole = false; b.level = was; }
 /** Portcullis, modelled apart from the gatehouse because it moves. Origin at the threshold. */
 export function buildPortcullis(b: MeshBuilder): void {
   iron(b, 0.8); for (let x = -2.4; x <= 2.41; x += 0.4) { b.box(x, 0.25, 0, 0.09, 6, 0.09); b.lathe(x, 0, [[0, 0], [0.08, 0.26]], 4, false); } for (let y = 0.5; y < 6; y += 0.62) b.box(0, y, 0.02, 5, 0.09, 0.07);

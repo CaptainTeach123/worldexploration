@@ -70,7 +70,7 @@ export class Flora {
       for (const key of keys) {
         const pool = new Pool(cap, margin); let first: THREE.InstancedMesh | null = null;
         for (const g of parts) {
-          const im: THREE.InstancedMesh = new THREE.InstancedMesh(g.geo, this.lib.get(g.mat), first ? 1 : cap);
+          const im: THREE.InstancedMesh = new THREE.InstancedMesh(g.geo, this.lib.get(g.mat, true), first ? 1 : cap);
           if (first) im.instanceMatrix = first.instanceMatrix; first ??= im;
           im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); im.boundingSphere = new THREE.Sphere();
           im.userData.leaf = g.mat.startsWith('leaf_'); im.castShadow = cast && g.mat !== 'leaf_beard' && g.mat !== 'leaf_ivy' && g.mat !== 'plaster' && g.mat !== 'timber'; im.receiveShadow = true; im.count = 0; im.visible = false; im.name = key;

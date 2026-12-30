@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { cameraViewMatrix, float, mix, positionWorld, positionLocal, sin, smoothstep, texture, uv, varying, vec2, vec3, vertexColor } from 'three/tsl';
 import { Assets } from '@nocturne/engine/assets/assets';
 import { env, features, noiseTexture } from '@nocturne/engine/renderer/env';
-import { foliageMaterial, paneMaterial, ripples, surfaceMaterial, terrainMaterial, wetGloss, type SurfaceDef } from '@nocturne/engine/renderer/materials';
+import { cutaway, foliageMaterial, paneMaterial, ripples, surfaceMaterial, terrainMaterial, wetGloss, type SurfaceDef } from '@nocturne/engine/renderer/materials';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -26,6 +26,9 @@ SURF.dressed = { tex: 'dressed', tile: 1.7, moss: 0.22, porous: 0.75, normal: 1.
 SURF.slate.moss = 0.2;
 Object.assign(TILES, { dressed: 1.7, block: 1.7, hewn: 1.1, board: 1.1 });
 
+/** Lets a material be cut open when it hides the player from a camera above. */
+export function opens(m: THREE.Material): void { const { keep, shadow } = cutaway(); Object.assign(m, { maskNode: keep, maskShadowNode: shadow }); }
+
 /** Every material in the game, built once and shared. */
 export class Library {
   private readonly mats = new Map<string, THREE.Material>();
@@ -35,8 +38,12 @@ export class Library {
   };
   constructor(readonly assets: Assets) {}
 
-  get(key: string): THREE.Material { let m = this.mats.get(key); if (!m) { m = this.make(key); m.name = key; this.mats.set(key, m); } return m; }
-  preload(): void { for (const k of Object.keys(TILES)) this.get(k); this.get('terrain'); this.get('water'); }
+  /** `opening` asks for the version that is cut away in front of the player. A name that ends in `!` never is. */
+  get(name: string, opening = false): THREE.Material {
+    const key = name.replace('!', ''), cut = opening && features.overhead && !name.endsWith('!') && !['terrain', 'water', 'beam'].includes(key), id = cut ? `${key}/cut` : key;
+    let m = this.mats.get(id); if (!m) { m = this.make(key); if (cut) opens(m); m.name = key; this.mats.set(id, m); } return m;
+  }
+  preload(): void { for (const k of Object.keys(TILES)) this.get(k, true); this.get('terrain'); this.get('water'); }
   private make(key: string): THREE.Material {
     if (SURF[key]) return surfaceMaterial(SURF[key], this.tex);
     if (key === 'terrain') return terrainMaterial(this.tex);

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, Break, cameraPosition, color, dFdx, dFdy, diffuseColor, dot, faceDirection, float, Fn, hash, If, Loop, mix, mrt, normalMap, normalView, normalWorld, normalWorldGeometry, positionLocal, positionView, positionViewDirection, positionWorld, roughness, sin, smoothstep, specularF90, texture, uv, vec2, vec3, vec4, vertexColor } from 'three/tsl';
+import { attribute, Break, cameraPosition, color, dFdx, dFdy, diffuseColor, dot, faceDirection, float, Fn, hash, If, Loop, mix, mrt, normalMap, normalView, normalWorld, normalWorldGeometry, positionLocal, positionView, positionViewDirection, positionWorld, roughness, sin, smoothstep, specularF90, step, texture, uv, vec2, vec3, vec4, vertexColor } from 'three/tsl';
 import { env, features, noiseTexture } from './env';
 
 /* TSL node types are deep generics that slow the compiler and add little safety here. */
@@ -97,6 +97,19 @@ function reliefFloor(h: THREE.Texture, base: N, depth: number, near: N): N {
     If(near.greaterThan(0.02), () => { Loop(SHADE, ({ i }: { i: N }) => { const k: N = float(i).add(1); dark.assign(dark.max(read(at.add(side.mul(k))).sub(ray).sub(k.mul(0.75 / SHADE)).sub(0.02).mul(float(1.15).sub(k.div(SHADE))))); }); });
     return vec4(at, ray, float(1).sub(dark.mul(4.5).clamp(0, 0.85).mul(near)));
   })().toVar();
+}
+
+/**
+ * Opens whatever stands between a camera high above and the person it follows. Each point is traced on along
+ * the view ray to the ground, and is cut when it would land near that person, stands above head height and is
+ * on the camera's side. Inside a church, everything above the piers is lifted off. The shadows stay whole.
+ */
+export function cutaway(): { keep: N; shadow: N } {
+  const F: N = env.focus, p: N = positionWorld, v: N = p.sub(cameraPosition), t: N = F.y.sub(cameraPosition.y).div(v.y.min(-0.05)), ground: N = cameraPosition.xz.add(v.xz.mul(t)).sub(F.xz);
+  const back: N = cameraPosition.xz.sub(F.xz).normalize(), side: N = p.xz.sub(F.xz).dot(back), up: N = p.y.sub(F.y), grain: N = hash(p.x.mul(31.7).floor().add(p.y.mul(37.1).floor().mul(57)).add(p.z.mul(33.9).floor().mul(113)));
+  // A ragged, wide edge reads as mist eating into the wall rather than as a hole punched through it.
+  const torn: N = texture(noiseTexture(), p.xz.add(p.y.mul(0.7)).mul(0.09)).r.sub(0.5).mul(9), hole: N = smoothstep(13, 7, ground.length().add(torn)).mul(smoothstep(-0.4, 0.5, side)).mul(smoothstep(1.5, 1.9, up)), roof: N = smoothstep(4.3, 4.6, up).mul(step(0.4, env.indoor as N)).mul(smoothstep(46, 40, p.xz.sub(F.xz).length()));
+  return { keep: hole.max(roof).mul(env.over as N).lessThan(grain.mul(0.96).add(0.02)), shadow: float(1).greaterThan(0) };
 }
 
 /** Shared weathering: macro variation, stains, moss on ledges, rain and puddles. */

@@ -32,9 +32,10 @@ export interface AtmosphereInput {
 }
 interface Key { top: number; hor: number; sun: number; sunI: number; amb: number; ground: number; ambI: number; fog: number }
 /** `ground` is the reflectance of the ground, which throws light back up at walls and under eaves. */
-const DAY: Key = { top: 0x66798a, hor: 0x99a2a4, sun: 0xffd49a, sunI: 6.6, amb: 0xadafa8, ground: 0x70685a, ambI: 2.35, fog: 0.0034 };
-const DUSK: Key = { top: 0x363f5a, hor: 0x7a7480, sun: 0xffac70, sunI: 2.7, amb: 0x7c7e92, ground: 0x5a4a3e, ambI: 2.0, fog: 0.0052 };
-const NIGHT: Key = { top: 0x090c13, hor: 0x1b2228, sun: 0xa6bccf, sunI: 1.05, amb: 0x4a5664, ground: 0x2a2824, ambI: 2.55, fog: 0.007 };
+// A pale, sickly day, a dusk the colour of a wound, and a night under a moon too large and too near.
+const DAY: Key = { top: 0x5e6b78, hor: 0x8f9695, sun: 0xeed6ae, sunI: 5.2, amb: 0x9fa6a8, ground: 0x5f5a50, ambI: 2.2, fog: 0.0042 };
+const DUSK: Key = { top: 0x2b2c40, hor: 0x74505a, sun: 0xff7440, sunI: 3.1, amb: 0x6f6a80, ground: 0x4c3a34, ambI: 1.9, fog: 0.0062 };
+const NIGHT: Key = { top: 0x0a1120, hor: 0x1e2c3c, sun: 0x9cbcec, sunI: 2.5, amb: 0x42587c, ground: 0x1f2630, ambI: 2.3, fog: 0.0078 };
 
 /** Sky dome, sun or moon, ambient light and analytic height fog, all driven by one description of the weather. */
 export class Atmosphere {
@@ -65,7 +66,7 @@ export class Atmosphere {
     const cl: N = smoothstep(0.4, 0.58, texture(nz, at.mul(0.0019).add(vec2(tm.mul(0.0021), tm.mul(0.0009)))).r), sway: N = vec2(sin(tm.mul(0.7)), sin(tm.mul(0.9).add(1))).mul(0.006).mul(env.wind);
     const leaf: N = smoothstep(0.4, 0.62, texture(nz, at.mul(0.034).add(sway)).r.mul(0.7).add(texture(nz, at.mul(0.13).sub(sway.mul(2))).r.mul(0.32)));
     (this.key as unknown as { colorNode: unknown }).colorNode = (env.key as N).mul(mix(1, cl.mul(0.86).add(0.14), env.cloudShadow as N)).mul(mix(1, leaf, env.canopy as N));
-    if (cascades > 1) {
+    if (cascades > 1 && !features.overhead) {
       s.camera.far = 640;
       this.csm = new CSMShadowNode(this.key, { cascades, maxFar: cascadeFar, mode: 'practical', lightMargin: 160 }); this.csm.fade = true;
       (s as unknown as { shadowNode: unknown }).shadowNode = this.csm;
@@ -93,8 +94,8 @@ export class Atmosphere {
     const star: N = step(0.987, r).mul(smoothstep(0.32, 0.05, g.fract().sub(0.5).length())).mul(r.sub(0.987).mul(70));
     c = c.add(vec3(0.8, 0.88, 1).mul(star).mul(env.night as N).mul(smoothstep(0.05, 0.3, dir.y)));
     // Sun or moon disc.
-    const disc: N = smoothstep(0.99955, 0.9997, s), crater: N = texture(nz, dir.xy.mul(9)).r.mul(0.7).add(0.5);
-    c = mix(c, (env.sunColor as N).mul(mix(float(6), crater.mul(2.6), env.night as N)), disc);
+    const disc: N = mix(smoothstep(0.99955, 0.9997, s), smoothstep(0.9972, 0.9975, s), env.night as N), crater: N = texture(nz, dir.xy.mul(9)).r.mul(0.7).add(0.5);
+    c = mix(c, (env.sunColor as N).mul(mix(float(6), crater.mul(1.7), env.night as N)), disc);
     // Haze around the moon, and the faint band of the galaxy.
     c = c.add((env.sunColor as N).mul(smoothstep(0.972, 1, s).pow(2)).mul(0.5).mul(env.night as N));
     const band: N = smoothstep(0.34, 0, dir.dot(vec3(0.52, 0.42, -0.74)).abs()).mul(texture(nz, dir.xz.mul(0.8).add(dir.y)).g.mul(1.4).sub(0.35).max(0));
@@ -115,9 +116,11 @@ export class Atmosphere {
     return m;
   }
   private fogNode(): N {
-    const v: N = positionWorld.sub(cameraPosition), len: N = v.length().toVar(), dir: N = v.div(len.max(0.001)), k: N = env.fogFalloff;
+    const v: N = positionWorld.sub(cameraPosition), whole: N = v.length(), dir: N = v.div(whole.max(0.001)), k: N = env.fogFalloff;
+    // Seen from above, the air between the lens and the scene is left out, as if the eye stood close by.
+    const len: N = whole.sub(env.clear as N).max(0).toVar(), eyeY: N = cameraPosition.y.add(dir.y.mul(env.clear as N));
     // Closed-form integral of exponential height fog along the view ray.
-    const y0: N = exp(cameraPosition.y.sub(env.fogBase as N).mul(k).negate().clamp(-4, 3));
+    const y0: N = exp(eyeY.sub(env.fogBase as N).mul(k).negate().clamp(-4, 3));
     // Keep the slope away from zero, where the integral divides by it.
     const dy: N = mix(float(-1), float(1), step(0, dir.y)).mul(dir.y.abs().max(0.004)).mul(k), slope: N = float(1).sub(exp(dy.mul(len).negate().clamp(-20, 6))).div(dy);
     // The first few metres stay clear, so that whatever stands close keeps its darkest darks and the layers behind it read as layers.
@@ -128,11 +131,15 @@ export class Atmosphere {
       const nz: N = texture(noiseTexture(), positionWorld.xz.mul(0.012).add(vec2((env.time as N).mul(0.006), (env.time as N).mul(0.003)))).r;
       f = f.max(smoothstep(7, 0, positionWorld.y.sub(env.fogBase as N)).mul(smoothstep(4, 45, len)).mul(smoothstep(0.34, 0.72, nz)).mul(env.mist as N).mul(0.55));
     }
+    // The limit of sight. What moves beyond it is heard before it is seen.
+    const gone: N = smoothstep((env.sight as N).mul(0.55), env.sight as N, positionWorld.xz.sub((env.focus as N).xz).length()).mul(env.over as N).toVar();
     // Distance takes the colour of the sky behind it, so hills and towers sink into the right part of the horizon.
     const far: N = this.skyColour(vec3(dir.x, dir.y.max(0.02), dir.z).normalize()), s: N = max(dot(dir, env.sunDir as N), 0);
     // Air close by is lit from fewer sides than air far off: near veils are dark and cool, distant ones pale.
     const veil: N = mix(vec3(0.55, 0.6, 0.66), vec3(1), smoothstep(8, 170, len).max(mix(0.35, 0, env.canopy as N)));
-    return fog(far.mul(veil).add((env.sunColor as N).mul(s.pow(4)).mul(0.07)).add(vec3(0.3, 0.36, 0.55).mul(env.flash as N).mul(0.09)), f.clamp(0, 1));
+    const murk: N = mix(float(1), mix(float(0.5), float(0.16), env.night as N), gone);
+    f = f.max(gone.mul(0.97));
+    return fog(far.mul(veil).mul(murk).add((env.sunColor as N).mul(s.pow(4)).mul(0.07)).add(vec3(0.3, 0.36, 0.55).mul(env.flash as N).mul(0.09)), f.clamp(0, 1));
   }
 
   /** Call when the camera's lens or aspect changes. */
@@ -191,7 +198,7 @@ export class Atmosphere {
     u.fogBase.value = lerp(u.fogBase.value, i.baseY, 1 - Math.exp(-dt * 1.5));
     // Fog breathes over minutes, so that no two looks down the same road are alike.
     const breath = 1 + 0.3 * Math.sin(time * 0.021) * Math.sin(time * 0.0077 + 2);
-    u.mist.value = clamp((0.05 + n * 0.55 + d * 0.5 + i.mist * 0.75 + i.rain * 0.12) * breath * i.mistiness, 0, 1.4) * (1 - i.indoor); u.fogDensity.value *= breath;
+    u.mist.value = clamp((0.05 + n * 0.55 + d * 0.5 + i.mist * 0.75 + i.rain * 0.12) * breath * i.mistiness, 0, 1.4) * (1 - i.indoor); u.fogDensity.value *= breath * (u.over.value ? 0.62 : 1); u.mist.value *= u.over.value ? 0.6 : 1;
     u.rain.value = i.rain * (1 - i.cold) * (1 - i.indoor); u.indoor.value = i.indoor; u.flash.value = this.flash;
     u.snow.value += (clamp(i.cold * (0.35 + i.rain)) - u.snow.value) * (dt > 50 ? 1 : 1 - Math.exp(-dt * 0.02));
     // Broken cloud throws distinct shadows. A clear sky has none, and full overcast has only one.

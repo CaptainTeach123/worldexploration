@@ -53,6 +53,11 @@ export class NocturneRenderer {
       let r: N = mix(vec3(g), v.rgb, mix(float(0.74), float(1.08), hot));
       r = mix(r, r.mul(r).mul(float(3).sub(r.mul(2))), mix(0.72, 0.5, env.night as N));
       r = r.mul(mix(vec3(0.94, 0.985, 1.035), vec3(1.0, 0.99, 0.955), smoothstep(0.08, 0.6, g)));
+      // By night the shadows go to cold slate, so that every flame looks like the last one.
+      const cold: N = mix(vec3(g).mul(vec3(0.74, 0.96, 1.26)), r, hot.mul(0.9).add(0.3).max(smoothstep(0.42, 0.72, g)).min(1));
+      r = mix(r, cold, (env.night as N).mul(0.8));
+      // Bright light keeps the amber of its flame.
+      r = mix(r, r.mul(vec3(1.1, 0.96, 0.72)), smoothstep(0.55, 0.95, g).mul(env.night as N).mul(smoothstep(0.03, -0.06, v.b.sub(v.r))));
       return vec4(r.clamp(0, 1), 1);
     })();
     const clean: N = q.smaa ? smaa(graded) : fxaa(graded), smooth: N = q.smaa ? (clean as { getTextureNode(): N }).getTextureNode() : rtt(clean, null, null, { depthBuffer: false });
@@ -183,7 +188,7 @@ export class NocturneRenderer {
       const view: N = getViewPosition(screenUV, depth.sample(screenUV).r, unproject), dist: N = view.length().toVar(), dir: N = toWorld.mul(vec4(view.div(dist.max(0.001)), 0)).xyz.normalize().toVar();
       // Clip the ray to the layer that holds mist.
       const lo: N = (env.fogBase as N).sub(9), hi: N = (env.fogBase as N).add(15), iy: N = float(1).div(mix(float(-1), float(1), step(0, dir.y)).mul(dir.y.abs().max(0.0006))), a: N = lo.sub(eye.y).mul(iy), b: N = hi.sub(eye.y).mul(iy);
-      const t0: N = min(a, b).max(0.6).toVar(), t1: N = max(a, b).min(dist).min(150).toVar(), span: N = t1.sub(t0).max(0).toVar();
+      const t0: N = min(a, b).max((env.clear as N).add(0.6)).toVar(), t1: N = max(a, b).min(dist).min(150).toVar(), span: N = t1.sub(t0).max(0).toVar();
       const jit: N = interleavedGradientNoise(screenCoordinate.xy), trans: N = float(1).toVar(), sum: N = vec3(0).toVar();
       const cs: N = dot(dir, env.sunDir as N), phase: N = float(0.68).div(float(1.32).sub(cs.mul(1.1)).max(0.05).pow(1.5)).mul(0.5), amb: N = mix(env.horizon as N, env.skyTop as N, 0.5).mul(1.08), sun: N = (env.sunColor as N).mul(phase).mul(0.25).add(vec3(0.5, 0.58, 0.9).mul(env.flash as N).mul(0.12));
       Loop(STEPS, ({ i }: { i: N }) => {
@@ -194,7 +199,7 @@ export class NocturneRenderer {
         // Rain hangs in slanting sheets that cross the view.
         const sheet: N = texture(nz, vec2(p.x.add(p.z.mul(0.6)).mul(0.012).add(T.mul(0.03)), p.y.mul(0.012).add(T.mul(0.22)))).r, wet: N = smoothstep(0.42, 0.75, sheet).mul(env.rain as N).mul(0.012);
         // Banks keep their distance: standing inside one shows nothing but a flat veil.
-        const sigma: N = bank.mul(low).mul(env.mist as N).mul(smoothstep(3, 26, t).mul(0.078).add(0.012)).add(low.mul(env.mist as N).mul(0.0035)).add(wet).mul(float(1).sub(env.indoor as N)), tr: N = exp(sigma.mul(dt).negate());
+        const sigma: N = bank.mul(low).mul(env.mist as N).mul(smoothstep(3, 26, t.sub(env.clear as N)).mul(0.078).add(0.012)).add(low.mul(env.mist as N).mul(0.0035)).add(wet).mul(float(1).sub(env.indoor as N)), tr: N = exp(sigma.mul(dt).negate());
         // Where a canopy breaks the sun, the gaps stand in the mist as slanting shafts.
         const sd: N = env.sunDir, at: N = p.xz.sub(sd.xz.div(sd.y.max(0.2)).mul(p.y)), gap: N = smoothstep(0.42, 0.6, texture(nz, at.mul(0.034)).r.mul(0.72).add(texture(nz, at.mul(0.13)).r.mul(0.3))), beam: N = mix(1, gap.mul(2.1), (env.canopy as N).mul(1.4).min(1));
         // Lanterns and fires light the banks from within.
@@ -226,9 +231,9 @@ export class NocturneRenderer {
         const P: N = pool.posU.element(i), C: N = pool.colU.element(i);
         const l: N = P.xyz.sub(eye), b: N = dot(l, dir), h: N = dot(l, l).sub(b.mul(b)).max(0).add(0.22).sqrt().toVar();
         const s: N = atan(dist.sub(b).div(h)).add(atan(b.div(h))).div(h);
-        sum.addAssign(C.rgb.mul(C.w).mul(s).mul(smoothstep(P.w, 0, h)).mul(exp(l.length().mul(-0.018))));
+        sum.addAssign(C.rgb.mul(C.w).mul(s).mul(smoothstep(P.w, 0, h)).mul(exp(l.length().sub(env.clear as N).max(0).mul(-0.018))));
       });
-      return sum.mul((env.fogDensity as N).mul(features.volumetric ? 0.046 : 0.062).add(0.00014));
+      return sum.mul((env.fogDensity as N).mul(features.volumetric ? 0.046 : 0.062).mul(mix(1, 0.42, env.over as N)).add(0.00014));
     })();
   }
 

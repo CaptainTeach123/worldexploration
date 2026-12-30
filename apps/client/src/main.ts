@@ -27,7 +27,7 @@ const calling = (v: string | null): ClassId => (CLASS_IDS as readonly string[]).
 const preset = ((q.get('q') ?? recall('tln.quality')) as Preset | null) ?? (touch ? 'low' : 'high');
 
 async function makeStage(): Promise<{ stage: Stage; cast: Cast }> {
-  const stage = new Stage(canvas, map, preset, { webgl: q.has('webgl') || (touch && !q.has('webgpu')) }), cast = new Cast(stage.assets, stage.lib);
+  const stage = new Stage(canvas, map, preset, { webgl: q.has('webgl') || (touch && !q.has('webgpu')), overhead: !q.has('shots') || q.has('iso') }), cast = new Cast(stage.assets, stage.lib);
   stage.assets.onProgress = (d, t) => { progress(d / t); };
   await stage.renderer.init(); stage.renderer.setSize(innerWidth, innerHeight);
   await Promise.all([stage.init(), cast.load(), initPhysics()]);
@@ -100,7 +100,7 @@ async function title(): Promise<void> {
     const drift = (t: number): void => { if (!live) return; requestAnimationFrame(drift); const dt = Math.min(0.1, (t - tl) / 1000); tl = t; const k = (t - t0) / 1000; c.position.set(p0.x + Math.sin(k * 0.13) * 0.35, p0.y + Math.sin(k * 0.21) * 0.06, p0.z + Math.min(k * 0.12, 22)); who?.update({ x: c.position.x - 1.5, y: stage.map.height(c.position.x - 1.5, c.position.z + 4.3), z: c.position.z + 4.3, yaw: Math.PI + 0.35, speed: 0, act: 'move', actT: 0, lantern: false, weapon: CLASSES[cls].weapons[0] }, dt, null); lamp.x = c.position.x - 0.2; lamp.y = c.position.y + 0.7; lamp.z = c.position.z + 2.2; stage.update(sky, c.position.clone().setZ(c.position.z + 10), 1 / 60); stage.render(); };
     requestAnimationFrame(drift);
     solo.disabled = join.disabled = false; progress = () => {};
-    note.textContent = touch ? 'Left thumb walks. Right thumb looks. Arms changes weapon, Book holds your pack. Headphones help.' : 'WASD to walk, mouse to look, left button strikes, right button guards. F lights the lantern, B builds a fire, E speaks and gathers, Q changes weapon, Tab opens the journal and your pack. A cook presses G at a fire.';
+    note.textContent = touch ? 'Left thumb walks. Right thumb looks. Arms changes weapon, Book holds your pack. Headphones help.' : 'WASD to walk, point with the mouse, left button strikes, right button guards. Wheel zooms, Z and X turn the view. F lights the lantern, B builds a fire, E speaks and gathers, Q changes weapon, Tab opens the journal and your pack. A cook presses G at a fire.';
     const begin = async (address: string | null): Promise<void> => {
       solo.disabled = join.disabled = true; note.className = 'note'; note.textContent = address ? 'Knocking…' : 'Opening the gate…';
       const named = name.value.trim() || 'Traveller'; remember('tln.name', named); if (address) remember('tln.server', address);

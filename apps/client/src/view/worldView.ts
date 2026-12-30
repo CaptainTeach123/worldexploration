@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { dot, float, mix, texture, uv, vec3 } from 'three/tsl';
-import { env } from '@nocturne/engine/renderer/env';
+import { env, features } from '@nocturne/engine/renderer/env';
 import { ChunkStreamer } from '@nocturne/engine/world/chunkStreamer';
 import type { LightPool, LightSource } from '@nocturne/engine/renderer/lightPool';
 import type { Quality } from '@nocturne/engine/renderer/quality';
@@ -10,7 +10,7 @@ import type { WorldMap } from '@tln/game/world/worldMap';
 import { Crows, Drift, Flames, lampHalos, Precipitation, Smoke, Splashes } from './effects';
 import { Flora, isFlora } from './flora';
 import { GeometryPool } from './geometry';
-import { TILES, type Library } from './library';
+import { opens, TILES, type Library } from './library';
 
 const FLICKER: Record<LightSpot['kind'], number> = { lamp: 0.07, torch: 0.3, candle: 0.2, forge: 0.35, window: 0 };
 
@@ -72,7 +72,7 @@ export class WorldView {
       const list = this.map.settlements.filter((p) => p.kind === kind); if (!list.length) return;
       const g = await this.lib.assets.model(`models/${kind}.glb`), src: THREE.Mesh[] = []; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (o instanceof THREE.Mesh) src.push(o); });
       const box = new THREE.Box3().setFromObject(g.scene), k = d.height / (box.max.y - box.min.y), fit = new THREE.Matrix4().makeRotationY(d.yaw).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2)), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-      for (const s of src) { const im = new THREE.InstancedMesh(s.geometry, age(s.material as THREE.MeshStandardMaterial, d.tone, d.colour ?? 1), list.length); im.castShadow = im.receiveShadow = true; im.name = kind; const at = list.map((p) => ({ x: p.x, z: p.z, m: m.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw), new THREE.Vector3(p.scale, p.scale, p.scale)).multiply(fit).multiply(s.matrixWorld).clone() })); at.forEach((a, i) => im.setMatrixAt(i, a.m)); im.computeBoundingSphere(); this.sculpted.push({ im, at, far: Math.min(d.height * 46, this.quality.propRadius) }); this.root.add(im); }
+      for (const s of src) { const im = new THREE.InstancedMesh(s.geometry, age(s.material as THREE.MeshStandardMaterial, d.tone, d.colour ?? 1), list.length); if (features.overhead) opens(im.material as THREE.Material); im.castShadow = im.receiveShadow = true; im.name = kind; const at = list.map((p) => ({ x: p.x, z: p.z, m: m.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw), new THREE.Vector3(p.scale, p.scale, p.scale)).multiply(fit).multiply(s.matrixWorld).clone() })); at.forEach((a, i) => im.setMatrixAt(i, a.m)); im.computeBoundingSphere(); this.sculpted.push({ im, at, far: Math.min(d.height * 46, this.quality.propRadius) }); this.root.add(im); }
     }));
   }
   private readonly sculpted: { im: THREE.InstancedMesh; far: number; at: { x: number; z: number; m: THREE.Matrix4 }[] }[] = [];
@@ -104,7 +104,7 @@ export class WorldView {
       if (!this.statics.loaded.has(key) || this.fine.get(key) !== fine) { parts.forEach((p) => p.geo.dispose()); return; }
       this.drop(`s${key}`);
       const g = new THREE.Group();
-      for (const p of parts) { const m = new THREE.Mesh(p.geo, this.lib.get(p.mat)); m.castShadow = !['flame', 'wax', 'ember', 'pane', 'stained', 'leaf_ivy', 'iron', 'flag', 'beam', 'block', 'board'].includes(p.mat); m.receiveShadow = true; m.position.set(ox, 0, oz); g.add(m); }
+      for (const p of parts) { const m = new THREE.Mesh(p.geo, this.lib.get(p.mat, true)); m.castShadow = !['flame', 'wax', 'ember', 'pane', 'stained', 'leaf_ivy', 'iron', 'flag', 'beam', 'block', 'board'].includes(p.mat.replace('!', '')); m.receiveShadow = true; m.position.set(ox, 0, oz); g.add(m); }
       this.groups.set(`s${key}`, g); this.root.add(g);
       if (parts.marks.length) { this.chimneys.set(`s${key}`, parts.marks.map((m) => ({ x: m.x + ox, y: m.y, z: m.z + oz }))); this.emit(); }
     });

@@ -44,6 +44,12 @@ export const env = {
   /** Width of a shadow's edge in metres for each metre between the caster and the surface. */
   penumbra: uniform(0.02),
   indoor: uniform(0),
+  /** 1 while the camera looks down from above, the metres of clear air between lens and subject, and how far the subject can see before the dark closes in. */
+  over: uniform(0),
+  clear: uniform(0),
+  sight: uniform(60),
+  /** Middle of the volume that holds rain, snow and drifting specks: the lens, or the subject when seen from above. */
+  centre: uniform(new THREE.Vector3()),
   cloud: uniform(0.6),
   /** Position of the local player, used to bend undergrowth. */
   focus: uniform(new THREE.Vector3()),
@@ -53,7 +59,7 @@ export const env = {
 for (const u of Object.values(env)) (u as unknown as { setGroup(g: unknown): void }).setGroup(renderGroup);
 
 /** Shading features that are compiled in or out. Set once, before any material is built. */
-export const features = { parallax: false, detail: false, volumetric: false, volumeSteps: 12, reliefSteps: 0, softShadow: false, reflect: false };
+export const features = { overhead: false, parallax: false, detail: false, volumetric: false, volumeSteps: 12, reliefSteps: 0, softShadow: false, reflect: false };
 
 let noiseTex: THREE.DataTexture | null = null;
 /** Tileable noise: R is fbm, G a second fbm, B fine detail. Far cheaper than evaluating noise per pixel. */
