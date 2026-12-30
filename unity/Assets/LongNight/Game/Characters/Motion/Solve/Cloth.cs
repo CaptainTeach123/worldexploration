@@ -155,7 +155,12 @@ namespace LongNight.Motion
                     // Sleeves do not mind the arm they hang on, and a coat does not mind arms at all.
                     if (arm && (f.Loop < 0 || c.Root == 0)) continue;
                     ref Capsule part = ref _body!.Parts[solid];
-                    if (f.Loop < 0) { Move(i, part.Push(p, f.Radius, outward)); p = _at[i]; continue; }
+                    if (f.Loop < 0 || arm)
+                    {
+                        // A cape gives way to an arm on whichever side the arm comes, but is never drawn under it.
+                        Vector3 push = part.Push(p, f.Radius, outward); if (f.Loop >= 0 && Vector3.Dot(push, outward) < 0) push -= outward * (Vector3.Dot(push, outward) * 2);
+                        Move(i, push); p = _at[i]; continue;
+                    }
                     Move(i, Over(part, p, f.Radius, outward)); p = _at[i];
                     Move(i, Over(part, (from + p) / 2, f.Radius, outward) * 1.4f); p = _at[i];
                     int b = _beside[i]; if (b < 0) continue;

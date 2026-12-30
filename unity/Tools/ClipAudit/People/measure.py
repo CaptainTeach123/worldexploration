@@ -19,7 +19,8 @@ def part_of(j):
     m = re.match(r'(Coat|Skirt|Tunic|Shroud|Gown|Robe|Cape|Hood|Hair|Hat|Rag|Sleeve)([LR]?)', j)
     if m: return {'Cape': 'cape', 'Hood': 'cape', 'Hair': 'hair', 'Hat': 'hat', 'Rag': 'sleeve ' + m[2], 'Sleeve': 'sleeve ' + m[2]}.get(m[1], 'coat')
     for side in ('Left', 'Right'):
-        if j.startswith(side): return {'Shoulder': 'trunk', 'Arm': f'arm {side[0]}', 'ForeArm': f'forearm {side[0]}', 'Hand': f'hand {side[0]}', 'UpLeg': f'thigh {side[0]}', 'Leg': f'shin {side[0]}', 'Foot': f'foot {side[0]}', 'ToeBase': f'foot {side[0]}'}[j[len(side):]]
+        if j.startswith(side + 'Hand'): return f'hand {side[0]}'
+        if j.startswith(side): return {'Shoulder': 'trunk', 'Arm': f'arm {side[0]}', 'ForeArm': f'forearm {side[0]}', 'UpLeg': f'thigh {side[0]}', 'Leg': f'shin {side[0]}', 'Foot': f'foot {side[0]}', 'ToeBase': f'foot {side[0]}'}[j[len(side):]]
     return 'head' if j in ('Head', 'neck') else 'trunk'
 
 

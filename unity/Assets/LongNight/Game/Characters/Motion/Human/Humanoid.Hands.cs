@@ -186,9 +186,22 @@ namespace LongNight.Motion
             if (_stowedFor != g.Name)
             {
                 _stowedFor = g.Name; float y = g.StowAt.Y * _tall; Slice s = Outline(y); Vector3 at = g.StowJoint == "Hips" ? new Vector3(-(s.Side + g.StowAt.X * -_tall * 0.5f), y, g.StowAt.Z * _tall) : new Vector3(g.StowAt.X * _tall, y, s.Back + g.StowAt.Z * _tall);
-                Vector3 aim = Turn.Unit(g.StowAim, Vector3.UnitY); _stowAt = _s.RestLocal(j, at); _stowTurn = _s.RestLocal(j, Turn.Frame(aim, g.Stock ? -Vector3.UnitZ : Vector3.Cross(-g.StowEdge, aim)));
+                Vector3 aim = Turn.Unit(g.StowAim, Vector3.UnitY); at += Room(g, at, aim); _stowAt = _s.RestLocal(j, at); _stowTurn = _s.RestLocal(j, Turn.Frame(aim, g.Stock ? -Vector3.UnitZ : Vector3.Cross(-g.StowEdge, aim)));
             }
             return (_s.At(j, _stowAt), Quaternion.Normalize(_s.R[j] * _stowTurn));
+        }
+
+        /// <summary>How far a weapon must stand off from the clothes at rest, so that no part of it lies inside them.</summary>
+        private Vector3 Room(Grip g, Vector3 at, Vector3 aim)
+        {
+            float size = _tall / 1.86f, most = 0, thick = 0.028f * size; bool side = g.StowJoint == "Hips"; if (side) thick += Skirt;
+            for (int i = 0; i <= 12; i++)
+            {
+                Vector3 p = at + aim * (Turn.Mix(-g.Butt, Math.Min(g.Tip, side ? 0.55f : g.Tip), i / 12f) * size); if (p.Y < _rig.Shape[0].Y) continue; Slice s = Outline(p.Y);
+                if (!side) { if (Math.Abs(p.X) < s.Side) most = Math.Max(most, p.Z - (s.Back - thick)); continue; }
+                float deep = p.Z > 0 ? s.Front : -s.Back, z = p.Z / Math.Max(0.05f, deep + thick); if (Math.Abs(z) < 1) most = Math.Max(most, p.X + (s.Side + thick) * (float)Math.Sqrt(1 - z * z));
+            }
+            return side ? new Vector3(-Math.Min(most, 0.12f * _tall), 0, 0) : new Vector3(0, 0, -Math.Min(most, 0.12f * _tall));
         }
 
         private Slice Outline(float y)
