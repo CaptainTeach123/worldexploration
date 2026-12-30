@@ -18,7 +18,10 @@ namespace LongNight.Rules
             new[] { Weather.Rain, Weather.Rain },
         };
 
-        private double _untilChange = 240;
+        private readonly Pace _pace;
+        private double _untilChange;
+
+        internal WeatherSystem(Pace pace) { _pace = pace; _untilChange = pace.WeatherFirst; }
 
         public Weather Current { get; internal set; } = Weather.Overcast;
         /// <summary>How wet the ground is, in 0..1.</summary>
@@ -33,10 +36,10 @@ namespace LongNight.Rules
             if (_untilChange <= 0)
             {
                 Current = rng.Pick(Next[(int)Current]);
-                _untilChange = rng.Range(150, 420);
+                _untilChange = rng.Range(_pace.WeatherLeast, _pace.WeatherMost);
             }
             double target = Current == Weather.Rain || Current == Weather.Storm ? 1 : Current == Weather.Mist ? 0.5 : 0.15;
-            Wetness += (target - Wetness) * dt * (target > Wetness ? 0.03 : 0.006);
+            Wetness += (target - Wetness) * dt * (target > Wetness ? _pace.SoakRate : _pace.DryRate);
         }
 
         /// <summary>Holds one kind of weather. For development.</summary>

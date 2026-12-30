@@ -30,7 +30,7 @@ namespace LongNight.Balance
         {
             WorldMap map = _map ??= new WorldMap();
             var random = new Random(seed * 31 + 7);
-            var s = new GameServer(map, new GameServerOptions { Seed = (uint)seed, AllowDevCommands = true, Cycle = new DayCycle(1, 0.5, 9000) });
+            var s = new GameServer(map, new GameServerOptions { Seed = (uint)seed, AllowDevCommands = true, Cycle = new DayCycle(1, 0.5, 9000), Pace = Pace.Default });
             List<Fighter> bots = team.Select((c, i) => new Fighter(s, $"B{i}", c, temper, random)).ToList();
             for (int i = 0; i < 4; i++) s.Tick();
             for (int i = 0; i < bots.Count; i++)

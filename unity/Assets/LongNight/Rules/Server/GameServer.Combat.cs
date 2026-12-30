@@ -111,7 +111,9 @@ namespace LongNight.Rules
                 _charms.HasParried(p, beast);
                 return false;
             }
-            double damage = guarded ? TakeOnGuard(p, move.Damage, rooted) : move.Damage;
+            // In daylight it is a shadow of what it was in the dark.
+            double blow = move.Damage * (beast.IsInSun ? Hunting.SunBlow : 1);
+            double damage = guarded ? TakeOnGuard(p, blow, rooted) : blow;
             if (!guarded)
             {
                 b.Begin(ActionId.Stagger);

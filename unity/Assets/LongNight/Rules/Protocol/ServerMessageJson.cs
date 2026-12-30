@@ -32,7 +32,7 @@ namespace LongNight.Rules
         {
             w.Field("t", "welcome"); w.Field("id", m.Id); w.Field("token", m.Token); w.Field("tick", m.Tick);
             w.Name("cycle").BeginObject();
-            w.Field("daylight", m.Cycle.Daylight); w.Field("twilight", m.Cycle.Twilight); w.Field("night", m.Cycle.Night);
+            w.Field("dawn", m.Cycle.Dawn); w.Field("daylight", m.Cycle.Daylight); w.Field("twilight", m.Cycle.Twilight); w.Field("night", m.Cycle.Night);
             w.EndObject();
             w.Name("lore");
             SaveJson.Write(m.Journal, w);

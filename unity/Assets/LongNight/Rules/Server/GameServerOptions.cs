@@ -6,6 +6,8 @@ namespace LongNight.Rules
     public sealed class GameServerOptions
     {
         public DayCycle Cycle { get; set; } = DayCycle.Default;
+        /// <summary>How long oil, wood, meals and weather last. Null follows from <see cref="Cycle"/>, which is what play wants.</summary>
+        public Pace? Pace { get; set; }
         /// <summary>Null keeps nothing.</summary>
         public IPersistence? Persistence { get; set; }
         /// <summary>Lets clients send development commands. Never turn this on for a public server.</summary>

@@ -52,7 +52,7 @@ namespace LongNight.Rules.Tests
                 Assert.That(GameMath.WrapAngle(row.D(0)), Is.EqualTo(row.D(2)));
                 Assert.That(GameMath.DampAngle(row.D(0), row.D(1), 11, Simulation.Step), Is.EqualTo(row.D(3)));
             }
-            var clock = new DayClock(DayCycle.Default);
+            var clock = new DayClock(TableTests.BrowserCycle);
             foreach (JsonElement row in Recorded.GetProperty("day").EnumerateArray())
             {
                 Assert.That(DayClock.DaylightAt(row.D(0), clock.Dusk, clock.Nightfall), Is.EqualTo(row.D(1)));

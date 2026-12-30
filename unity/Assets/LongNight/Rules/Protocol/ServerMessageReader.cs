@@ -32,7 +32,7 @@ namespace LongNight.Rules
             if (v["cycle"] is not JsonValue cycle) return null;
             var journal = new Journal();
             SaveJson.Read(v["lore"], journal);
-            return new WelcomeMessage(Whole(v, "id"), Text(v, "token"), new DayCycle(Number(cycle, "daylight"), Number(cycle, "twilight"), Number(cycle, "night")), journal, Long(v, "tick"));
+            return new WelcomeMessage(Whole(v, "id"), Text(v, "token"), new DayCycle(Number(cycle, "dawn"), Number(cycle, "daylight") - Number(cycle, "dawn"), Number(cycle, "twilight"), Number(cycle, "night")), journal, Long(v, "tick"));
         }
 
         // --- Snapshots ---

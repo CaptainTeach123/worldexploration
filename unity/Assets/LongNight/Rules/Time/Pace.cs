@@ -28,6 +28,23 @@ namespace LongNight.Rules
         public double TripwireLasts { get; private set; }
         /// <summary>What a beast has left beside the road stays for one night.</summary>
         public double SignLasts { get; private set; }
+        // --- Hunts. The odds of one are in Hunting. ---
+
+        /// <summary>From dusk until the first sign, at least and at most. The beast itself then comes in the first third of the night.</summary>
+        public double HuntWaitLeast { get; private set; }
+        public double HuntWaitMost { get; private set; }
+        /// <summary>From the first sign to the beast, at least and at most: a sixth of a night and up.</summary>
+        public double OmensLeast { get; private set; }
+        public double OmensMost { get; private set; }
+        /// <summary>From breaking off until it comes back.</summary>
+        public double BackLeast { get; private set; }
+        public double BackMost { get; private set; }
+        /// <summary>No sign is given with less than this left until dawn, and nothing comes back with less than the second.</summary>
+        public double HuntNeeds { get; private set; }
+        public double ReturnNeeds { get; private set; }
+
+        // --- The land and the town ---
+
         /// <summary>What was gathered has grown back at the same hour of the next day.</summary>
         public double GrowsBackAfter { get; private set; }
         /// <summary>Weather lasts at least and at most this long, so that a day sees four to eight kinds of it.</summary>
@@ -56,6 +73,9 @@ namespace LongNight.Rules
         /// <summary>Seconds for which a meal holds hunger off. See <see cref="Food.Days"/>.</summary>
         public double SatedFor(Food food) => food.Days * _wholeDay;
 
+        /// <summary>No meal lasts longer. A save from a world with longer days may claim more.</summary>
+        internal double LongestMeal => 2 * _wholeDay;
+
         public static Pace Of(DayCycle c) => new Pace(c.Length)
         {
             LanternLasts = c.Night * 1.2,
@@ -65,6 +85,10 @@ namespace LongNight.Rules
             WardLasts = c.Night / 2,
             TripwireLasts = c.Twilight + c.Night,
             SignLasts = c.Night,
+            HuntWaitLeast = c.Twilight * 0.1, HuntWaitMost = c.Twilight * 0.1 + c.Night / 4,
+            OmensLeast = c.Night / 6, OmensMost = c.Night * 0.28,
+            BackLeast = c.Night / 10, BackMost = c.Night / 5,
+            HuntNeeds = c.Night * 0.4, ReturnNeeds = c.Night * 0.3,
             GrowsBackAfter = c.Length,
             WeatherLeast = c.Length * 0.12, WeatherMost = c.Length * 0.25, WeatherFirst = c.Length * 0.15,
             SoakRate = 36 / c.Length, DryRate = 9 / c.Length,

@@ -4,13 +4,13 @@ namespace LongNight.Rules
     /// <summary>What eating something does.</summary>
     public sealed class Food
     {
-        internal Food(double filling, double heal, double sated = 0, bool breath = false) { Filling = filling; Heal = heal; Sated = sated; Breath = breath; }
+        internal Food(double filling, double heal, double days = 0, bool breath = false) { Filling = filling; Heal = heal; Days = days; Breath = breath; }
 
         /// <summary>Added to the belly.</summary>
         public double Filling { get; }
         public double Heal { get; }
-        /// <summary>Seconds for which it holds hunger off entirely.</summary>
-        public double Sated { get; }
+        /// <summary>For how many whole days it holds hunger off entirely. <see cref="Pace.SatedFor"/> gives the seconds.</summary>
+        public double Days { get; }
         /// <summary>Gives all stamina back.</summary>
         public bool Breath { get; }
     }

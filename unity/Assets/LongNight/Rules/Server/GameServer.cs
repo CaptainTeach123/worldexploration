@@ -16,7 +16,8 @@ namespace LongNight.Rules
         private readonly IPersistence? _persistence;
         private readonly bool _devCommands;
         private readonly Rng _random;
-        private readonly WeatherSystem _weather = new WeatherSystem();
+        private readonly Pace _pace;
+        private readonly WeatherSystem _weather;
         private readonly TownLife _town;
         private readonly List<ServerPlayer> _players = new List<ServerPlayer>();
         private readonly List<Beast> _beasts = new List<Beast>();
@@ -36,6 +37,8 @@ namespace LongNight.Rules
             options ??= new GameServerOptions();
             Map = map;
             Clock = new DayClock(options.Cycle);
+            _pace = options.Pace ?? Pace.Of(options.Cycle);
+            _weather = new WeatherSystem(_pace);
             Physics = options.Physics?.Invoke(map) ?? new PlainPhysics(map);
             _random = new Rng(options.Seed);
             _devCommands = options.AllowDevCommands;
@@ -83,6 +86,8 @@ namespace LongNight.Rules
         internal ThingList Things => _things;
         internal Rng Random => _random;
         internal WeatherSystem WeatherSystem => _weather;
+        /// <summary>How long everything lasts that belongs to the day.</summary>
+        public Pace Pace => _pace;
 
         /// <summary>One step of <see cref="Simulation.Step"/> seconds.</summary>
         public void Tick()
@@ -143,12 +148,12 @@ namespace LongNight.Rules
             Director.BeginPhase(phase);
             switch (phase)
             {
-                case DayPhase.Dusk: _bellAt = Now + 4; _charms.BeginDusk(); break;
+                case DayPhase.Dusk: _bellAt = Now + 4; ClearMusters(); _charms.BeginDusk(); break;
                 case DayPhase.Night: PlaySound("gate_call", 0, 30, -112, 1); SetGate(false); break;
                 case DayPhase.Day:
                     SetGate(true);
                     foreach (ServerPlayer p in _players) if (p.IsUp && p.IsHere) p.Dawns++;
-                    foreach (Muster m in _musters) m.Clear();
+                    ClearMusters();
                     break;
             }
         }
@@ -166,7 +171,7 @@ namespace LongNight.Rules
         {
             if (_bellAt == 0 || Now <= _bellAt) return;
             PlaySound("bell", 0, 60, 34, 1);
-            _bellAt = Clock.Phase == DayPhase.Dusk && _random.Next() < 0.94 ? Now + 14 : 0;
+            _bellAt = Clock.Phase == DayPhase.Dusk && _random.Next() < 0.94 ? Now + _pace.BellEvery : 0;
         }
 
         private void StepTown()

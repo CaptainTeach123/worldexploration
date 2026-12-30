@@ -120,7 +120,7 @@ namespace LongNight.Rules
             };
             var p = new ServerPlayer(id, token, name, calling, body) { Weapons = weapons, Pack = new Inventory(save?.Pack ?? c.Kit) };
             if (save == null) return p;
-            p.Health = save.Health; p.Oil = save.Oil; p.Food = save.Food; p.Sated = save.Sated;
+            p.Health = save.Health; p.Oil = save.Oil; p.Food = save.Food; p.Sated = Math.Min(save.Sated, _pace.LongestMeal);
             p.Journal = new Journal(save.Journal); p.Deals = CopyDeals(save.Deals);
             p.Charm = _charms.Load(save.Charm, calling); p.Dawns = save.Dawns;
             if (save.DownFor == null) return p;
@@ -208,7 +208,7 @@ namespace LongNight.Rules
             {
                 if (taken.Key < 0 || taken.Key >= _gatherSpots.Count) continue;
                 _gatherSpots[taken.Key].Amount = 0;
-                _gatherSpots[taken.Key].GrowsBackAt = Now + taken.Value;
+                _gatherSpots[taken.Key].GrowsBackAt = Now + Math.Min(taken.Value, _pace.GrowsBackAfter);
             }
         }
 
@@ -225,7 +225,13 @@ namespace LongNight.Rules
             if (_persistence == null) return;
             var world = new WorldSave { Time = Clock.Time, Day = Clock.Day, Stage = Stage, Weather = Weather, Hunt = Director.Save() };
             world.Graves.AddRange(_graves);
-            foreach (Townsperson n in _people) if (n.Info.Shop != null && n.PurseDay == Clock.Day) world.Purses[n.Info.Id] = n.Purse;
+            foreach (Townsperson n in _people)
+            {
+                if (n.Info.Shop == null) continue;
+                // What was sold yesterday still counts today, unless the purse has filled again.
+                if (n.PurseDay > 0 && n.Purse + (long)(Clock.Day - n.PurseDay) * _pace.PursePerDay < Prices.DailyPurse) FillPurse(n);
+                if (n.PurseDay == Clock.Day) world.Purses[n.Info.Id] = n.Purse;
+            }
             for (int i = 0; i < _gatherSpots.Count; i++)
                 if (_gatherSpots[i].Amount == 0) world.Taken.Add(new KeyValuePair<int, int>(i, (int)Math.Max(0, GameMath.RoundHalfUp(_gatherSpots[i].GrowsBackAt - Now))));
             _persistence.SaveWorld(world);

@@ -7,7 +7,7 @@ namespace LongNight.Rules
     {
         /// <summary>Trade goods are worth this much more in the town that they do not come from.</summary>
         public const double Far = 1.9;
-        /// <summary>What each trader can spend in a day, whoever is selling.</summary>
+        /// <summary>The most that a trader has to spend, whoever is selling. <see cref="Pace.PursePerDay"/> says how fast it fills again.</summary>
         public const int DailyPurse = 160;
         /// <summary>Hides the tiny errors of fractions, so that 12.000000001 is still 12.</summary>
         private const double Hair = 1e-9;
