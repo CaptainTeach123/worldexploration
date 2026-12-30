@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Reads every exported file with the code that Unity uses to import it. Run with: dotnet test unity/Tests/World -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>LongNight.World.Tests</AssemblyName>
+    <RootNamespace>LongNight.World.Tests</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RollForward>Major</RollForward>
+    <!-- Files are filled by the reader of JSON. -->
+    <NoWarn>$(NoWarn);CS0649</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
+    <ProjectReference Include="../Rules/RulesLibrary/LongNight.Rules.csproj" />
+    <Compile Include="../../Assets/LongNight/Editor/World/Files/*.cs" LinkBase="Files" />
+    <Compile Include="../../Assets/LongNight/Editor/World/HdrpTemplate.cs" LinkBase="Files" />
+    <Compile Include="../../Assets/LongNight/Game/World/Data/*.cs" LinkBase="Data" />
+  </ItemGroup>
+</Project>
