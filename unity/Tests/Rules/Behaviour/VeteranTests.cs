@@ -522,6 +522,28 @@ namespace LongNight.Rules.Tests
             t.Run(0.5); Assert.That(o.Sees(e => e.Kind == EntityKind.Hook), Is.False);
         }
 
+        /// <summary>His shot as text and as bytes, and every snapshot of a fight with the hook out as it comes out of the wire.</summary>
+        [Test]
+        public void TheWireCarriesTheHookAndTheRiposteAsTheyAre()
+        {
+            var w = new JsonWriter(); ClientMessageJson.Write(new HookMessage(-1.234), w);
+            var shot = (HookMessage)ClientMessageJson.Read(w.ToString())!;
+            Assert.That(shot.Yaw, Is.EqualTo(-1.234)); Assert.That(ClientMessageCheck.IsValid(new HookMessage(double.NaN)), Is.False); Assert.That(ClientMessageJson.Read("{\"t\":\"hook\"}"), Is.Null);
+            Scene t = Road(); t.Put(FiendKind.Murmur, (0, 10));
+            var packer = new SnapshotPacker(); var unpacker = new SnapshotUnpacker(); int flew = 0, held = 0, open = 0, seen = 0;
+            t.A.Arrived = m =>
+            {
+                if (m is not SnapshotMessage s) return;
+                SnapshotMessage back = unpacker.Unpack(packer.Pack(s).Skip(4).ToArray()); Body a = s.Self.Body, b = back.Self.Body;
+                Assert.That((b.HookX, b.HookY, b.HookZ, b.HookYaw, b.HookOut, b.HookHolds, b.Riposte, b.Action, b.Calling, b.Weapon), Is.EqualTo((a.HookX, a.HookY, a.HookZ, a.HookYaw, a.HookOut, a.HookHolds, a.Riposte, a.Action, a.Calling, a.Weapon)));
+                Assert.That((back.Self.SpellWait, back.Self.HasHook), Is.EqualTo((s.Self.SpellWait, true)));
+                if (a.HookHolds != 0) held++; else if (a.HookOut > 0) flew++; if (a.Riposte > 0) open++;
+                foreach (EntityState e in s.Entities) if (e.Kind == EntityKind.Hook) { EntityState c = back.Entities.Single(q => q.Id == e.Id); Assert.That((c.Kind, c.X, c.Y, c.Z, c.Look, c.Target), Is.EqualTo((e.Kind, e.X, e.Y, e.Z, e.Look, e.Target))); seen++; }
+            };
+            t.Shoot(); t.Run(1.5); t.P.Body.Riposte = Fencing.RiposteTime; t.Run(1);
+            Assert.That(flew, Is.GreaterThan(2)); Assert.That(held, Is.GreaterThan(3)); Assert.That(open, Is.GreaterThan(5)); Assert.That(seen, Is.GreaterThan(6));
+        }
+
         // --- Falling, leaving, being carried away, silence ---
 
         [Test]

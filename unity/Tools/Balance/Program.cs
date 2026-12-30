@@ -25,9 +25,10 @@ namespace LongNight.Balance
             bool Wants(string set) => args.Contains(set) || !args.Intersect(sets).Any();
 
             CallingId[][] single = Names.Callings.All.Where(c => args.Contains(c.Name()) || !args.Intersect(Names.Callings.All.Select(n => n.Name())).Any()).Select(c => new[] { c }).ToArray();
-            CallingId[][] pairs = { new[] { CallingId.Soldier, CallingId.Cook }, new[] { CallingId.Merchant, CallingId.Farmer } };
+            CallingId[][] pairs = { new[] { CallingId.Soldier, CallingId.Cook }, new[] { CallingId.Merchant, CallingId.Farmer }, new[] { CallingId.Veteran, CallingId.Cook }, new[] { CallingId.Soldier, CallingId.Veteran } };
             CallingId[] old = { CallingId.Soldier, CallingId.Merchant, CallingId.Farmer, CallingId.Cook };
-            CallingId[][] full = { old };
+            // A Veteran in the place of each kind of fighter, and beside all of them but the merchant.
+            CallingId[][] full = { old, new[] { CallingId.Veteran, CallingId.Merchant, CallingId.Farmer, CallingId.Cook }, new[] { CallingId.Soldier, CallingId.Veteran, CallingId.Farmer, CallingId.Cook } };
             // What a Professor is worth to others: one more in the company, or she in the place of somebody else.
             CallingId[][] helped =
             {

@@ -59,10 +59,10 @@ namespace LongNight.Rules
                 new Attack(0.38, 0.13, 0.4, 29, 2.0, 0.5, 2.6, 0.7, 24), 0.65, "Quick, and closer than you would like."),
             // Far, narrow and quick. Every thrust carries its owner ahead, and shakes nothing that is large.
             new Weapon("Rapier", 55,
-                new Attack(0.17, 0.09, 0.24, 13, 2.8, 0.24, 2.4, 0.15, 12),
-                new Attack(0.11, 0.09, 0.27, 12, 2.9, 0.24, 1.8, 0.15, 11),
-                new Attack(0.44, 0.22, 0.5, 32, 3.0, 0.2, 4.2, 0.65, 28), 0.6, "Long, narrow, and all at the point. Turn a blow aside with it, and answer at once.",
-                riposte: new Attack(0.04, 0.1, 0.26, 13 * Fencing.Riposte, 3.0, 0.3, 3.4, 0.4, 8), parryTime: Fencing.ParryTime),
+                new Attack(0.17, 0.09, 0.24, 14, 2.8, 0.24, 2.4, 0.15, 12),
+                new Attack(0.11, 0.09, 0.27, 13, 2.9, 0.24, 1.8, 0.15, 11),
+                new Attack(0.44, 0.22, 0.5, 34, 3.0, 0.2, 4.2, 0.65, 28), 0.6, "Long, narrow, and all at the point. Turn a blow aside with it, and answer at once.",
+                riposte: new Attack(0.04, 0.1, 0.26, 14 * Fencing.Riposte, 3.0, 0.3, 3.4, 0.4, 8), parryTime: Fencing.ParryTime),
         };
 
         public static Weapon Get(WeaponId weapon) => All[(int)weapon];

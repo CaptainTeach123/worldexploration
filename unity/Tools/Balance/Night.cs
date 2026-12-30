@@ -18,7 +18,7 @@ namespace LongNight.Balance
 
     /// <summary>
     /// Whole nights between bots and packs, with the real minds on the real land.
-    ///   dotnet run -c Release -- night [rounds] [step 1 to 4] [careful|careless] [walk|camp|stand] [1|2|4]
+    ///   dotnet run -c Release -- night [rounds] [step 1 to 4] [careful|careless] [walk|camp|stand] [1|2|4] [names of callings, for each of them alone and in a company]
     ///   dotnet run -c Release -- trace [step] [seed] [players] [file]     every place of everybody as text, to draw a hunt from above
     /// </summary>
     internal static class Night
@@ -123,6 +123,8 @@ namespace LongNight.Balance
             int[] steps = args.Skip(1).Where(a => a.StartsWith("step")).Select(a => int.Parse(a.Substring(4))).DefaultIfEmpty(0).ToArray();
             if (steps[0] == 0) steps = new[] { 1, 2, 3, 4 };
             Stay stay = args.Contains("camp") ? Stay.Camps : args.Contains("stand") ? Stay.Stands : Stay.Walks;
+            List<CallingId> named = Names.Callings.All.Where(c => args.Contains(c.Name())).ToList();
+            if (named.Count > 0) { ByCalling(named, steps, rounds, stay, args); return; }
             int[] teams = args.Where(a => a.StartsWith("team")).Select(a => int.Parse(a.Substring(4))).DefaultIfEmpty(0).ToArray();
             if (teams[0] == 0) teams = new[] { 1, 2, 4 };
             foreach (string name in new[] { "careful", "careless" })
@@ -148,6 +150,22 @@ namespace LongNight.Balance
                     foreach (string who in new[] { "careful", "careless" })
                         foreach (bool presses in new[] { true, false })
                             Row(step, (who == "careful" ? "4" : "c4") + (presses ? "+" : "-"), Many(rounds, seed => Play(step, Teams[4], who == "careful" ? Temper.Careful : Temper.Careless, seed, stay, who == "careful" ? 3 : 7, presses: presses)));
+            }
+        }
+
+        /// <summary>One calling after another, alone and in the place of the farmer in a company of four.</summary>
+        private static void ByCalling(List<CallingId> named, int[] steps, int rounds, Stay stay, string[] args)
+        {
+            foreach (string name in new[] { "careful", "careless" })
+            {
+                if (args.Contains(name == "careful" ? "careless" : "careful")) continue;
+                Temper temper = name == "careful" ? Temper.Careful : Temper.Careless; double keeps = name == "careful" ? 3 : 7;
+                Console.WriteLine($"\n{name}, {stay}, {rounds} nights each: alone, and with a soldier, a cook and a professor\nstep  who   all live  dead  falls  health  bandages  waves  slain/rose  in it (s)  first at  apart (s)  hits  on chosen  marks  taunts  most  ms    slowest");
+                foreach (int step in steps)
+                {
+                    foreach (CallingId c in named) Row(step, c.Name().Substring(0, 4), Many(rounds, seed => Play(step, new[] { c }, temper, seed, stay, keeps)));
+                    foreach (CallingId c in named) Row(step, "+" + c.Name().Substring(0, 3), Many(rounds, seed => Play(step, new[] { CallingId.Soldier, c, CallingId.Cook, CallingId.Professor }, temper, seed, stay, keeps)));
+                }
             }
         }
 

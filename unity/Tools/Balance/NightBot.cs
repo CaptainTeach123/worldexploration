@@ -88,9 +88,11 @@ namespace LongNight.Balance
                 double score = d + off * 0.4 - (1 - (e.Health ?? 1)) * 1.2 - (Moves.TryGet(e.Animation, out _) ? 0.6 : 0);
                 if (d < 16 && score < best) { best = score; foe = e; }
             }
+            if (Calling == CallingId.Veteran && Answers(me)) return;
             Heal(me, foe.Id == 0 ? 99 : GameMath.Distance(foe.X, foe.Z, me.X, me.Z), now);
             if (AnswerBlows(me)) return;
             if (Raise(me, foe)) return;
+            if (Calling == CallingId.Veteran && Fetch(me, near)) return;
             (double X, double Z)? friend = Friend(me, out double apart);
             if (foe.Id == 0) { GoOn(me, friend, apart); return; }
 
@@ -137,12 +139,46 @@ namespace LongNight.Balance
             }
             if (answer == null || soonest > 0.5) return false;
             double yaw = Math.Atan2(worst.Mark.X - me.X, worst.Mark.Z - me.Z), when = soonest + answer.Error;
-            bool guards = worst.Move!.CanBlock && me.Stamina > 14 && (Calling == CallingId.Soldier ? answer.How < 80 : answer.How < 35);
-            if (guards) { Act(yaw, 0, 0, when < (Calling == CallingId.Soldier ? 0.18 : 0.3) ? Buttons.Block : Buttons.None); return true; }
+            bool guards = worst.Move!.CanBlock && me.Stamina > 14 && (Calling == CallingId.Soldier ? answer.How < 80 : answer.How < (me.Weapon == WeaponId.Rapier ? 70 : 35));
+            if (guards) { Act(yaw, 0, 0, when < (Calling == CallingId.Soldier || me.Weapon == WeaponId.Rapier ? 0.18 : 0.3) ? Buttons.Block : Buttons.None); return true; }
             if (when < 0.16 && !answer.Done && me.Stamina > 10 && (_last & Buttons.Dodge) == 0) { answer.Done = true; Act(yaw, answer.X, answer.Z, Buttons.Dodge); return true; }
             // It is a small blow, and there is time for one of their own before it.
             if (soonest > 0.35) return false;
             Act(yaw, answer.X, answer.Z);
+            return true;
+        }
+
+        /// <summary>The thrust with which a Veteran answers a parry. True when it took this tick.</summary>
+        private bool Answers(Body me)
+        {
+            if (me.Action == ActionId.Hook) { Act(me.Yaw); return true; }
+            if (me.Riposte <= 0 || me.Riposte >= Fencing.RiposteTime - _temper.Reaction * 0.5) return false;
+            EntityState at = _now!.Entities.Where(e => FiendNature.KindOf(e.Kind) != null && e.Animation != "out" && e.Animation != "burn").OrderBy(e => GameMath.Distance(e.X, e.Z, me.X, me.Z)).FirstOrDefault();
+            if (at.Id == 0 || GameMath.Distance(at.X, at.Z, me.X, me.Z) > 3.4) return false;
+            Act(Math.Atan2(at.X - me.X, at.Z - me.Z), 0, 0, _last == Buttons.None ? Buttons.Light : Buttons.None);
+            return true;
+        }
+
+        /// <summary>
+        /// His hook. He fetches somebody out of a pack that has come at him already, while nobody is at his throat, and does not
+        /// wake one that only stalks. True when it took this tick.
+        /// </summary>
+        private bool Fetch(Body me, double near)
+        {
+            if (_now!.Self.SpellWait > 0 || near >= 2 || me.Stamina < Hooking.Breath + _temper.Reserve || !PlayerStep.CanAct(me)) return false;
+            bool isUpon = false; EntityState best = default; double least = double.PositiveInfinity;
+            foreach (EntityState e in _seen.Entities)
+            {
+                if (FiendNature.KindOf(e.Kind) is not FiendKind || e.Animation == "out" || e.Animation == "burn" || e.Animation == "thrown") continue;
+                double d = GameMath.Distance(e.X, e.Z, me.X, me.Z); bool strikes = Moves.TryGet(e.Animation, out _);
+                isUpon |= d < 7 && (strikes || e.Animation == "press");
+                if (d < 3.2 || d > Hooking.Reach - 1) continue;
+                double score = d - (strikes ? 4 : 0) - (FiendNature.KindOf(e.Kind) == FiendKind.Murmur ? 1 : 0);
+                if (score < least) { least = score; best = e; }
+            }
+            if (!isUpon || best.Id == 0 || !_server.Physics.HasClearLine(me.X, me.Z, best.X, best.Z)) return false;
+            double yaw = Math.Atan2(best.X - me.X, best.Z - me.Z);
+            Say(new HookMessage(yaw)); Act(yaw);
             return true;
         }
 

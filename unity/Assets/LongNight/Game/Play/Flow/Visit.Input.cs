@@ -108,7 +108,7 @@ namespace LongNight.Play
 
         /// <summary>
         /// For trying the night out, only in the editor, alone, and while the measurements are shown (F3): F6 is nightfall, F7
-        /// calls a wave, with Shift the third one, F8 is half a minute before first light, and F9 makes whole again.
+        /// calls a wave, with Shift the third one, F8 is half a minute before first light, F9 makes whole again, and F10 calls a great beast.
         /// </summary>
         private void ReadShortcuts(bool up)
         {
@@ -119,6 +119,8 @@ namespace LongNight.Play
             if (keys.f7Key.wasPressedThisFrame) Say("wave", keys.shiftKey.isPressed ? 3 : 1);
             if (keys.f8Key.wasPressedThisFrame) Say("dawn");
             if (keys.f9Key.wasPressedThisFrame) Say("whole");
+            // The hound twelve metres away, or with Shift the Warden: something that is too heavy for a hook.
+            if (keys.f10Key.wasPressedThisFrame) Say(keys.shiftKey.isPressed ? "summon warden" : "summon hound");
         }
 
         private void Use(int place, SelfState self)
