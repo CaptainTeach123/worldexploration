@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
 import sharp from 'sharp';
 import * as THREE from 'three/webgpu';
+import { makeRng, noise2, smoothstep } from '@tln/shared/math';
 import { npcDefs } from '@tln/game/settlements/npcs';
 import { Obstacles } from '@tln/game/sim/obstacles';
 import { TREE_RADIUS } from '@tln/game/world/colliders';
@@ -20,6 +21,7 @@ import { CHUNK, type Collider, type LightSpot, type Placement } from '@tln/game/
 import { placementId } from '@tln/game/world/worldMap';
 import type { Library } from '../../apps/client/src/view/library';
 import type { GeometryPool } from '../../apps/client/src/view/geometry';
+import { TUFTS } from '../../apps/client/src/kit/trees';
 import { Flora } from '../../apps/client/src/view/flora';
 import { produce } from '../../apps/client/src/view/geometryWorker';
 import type { Quality } from '@nocturne/engine/renderer/quality';
@@ -142,6 +144,16 @@ const sweep = (size: number, reach: number, at: (ix: number, iz: number, c: numb
 };
 sweep(0.86, TALL, flora.tuft); sweep(0.72, LOW, flora.litter);
 for (const t of trees) if (away(t.x, t.z) < LOW + 6) for (const g of flora.skirt(t)) if (inWorld(g.x, g.z)) plants.push(g);
+// Burial grounds and gardens inside the walls have gone wild. The browser game keeps them bare.
+{
+  const q = makeRng(4711), solids = map.settlements.flatMap(solidsFor), taken = (x: number, z: number): boolean => solids.some((c) => (c.t === 'cyl' ? Math.hypot(x - c.x, z - c.z) < c.r + 0.1 : Math.abs((x - c.x) * Math.cos(c.yaw) - (z - c.z) * Math.sin(c.yaw)) < c.hx + 0.15 && Math.abs((x - c.x) * Math.sin(c.yaw) + (z - c.z) * Math.cos(c.yaw)) < c.hz + 0.15));
+  for (let x = -62; x < 62; x += 0.8) for (let z = -100; z < 80; z += 0.8) {
+    const px = x + q() * 0.7, pz = z + q() * 0.7, roll = q(), sort = q(), v = q(), turn = q() * 6.283, s = 0.7 + q() * 0.6, tone = q();
+    if (!yard(px, pz, 0.5) || (px > 22 && pz > 31) || roll > 0.12 + 0.75 * smoothstep(0.35, 0.72, noise2(px / 5.5, pz / 5.5, 313)) || taken(px, pz)) continue;
+    const kind = sort < 0.62 ? 'grass' : sort < 0.72 ? 'fern' : sort < 0.8 ? 'bramble' : sort < 0.9 ? 'ivy' : sort < 0.95 ? 'stone' : 'litter', n = TUFTS[kind].n, tints = TURN[kind] ?? TURN.other;
+    plants.push({ key: `tuft_${kind}${Math.floor(v * n)}`, x: px, y: map.height(px, pz), z: pz, yaw: turn, s, nx: 0, nz: 0, tint: tints[Math.floor(tone * tints.length)] });
+  }
+}
 const WHITEST = [1, 1, 1], lean = (x: number, z: number): [number, number] => [-(map.height(x + 1, z) - map.height(x - 1, z)) / 2, -(map.height(x, z + 1) - map.height(x, z - 1)) / 2];
 for (const p of dressing.flat) { const d = STREWN[p.kind]; if (!d || !inWorld(p.x, p.z)) continue; const [nx, nz] = lean(p.x, p.z); plants.push({ key: `tuft_${p.kind}${d.pick(p)}`, x: p.x, y: p.y, z: p.z, yaw: p.yaw, s: p.scale, nx, nz, tint: WHITEST }); }
 const small = [...new Set(catalog.filter((c) => (c as unknown as { group: string }).group === 'Undergrowth').map((c) => c.name))], greens: { tile: string; count: number }[] = []; let gb = 0;
