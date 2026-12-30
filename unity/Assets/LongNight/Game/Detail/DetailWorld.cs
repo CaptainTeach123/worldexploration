@@ -18,7 +18,7 @@ namespace LongNight.Detail
         /// <summary>Metres within which the light of a room is worth its cost.</summary>
         private const float RoomReach = 34;
         /// <summary>From the candela of the exported files to those of the exposures in World/day.json, as for lamps.</summary>
-        private const float Brightness = 5.2f;
+        private const float Brightness = 3.3f;
 
         [SerializeField] private TextAsset file = null!;
         [SerializeField] private Material smallLife = null!, wallMarks = null!;

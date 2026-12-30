@@ -31,9 +31,9 @@ What people left behind in the Unity version, place by place. Made by `tools/uni
 | Scene | What it tells | Where | Made of |
 |---|---|---|---|
 | Supper is kept warm | The only door on the street that stands open for a good reason. She sets a bowl for a son who went north with the caravan. | 4, -52 | shoes, offerings |
-| Gone in the night | Cradle, chair and table by the door, and nothing in the house behind but straw. They meant to come back for the cradle. | -3, -50 | abandoned household goods, something dropped |
+| Gone in the night | Cradle, chair and table by the door, and nothing in the house behind but straw. They meant to come back for the cradle. | -3, -44 | abandoned household goods, something dropped |
 | The mason's last wall | He was closing the lower windows from outside. The mortar has set in the trough. | 4, -29 | mason's corner |
-| Bread at the usual hour | The baker still puts a tray out at dawn. By dusk it has gone, and he does not ask who took it. | -4, -41 | trade table |
+| Bread at the usual hour | The baker still puts a tray out at dawn. By dusk it has gone, and he does not ask who took it. | -4, -37 | trade table |
 
 ## The square
 
@@ -219,7 +219,7 @@ What people left behind in the Unity version, place by place. Made by `tools/uni
 
 Behind every door in the city lives one household: a trade, a family, mourners, the sick, people who fled, the poor, or the careful. What stands before the house, what is painted on it and how it is kept all follow from that. Streets, roofs and the road add the rest. In all:
 
-- **Placed:** 311 cobwebs, 297 offerings, 243 candles, 180 shoes, 175 something dropped, 172 bones, 141 nests, 133 dead vermin, 109 rubble, 105 toys, 51 brackets, 33 tools, 33 drains, 32 baskets, 30 abandoned household goods, 29 trade signs, 23 rain pipes, 22 hitching posts, 22 hanging lanterns, cages, herbs and hams, 20 crutches and wax limbs, 18 trade table, 11 washing lines, 8 an interrupted meal, 7 barrow, 6 notice boards, 2 mask and bag, 2 unfinished coffin, 2 hook and oil can, 2 mason's corner, 2 ring of salt, 1 scaffold, 1 cold camp, 1 ladders.
+- **Placed:** 298 offerings, 298 cobwebs, 252 candles, 190 bones, 182 shoes, 167 something dropped, 131 nests, 112 dead vermin, 107 toys, 88 rubble, 51 brackets, 40 abandoned household goods, 34 tools, 33 baskets, 33 drains, 29 trade signs, 23 rain pipes, 22 hanging lanterns, cages, herbs and hams, 20 hitching posts, 18 crutches and wax limbs, 17 trade table, 9 washing lines, 8 an interrupted meal, 7 barrow, 6 notice boards, 2 mask and bag, 2 unfinished coffin, 2 hook and oil can, 2 mason's corner, 2 ring of salt, 1 scaffold, 1 cold camp, 1 ladders.
 - **On walls:** 285 run, 119 rise, 101 lichen, 46 moss, 40 crack, 37 splash, 24 tally, 18 lime, 17 bill, 12 cross, 12 hands, 6 wax.
-- **Moving by themselves:** 271 eddy, 169 moth, 89 drip, 72 fly, 57 smoke, 23 runnel, 11 candle.
+- **Moving by themselves:** 283 eddy, 174 moth, 89 drip, 75 fly, 57 smoke, 23 runnel, 11 candle.
 - **Rooms to look into:** 18 doors stand open, and every lit window shows a shallow room behind its glass.

@@ -120,7 +120,7 @@ void NightWeather(FragInputs input, float3 p, float height, float porous, float 
     float depth = level + wet * 0.62 - dry;
     float water = saturate((depth - (height - 0.5) * 0.3) * 7) * step(0.01, puddles);
     s.baseColor *= lerp(1, 0.42, water);
-    s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.94, water);
+    s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.90, water);
     s.ambientOcclusion = lerp(s.ambientOcclusion, 1, water * 0.6);
     NightFlatten(water * 0.94, normalTS);
     NightTilt(input, NightRipples(p.xz) * max(water, wet * 0.35 * up), normalTS);

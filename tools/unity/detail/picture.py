@@ -33,7 +33,7 @@ def finish(file, minute, rgb, P, eye, floor, lights, albedo=None):
     for row in lights:
         I0 = row[6]
         if I0 < 0.5: continue
-        o = row[:3] - np.array(eye); b = (D * o).sum(-1); near_ = np.sqrt(np.maximum((o * o).sum() - b * b, 0.02)); rgb += (I0 / (4 * math.pi) * (sigma + sheets * 0.03) / near_ * (np.arctan((L - b) / near_) - np.arctan(-b / near_)))[..., None] * row[3:6] * 0.8
+        o = row[:3] - np.array(eye); b = (D * o).sum(-1); near_ = np.sqrt(np.maximum((o * o).sum() - b * b, 0.02)); rgb += (I0 / (4 * math.pi) * (sigma + sheets * 0.03) / near_ * (np.arctan((L - b) / near_) - np.arctan(-b / near_)))[..., None] * row[3:6] * 0.5
     # Exposure, bloom, grade and the filmic curve.
     x = rgb / scale; small = Image.fromarray(np.clip(np.maximum(x - 0.9, 0).mean(-1) * 40, 0, 255).astype('u1'))
     halo = np.asarray(small.filter(ImageFilter.GaussianBlur(W / 90))) / 40.0 + np.asarray(small.filter(ImageFilter.GaussianBlur(W / 28))) / 40.0; x = x + halo[..., None] * np.array([1, 0.62, 0.3]) * 0.22
@@ -49,7 +49,7 @@ import OpenEXR
 from mathutils import Matrix, Quaternion, Vector
 
 OUT, NAME = os.path.abspath(sys.argv[1]), sys.argv[2]; os.makedirs(OUT, exist_ok=True); FX, FZ = map(float, sys.argv[3].split(',')); TURN = math.radians(float(sys.argv[4]) if len(sys.argv) > 4 else -45); DIST = float(sys.argv[5]) if len(sys.argv) > 5 else 18; TIMES = [float(a) for a in sys.argv[6:]] or [0.5, 3.5, 6.35, 9.5]
-SAMPLES = int(os.environ.get('SAMPLES', 12)); W, H = map(int, os.environ.get('SIZE', '1120x630').split('x')); LAMPS = float(os.environ.get('LAMPS', 4.4)); CUT = os.environ.get('CUT', '1') == '1'
+SAMPLES = int(os.environ.get('SAMPLES', 12)); W, H = map(int, os.environ.get('SIZE', '1120x630').split('x')); LAMPS = float(os.environ.get('LAMPS', 2.8)); CUT = os.environ.get('CUT', '1') == '1'
 bpy.ops.wm.read_factory_settings(use_empty=True); scene = bpy.context.scene; MATS = lnm.materials(); CAT = {c['name']: c for c in lnm.catalog()}
 to = lambda p: Vector((-p[0], -p[2], p[1])); spin = lambda deg: Quaternion((0, 0, 1), -math.radians(deg)); read = lambda f: json.loads((BASE / 'World' / f).read_text())
 made, images, meshes, knobs = {}, {}, {}, {}
@@ -210,7 +210,7 @@ ud = t.nodes.new('ShaderNodeAttribute'); ud.attribute_name = 'Under'; bk = t.nod
 g_ = t.nodes.new('ShaderNodeNewGeometry'); n_ = t.nodes.new('ShaderNodeSeparateXYZ'); t.links.new(g_.outputs['Normal'], n_.inputs[0]); up = n_.outputs[2]; soak = calc(t, 'ADD', calc(t, 'ADD', knob(t, 'wet'), calc(t, 'MULTIPLY', damp, 0.22)), calc(t, 'ADD', calc(t, 'MULTIPLY', mud, 0.12), calc(t, 'MULTIPLY', cobble, 0.1))); joint = calc(t, 'MULTIPLY', relief, 0.5)
 dry = t.nodes.new('ShaderNodeMapRange'); dry.interpolation_type = 'SMOOTHSTEP'; t.links.new(soak, dry.inputs[0]); t.links.new(joint, dry.inputs[1]); t.links.new(calc(t, 'ADD', joint, 0.5), dry.inputs[2]); wet = dry.outputs[0]; cur = times(t, cur, calc(t, 'SUBTRACT', 1, calc(t, 'MULTIPLY', wet, 0.46))); rough = calc(t, 'SUBTRACT', 1, sr.outputs[0]); rough = calc(t, 'ADD', calc(t, 'MULTIPLY', rough, calc(t, 'SUBTRACT', 1, wet)), calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', 0.38, calc(t, 'MULTIPLY', relief, 0.16)), wet))
 hollow = speck(0.045); level = calc(t, 'MULTIPLY', calc(t, 'ADD', calc(t, 'MULTIPLY', hollow[0], 0.75), calc(t, 'MULTIPLY', hollow[1], 0.35)), calc(t, 'MULTIPLY', calc(t, 'ADD', 0.62, calc(t, 'MULTIPLY', calc(t, 'MAXIMUM', calc(t, 'MULTIPLY', mud, 0.5), cobble), 0.38)), ramp(up, 0.93, 0.99))); level = calc(t, 'ADD', level, calc(t, 'ADD', calc(t, 'MULTIPLY', rut, 0.22), calc(t, 'MULTIPLY', damp, 0.07)))
-water = calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', calc(t, 'SUBTRACT', calc(t, 'ADD', level, calc(t, 'MULTIPLY', wet, 0.62)), calc(t, 'SUBTRACT', 0.98, calc(t, 'MULTIPLY', cobble, 0.04))), calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', relief, 0.5), 0.3)), 7); water.node.use_clamp = True; cur = times(t, cur, calc(t, 'SUBTRACT', 1, calc(t, 'MULTIPLY', water, 0.58))); rough = calc(t, 'ADD', calc(t, 'MULTIPLY', rough, calc(t, 'SUBTRACT', 1, water)), calc(t, 'MULTIPLY', water, 0.06))
+water = calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', calc(t, 'SUBTRACT', calc(t, 'ADD', level, calc(t, 'MULTIPLY', wet, 0.62)), calc(t, 'SUBTRACT', 0.98, calc(t, 'MULTIPLY', cobble, 0.04))), calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', relief, 0.5), 0.3)), 7); water.node.use_clamp = True; cur = times(t, cur, calc(t, 'SUBTRACT', 1, calc(t, 'MULTIPLY', water, 0.58))); rough = calc(t, 'ADD', calc(t, 'MULTIPLY', rough, calc(t, 'SUBTRACT', 1, water)), calc(t, 'MULTIPLY', water, 0.10))
 cur, rough = weather(t, cur, rough, 0.0); t.links.new(cur, bs.inputs['Base Color']); t.links.new(rough, bs.inputs['Roughness']); nm = t.nodes.new('ShaderNodeNormalMap'); t.links.new(nrm, nm.inputs[1]); t.links.new(calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', 1, water), 1.2), nm.inputs[0]); t.links.new(nm.outputs[0], bs.inputs['Normal']); me.materials.append(m); place(me)
 for p in read('placements.json')['placements']:
     if CUT and p['kind'] in ('garland', 'washing') and (p['position'][0] - FX) * math.sin(TURN) + (p['position'][2] - FZ) * math.cos(TURN) > 1.2: continue
@@ -244,7 +244,7 @@ for p in w['people']:
             for s in o.material_slots: s.material = material(s.material.name.split('.')[0])
     rig.matrix_world = Matrix.LocRotScale(to(p['position']), spin(p['yaw']), Vector((1, 1, 1))) @ rig.matrix_world
 lamps = []
-HELD = [{'kind': 'candle', 'always': True, 'position': [FX + 0.45, floor + 1.15, FZ + 0.3], 'color': [1, 0.6, 0.28], 'intensity': 12, 'radius': 14}] if os.environ.get('LANTERN') == '1' else []
+HELD = [{'kind': 'candle', 'always': True, 'position': [FX + 0.45, floor + 1.15, FZ + 0.3], 'color': [1, 0.6, 0.28], 'intensity': 38, 'radius': 14}] if os.environ.get('LANTERN') == '1' else []
 for l in HELD + read('lights.json')['lights'] + [{**r, 'kind': 'candle', 'always': True} for r in DETAIL['rooms']]:
     if not seen(l['position'], l['radius']): continue
     p = bpy.data.objects.new('L', bpy.data.lights.new('L', 'POINT')); p.data.shadow_soft_size = 0.07; p.data.color = l['color']; p.location = to(l['position']); bpy.context.collection.objects.link(p); lamps.append((l, p))

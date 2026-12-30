@@ -78,6 +78,12 @@ function shared(p?: Placement): { side: number; top: number }[] {
 }
 function mend(parts: Part[], p?: Placement): Part[] {
   const party = shared(p);
+  // An opening that is cut through a wall leaves a sill of its own stone on the ground. Under a gate the street goes on instead.
+  if (p && ['gatehouse', 'archway'].includes(p.kind)) for (const q of parts) {
+    const v = q.attrs.position.a, n = q.attrs.normal.a, keep: number[] = [];
+    for (let i = 0; i < q.index.length; i += 3) { const k = [q.index[i], q.index[i + 1], q.index[i + 2]]; if (!k.every((c) => Math.abs(v[c * 3 + 1]) < 0.06 && n[c * 3 + 1] > 0.9)) keep.push(...k); }
+    q.index = keep;
+  }
   for (const q of parts) {
     const v = q.attrs.position.a as Float32Array, n = q.attrs.normal.a, proud = RELIEF.has(q.mat) ? 0.003 : 0, piece = LAYERS.has(q.mat) ? pieces(q) : null;
     for (let i = 0; i < v.length; i += 3) {

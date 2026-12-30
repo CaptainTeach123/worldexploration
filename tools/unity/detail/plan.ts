@@ -64,7 +64,9 @@ export function detailed(): Detail {
     const pl: Placement = { kind, x, y: ground(x, z), z, yaw, scale: o.scale ?? 1, seed: seed(), p }, own = solidsFor(pl);
     if (tilt(x, z, Math.max(0.3, R * 0.8)) > (o.steep ?? 0.16) + R * 0.1 || crowded(x, z, R * (o.near ?? 1))) return false;
     if (own.length) { if (!own.every((c) => free(c, 0.08) && !onStep(c))) return false; const ring = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ground(x + Math.sin(i * 0.7854) * R * 0.9, z + Math.cos(i * 0.7854) * R * 0.9)), [a, b] = under(pl, ground), lo = Math.min(a, ...ring), hi = Math.max(b, ...ring); if (hi - lo > (LOWLY.has(kind) ? 0.14 : 0.3)) return false; if (hi - lo > 0.01) pl.y = Math.min(pl.y, lo - 0.02); own.forEach(block); add(pl, d.solid); }
-    else { for (let i = 0; i < 9; i++) { const a = (i / 8) * TAU, e = i < 8 ? R * 0.85 : 0; if (hit(x + Math.sin(a) * e, z + Math.cos(a) * e, kind === 'clutch' ? 0.12 : 0.05)) return false; } if (inWay(x, z, R * 0.6)) return false; add(rest(pl, R), d.flat); }
+    else { for (let i = 0; i < 9; i++) { const a = (i / 8) * TAU, e = i < 8 ? R * 0.85 : 0; if (hit(x + Math.sin(a) * e, z + Math.cos(a) * e, kind === 'clutch' ? 0.12 : 0.05)) return false; } if (inWay(x, z, R * 0.6)) return false;
+      // Where the ground breaks under a small thing, one half of it would hang or sink.
+      rest(pl, R); if (pl.y < ground(x, z) - 0.055) { lean.delete(pl); return false; } add(pl, d.flat); }
     keepFree(x, z, R); return true;
   };
   /** Hangs a thing on a wall or in the air. */
@@ -73,7 +75,7 @@ export function detailed(): Detail {
   const live = (kind: Living['kind'], x: number, y: number, z: number, yaw = 0, size = 1): void => { living.push({ kind, x, y, z, yaw, size }); };
   const glow = (x: number, z: number, h: number, k = 1): void => { d.lights.push({ x, y: ground(x, z) + h, z, r: 1, g: 0.55, b: 0.2, intensity: 5 * k, radius: 6, kind: 'candle' }); };
 
-  for (const p of d.flat) if (['slabs', 'court'].includes(p.kind) && Math.hypot(p.x, p.z) > 118) { rest(p, p.kind === 'court' ? 3.5 : 1.6); p.y += 0.02; }
+  for (const p of d.flat) if (['slabs', 'court'].includes(p.kind) && Math.hypot(p.x, p.z) > 118) { rest(p, p.kind === 'court' ? 3.5 : 1.6); p.y += p.kind === 'court' ? 0.05 : 0.02; }
 
   // --- Scenes ----------------------------------------------------------------------------------------------------------
   for (const s of STORIES) {

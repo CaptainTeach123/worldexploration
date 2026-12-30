@@ -301,7 +301,26 @@ After an edit: `meshes.ts detail`, `materials.ts`, `world.ts`, `detail/life.ts`,
 
 **Small motion costs almost nothing.** `SmallLife.shader` works out smoke, drips, moths, flies, leaves, motes and mist from the clock: one draw call for each kind, no particle system, no garbage. Hanging things swing in the vertex shader (`_Sway` below 0). Crows, rats, bats, deer and frogs come from `WildLife` in the rules, and `Critters` draws them from rigid parts.
 
-@@BUDGET@@
+**The budget** is 3 million triangles, 1,500 draws and 5 GB of video memory at 1440p. `python tools/unity/detail/budget.py` counts the densest places at the widest zoom and fails above it. Thousands of triangles in one frame, before and after shadows of lamps were cached and plants and crowns got lighter shadows:
+
+| Place | Drawn | Sun or moon: before | after | Lamps, each frame: before | after | Once, when a lamp comes near | Draws | Layers of leaves |
+|---|---|---|---|---|---|---|---|---|
+| Saint Veyr's | 524 | 975 | 921 | 8,534 | 0 | 898 | 293 | 0.9 |
+| Paupers' field | 196 | 925 | 773 | 8,375 | 0 | 694 | 135 | 2.2 |
+| Burial garden | 783 | 1,324 | 1,156 | 6,899 | 0 | 130 | 226 | 2.7 |
+| Main street, north | 466 | 1,317 | 1,222 | 5,416 | 0 | 731 | 405 | 0.2 |
+| Main street, south | 400 | 1,364 | 1,315 | 5,335 | 0 | 736 | 366 | 0.2 |
+| West street | 350 | 1,493 | 1,470 | 4,935 | 0 | 705 | 375 | 0.1 |
+| East street | 464 | 1,515 | 1,515 | 4,001 | 0 | 572 | 390 | 0.4 |
+| The square | 656 | 1,871 | 1,821 | 2,967 | 0 | 424 | 262 | 0.0 |
+| Forest road | 665 | 2,141 | 604 | 2,142 | 0 | 646 | 133 | 9.0 |
+| Stones | 742 | 2,422 | 642 | 1,679 | 0 | 102 | 124 | 21.8 |
+| Last-Light Shrine | 243 | 511 | 226 | 3,560 | 0 | 49 | 112 | 2.3 |
+| Caravan camp | 684 | 1,850 | 532 | 1,671 | 0 | 214 | 149 | 5.8 |
+| Ruined chapel | 288 | 1,081 | 428 | 2,435 | 0 | 176 | 93 | 2.2 |
+| Toll bridge | 583 | 1,503 | 430 | 0 | 0 | 0 | 94 | 10.8 |
+
+The columns for lamps hold what stands still. What moves is added in every frame, and so is a copy of 42 squares of 512 texels. If all meshes and pictures lay in video memory at once, with targets and shadow maps, they would take about 1.7 GB. All of this is counted from the files. **None of it has been measured on a graphics card.**
 
 **Pictures.** `python tools/unity/detail/picture.py <folder> <name> x,z [turn] [distance] [minutes ...]` does the sums of the shaders for ground, water, mist and cutaway again, and draws a place at the camera of the game, by default at four times of day. It keeps the light in `.npz` files, so that `picture.py <folder> again <files>` tries another exposure or fog within seconds.
 

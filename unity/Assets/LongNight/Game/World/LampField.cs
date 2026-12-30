@@ -17,7 +17,7 @@ namespace LongNight.World
         private const int Lights = 28;
         private const float Reach = 42, Fade = 9;
         /// <summary>From the candela of the browser game to those of the exposures in World/day.json.</summary>
-        private const float Brightness = 5.2f;
+        private const float Brightness = 3.3f;
 
         private readonly WorldLibrary _library;
         private readonly HDAdditionalLightData[] _pool = new HDAdditionalLightData[Lights];
@@ -44,7 +44,7 @@ namespace LongNight.World
                 o.transform.SetParent(parent, false);
                 HDAdditionalLightData light = o.AddHDLight(LightType.Point);
                 light.shapeRadius = 0.04f;
-                light.volumetricDimmer = 0.8f;
+                light.volumetricDimmer = 0.5f;
                 light.shadowNearPlane = 0.25f;
                 light.SetShadowResolutionOverride(false);
                 light.SetShadowResolutionLevel(1);
@@ -95,6 +95,9 @@ namespace LongNight.World
                 Burn(slot, lamp, n, wind, time);
             }
         }
+
+        /// <summary>Another quality level brings a new, empty cache. Every lamp takes its light and its shadow anew.</summary>
+        public void Again() { for (int slot = 0; slot < Lights; slot++) if (_holds[slot] >= 0) Release(slot); }
 
         private bool Among(int lamp)
         {
@@ -159,7 +162,8 @@ namespace LongNight.World
         /// <summary>Gives the place in the cache back at once. Switching the shadow off alone would keep it.</summary>
         private void Darken(int slot)
         {
-            HDCachedShadowManager.instance.ForceEvictLight(_pool[slot]);
+            // One that has no place must not be asked: HDRP would then clear the places of others.
+            if (HDCachedShadowManager.instance.LightHasBeenPlacedInAtlas(_pool[slot])) HDCachedShadowManager.instance.ForceEvictLight(_pool[slot]);
             _pool[slot].EnableShadows(false);
             _shade[slot] = 0;
         }

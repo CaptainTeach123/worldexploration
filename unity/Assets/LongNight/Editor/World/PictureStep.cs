@@ -11,7 +11,7 @@ namespace LongNight.Editor.World
     {
         public const string Streak = "streak", Dot = "dot", Ring = "ring", Fire = "fire", Mist = "mist";
 
-        [BuildStep(105, "Pictures for weather and fire")]
+        [BuildStep(105, "Pictures for weather and fire", Version = 2)]
         public static void Run()
         {
             Paths.Make(Paths.Textures);

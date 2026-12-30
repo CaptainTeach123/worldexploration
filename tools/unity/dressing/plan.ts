@@ -40,7 +40,7 @@ const gone = (p: Placement): boolean => {
  * leaned on them, one of each two loose things that stood in one another, and three ruined walls with an oak in them.
  */
 const LATE: [kind: string, x: number, z: number][] = [['house', -41.5, 105.1], ['house', 41.3, 105.5], ['woodpile', -45.2, 99.3], ['m_clutter', 4.7, -43.5], ['crates', 4.7, -42], ['m_clutter', 46.5, 0.3], ['crates', 74.2, 0.3], ['m_clutter', 40.8, -6.3], ['m_clutter', -4.7, -84.3], ['bench', 10.2, 99.3], ['bench', 4.7, -92.7], ['bench', -64.3, 0.3], ['barrel', -48.5, 0.3], ['grave', 48, 60.1],
-  ['m_clutter', -45, -33.3], ['barrel', 4.4, -86], ['m_clutter', -4.7, -73.5], ['m_clutter', 4.7, -35.7], ['m_clutter', 26.2, -27.3], ['ruinwall', -292.6, -715.9], ['ruinwall', -269.1, -1519.8], ['ruinwall', 29.3, -3385.5]];
+  ['m_clutter', -45, -33.3], ['barrel', 4.4, -86], ['m_clutter', -4.7, -73.5], ['m_clutter', 4.7, -35.7], ['m_clutter', 26.2, -27.3], ['crates', 4.2, -43], ['ruinwall', -292.6, -715.9], ['ruinwall', -269.1, -1519.8], ['ruinwall', 29.3, -3385.5]];
 /** Ground that a thing covers where that is more than its solids: x0, x1, z0, z1. */
 const COVERS: Record<string, [number, number, number, number]> = { crosses: [-0.45, 0.45, -0.4, 1.9], deadcart: [-1, 1, -1.2, 2.45], fallen: [-1.4, 1.2, -1.9, 2.2], lychlamp: [-0.35, 0.35, -0.35, 0.35], barricade: [-1.4, 1.4, -0.6, 0.65], coffins: [-0.8, 0.8, -1.1, 1.2], tent: [-1.3, 1.3, -1.5, 1.5], wagon: [-2, 2, -2, 3], statue: [-0.8, 0.8, -0.8, 0.8] };
 const TURNED = new Set(['coffins', 'deadcart', 'fallen', 'barricade']);
