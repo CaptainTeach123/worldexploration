@@ -277,6 +277,8 @@ namespace LongNight.Motion
             Blow? b = Pastimes.Of(Trade, _clock, _seed, out string name); if (walk < 0.02f) _pastime = name; if (b == null || _pastime != name) return;
             Track t = Pastimes.TrackOf(b); t.Sample(Turn.Repeat(_clock * (0.92f + _seed * 0.16f) / t.Warn) * t.Warn, _v); _s.Shift(Three(_v, Key.HipsAt) * (_tall * (1 - walk))); Strike(_v, 1 - walk, 0, 1 - walk, false);
         }
+        /// <summary>The hammer of a smith, for as long as he uses it.</summary>
+        public Held Tool => new Held { Shown = Trade == "smith" && _pastime == "hammer" && _weapon == null && _going < 0.5f, Place = _s.At(_rh, _palm), Turn = Quaternion.Normalize(_s.R[_rh] * new Quaternion(0.7071068f, 0, 0, 0.7071068f)) };
         /// <summary>Work that this person does when nobody talks to them. See <see cref="Pastimes"/>.</summary>
         public string Trade = "";
     }
