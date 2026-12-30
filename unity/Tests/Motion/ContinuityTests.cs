@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
+using System.Threading.Tasks;
 using NUnit.Framework;
 
 namespace LongNight.Motion.Tests
@@ -18,6 +20,21 @@ namespace LongNight.Motion.Tests
             const float Dt = 1 / 120f; var w = new Watch(); var s = new Stage("soldier", weapon);
             s.Run("wait 1, go 3.4@0 0.7, light1, light2, go 3.4@0 0.3, dodge@0, light1, block 0.4, light1 0.2, dodge@90, heavy 0.4, stagger, wait 0.6, on lantern, go 1.7@180 0.8, heavy, go 5.7@0 0.6, dodge@180, wait 1, on talk, wait 1, off talk, down 1.4, wait 2, on crouch, go 1.3@0 1, off crouch, wait 9, light1, dead 2", Dt, q => w.Smooth(q, Dt, Joints));
             TestContext.WriteLine($"{w.Jump:0.00} heights per second: {w.JumpAt}"); Assert.That(w.Jump, Is.LessThan(16f), w.JumpAt);
+        }
+
+        /// <summary>A pack begins many acts in one frame, each on a thread of its own.</summary>
+        [Test, NonParallelizable]
+        public void ManyHoundsMayLookUpTheirActsAtOnce()
+        {
+            string[] acts = HoundActs.Acts.ToArray();
+            for (int round = 0; round < 2000; round++)
+            {
+                HoundActs.Refresh();
+                var found = new Track?[64];
+                // Without the lock two of them each make the same one, and write it at the same time.
+                Parallel.For(0, found.Length, i => found[i] = HoundActs.Of(acts[(i / 8 + round) % acts.Length]));
+                for (int i = 0; i < found.Length; i++) Assert.That(found[i], Is.Not.Null.And.SameAs(found[i / 8 * 8]));
+            }
         }
 
         private static IEnumerable<string> Beasts => new[] { "warden", "marrow", "saint", "voice" };

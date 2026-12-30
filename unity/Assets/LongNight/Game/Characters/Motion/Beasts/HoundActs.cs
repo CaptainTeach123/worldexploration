@@ -15,11 +15,16 @@ namespace LongNight.Motion
 
         public static Track? Of(string act)
         {
-            if (Tracks.TryGetValue(act, out Track? t)) return t; if (!All.TryGetValue(act, out Blow? b)) return null;
-            System.Numerics.Vector3 v = BeastTimes.Of(act); return Tracks[act] = new Track(b, v.X, v.Y, v.Z);
+            if (!All.TryGetValue(act, out Blow? b)) return null;
+            // Several hounds are worked out at the same time, each on a thread of its own.
+            lock (Tracks)
+            {
+                if (Tracks.TryGetValue(act, out Track? t)) return t;
+                System.Numerics.Vector3 v = BeastTimes.Of(act); return Tracks[act] = new Track(b, v.X, v.Y, v.Z);
+            }
         }
         public static IEnumerable<string> Acts => All.Keys;
-        public static void Refresh() => Tracks.Clear();
+        public static void Refresh() { lock (Tracks) Tracks.Clear(); }
 
         // Forward bends are positive, and so are turns to the right. The body is measured from where it stands at rest.
         private static Key Body(this Key k, float x, float y, float z) => k.Hips(x, y, z);

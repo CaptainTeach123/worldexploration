@@ -17,7 +17,8 @@ namespace LongNight.Play
         private readonly Dictionary<int, Prop> _props = new Dictionary<int, Prop>();
         /// <summary>Beasts that were slain and still have to fall, with the time that has passed since.</summary>
         private readonly List<Fallen> _fallen = new List<Fallen>();
-        private int _slain;
+        /// <summary>Slain, and still to be taken away by the server. Several may fall in the same moment.</summary>
+        private readonly HashSet<int> _slain = new HashSet<int>();
         /// <summary>Only for Professors, and the player's own under the number 0.</summary>
         private readonly Dictionary<int, Shade> _shades = new Dictionary<int, Shade>();
         private readonly ICharacterFactory _factory;
@@ -95,7 +96,7 @@ namespace LongNight.Play
         private sealed class Fallen { public Actor Actor = null!; public ActorFrame Frame; public float Age; }
 
         /// <summary>This one will not vanish when the server takes it away: it falls first.</summary>
-        public void Slay(int id) => _slain = id;
+        public void Slay(int id) { if (_actors.ContainsKey(id)) _slain.Add(id); }
 
         private void StepFallen(float dt)
         {
@@ -169,7 +170,7 @@ namespace LongNight.Play
             if (_actors.TryGetValue(r.Id, out Actor? a))
             {
                 _actors.Remove(r.Id); _shades.Remove(r.Id);
-                if (r.Id != _slain) a.Dispose();
+                if (!_slain.Remove(r.Id)) a.Dispose();
                 else _fallen.Add(new Fallen { Actor = a, Frame = new ActorFrame { position = a.Position, yaw = Space.Yaw(r.Pose.Yaw), act = "dead", lookAt = a.Position + Vector3.down, alert = false } });
             }
             if (_props.TryGetValue(r.Id, out Prop? p)) { p.Dispose(); _props.Remove(r.Id); }
@@ -184,7 +185,7 @@ namespace LongNight.Play
             foreach (KeyValuePair<int, Actor> a in _actors) a.Value.Dispose();
             foreach (KeyValuePair<int, Prop> p in _props) p.Value.Dispose();
             foreach (Fallen f in _fallen) f.Actor.Dispose();
-            _actors.Clear(); _props.Clear(); _fallen.Clear();
+            _actors.Clear(); _props.Clear(); _fallen.Clear(); _slain.Clear();
             if (_root != null) UnityEngine.Object.Destroy(_root.gameObject);
         }
     }
