@@ -231,7 +231,7 @@ namespace LongNight.Play
             if (act != "burn") return;
             // The light comes out between the ribs, and then there is only what the wind takes.
             float k = Mathf.Clamp01((float)time / (a.Kind == EntityKind.Reeve ? 2.4f : 1.5f));
-            for (float n = dt * (20 + 70 * k); n > UnityEngine.Random.value; n--) Specks.Throw(UnityEngine.Random.value < 0.55f ? Speck.Ember : Speck.Dust, a.Inside(UnityEngine.Random.value), Vector3.up * (0.8f + k), 0.45f, 1, UnityEngine.Random.value < 0.5f ? 0.05f : 0.3f, 1.4f, 0.22f);
+            for (float n = dt * (30 + 110 * k); n > UnityEngine.Random.value; n--) { bool ember = UnityEngine.Random.value < 0.78f; Specks.Throw(ember ? Speck.Ember : Speck.Dust, a.Inside(UnityEngine.Random.value), Vector3.up * (0.8f + k), 0.45f, 1, ember ? UnityEngine.Random.Range(0.014f, 0.034f) : 0.3f, 1.4f, 0.22f); }
             // A crowd that burns is one fire for the ear.
             if (_actors.Count > 40 && id % 5 != 0) return;
             Sound.Loop(-3000 - id, "fire_loop", a.Position + Vector3.up * 0.5f, 0.16f, 1.5f);

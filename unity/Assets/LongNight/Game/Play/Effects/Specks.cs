@@ -21,7 +21,7 @@ namespace LongNight.Play
         {
             Make(parent, assets, Speck.Blood, "blood", 420, 2.4f, 0.1f, stretch: 0.045f, collide: true);
             Make(parent, assets, Speck.Spark, "spark", 260, 1.6f, 0.15f, stretch: 0.06f, collide: true);
-            Make(parent, assets, Speck.Ember, "ember", 260, -0.12f, 0.9f, wander: 0.7f);
+            Make(parent, assets, Speck.Ember, "ember", 1400, -0.12f, 0.9f, wander: 0.7f);
             Make(parent, assets, Speck.Dust, "dust", 220, -0.02f, 1.6f, sheet: 4, grow: 2.4f, wander: 0.2f);
             Make(parent, assets, Speck.Splash, "splash", 320, 1.9f, 0.1f, stretch: 0.03f, collide: true);
             Make(parent, assets, Speck.Frost, "frost", 320, 0.12f, 1.1f, wander: 0.5f);
