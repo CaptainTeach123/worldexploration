@@ -71,10 +71,18 @@ namespace LongNight.Motion
             Quaternion keep = R[end]; float a = Span(up, mid), b = Span(mid, end);
             Vector3 root = P[up], to = target - root; float far = to.Length();
             if (far < 1e-5f) return 0;
-            Vector3 aim = to / far; float d = Turn.Clamp(far, Math.Abs(a - b) * 1.02f + 0.01f, (a + b) * 0.9985f);
+            Vector3 aim = to / far; float d = Turn.Clamp(far, Math.Max(Math.Abs(a - b) * 1.02f + 0.01f, (a + b) * 0.3f), (a + b) * 0.9985f);
             Vector3 bone = P[mid] - root, old = Turn.Unit(P[end] - root, aim);
             // The bend turns with the limb: it is taken from the motion and carried over to the new direction.
-            Vector3 bend = Vector3.Transform(bone - old * Vector3.Dot(bone, old), Turn.Arc(old, aim)) * own + pole * (0.12f * a + a * (1 - own));
+            Vector3 bend = Vector3.Transform(bone - old * Vector3.Dot(bone, old), Turn.Arc(old, aim)) * own;
+            if (own >= 1) bend += pole * (0.12f * a);
+            else
+            {
+                // The elbow goes round the arm to where it is wanted, and not straight across it, which would turn it over in one frame.
+                Vector3 wanted = pole - aim * Vector3.Dot(pole, aim); bend = Turn.Unit(bend, wanted);
+                float round = (float)Math.Atan2(Vector3.Dot(Vector3.Cross(bend, wanted), aim), Vector3.Dot(bend, wanted)); if (own > 0.5f) round *= Turn.Smooth(3.1f, 2, Math.Abs(round)); // A limb that keeps most of its own bend ignores a wish to turn it over.
+                bend = Vector3.Transform(bend, Turn.Vector(aim * (round * (1 - own))));
+            }
             bend -= aim * Vector3.Dot(bend, aim); bend = Turn.Unit(bend, Turn.Unit(Vector3.Cross(aim, Vector3.UnitX), Vector3.UnitY));
             float c = Turn.Clamp((a * a + d * d - b * b) / (2 * a * d), -1), s = (float)Math.Sqrt(1 - c * c);
             Rotate(up, Turn.Arc(bone, aim * c + bend * s));

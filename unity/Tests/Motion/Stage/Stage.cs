@@ -18,7 +18,7 @@ namespace LongNight.Motion.Tests
 
         private static string Find()
         {
-            string? d = AppContext.BaseDirectory;
+            string? d = Directory.Exists("unity/Assets") ? Directory.GetCurrentDirectory() : AppContext.BaseDirectory;
             while (d != null && !Directory.Exists(Path.Combine(d, "unity/Assets"))) d = Path.GetDirectoryName(d);
             return d ?? throw new DirectoryNotFoundException("unity/Assets");
         }

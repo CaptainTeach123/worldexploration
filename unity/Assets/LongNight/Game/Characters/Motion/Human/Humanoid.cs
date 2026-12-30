@@ -18,7 +18,7 @@ namespace LongNight.Motion
         private readonly int _tool;
         private readonly Skeleton _rig; private readonly ClipSet _clips; private readonly Style _style; private readonly Solver _s;
         private readonly Body _body; private readonly Feet _feet; private readonly Inertia _inertia;
-        private readonly Pose _pose, _a, _b;
+        private readonly Hinge[] _hinges; private readonly ArmEase _rightEase, _leftEase; private readonly Pose _pose, _a, _b;
         private readonly float[] _upper, _legs;
         /// <summary>Height of a body whose shoulders stand at 0.80, in metres. Key poses are written for it.</summary>
         private readonly float _tall;
@@ -37,6 +37,8 @@ namespace LongNight.Motion
         public float Facing { get; private set; }
         public Held Weapon, Lantern;
         public float Stature => _tall;
+        /// <summary>Name of the motion that plays, for tests and for looking at strips.</summary>
+        public string Playing => _key;
         /// <summary>The blow that is under way, for sound and light.</summary>
         public Track? Blow { get; private set; }
 
@@ -51,6 +53,8 @@ namespace LongNight.Motion
             _hips = rig.Of("Hips"); _low = rig.Of("Spine02"); _mid = rig.Of("Spine01"); _chest = rig.Of("Spine"); _neck = rig.Of("neck"); _head = rig.Of("Head");
             _ls = rig.Of("LeftShoulder"); _la = rig.Of("LeftArm"); _lf = rig.Of("LeftForeArm"); _lh = rig.Of("LeftHand"); _rs = rig.Of("RightShoulder"); _ra = rig.Of("RightArm"); _rf = rig.Of("RightForeArm"); _rh = rig.Of("RightHand");
             _lu = rig.Of("LeftUpLeg"); _ll = rig.Of("LeftLeg"); _ru = rig.Of("RightUpLeg"); _rl = rig.Of("RightLeg");
+            _rightEase = new ArmEase(_chest, _ra, _rf, _rh); _leftEase = new ArmEase(_chest, _la, _lf, _lh);
+            _hinges = new[] { new Hinge(_chest, _ra, _rf, _rh), new Hinge(_chest, _la, _lf, _lh), new Hinge(_hips, _lu, _ll, rig.Of("LeftFoot")), new Hinge(_hips, _ru, _rl, rig.Of("RightFoot")) };
             _rest = new Quaternion[n]; for (int i = 0; i < n; i++) _rest[i] = rig.Joints[i].Rotation;
             _tall = rig.Joints[_ra].Position.Y / 0.80f; _h = rig.HipHeight; _seed = Turn.Repeat(seed * 0.618034f + 0.13f);
             _clock = _seed * 40; _phase = _seed; _glanceAt = _clock + 1 + _seed * 3; _random = (uint)(seed * 747796405 + 12345) | 1; _count = seed & 0xff;
@@ -60,7 +64,7 @@ namespace LongNight.Motion
         private uint _random;
         private float Chance() { _random ^= _random << 13; _random ^= _random >> 17; _random ^= _random << 5; return (_random & 0xffffff) / (float)0x1000000; }
 
-        public void Forget() { _born = false; _key = ""; _feet.Forget(); Cloth.Forget(); _inertia.Forget(); }
+        public void Forget() { _born = false; _fresh = true; _key = ""; _feet.Forget(); Cloth.Forget(); _inertia.Forget(); _rightEase.Forget(); _leftEase.Forget(); foreach (Hinge h in _hinges) h.Forget(); }
 
         public void Update(in ActorFrame f, float dt, IGround? ground)
         {
@@ -85,12 +89,13 @@ namespace LongNight.Motion
             // Everything above may change from one frame to the next. Here it becomes one movement.
             for (int i = 0; i < _s.Core; i++) _pose.Q[i] = _s.Q[i];
             _pose.Hip = _s.P[_hips] / _h; _pose.Q[_tool] = _toolTurn;
-            if (key != _key) { if (_key.Length > 0) _inertia.Start(_pose, _ease); _key = key; }
-            _inertia.Apply(_pose, dt); _s.Load(_pose); _toolTurn = _pose.Q[_tool];
+            bool changed = key != _key && _key.Length > 0; if (changed) _inertia.Start(_pose, _ease); _key = key;
+            _rightEase.Read(_s, changed, _ease); _leftEase.Read(_s, changed, _ease);
+            _inertia.Apply(_pose, dt); _s.Load(_pose); _toolTurn = _pose.Q[_tool]; _rightEase.Write(_s, dt); _leftEase.Write(_s, dt);
 
             Stand(f, ground, own, walk, dt);
             _body.Update();
-            Hold(f, act, walk, dt);
+            Hold(f, act, walk, dt); foreach (Hinge h in _hinges) h.Calm(_s, dt);
             Turnabout(f, act, dt);
             if (!f.Far) { _body.Update(); Cloth.Update(f.Place, Turn.Yaw(Facing), dt); } else for (int j = _s.Core; j < _s.P.Length; j++) _s.Follow(j);
         }
@@ -155,27 +160,42 @@ namespace LongNight.Motion
             if (arms <= 0) return;
             Vector3 right = Three(v, Key.RightAt) * _tall, left = Three(v, Key.LeftAt) * _tall;
             if (weapon) Wield(right, Turn.Unit(Three(v, Key.AimAt), Vector3.UnitZ), v[Key.ElbowAt], arms); else Hand(true, right, v[Key.ElbowAt], arms);
-            float both = v[Key.LeftHold]; _both = both * arms; _along = v[Key.GripAt];
+            float both = v[Key.LeftHold]; if (arms > 0.5f) _grips = both; if (both > 0.01f) _along = Turn.Mix(_along, v[Key.GripAt], arms);
             if (both < 1) Hand(false, left, v[Key.ElbowAt + 1], arms * (1 - both));
             _leftElbow = v[Key.ElbowAt + 1];
         }
         private void Spine(int j, Quaternion turn, float k) => _s.Orient(j, Turn.Blend(_s.R[j], turn * _rest[j], k));
 
-        private static Vector3 Pole(bool right, float lift) => new Vector3((right ? 1 : -1) * Turn.Mix(0.55f, 1.1f, lift), Turn.Mix(-0.9f, 0.15f, lift), Turn.Mix(-0.65f, -0.35f, lift));
+        /// <summary>
+        /// Where an elbow belongs. It is known for an arm that reaches ahead and a little down, and is carried round
+        /// from there to wherever the arm points: behind the arm when it hangs, and in front of the face when it is raised.
+        /// </summary>
+        private Vector3 Pole(bool right, float lift, Vector3 target)
+        {
+            float side = right ? 1 : -1; Vector3 ahead = Vector3.Normalize(new Vector3(side * (0.25f + 0.55f * lift), -0.45f + 0.55f * lift, 0.85f - 0.3f * lift)), elbow = new Vector3(side * Turn.Mix(0.45f, 1.1f, lift), Turn.Mix(-0.9f, -0.1f, lift), -0.35f);
+            return Vector3.Transform(Turn.Unit(elbow - ahead * Vector3.Dot(elbow, ahead), -Vector3.UnitY), Turn.Arc(ahead, target - _s.P[right ? _ra : _la]));
+        }
 
         /// <summary>Lets the shoulder go along with an arm that reaches far or high.</summary>
         private void Shrug(bool right, Vector3 target, float k)
         {
             int s = right ? _rs : _ls, a = right ? _ra : _la; Vector3 bone = _s.P[a] - _s.P[s], want = target - _s.P[s];
-            float reach = Turn.Smooth(0.7f, 1.1f, want.Length() / (0.36f * _tall)); Vector3 turn = Turn.Limit(Turn.Angle(Turn.Arc(bone, want)), 1.4f) * (0.10f + 0.16f * reach) * k;
+            float reach = Turn.Smooth(0.7f, 1.1f, want.Length() / (0.36f * _tall)); Vector3 turn = Turn.Angle(Turn.Arc(bone, want)); float angle = turn.Length(); turn = Turn.Limit(turn, 1.4f) * ((0.10f + 0.16f * reach) * k * Turn.Smooth(2.8f, 1.7f, angle));
             _s.Rotate(s, Turn.Vector(Turn.Limit(turn, 0.42f)));
+        }
+
+        /// <summary>A hand that passes its own shoulder goes round it, on the outside and in front.</summary>
+        private Vector3 Outside(Vector3 palm, bool right)
+        {
+            Vector3 v = palm - _s.P[right ? _ra : _la]; float near = 0.15f * _tall, l = v.LengthSquared(); if (l >= near * near) return palm;
+            return palm + Vector3.Normalize(new Vector3(right ? 0.6f : -0.6f, 0.1f, 1)) * (float)Math.Sqrt(near * near - l);
         }
 
         /// <summary>Brings an empty hand to a place.</summary>
         private void Hand(bool right, Vector3 palm, float lift, float k)
         {
             if (k <= 0) return;
-            int up = right ? _ra : _la, mid = right ? _rf : _lf, end = right ? _rh : _lh; Shrug(right, palm, k); Vector3 pole = Pole(right, lift), from = _s.P[end];
+            int up = right ? _ra : _la, mid = right ? _rf : _lf, end = right ? _rh : _lh; palm = Outside(palm, right); Shrug(right, palm, k); Vector3 pole = Pole(right, lift, palm), from = _s.P[end];
             for (int i = 0; i < 2; i++)
             {
                 Vector3 wrist = palm - Vector3.Transform(_palm, _s.R[end]) * 0.8f; _s.Reach(up, mid, end, Vector3.Lerp(from, wrist, k), pole, 1 - k);

@@ -23,7 +23,7 @@ namespace LongNight.Motion
             bool busy = _single is { Free: true } || _hop >= 0;
             bool goes = v > (_walking ? 0.16f : 0.26f) && !_style.Glide && !busy && !(speed < 1.1f && _slowing < -4);
             float w = 0; _leftOn = _rightOn = true; float heading = 0, stride = 1;
-            if (v <= 0.02f) _aside = _back = false;
+            if (v <= 0.02f) { _aside = _back = false; _mode = ""; }
 
             if (!_style.Glide && v > 0.02f)
             {
@@ -31,7 +31,7 @@ namespace LongNight.Motion
                 bool across = Math.Abs(way) > (_aside ? 0.4f : 0.7f); _aside = across; _back = across && Math.Abs(way) > (_back ? 1.65f : 1.95f);
                 heading = across || guard ? Turn.Wrap(way - (_back ? Turn.Pi : 0)) : way * 0.8f;
                 if (v < 0.4f) heading *= v / 0.4f;
-                Pace a, b; float k = 0;
+                Pace a, b; float k = 0; _mode = guard ? "guard" : crouch ? "low" : "";
                 if (guard) a = b = _back ? GuardBack : GuardAhead;
                 else if (crouch) a = b = Crouched;
                 else if (_back) a = b = Backwards;
@@ -91,7 +91,7 @@ namespace LongNight.Motion
             _legsBusy = Turn.Damp(_legsBusy, Turn.Smooth(0.7f, 1.9f, v), 12, dt);
             return w;
         }
-        private float _lastWay;
+        private float _lastWay; private string _mode = "";
         private string _still = "stand";
 
         private string Still(in ActorFrame f, string act, bool crouch)
@@ -124,10 +124,10 @@ namespace LongNight.Motion
                 var frame = new FootFrame
                 {
                     Dt = dt, Place = f.Place, Velocity = f.Velocity, Yaw = f.Yaw, Moving = _walking && !(strikes && _legsBusy < 0.6f) && !(strikes && stance > 0.5f), LeftOn = _leftOn, RightOn = _rightOn, Stride = _stride, Heading = _heading - _hipsTurned,
-                    StepTime = (strikes ? 0.17f : _guard > 0.5f || _armed > 0.5f ? 0.24f : 0.32f) * (float)Math.Sqrt(_h / 0.98f), Stray = strikes ? 0.13f : _armed > 0.5f ? 0.12f : 0.10f, Hem = Math.Max(_style.Hem, across), Free = free,
+                    StepTime = (strikes ? 0.17f : _guard > 0.5f || _armed > 0.5f ? 0.24f : 0.32f) * (float)Math.Sqrt(_h / 0.98f), Stray = strikes ? 0.13f : _armed > 0.5f ? 0.12f : 0.10f, Hem = Math.Max(_style.Hem, across), Drag = strikes ? 0.6f : 0, Free = free,
                     LeftStance = _leftFoot, RightStance = _rightFoot, LeftTurn = _leftFootTurn, RightTurn = _rightFootTurn, Stance = stance, LeftRaise = _raiseLeft, RightRaise = _raiseRight, Ground = free ? null : ground,
                 };
-                _feet.Sink = strikes || _style.Beast != null ? 0.42f : _armed > 0.5f || _guard > 0.5f ? 0.34f : 0.2f; _feet.Plan(frame); _feet.Put(dt, _sure);
+                _feet.Sink = _style.Beast != null ? 0.42f : strikes ? 0.3f : _armed > 0.5f || _guard > 0.5f ? 0.34f : 0.2f; _feet.Plan(frame); _feet.Put(dt, _sure);
             }
             else _feet.Forget();
             if (_style.Glide) { Hover(f, dt); return; }

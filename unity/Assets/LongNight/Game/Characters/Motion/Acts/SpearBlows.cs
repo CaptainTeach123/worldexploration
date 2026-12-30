@@ -31,7 +31,7 @@ namespace LongNight.Motion
         /// <summary>Everything into one long lunge.</summary>
         public static Blow Lunge()
         {
-            var b = new Blow("spear lunge").Stance(-0.09f, 0.13f, 0, 0.12f, -0.14f, 0.8f).Foot(0.10f, false, 0.13f, -0.22f, 0.9f).Foot(0.68f, true, -0.07f, 0.32f, 0).Foot(1.5f, false, 0.12f, -0.18f, 0.7f); b.Ease = 0.16f; b.Strain = 0.8f;
+            var b = new Blow("spear lunge").Stance(-0.09f, 0.13f, 0, 0.12f, -0.14f, 0.8f).Foot(0.10f, false, 0.13f, -0.22f, 0.9f).Foot(0.5f, true, -0.07f, 0.32f, 0).Foot(1.5f, false, 0.12f, -0.18f, 0.7f); b.Ease = 0.16f; b.Strain = 0.8f;
             b.At(0).Hips(0, -0.04f, 0).Hip(0.02f, 0.5f).Chest(0.06f, 0.7f).Right(0.15f, 0.62f, 0.02f).Aim(-0.09f, 0.1f, 0.99f).Both(0.48f).Elbows(0.4f, 0.1f);
             b.At(0.62f).Hips(0.02f, -0.12f, -0.12f).Hip(0.02f, 0.8f).Chest(0.02f, 1.2f, -0.12f).Right(0.20f, 0.60f, -0.18f).Aim(-0.08f, 0.02f, 1).Both(0.62f).Elbows(0.7f, 0.2f);
             b.At(0.80f).Still().Hips(0.02f, -0.13f, -0.135f).Hip(0.02f, 0.85f).Chest(0.0f, 1.28f, -0.14f).Right(0.20f, 0.60f, -0.20f).Both(0.62f);
@@ -46,7 +46,7 @@ namespace LongNight.Motion
         /// <summary>From over the shoulder down into what lies before the feet.</summary>
         public static Blow Pin()
         {
-            var b = new Blow("spear pin").Stance(-0.09f, 0.13f, 0, 0.12f, -0.14f, 0.8f).Foot(0.10f, false, 0.13f, -0.20f, 0.9f).Foot(0.70f, true, -0.08f, 0.28f, 0).Foot(1.4f, false, 0.12f, -0.12f, 0.7f); b.Ease = 0.18f; b.Strain = 0.8f;
+            var b = new Blow("spear pin").Stance(-0.09f, 0.13f, 0, 0.12f, -0.14f, 0.8f).Foot(0.10f, false, 0.13f, -0.20f, 0.9f).Foot(0.5f, true, -0.08f, 0.28f, 0).Foot(1.4f, false, 0.12f, -0.12f, 0.7f); b.Ease = 0.18f; b.Strain = 0.8f;
             b.At(0).Hips(0, -0.04f, 0).Hip(0.02f, 0.5f).Chest(0.06f, 0.7f).Right(0.15f, 0.62f, 0.02f).Aim(-0.09f, 0.1f, 0.99f).Both(0.48f).Elbows(0.4f, 0.1f);
             b.At(0.62f).Hips(0.02f, 0.0f, -0.10f).Hip(-0.08f, 0.7f).Chest(-0.24f, 1.0f, -0.1f).Right(0.20f, 0.99f, -0.08f).Aim(-0.08f, -0.12f, 0.99f).Both(0.50f).Elbows(1, 0.8f);
             b.At(0.80f).Still().Hips(0.02f, 0.01f, -0.11f).Hip(-0.10f, 0.72f).Chest(-0.30f, 1.05f, -0.1f).Right(0.20f, 1.02f, -0.10f).Aim(-0.08f, -0.16f, 0.98f);

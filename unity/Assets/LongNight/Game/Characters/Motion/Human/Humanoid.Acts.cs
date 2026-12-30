@@ -51,17 +51,17 @@ namespace LongNight.Motion
         /// <summary>Lays the act over the walking body. Returns a name that changes whenever the motion does.</summary>
         private string Perform(in ActorFrame f, string act, float walk, float dt)
         {
-            Blow = null; _both = Turn.Damp(_both, 0, 12, dt); float stance = 0; _raiseLeft = _raiseRight = 0;
+            Blow = null; _grips = 0; float stance = 0; _raiseLeft = _raiseRight = 0;
             if (_hop >= 0) { _hop += dt / 0.5f; if (_hop >= 1) _hop = -1; }
             if (_style.Beast != null) return Beast(f, act, walk, dt, ref stance);
 
             if (Arsenal.IsBlow(f.Weapon, act))
             {
                 Track t = Arsenal.Of(f.Weapon!, act, _count); Blow = t; _after = t; _afterTime = f.ActTime; _single = null; Play(t, f.ActTime, 1, f.Lantern);
-                stance = 1; Footing(t, f.ActTime); _stance = Turn.Damp(_stance, stance, 30, dt); _ease = t.Blow.Ease; return act + _count;
+                stance = 1; Footing(t, f.ActTime); _stance = Turn.Damp(_stance, stance, 30, dt); _ease = _key.StartsWith(act) ? 0.1f : t.Blow.Ease; return act + _count + Way(walk);
             }
             // The body finishes a blow that the server has already ended, unless it has something else to do.
-            if (_after != null && act == "move" && _afterTime < _after.Length + 0.28f && _speed < 2.2f) { _afterTime += dt; Track t = _after; float fade = 1 - Turn.Smooth(t.Length - 0.05f, t.Length + 0.28f, _afterTime); Play(t, _afterTime, fade, f.Lantern); Footing(t, t.Length); _stance = Turn.Damp(_stance, fade * (1 - walk), 20, dt); _ease = 0.2f; return "after" + _count; }
+            if (_after != null && act == "move" && _afterTime < _after.Length + 0.28f && _speed < 2.2f) { _afterTime += dt; Track t = _after; float fade = 1 - Turn.Smooth(t.Length - 0.05f, t.Length + 0.28f, _afterTime); Ready(f, walk); Vector2 l = _leftFoot, r = _rightFoot; float lt = _leftFootTurn, rt = _rightFootTurn; Play(t, _afterTime, fade, f.Lantern); if (fade > 0.5f) Footing(t, t.Length); else { _leftFoot = l; _rightFoot = r; _leftFootTurn = lt; _rightFootTurn = rt; } _stance = Turn.Damp(_stance, 1 - walk, 20, dt); _ease = 0.2f; return "after" + _count; }
             _after = null;
 
             if (_single != null)
@@ -76,15 +76,18 @@ namespace LongNight.Motion
                 }
             }
             if (act == "block") Guard(f, walk);
-            else if (_armed > 0.02f && f.Weapon != null && _low01 < 0.5f) Ready(f, walk);
+            else if (_armed > 0.02f && f.Weapon != null && _low01 < 0.98f) Ready(f, walk);
+            if (_armed < 0.98f && _drawn > 0.5f && f.Weapon != null && Arsenal.GripOf(f.Weapon)?.StowJoint == null) Burden(walk, (1 - _armed) * (act == "block" ? 0 : 1));
             if (_hop >= 0) Spring();
-            else if (_style.Paces.Length > 0 && _armed < 0.2f && f.Weapon == null && walk < 0.5f && f.Act != "talk" && !f.Talking) Pastime(f, walk);
+            else if (_style.Paces.Length > 0 && _armed < 0.2f && f.Weapon == null && walk < 1 && f.Act != "talk" && !f.Talking) Pastime(f, walk);
             _stance = Turn.Damp(_stance, (act == "block" ? 1 : _armed) * (1 - walk) * (1 - _low01), 9, dt);
             _ease = act == "block" ? 0.14f : _key.StartsWith("after") || _key.StartsWith("light") || _key.StartsWith("heavy") ? 0.3f : _key.StartsWith("roll") ? 0.2f : 0.34f;
             string gait = walk >= 0.6f ? _walkKey : "still" + _still + _pastime; if (walk < 0.6f) _walkKey = gait;
-            return _hop >= 0 ? "spring" : (act == "block" ? "guard" : _low01 > 0.5f ? "low" : "") + gait + (_aside && walk > 0.3f ? _back ? "b" : "a" : "");
+            return (_hop >= 0 ? "spring" : "") + _mode + gait + Way(walk);
         }
         private string _walkKey = "still";
+        /// <summary>Which of the clips for legs plays below. It changes with the direction of travel.</summary>
+        private string Way(float walk) => _aside && walk > 0.02f ? _back ? "b" : "a" : "";
 
         /// <summary>Mixes a pose into the bones as they stand, less in the legs when those are walking.</summary>
         private void Overlay(Pose p, float upper, float legs)
@@ -187,8 +190,8 @@ namespace LongNight.Motion
         /// <summary>A roll goes where the body goes, whichever way it faced before.</summary>
         private void Turnabout(in ActorFrame f, string act, float dt)
         {
-            bool rolls = _single == Single.Roll; _rollTurn = rolls && act == "dodge" ? _rollTurn + Turn.Wrap(_dodge - _rollTurn) * Turn.Pull(34, dt) : Turn.Damp(_rollTurn, 0, 12, dt); Facing = f.Yaw + _rollTurn;
+            bool rolls = _single == Single.Roll; float left = Turn.Wrap((rolls && act == "dodge" ? _dodge : 0) - _rollTurn); _rollSpeed = Turn.Clamp(left * 22, Math.Max(-20, _rollSpeed - 260 * dt), Math.Min(20, _rollSpeed + 260 * dt)); _rollTurn = Turn.Wrap(_rollTurn + Turn.Clamp(_rollSpeed * dt, -Math.Abs(left), Math.Abs(left))); Facing = f.Yaw + _rollTurn;
         }
-        private float _rollTurn;
+        private float _rollTurn, _rollSpeed;
     }
 }
