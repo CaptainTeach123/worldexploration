@@ -1,0 +1,148 @@
+# Sound credits
+
+All effects, music and speech in this folder were generated with ElevenLabs (Sound Effects v3, Music v2.5, Eleven v4) from original prompts written for The Long Night. No existing recording was used. They were then cut, levelled, layered and looped by script. Nobody has listened to them yet. Check the ElevenLabs terms for your plan before a commercial release.
+
+Existing voices: Lily (Captain Ysolde), George (Bram), Jeanette (Mother Tansy), Julian (Harrow), William (Prior Anselm), Edward (narrator).
+
+## Prompts
+
+- **amb_church_1.ogg**: Inside a huge empty cathedral, low air room tone, very distant wind over the roof, faint candle flutter, nearly silent steady ambience
+- **amb_city_day_1.ogg**: Medieval northern town by day, muffled distant wordless voices, far hammer, cart wheels on stone, pigeons, soft wind between houses, steady ambience
+- **amb_city_night_1.ogg**: Deserted medieval town at night, low wind in alleys, a hanging sign creaking now and then, slow water drip, one far cough, quiet steady ambience
+- **amb_forest_day_1.ogg**: Old northern forest on an overcast day, sparse distant birds, high wind in tall trees, no water, steady ambience
+- **amb_forest_night_1.ogg**: Old forest at night, sparse crickets, slow wind through bare branches, wood groaning very softly, uneasy quiet steady ambience
+- **amb_moor_1.ogg**: Cold wind over open high moorland and broken stone, low and hollow with a faint whistle, steady ambience
+- **amb_rain_1.ogg**: Steady cold rain on cobblestones, slate roofs and leaves, no thunder, constant ambience
+- **amb_river_1.ogg**: Dark deep river under a stone bridge, slow heavy water, small slaps against stone piers, steady ambience
+- **bell_toll_1.ogg, bell_toll_2.ogg**: One single stroke of an immense cathedral bell heard across a town, very deep, dark partials, very long decay, only one strike
+- **block_1.wav, block_2.wav, block_3.wav, block_4.wav**: Heavy blow caught on a raised sword, single dull steel clank with leather straps straining, short, close, dry, no voice
+- **blow_tail_1.ogg, blow_tail_2.ogg, blow_tail_3.ogg**: Deep low boom from far below ground with a long dark decaying tail, sub bass, muffled, no melody, no brightness
+- **body_fall_1.ogg, body_fall_2.ogg, body_fall_3.ogg**: Clothed body with gear collapses on wet cobblestone, knees thud, then shoulder, a loose metal clink, heavy, close, dry, no voice
+- **breath_tired_1.ogg**: Close exhausted human breathing through the mouth, regular breaths in cold air, slightly shaking, no voice, dry
+- **cloth_move_1.wav, cloth_move_2.wav, cloth_move_5.wav, cloth_move_6.wav**: Short rustle of a heavy woollen cloak in one body movement, very soft, muffled cloth only, no metal, close foley, dry
+- **cloth_move_3.wav, cloth_move_4.wav**: Thick wool cape swishes softly once as a person turns, quiet fabric swipe, isolated foley, dry
+- **coin_1.wav, coin_2.wav, coin_3.wav, coin_4.wav**: Three old silver coins counted quickly onto a wooden table, small dull metallic clinks, close, dry
+- **crossbow_shot_1.wav, crossbow_shot_2.wav, crossbow_shot_3.wav**: Medieval crossbow released once, hard wooden thunk, snapping cord, bolt hissing away, close, dry
+- **dodge_2.wav, dodge_3.wav**: Person in heavy coat rolls once over the ground, fast fabric flap and gritty scrape, isolated foley, dry
+- **dodge_1.wav, dodge_4.wav, dodge_5.wav**: Quick sidestep in cloak and leather, one cloth whip and a short boot scuff on ground, close foley, dry, no voice
+- **eat_drink_1.ogg, eat_drink_2.ogg, eat_drink_3.wav**: One bite of crusty bread, then a single swallow from a clay cup, close, discreet, dry
+- **effort_1.wav, effort_3.wav, effort_5.wav**: Man's short forceful exhale while swinging a weapon, mostly air, very little voice, one breath, close, dry
+- **effort_2.wav, effort_4.wav, effort_6.wav**: Woman's short forceful exhale while swinging a weapon, mostly air, very little voice, one breath, close, dry
+- **fire_loop_1.ogg**: Small wood camp fire, crackle and pops over a low soft roar, close, dry, steady
+- **gate_move_1.ogg**: Huge iron portcullis lowering on heavy rattling chains in a stone gatehouse, grinding metal, ending with one ground-shaking iron slam
+- **gather_5.wav**: Hand picks up a stick of dry firewood from leaves, small wood clack and rustle, isolated foley, dry
+- **gather_1.wav, gather_2.wav, gather_3.wav, gather_4.wav**: Hand pulls a plant from forest floor, one stem snap and a small leafy rustle, close foley, dry
+- **gear_rattle_1.wav, gear_rattle_2.wav, gear_rattle_3.wav, gear_rattle_4.wav**: Belt buckle and leather pouch jostle once, two or three small dull clicks, close microphone, dry foley
+- **gear_rattle_5.wav, gear_rattle_6.wav**: Very small quiet rattle of a belt buckle, leather pouch and strap during one step, dull, no ringing, close foley, dry
+- **hand_bell_1.ogg, hand_bell_2.ogg**: Small old bronze hand bell struck once, clear slightly cracked tone, long natural decay, single ring, close
+- **heartbeat_1.ogg**: Slow heavy human heartbeat at 60 beats per minute heard from inside the chest, deep muffled lub-dub, steady, nothing else
+- **hound_blow_1.wav, hound_blow_2.wav, hound_blow_3.wav**: Enormous jaws snap shut once, loud bone crack, short wet shake, claws tear ground, brutal, close, dry
+- **hound_cry_1.ogg, hound_cry_2.ogg, hound_cry_alt.ogg**: Howl of a gigantic hollow hound, deep wolf howl whistling through bone, long, breaking into a ragged rasp at the end, terrible, far reaching
+- **hound_doom_1.ogg, hound_doom_2.ogg**: Giant beast inhales through hollow ribs, rising bone whistle over a deep swelling growl, crescendo, stops abruptly, close
+- **hound_warn_2.wav, hound_warn_4.wav**: Huge dog, one continuous wet snarl growing louder and higher without a break, building up to a bite, then cut off
+- **hound_warn_1.wav, hound_warn_3.wav**: Sharp wet snarl of a horse-sized dog drawing breath to bite, rising quickly in pitch and loudness, then cut off suddenly, close, dry
+- **hurt_1.wav, hurt_3.wav, hurt_5.wav**: Man struck in the ribs, one short hoarse pained grunt through clenched teeth, close, dry, realistic, not a scream
+- **hurt_2.wav, hurt_4.wav, hurt_6.wav**: Woman hit by a blow, one short hoarse pained grunt through clenched teeth, close, dry, realistic, not a scream
+- **impact_bone_1.wav, impact_bone_2.wav, impact_bone_3.wav, impact_bone_4.wav**: Blade strikes dry hollow ribs and antler once, hard woody crack, small bone splinters fall, close, dry
+- **impact_bone_5.wav**: Large dry bone snaps under a sword blow, single hollow crack with brittle fragments, isolated, dry
+- **impact_flesh_3.wav, impact_flesh_6.wav**: Cleaver chops once into a raw meat carcass, heavy wet thwack, gristle crunch, isolated, dry
+- **impact_flesh_1.wav, impact_flesh_2.wav, impact_flesh_4.wav, impact_flesh_5.wav**: Sharp blade bites into thick wet meat, crack of bone and short wet tear, single brutal hit, close, dry, no voice
+- **impact_shade_3.wav, impact_shade_4.wav**: Dull soft thud, then a breathy whispered tearing sound and a cold hiss, a blade passing through thick smoke, single hit, dry
+- **impact_shade_1.wav, impact_shade_2.wav**: Soft muffled hit followed by a loud ghostly breath tearing like thin fabric and a cold hiss, single event, close
+- **impact_wet_1.wav, impact_wet_2.wav, impact_wet_3.wav, impact_wet_4.wav**: Blade cuts once into waterlogged cloth and weed, heavy soaked slap then dripping, close, dry
+- **impact_wet_5.wav**: Single heavy squelching hit on a sodden bundle of wet rags, thick splat, few drips, isolated
+- **impact_wood_1.wav, impact_wood_3.wav**: Axe strikes a living oak trunk once, deep dull chop with splintering bark, close, dry
+- **impact_wood_2.wav, impact_wood_4.wav, impact_wood_5.wav**: Heavy blade bites into thick green wood, one low thunk, bark chips scatter, isolated, dry, no echo
+- **lamp_loop_1.ogg**: Small oil lantern burning right beside the ear, tiny flame flutter, faint creak of wire handle, very quiet, close, dry
+- **marrow_blow_1.ogg, marrow_blow_2.ogg, marrow_blow_3.ogg**: One heavy wave of water slams on stone with bones rattling inside it, powerful splash and short runoff, close
+- **marrow_cry_1.ogg, marrow_cry_2.ogg, marrow_cry_alt.ogg**: One long unbroken wail of a ghostly woman, gurgling with water, rising into a furious shriek, wet and close
+- **marrow_doom_1.ogg, marrow_doom_2.ogg**: Water sucked backwards out of stones, rising gurgle over one low sung female note, swelling, stops abruptly
+- **marrow_warn_1.ogg, marrow_warn_2.ogg, marrow_warn_3.ogg, marrow_warn_4.ogg**: Wet gasping inhale of a drowned woman with the hiss of a soaked net pulled back, rising quickly, then cut off, close, dry
+- **music_boss_1.ogg, music_boss_2.ogg**: Dark Gothic orchestral battle music, exactly 120 BPM, 4/4, D minor, instrumental. The chord progression is Dm for two bars, B flat major for two bars, G minor for two bars, A major for two bars, repea
+- **music_boss_1_alt.ogg, music_boss_2_alt.ogg, music_boss_3_alt.ogg**: One continuous dark Gothic orchestral battle piece, exactly 120 BPM, 4/4, D minor, instrumental, in three sections of exactly 32 bars (64 seconds) each. The same eight-bar chord loop runs without chan
+- **music_boss_1.ogg**: The same piece in a sparse, quieter arrangement: exactly 120 BPM, 4/4, D minor, same chord progression bar by bar (Dm two bars, B flat major two bars, G minor two bars, A major two bars, repeated four
+- **music_boss_3.ogg**: The same piece in its fullest, most desperate arrangement: exactly 120 BPM, 4/4, D minor, same chord progression bar by bar (Dm two bars, B flat major two bars, G minor two bars, A major two bars, rep
+- **music_death_1.ogg**: Quiet mournful early-music piece, exactly 60 BPM, 4/4, D minor, instrumental. Solo viola da gamba plays three slow falling phrases with silence between them, dry and close, then one last very low chur
+- **music_death_1_alt.ogg**: Short lament, exactly 60 BPM, 4/4, D minor, eight bars, instrumental. A solo viola da gamba enters on the first beat and plays three falling phrases, each lower and slower than the last, with silence 
+- **music_dread_1_alt.ogg**: Almost silent dark drone for strings, 60 BPM, 4/4, D minor, instrumental. A few violas and cellos bow very softly near the bridge with airy scraping breath-like noise, a slightly detuned old church or
+- **music_dread_1.ogg**: Minimal dark ambient drone, 60 BPM, 4/4, D minor, instrumental. Low strings sul ponticello, one detuned church organ pedal note on D, breath-like bow noise, a slow rising semitone that never resolves.
+- **music_explore_1.ogg**: Sparse lonely early-music ambient piece, exactly 60 BPM, 4/4, D minor, instrumental. Solo viola da gamba and bowed psaltery play slow short phrases separated by long silences, dry and intimate; in the
+- **music_explore_1_alt.ogg**: Sparse lonely early-music piece, exactly 60 BPM, 4/4, D minor, instrumental, 18 bars. A solo viola da gamba plays short slow phrases with long silences between them, answered by a few bowed psaltery n
+- **music_hunt_1.ogg**: Relentless acoustic pursuit music, exactly 120 BPM, 4/4, D minor, instrumental, 36 bars. Violas and cellos tap col legno eighth notes without pause, deep skin drums mark every bar, short dark trombone
+- **music_hunt_1_alt.ogg**: Tense orchestral pursuit cue, exactly 120 BPM, 4/4, D minor, instrumental. Col legno strings in driving eighth notes throughout, low skin drums, short low brass stabs, a solo violin scraping restlessl
+- **music_victory_1.ogg**: Quiet orchestral epilogue, exactly 60 BPM, 4/4, beginning in D minor and turning gently to D major, instrumental with one wordless solo soprano. Low strings swell and breathe out slowly, the soprano s
+- **music_victory_1_alt.ogg**: Short quiet epilogue, exactly 60 BPM, 4/4, eight bars. Low strings enter at once with a soft D minor chord and slowly breathe out, a solo soprano sings one simple wordless line, in bar five the harmon
+- **parry_1.ogg, parry_2.ogg, parry_3.wav, parry_4.ogg**: Sword parry, blade deflects blade once, bright hard steel ring with sharp attack and short singing tail, close, dry
+- **pot_loop_1.ogg**: Iron pot of thick stew simmering over embers, slow heavy bubbles, wooden spoon taps the rim once, close, dry
+- **saint_blow_1.ogg, saint_blow_2.ogg, saint_blow_3.ogg**: Iron-shod staff strikes frozen stone once, bell-like shock, ice cracking outwards, close, powerful
+- **saint_cry_1.ogg, saint_cry_2.ogg, saint_cry_alt.ogg**: Huge cracked church bell strike and a deep stag roar at the same moment, solemn, cold, long ringing tail
+- **saint_doom_1.ogg, saint_doom_2.ogg**: Deep funeral bell toll, then a low men's choir note rising from quiet to very loud, crescendo, sudden silence
+- **saint_warn_1.wav, saint_warn_2.wav, saint_warn_3.wav, saint_warn_4.ogg**: Heavy metal chain pulled taut link by link, faster and louder, straining, then abrupt stop
+- **saint_warn_1.wav, saint_warn_2.wav, saint_warn_3.wav, saint_warn_4.ogg**: Reversed bronze bell swelling from silence to loud, with flames flaring up, then suddenly choked
+- **salt_pour_1.ogg, salt_pour_2.ogg**: Coarse salt poured from a pouch in a thin line on stone, dry granular hiss, close
+- **say_apothecary_hail_cook.ogg**: [tired] [quietly] Garlic, salt, a hot bowl. Half my trade is only your trade with longer words.
+- **say_apothecary_hail_farmer.ogg**: [tired] [quietly] You have earth under your nails, so you will know yarrow from hemlock. Bring me what you find. The road grows better than my garden.
+- **say_innkeep_hail_cook.ogg**: [tired] [quietly] Your apron is still on the hook. The new one burns the barley. Bring the boy home and I will burn hers.
+- **say_innkeep_hail_merchant.ogg**: [tired] [guarded] Corvin’s partner. Your coin is good here. I will not say more than that.
+- **say_innkeep_hail_soldier.ogg**: [tired] [quietly] Tam drank at that end. I still pour one, some nights. It is always gone by morning.
+- **say_prior_hail_cook.ogg**: [tired] [quietly] He has eaten nothing since he came. He asks whether you have brought the barley.
+- **say_prior_hail_farmer.ogg**: [tired] [quietly] The field rolls. Yes. Sit first. You will want to be sitting.
+- **say_prior_hail_merchant.ogg**: [tired] [quietly] He speaks of you. Not with anger. I thought you would want to know that before you went in.
+- **say_prior_hail_soldier.ogg**: [tired] [quietly] There is a man who stands at our gate each night and asks to be let in. We have not. Do you know his name?
+- **say_smith_hail_merchant.ogg**: [tired] [gruffly] I know that look. You are about to tell me my own prices.
+- **say_smith_hail_soldier.ogg**: [tired] [gruffly] Gave back the badge and kept the bow. Good. Badges never stopped a hound.
+- **say_warden_captain_hail_cook.ogg**: [tired] [quietly] You fed them, the night before. I remember. It was the last time I saw anyone in this city laugh.
+- **say_warden_captain_hail_farmer.ogg**: [tired] [quietly] Low Aske? We stopped patrolling that far out. I am sorry. We should have said so.
+- **say_warden_captain_hail_merchant.ogg**: [tired] [coldly] Your name is on the contract. I would have come looking for you, if you had not come here first.
+- **say_warden_captain_hail_soldier.ogg**: [tired] [quietly] You did as you were ordered. I gave the order. If one of us has to carry it, let it be me.
+- **shot_city_3.ogg**: A baby cries briefly behind a thick wall, muffled and distant, quiet night
+- **shot_city_4.ogg**: A heavy wooden cart shed door shuts once, distant, dull thump with latch, across a quiet stone street at night
+- **shot_city_1.ogg**: A lone dog barks twice far away across a silent night town, faint echo between stone houses
+- **shot_city_5.ogg**: A single crow caws hoarsely from a distant rooftop, lonely, faint echo
+- **shot_city_2.ogg**: Rusty iron shop sign creaks once slowly on its bracket down a distant alley at night, lonely
+- **shot_city_6.ogg**: Somebody slowly drags an iron chain over cobblestones, far away down a dark alley, faint
+- **shot_forest_8.ogg**: A dead branch cracks and falls through other branches to the forest floor with a thud, middle distance, quiet forest
+- **shot_forest_3.ogg**: A single eerie fox scream at night in a forest, middle distance, hoarse
+- **shot_forest_7.ogg**: A single stone rolls down a rocky slope and stops, a few dull knocks, middle distance, silent night
+- **shot_forest_2.ogg**: A tawny owl hoots once in a dark forest, middle distance, natural reverb of trees
+- **shot_forest_6.ogg**: Large bird leaves a tree, a burst of heavy wing flaps fading away, middle distance, quiet forest
+- **shot_forest_4.ogg**: One hollow wood knock on a tree trunk in a dark silent forest, middle distance, low resonant
+- **shot_forest_1.ogg**: One twig breaks underfoot in a silent dark forest, middle distance, single dry snap
+- **shot_forest_5.ogg**: Something very heavy shifts its weight in undergrowth, low soft thud and slow leaf crunch, middle distance, dark quiet forest
+- **step_earth_5.wav, step_earth_6.wav, step_earth_7.wav, step_earth_8.wav**: A heavy boot lands once on a dirt path, low soft thump and grinding soil, one step only, isolated foley, dry
+- **step_earth_1.wav, step_earth_2.wav, step_earth_3.wav, step_earth_4.wav**: One single footstep of a leather boot on packed earth and grit, dull thud with a little crunch, close-mic, dry, no reverb
+- **step_leaves_2.wav, step_leaves_3.wav, step_leaves_4.wav, step_leaves_5.wav**: A boot presses once into wet fallen leaves on soft forest soil, heavy muffled rustle, one step only, isolated foley, dry
+- **step_leaves_1.wav**: One single footstep in damp autumn leaves with a thin twig snapping under it, soft crunch, close-mic, dry
+- **step_leaves_6.wav, step_leaves_7.wav, step_leaves_8.wav**: Single boot step on leaf litter and small twigs, short crackling crunch over a low thud, close foley, no echo
+- **step_snow_4.wav, step_snow_5.wav, step_snow_6.wav**: A heavy boot compresses deep powder snow once, squeaky packed crunch, one step only, isolated foley, no echo
+- **step_snow_1.wav, step_snow_2.wav, step_snow_3.wav**: One single boot step pressing into cold dry snow, tight creaking crunch, close-mic, dry
+- **step_stone_3.wav, step_stone_4.wav, step_stone_5.wav, step_stone_6.wav**: A heavy boot heel lands once on worn stone paving, dull weighty knock with a tiny nail click and grit scrape, one step only, close-mic, dry
+- **step_stone_1.wav, step_stone_2.wav**: One single slow footstep, leather boot with hobnails on old cobblestone, weighty heel then short scuff, close-mic, dry, no reverb
+- **step_stone_7.wav, step_stone_8.wav**: Single boot step on gritty flagstone, heavy leather sole, heel thump then brief scrape, isolated foley, dry, no echo
+- **step_wet_3.wav, step_wet_4.wav, step_wet_5.wav, step_wet_6.wav**: A boot sole slaps once into thin water on paving, short wet splat, one step only, isolated foley, no echo
+- **step_wet_1.wav, step_wet_2.wav**: One single boot step into a shallow puddle on stone, small splash and a few drops, close-mic, dry
+- **step_wood_5.wav, step_wood_6.wav**: A heavy boot heel lands once on a wooden floorboard, deep hollow thump, one step only, isolated foley, dry
+- **step_wood_1.wav, step_wood_2.wav, step_wood_3.wav, step_wood_4.wav**: One single boot step on thick old oak planks, hollow knock with a faint creak, close-mic, dry
+- **story_cook.ogg**: [tired] [slowly] You fed them their last supper. [pause] You kept the kitchen at the Drowned Lantern for sixteen years. The night before the caravan left, you fed all eleven: mutton, barley, the good 
+- **story_farmer.ogg**: [tired] [slowly] The field went first. [pause] Your family worked forty acres against the trees at Low Aske. Each spring the wood stood a little closer. Your father said it was the light. Then one mor
+- **story_merchant.ogg**: [tired] [slowly] You signed for those wagons. [pause] Corvin drove the caravan, but the ink on the contract is yours. You sent four wagons and eleven people up that road nine days late in the season, 
+- **story_soldier.ogg**: [tired] [slowly] The gate was yours to hold. [pause] Eleven winters on the walls of Gravehaven. On the last night of the last one, your brother Tam came back from the road after dark and beat on the g
+- **thunder_1.ogg, thunder_2.ogg, thunder_3.ogg**: Distant thunder rolling over hills, no sharp crack, deep rumble with long low tail, no rain
+- **trophy_gain_1.ogg**: One low struck bronze bowl in D, a breath of distant choir humming an open fifth, faint ember crackle, slow, solemn, long tail
+- **ui_accept_1.wav, ui_accept_2.wav**: Wax seal pressed onto parchment, one soft thud and a faint crackle, close, dry
+- **ui_move_1.wav, ui_move_2.wav**: Single knuckle tap on a wooden table, short dry click, loud close microphone
+- **ui_move_3.wav**: Tiny dry tick of a fingernail tapping old wood once, very short, soft, no tone, close, dry
+- **ui_page_1.wav, ui_page_2.wav, ui_page_3.wav, ui_page_4.wav**: One thick parchment page turned once, close and dry paper rustle
+- **voice_blow_1.wav, voice_blow_2.wav, voice_blow_3.wav**: Long claws rip through air and cloth in one violent slash, with a short choked human gasp inside, close, dry
+- **voice_cry_1.ogg**: Horrific wordless shriek made of several overlapping human voices slightly out of tune, dry and close, tearing apart into rasps at the end
+- **voice_cry_2.ogg, voice_cry_alt.ogg**: Several human voices screaming one long dissonant wordless shriek together, sustained three seconds, then breaking into hoarse rasps, dry, close
+- **voice_doom_1.ogg, voice_doom_2.ogg**: Small choir of wordless whispers gathers into one held dissonant sung cluster, swelling louder, then stops abruptly, close, dry
+- **voice_warn_1.wav, voice_warn_2.wav, voice_warn_3.wav, voice_warn_4.wav**: Reversed whisper and reversed breath close to the ear, swelling sharply upward, then cut off, wordless, dry
+- **warden_blow_1.ogg, warden_blow_2.ogg, warden_blow_3.ogg**: Tree trunk of many tons slams the ground once, deep earth-shaking impact, stones jump, splinters and soil rain down, close
+- **warden_cry_1.ogg, warden_cry_2.ogg, warden_cry_alt.ogg**: Ancient giant tree creature groans like a splitting ship hull with a huge deep throat roar beneath, wood cracking, angry, massive
+- **warden_doom_1.ogg, warden_doom_2.ogg**: Standing stones grind together over a deep subterranean groan that swells louder and louder, then stops dead
+- **warden_warn_1.wav, warden_warn_2.wav, warden_warn_3.ogg, warden_warn_4.ogg**: Great timbers bend and creak under growing tension, rising in pitch and loudness, roots snap, then abrupt stop, close, dry
+- **whoosh_heavy_1.wav, whoosh_heavy_2.wav, whoosh_heavy_3.wav, whoosh_heavy_4.wav**: Big heavy weapon swing, broad low swoosh passing close by, half a second long, air only
+- **whoosh_heavy_5.wav**: Massive greatsword sweep, single deep slow air whoosh, weighty and low, no impact, no ring, isolated
+- **whoosh_light_5.wav, whoosh_light_6.wav**: Fast light sword swing cutting air once, thin sharp whoosh, no impact, no metal ring, dry
+- **whoosh_light_1.wav, whoosh_light_2.wav, whoosh_light_3.wav, whoosh_light_4.wav**: One quick thin rapier slash through air, short airy swish, isolated, dry, no impact

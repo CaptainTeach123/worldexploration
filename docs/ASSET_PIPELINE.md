@@ -7,6 +7,7 @@
 | Characters | Generated with Meshy from original prompts, remeshed, rigged | `npm run import-models -- <folder>` |
 | Motion | Meshy animation library, on the same rig | included in the import |
 | Sounds and voices | Generated with ElevenLabs from original prompts | files in `assets/audio` |
+| Sound set of the Unity version | Generated with ElevenLabs from original prompts, then cut, levelled and measured by script; nobody has listened to it yet | `unity/Assets/LongNight/Art/Sound`, prompts in `CREDITS.md`, levels in `sounds.json` |
 
 **Importer.** Reads `<name>.rig.glb` or `<name>.low.glb`, plus `anim.<clip>.glb`. It writes meshopt-compressed models with WebP textures and one `motion.json` of quantised clips, and refuses models over 25,000 triangles. Any Blender export that uses the same joint names works too.
 
