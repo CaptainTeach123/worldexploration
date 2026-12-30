@@ -45,6 +45,7 @@ namespace LongNight.Rules
         public static void Add(Placement p, List<Solid> into)
         {
             if (p.Kind == "bridge") { Solids.Add(p, into); AddPiers(new LocalSolids(p, into)); return; }
+            if (ShopRoom.AddSolids(p, into, false)) return;
             if (!s_meshes.TryGetValue(p.Id, out string? mesh)) { Solids.Add(p, into); return; }
             Fit fit = s_fits[mesh];
             if (fit.IsExtra) Solids.Add(p, into);
@@ -54,6 +55,7 @@ namespace LongNight.Rules
                 if (part.IsRound) into.Add(Solid.Cylinder(p.X, p.Y + part.Top / 2 * p.Scale, p.Z, part.HalfX * p.Scale, part.Top / 2 * p.Scale));
                 else shape.Box(part.X, part.Top / 2, part.Z, part.HalfX, part.Top / 2, part.HalfZ);
             }
+            ShopRoom.AddSolids(p, into, true);
         }
     }
 }

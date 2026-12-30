@@ -21,6 +21,8 @@ namespace LongNight.Rules
                 case "mortar": Box(p, into, 0.1, 0.25, 0.15, 1, 0.25, 0.5); return true;
                 case "hitch": Box(p, into, 0, 0.4, 0, 0.88, 0.4, 0.14); return true;
                 case "scaffold": Box(p, into, 0, 1.2, 1.25, 1.85, 1.2, 0.12); return true;
+                // The post of a sign in the open: tools/unity/shops/kinds.ts.
+                case "shoppost": into.Add(Solid.Cylinder(p.X, p.Y + 1.7 * p.Scale, p.Z, 0.15 * p.Scale, 1.7 * p.Scale)); return true;
                 case "coldcamp": into.Add(Solid.Cylinder(p.X, p.Y + 0.2 * p.Scale, p.Z, 0.6 * p.Scale, 0.2 * p.Scale)); return true;
                 case "meal": into.Add(Solid.Cylinder(p.X, p.Y + 0.35 * p.Scale, p.Z, 0.45 * p.Scale, 0.35 * p.Scale)); return true;
                 default: return false;

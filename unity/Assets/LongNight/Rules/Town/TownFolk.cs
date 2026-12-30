@@ -164,6 +164,7 @@ namespace LongNight.Rules
         {
             Townsperson n = w.N;
             if (w.Table.Duties.Count == 0) return;
+            if (w.Table.Shop != null) { StepTrader(w); return; }
             ServerPlayer? visitor = Nearest(n, out double near);
             double dt = _dt;
             w.Time += dt;

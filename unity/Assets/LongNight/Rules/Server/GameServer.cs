@@ -185,6 +185,7 @@ namespace LongNight.Rules
             foreach (QueuedEvent e in _events)
                 if (e.Event is SayEvent say && _peopleById.TryGetValue(say.Speaker, out Townsperson? speaker)) _town.Speak(speaker, say.Text.Length, Now);
             _town.Step(Dt, Now, TickCount, Clock);
+            if (_town.State != null) Physics.SetShops(_town.State.Shops.ToBits());
         }
 
         /// <summary>Lamps, doors, shutters, windows, smoke and stalls. Null in a world without a town of its own.</summary>

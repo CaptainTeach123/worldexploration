@@ -20,6 +20,7 @@ namespace LongNight.ClipAudit
         public bool IsBlocked(double x, double z, double radius) => false;
         public void Focus(IReadOnlyList<GroundPoint> players, int budget = int.MaxValue) { }
         public void SetGate(bool open) { }
+        public void SetShops(int open) { }
     }
 
     /// <summary>

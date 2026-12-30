@@ -28,8 +28,9 @@ namespace LongNight.Rules
         private readonly GroundLattice _ground;
         private readonly SolidIndex _index;
         private readonly Solid _gate;
+        private readonly ShopDoors _doors;
 
-        public CapsuleMover(GroundLattice ground, SolidIndex index, Solid gate) { _ground = ground; _index = index; _gate = gate; }
+        public CapsuleMover(GroundLattice ground, SolidIndex index, Solid gate, ShopDoors doors) { _ground = ground; _index = index; _gate = gate; _doors = doors; }
 
         public bool GateShut { get; set; }
 
@@ -43,7 +44,8 @@ namespace LongNight.Rules
                 double mx = dx / strides, mz = dz / strides;
                 TurnAlongGround(x, y, z, ref mx, dy / strides, ref mz);
                 double nx = x + mx, nz = z + mz;
-                if (PushOut(ref nx, ref nz, y)) { x = nx; z = nz; }
+                int door = _doors.Against(x, z);
+                if (PushOut(ref nx, ref nz, y, door)) { x = nx; z = nz; }
                 support = Support(x, y, z);
                 if (support > y) y = support;
             }
@@ -74,7 +76,7 @@ namespace LongNight.Rules
         private static double RestOn(in GroundLattice.Facet f) => f.Height + (Radius + Gap) * (Math.Sqrt(1 + f.RiseX * f.RiseX + f.RiseZ * f.RiseZ) - 1);
 
         /// <summary>Moves a point out of every wall. False when there is no room, and then the capsule must stay where it was.</summary>
-        private bool PushOut(ref double x, ref double z, double feet)
+        private bool PushOut(ref double x, ref double z, double feet, int door)
         {
             for (int attempt = 0; attempt < 6; attempt++)
             {
@@ -82,6 +84,7 @@ namespace LongNight.Rules
                 Solid[] walls = _index.Near(x, z).Walls;
                 for (int i = 0; i < walls.Length; i++) moved |= PushOut(walls[i], ref x, ref z, feet);
                 if (GateShut) moved |= PushOut(_gate, ref x, ref z, feet);
+                if (door >= 0) moved |= PushOut(_doors[door], ref x, ref z, feet);
                 if (!moved) return true;
             }
             return false;

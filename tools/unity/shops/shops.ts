@@ -47,6 +47,8 @@ export interface Shop {
   works: Work[];
   /** Where customers stand and look, by the shelves. */
   looks: Spot[];
+  /** Where people sit who stay for the evening. */
+  seats?: Work[];
   /** Middle of a light, its colour, strength and reach. */
   lights: { x: number; y: number; z: number; c: Tone3; i: number; r: number }[];
 }
@@ -55,7 +57,7 @@ const HP = Math.PI / 2, PI = Math.PI;
 
 export const SHOPS: Shop[] = [
   {
-    shop: 'Baker', key: 'baker', house: 'house@10.7,-38.9', w: 7.7864, d: 10.5277, room: [-3.4, 3.5, -1.55, 4.84], h: 3.0, door: { x: 1.5, w: 1.7, h: 2.6 }, top: 3.6,
+    shop: 'Baker', key: 'baker', house: 'house@10.7,-38.9', w: 7.7864, d: 10.5277, room: [-3.4, 3.5, -1.55, 4.84], h: 3.0, door: { x: 1.519, w: 1.7, h: 2.6 }, top: 3.6,
     cloth: [0.62, 0.37, 0.1], paint: [1.25, 0.72, 0.24], camera: [-1, 1], back: { x: 2.2, z: -1.55, yaw: 0 },
     blocks: [
       ['box', -1.4, 1.775, 2.0, 0.325, 0.95], ['box', -1.7, -1.05, 1.15, 0.5, 3], ['box', -3.08, 0.35, 0.3, 0.62, 0.72], ['box', 0.45, -1.2, 0.85, 0.33, 0.85],
@@ -76,7 +78,7 @@ export const SHOPS: Shop[] = [
     lights: [{ x: -1.5, y: 1.5, z: 0.3, c: [1, 0.5, 0.2], i: 9, r: 5.4 }, { x: 1.4, y: 2.3, z: 2.6, c: [1, 0.7, 0.4], i: 5, r: 5 }],
   },
   {
-    shop: 'Apothecary', key: 'apothecary', house: 'house@-32.5,11.0', w: 14, d: 11, room: [-3.6, 4.4, -1.15, 5.08], h: 3.5, door: { x: 2.1, w: 1.7, h: 2.6 }, top: 3.6, blind: 'left',
+    shop: 'Apothecary', key: 'apothecary', house: 'house@-32.5,11.0', w: 14, d: 11, room: [-3.6, 4.4, -1.15, 5.08], h: 3.5, door: { x: 2.137, w: 1.7, h: 2.6 }, top: 3.6, blind: 'left',
     cloth: [0.13, 0.3, 0.17], paint: [0.42, 0.85, 0.5], camera: [1, -1], back: { x: -3.6, z: -0.45, yaw: HP },
     blocks: [
       ['box', -1.325, 1.3, 0.325, 1.8, 0.98], ['box', -3.4, 2.7, 0.2, 2.35, 3], ['box', -1.9, 4.88, 1.3, 0.2, 2.7], ['box', 0.15, 4.72, 0.6, 0.36, 1.9],
@@ -93,7 +95,7 @@ export const SHOPS: Shop[] = [
     lights: [{ x: -1.2, y: 1.9, z: 2.0, c: [1, 0.7, 0.36], i: 9, r: 5.6 }, { x: 2.3, y: 1.9, z: 1.8, c: [0.55, 0.85, 0.6], i: 4, r: 5 }],
   },
   {
-    shop: 'Innkeep', key: 'tavern', house: 'house@-33.0,-17.0', w: 15, d: 12, room: [-5, 6.6, -2.45, 5.58], h: 3.5, door: { x: 2.0, w: 1.7, h: 2.6 }, top: 3.6, blind: 'left',
+    shop: 'Innkeep', key: 'tavern', house: 'house@-33.0,-17.0', w: 15, d: 12, room: [-5, 6.6, -2.45, 5.58], h: 3.5, door: { x: 2.02, w: 1.7, h: 2.6 }, top: 3.6, blind: 'left',
     cloth: [0.36, 0.06, 0.05], paint: [0.95, 0.22, 0.16], camera: [1, -1], back: { x: -5, z: -1.35, yaw: HP },
     blocks: [
       ['box', -2.275, 0.9, 0.325, 2.4, 1.08], ['box', -4.62, 2.2, 0.38, 2.35, 2.9], ['cyl', 3.3, 1.3, 0.82, 0.5], ['box', 5.75, 4.15, 0.8, 0.78, 0.8], ['box', 5.75, -1.5, 0.8, 0.78, 0.8], ['box', 2.9, -1.6, 0.8, 0.78, 0.8], ['box', 0.2, -1.6, 0.8, 0.78, 0.8],
@@ -107,6 +109,7 @@ export const SHOPS: Shop[] = [
     counter: { x: -3.3, z: 0.9, yaw: HP }, buyer: { x: -1.25, z: 0.9, yaw: -HP }, latch: { x: 2.0, z: 4.7, yaw: 0 },
     works: [{ x: -3.35, z: 2.2, yaw: -HP, act: 'tap' }, { x: -3.3, z: -0.3, yaw: HP, act: 'wipe' }, { x: 3.3, z: 2.75, yaw: PI, act: 'stoke' }, { x: 4.3, z: 3.5, yaw: HP, act: 'wipe', prop: 'mug' }],
     looks: [{ x: -1.2, z: 2.2, yaw: -HP }, { x: 4.55, z: 0.3, yaw: -1.0 }],
+    seats: [{ x: 2.3, z: 2.55, yaw: 2.4, act: 'seated', prop: 'mug' }, { x: 4.52, z: 2.55, yaw: -2.35, act: 'seated', prop: 'mug' }, { x: 1.95, z: 0.3, yaw: 1.0, act: 'seated', prop: 'mug' }],
     lights: [{ x: 3.2, y: 1.5, z: 1.3, c: [1, 0.5, 0.2], i: 11, r: 6.5 }, { x: -2.4, y: 2.2, z: 1.6, c: [1, 0.68, 0.34], i: 7, r: 5 }],
   },
   {
@@ -121,7 +124,7 @@ export const SHOPS: Shop[] = [
     lights: [{ x: 3.9, y: 2.0, z: 0.2, c: [1, 0.66, 0.34], i: 10, r: 6 }],
   },
   {
-    shop: 'Pawnbroker', key: 'pawnbroker', house: 'house@-53.0,6.5', w: 7.4597, d: 10.9342, room: [-3.3, 3.2, -1.55, 5.05], h: 3.0, door: { x: -1.35, w: 1.6, h: 2.2 }, top: 3.2,
+    shop: 'Pawnbroker', key: 'pawnbroker', house: 'house@-53.0,6.5', w: 7.4597, d: 10.9342, room: [-3.3, 3.2, -1.55, 5.05], h: 3.0, door: { x: -1.311, w: 1.6, h: 2.2 }, top: 3.2,
     cloth: [0.035, 0.035, 0.04], stripe: [0.62, 0.59, 0.52], paint: [0.24, 0.24, 0.27], camera: [1, 1], back: { x: -1.75, z: -1.55, yaw: 0 },
     blocks: [['box', 0.8, 1.275, 2.4, 0.325, 1.9], ['box', 1.2, -1.36, 1.9, 0.19, 2.2], ['box', -3.08, 2.3, 0.22, 1.25, 2.1], ['cyl', 2.75, 4.5, 0.3, 0.9], ['box', 2.88, 3.2, 0.32, 0.6, 0.62]],
     slots: [
@@ -137,7 +140,7 @@ export const SHOPS: Shop[] = [
     lights: [{ x: 0.5, y: 1.9, z: 0.2, c: [1, 0.68, 0.36], i: 11, r: 5.4 }, { x: -1.0, y: 2.0, z: 2.8, c: [0.62, 0.72, 0.9], i: 7, r: 5.4 }],
   },
   {
-    shop: 'Merchant', key: 'merchant', house: 'house@10.3,-69.6', w: 7.1203, d: 9.7145, room: [-3.1, 3.1, -1.7, 4.437], h: 3.0, door: { x: -1.2, w: 1.6, h: 2.2 }, top: 3.2,
+    shop: 'Merchant', key: 'merchant', house: 'house@10.3,-69.6', w: 7.1203, d: 9.7145, room: [-3.1, 3.1, -1.7, 4.437], h: 3.0, door: { x: -1.183, w: 1.6, h: 2.2 }, top: 3.2,
     cloth: [0.1, 0.17, 0.33], paint: [0.42, 0.62, 1.05], camera: [-1, 1], back: { x: -0.85, z: -1.7, yaw: 0 },
     blocks: [['box', 1.4, 1.2, 1.7, 0.31, 0.95], ['box', 1.6, -1.47, 1.45, 0.23, 2.2], ['box', -2.76, -0.55, 0.32, 0.85, 0.95], ['cyl', -2.75, 1.55, 0.3, 1.0], ['box', 2.78, 3.1, 0.3, 1.0, 0.95]],
     slots: [
@@ -151,7 +154,7 @@ export const SHOPS: Shop[] = [
     lights: [{ x: 1.0, y: 1.9, z: 0.3, c: [1, 0.68, 0.36], i: 9, r: 5.2 }, { x: -0.8, y: 2.0, z: 2.8, c: [0.66, 0.76, 0.95], i: 4.5, r: 5 }],
   },
   {
-    shop: 'Chandler', key: 'chandler', house: 'house@68.7,6.5', w: 9.4275, d: 10.9029, room: [-4.2, 2.3, -1.15, 5.03], h: 3.0, door: { x: -1.3, w: 1.6, h: 2.2 }, top: 3.2,
+    shop: 'Chandler', key: 'chandler', house: 'house@68.7,6.5', w: 9.4275, d: 10.9029, room: [-4.2, 2.3, -1.15, 5.03], h: 3.0, door: { x: -1.279, w: 1.6, h: 2.2 }, top: 3.2,
     cloth: [0.62, 0.55, 0.4], paint: [1.5, 1.3, 0.9], camera: [1, 1], back: { x: 1.65, z: -1.15, yaw: 0 },
     blocks: [['box', -1.7, 1.475, 2.5, 0.325, 0.95], ['cyl', -3.55, -0.5, 0.48, 0.85], ['cyl', -1.9, -0.55, 0.5, 2.1], ['box', -3.98, 3.3, 0.22, 1.3, 1.15], ['box', 1.9, 3.6, 0.36, 0.7, 0.7]],
     slots: [

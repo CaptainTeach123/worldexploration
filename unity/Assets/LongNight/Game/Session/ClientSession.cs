@@ -162,7 +162,7 @@ namespace LongNight.Session
                     Id = m.Id; Cycle = m.Cycle; WildSeed = m.Wild; Lessons.Clear(); Lessons.AddRange(m.Journal.Lessons); _sequence = 0; _prediction = null; IsDead = false; Clear();
                     Joined?.Invoke(m.Token);
                     break;
-                case TownMessage m: Town = m.State; break;
+                case TownMessage m: Town = m.State; _physics.SetShops(m.State.Shops.ToBits()); break;
                 case RefusedMessage m: Refused?.Invoke(m.Reason); break;
                 case WaitMessage m: Waiting?.Invoke(m.Reason); break;
                 case DeadMessage m: _prediction = null; IsDead = true; Died?.Invoke(m.Report); break;

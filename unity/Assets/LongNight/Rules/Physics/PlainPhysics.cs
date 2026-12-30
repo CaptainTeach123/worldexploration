@@ -13,6 +13,7 @@ namespace LongNight.Rules
 
         private readonly SolidIndex _index;
         private readonly ChunkStreamer _streamer;
+        private readonly ShopDoors _doors;
         private readonly CapsuleMover _mover;
         private readonly SolidRays _rays;
 
@@ -21,8 +22,9 @@ namespace LongNight.Rules
             _index = new SolidIndex(map);
             Ground = new GroundLattice(map);
             _streamer = new ChunkStreamer(PrepareRadius, Ground.Load, Ground.Unload);
-            _mover = new CapsuleMover(Ground, _index, map.Gate);
-            _rays = new SolidRays(Ground, _index, map.Gate);
+            _doors = new ShopDoors(map);
+            _mover = new CapsuleMover(Ground, _index, map.Gate, _doors);
+            _rays = new SolidRays(Ground, _index, map.Gate, _doors);
         }
 
         public GroundLattice Ground { get; }
@@ -33,5 +35,6 @@ namespace LongNight.Rules
         public bool IsBlocked(double x, double z, double radius) => _index.IsBlocked(x, z, radius);
         public void Focus(IReadOnlyList<GroundPoint> players, int budget = int.MaxValue) => _streamer.Update(players, budget);
         public void SetGate(bool open) { _mover.GateShut = !open; _rays.GateShut = !open; }
+        public void SetShops(int open) => _doors.Open = open;
     }
 }

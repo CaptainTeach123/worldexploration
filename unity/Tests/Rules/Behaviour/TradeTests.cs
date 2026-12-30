@@ -10,7 +10,7 @@ namespace LongNight.Rules.Tests
         public void NobodyProfitsByBuyingAndSellingInOnePlace()
         {
             Deal?[] deals = { null, new Deal(1), new Deal(1, 1), new Deal(1, 2), new Deal(1, 3), new Deal(1, 0, true, true) };
-            ShopId[][] towns = { new[] { ShopId.Apothecary, ShopId.Smith, ShopId.Innkeep }, new[] { ShopId.Abbey } };
+            ShopId[][] towns = { new[] { ShopId.Apothecary, ShopId.Smith, ShopId.Innkeep, ShopId.Baker, ShopId.Merchant, ShopId.Pawnbroker, ShopId.Chandler }, new[] { ShopId.Abbey } };
             // Even a merchant who has won every argument, buying from one stall and selling to the next.
             foreach (ShopId[] town in towns) foreach (ShopId from in town) foreach (ShopId to in town) foreach (Deal? d in deals) foreach (Deal? e in deals)
                 foreach (Goods g in Shops.StockOf(from, CallingId.Merchant))

@@ -12,7 +12,7 @@ namespace LongNight.Rules.Tests
         private static readonly TownPlan Plan = TownPlan.Of(Map);
 
         private static GameServer Server(uint seed, IPersistence? persistence = null) => new GameServer(Map, new GameServerOptions { Seed = seed, AllowDevCommands = true, Hunts = false, Persistence = persistence });
-        private static bool IsInDoorway(double x, double z) => Plan.Houses.Any(h => Math.Min(h.Sill.DistanceTo(x, z), h.Hall.DistanceTo(x, z)) < 1.4);
+        private static bool IsInDoorway(double x, double z) => Plan.Houses.Any(h => Math.Min(h.Sill.DistanceTo(x, z), h.Hall.DistanceTo(x, z)) < 1.4) || ShopTests.IsOnStairs(Map, x, z, 1.4);
 
         /// <summary>Moves a traveller without regard for walls, which is worse for everybody than any player could be.</summary>
         private static void Walk(ServerPlayer p, GroundPoint to)
@@ -40,6 +40,8 @@ namespace LongNight.Rules.Tests
             var back = Enumerable.Range(0, n).Select(_ => new Queue<long>()).ToArray();
             var goal = new GroundPoint[4];
             var until = new double[4];
+            // People wait five seconds for somebody in a doorway, and then squeeze past.
+            var stood = new double[4];
             s.Run(DayCycle.Default.Length / 2, () =>
             {
                 for (int p = 0; p < 4; p++)
@@ -53,12 +55,13 @@ namespace LongNight.Rules.Tests
                         if (p == 0) bots[p].Send(new InteractMessage(any.Id));
                     }
                     Walk(ps[p], goal[p]);
+                    stood[p] = Math.Abs(ps[p].Body.VelocityX) + Math.Abs(ps[p].Body.VelocityZ) < 0.05 ? stood[p] + 1 / 30.0 : 0;
                 }
                 for (int i = 0; i < n; i++)
                 {
                     Townsperson t = s.Townspeople[i];
                     double vx = (t.X - was[i].X) * 30, vz = (t.Z - was[i].Z) * 30;
-                    if (t.Indoors != was[i].In) { if (!Plan.Houses.Any(h => h.Hall.DistanceTo(t.X, t.Z) < 0.3)) Fault("vanished", t); vx = vz = 0; }
+                    if (t.Indoors != was[i].In) { if (!Plan.Houses.Any(h => h.Hall.DistanceTo(t.X, t.Z) < 0.3) && !ShopTests.IsOnStairs(Map, t.X, t.Z, 0.3)) Fault("vanished", t); vx = vz = 0; }
                     else if (!t.Indoors)
                     {
                         if (GameMath.Distance(vx, vz, 0, 0) > 3.4) Fault("jumped", t);
@@ -70,7 +73,7 @@ namespace LongNight.Rules.Tests
                         if (back[i].Count >= 4) Fault("trembled", t);
                         if (solids.IsBlocked(t.X, t.Z, 0.3) && !IsInDoorway(t.X, t.Z)) Fault("stood in a wall", t);
                         for (int j = i + 1; j < n; j++) { Townsperson o = s.Townspeople[j]; if (!o.Indoors && GameMath.Distance(o.X, o.Z, t.X, t.Z) < 0.55) Fault("touched " + o.Info.Id, t); }
-                        if (IsInDoorway(t.X, t.Z) && ps.Any(p => p.DistanceTo(t.X, t.Z) < 0.4 && Math.Abs(p.Body.VelocityX) + Math.Abs(p.Body.VelocityZ) < 0.05)) Fault("walked through a traveller", t);
+                        if (IsInDoorway(t.X, t.Z) && Enumerable.Range(0, 4).Any(p => ps[p].DistanceTo(t.X, t.Z) < 0.4 && stood[p] > 0 && stood[p] < 4.5)) Fault("walked through a traveller", t);
                     }
                     was[i] = (t.X, t.Z, t.Yaw, vx, vz, t.Indoors);
                 }
@@ -82,6 +85,9 @@ namespace LongNight.Rules.Tests
         }
 
         [TestCase("innkeep")]
+        [TestCase("baker")]
+        [TestCase("merchant")]
+        [TestCase("chandler")]
         [TestCase("smith")]
         [TestCase("apothecary")]
         [TestCase("warden_captain")]
@@ -122,7 +128,7 @@ namespace LongNight.Rules.Tests
                 foreach (Townsperson t in s.Townspeople) if (t.Act == "move" && !t.Indoors) was[t.Id] = new GroundPoint(t.X, t.Z); else was.Remove(t.Id);
                 int open = Enumerable.Range(0, s.Town!.Shops.Count).Count(i => s.Town.Shops[i]);
                 most = Math.Max(most, open);
-                if (s.Clock.Time > 0.3 && s.Clock.Time < 0.4) Assert.That(open, Is.EqualTo(3), "every shop at noon");
+                if (s.Clock.Time > 0.3 && s.Clock.Time < 0.4) Assert.That(open, Is.EqualTo(7), "every shop at noon");
                 if (s.Clock.Phase == DayPhase.Night && s.Clock.Time < 0.8) dark = Math.Max(dark, Enumerable.Range(0, s.Town.Lamps.Count).Count(i => !s.Town.Lamps[i]));
                 Assert.That(bots[3].Sees(e => e.Kind == EntityKind.Npc), "somebody at the abbey");
                 Assert.That(bots[2].Sees(e => e.Kind == EntityKind.Npc), Is.False);

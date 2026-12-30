@@ -22,6 +22,8 @@ namespace LongNight.Rules
             return true;
         }
 
+        /// <summary>The first thirty-two as bits of a number.</summary>
+        internal int ToBits() { int bits = 0; for (int i = 0; i < Math.Min(32, Count); i++) if (this[i]) bits |= 1 << i; return bits; }
         internal void Clear() => Array.Clear(_nibbles, 0, _nibbles.Length);
         internal Marks Copy() { var m = new Marks(Count); Array.Copy(_nibbles, m._nibbles, _nibbles.Length); return m; }
 

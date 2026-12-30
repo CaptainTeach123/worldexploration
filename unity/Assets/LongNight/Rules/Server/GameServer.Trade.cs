@@ -21,8 +21,17 @@ namespace LongNight.Rules
             bool isFar = p.FarTrader == id && p.DistanceTo(p.FarFrom.X, p.FarFrom.Z) < 4 && Director.Awake == null;
             // Some traders wander. A stall that has stopped answering must say so.
             if (!isFar && (n.Indoors || p.DistanceTo(n.X, n.Z) > 5)) { Toast(p, $"{n.Info.Name} is too far away."); return null; }
+            if (!isFar && !AreTogether(p, n)) { Toast(p, "Go in, and speak across the counter."); return null; }
             FillPurse(n);
             return n;
+        }
+
+        /// <summary>Nobody trades through a wall: both stand in the same shop, or both outside of every one.</summary>
+        private bool AreTogether(ServerPlayer p, Townsperson n)
+        {
+            foreach (ShopRoom r in ShopRoom.In(Map))
+                if (!r.IsWorkshop && r.Contains(p.Body.X, p.Body.Z) != r.Contains(n.X, n.Z)) return false;
+            return true;
         }
 
         /// <summary>A trader earns a part of the purse back each morning. See <see cref="Pace.PursePerDay"/>.</summary>
@@ -30,7 +39,12 @@ namespace LongNight.Rules
         {
             if (n.PurseDay == Clock.Day) return;
             // A trader whom nobody has sold to yet has a full purse.
-            if (n.PurseDay > 0) n.Purse = (int)Math.Min(Prices.DailyPurse, n.Purse + (long)(Clock.Day - n.PurseDay) * _pace.PursePerDay);
+            if (n.PurseDay > 0)
+            {
+                // A smaller purse fills more slowly, so that each is full again after the same number of days.
+                int most = Shops.PurseOf(n.Info.Shop!.Value);
+                n.Purse = (int)Math.Min(most, n.Purse + (long)(Clock.Day - n.PurseDay) * _pace.PursePerDay * most / Prices.DailyPurse);
+            }
             n.PurseDay = Clock.Day;
         }
 

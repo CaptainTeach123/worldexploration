@@ -75,6 +75,9 @@ namespace LongNight.Rules
             return by == 0 ? p : new Placement(p.Kind, p.X, p.Y + by, p.Z, p.Yaw, p.Scale, p.Seed, p.Sizes, p.Tag);
         }
 
+        /// <summary>Whether shops have rooms. In the bare world they are solid.</summary>
+        internal bool HasRooms => _isFitted;
+
         public LandTerrain Terrain { get; } = new LandTerrain();
         /// <summary>Everything placed on purpose, as opposed to grown.</summary>
         public IReadOnlyList<Placement> Settlements => _settlements;

@@ -47,6 +47,8 @@ namespace LongNight.Rules
         public int Of { get; }
         /// <summary>What they carry on the way here. Null for whatever the duty says.</summary>
         public string? Prop { get; set; }
+        /// <summary>A shop to go into from here. See TownFolk.Traders.cs.</summary>
+        public ShopRoom? Visit { get; set; }
         /// <summary>Said aloud on arrival, one of these each time.</summary>
         public IReadOnlyList<string>? Calls { get; set; }
     }
@@ -86,6 +88,8 @@ namespace LongNight.Rules
         /// <summary>Null for those who never go indoors.</summary>
         public HouseDoor? Home { get; }
         public IReadOnlyList<Duty> Duties { get; }
+        /// <summary>Set for those who keep a shop or go from one to the next.</summary>
+        public ShopRole? Shop { get; set; }
 
         /// <summary>The duty of this moment.</summary>
         public int At(double seconds, DayCycle cycle)

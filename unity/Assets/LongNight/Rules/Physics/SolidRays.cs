@@ -13,8 +13,9 @@ namespace LongNight.Rules
         private readonly GroundLattice _ground;
         private readonly SolidIndex _index;
         private readonly Solid _gate;
+        private readonly ShopDoors _doors;
 
-        public SolidRays(GroundLattice ground, SolidIndex index, Solid gate) { _ground = ground; _index = index; _gate = gate; }
+        public SolidRays(GroundLattice ground, SolidIndex index, Solid gate, ShopDoors doors) { _ground = ground; _index = index; _gate = gate; _doors = doors; }
 
         public bool GateShut { get; set; }
 
@@ -22,6 +23,7 @@ namespace LongNight.Rules
         {
             double best = HitGround(x, y, z, dx, dy, dz, max);
             if (GateShut) best = Math.Min(best, Hit(_gate, x, y, z, dx, dy, dz));
+            for (int i = 0; i < _doors.Count; i++) if (_doors.IsShut(i)) best = Math.Min(best, Hit(_doors[i], x, y, z, dx, dy, dz));
             double flat = Math.Sqrt(dx * dx + dz * dz), stride = flat < 1e-9 ? double.PositiveInfinity : Look / flat;
             SolidIndex.Cell? last = null;
             for (double t = 0; t <= best; t += stride)

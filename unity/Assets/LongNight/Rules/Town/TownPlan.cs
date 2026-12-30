@@ -52,6 +52,7 @@ namespace LongNight.Rules
             Lamps = lamps; Houses = houses; Stalls = stalls;
         }
 
+        internal WorldMap Map => _map;
         public IReadOnlyList<StreetLamp> Lamps { get; }
         public IReadOnlyList<HouseDoor> Houses { get; }
         public IReadOnlyList<MarketStall> Stalls { get; }
@@ -65,7 +66,7 @@ namespace LongNight.Rules
             lock (_taken)
             {
                 if (Grid != null) return this;
-                Grid = new TownGrid(new SolidIndex(_map), 0, 0, Gravehaven.WallRadius - 5, Gravehaven.SpawnX, Gravehaven.SpawnZ);
+                Grid = new TownGrid(new SolidIndex(_map), 0, 0, Gravehaven.WallRadius - 5, Gravehaven.SpawnX, Gravehaven.SpawnZ, ShopRoom.In(_map));
                 Grid.Strew(Litter.InTown);
                 foreach (HouseDoor d in Houses) d.IsUsable = Grid.IsOpen(d.Step.X, d.Step.Z) && Grid.IsClear(d.Step, GroundPoint.FromLocal(d.Step.X, d.Step.Z, d.Yaw, 0, 1.1));
                 // From the side of the street, which is the side with room.

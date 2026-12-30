@@ -30,5 +30,6 @@ namespace LongNight.Rules.Tests
         public double Raycast(double x, double y, double z, double dx, double dy, double dz, double max) => throw new NotSupportedException();
         public void Focus(IReadOnlyList<GroundPoint> players, int budget) { }
         public void SetGate(bool open) { }
+        public void SetShops(int open) { }
     }
 }

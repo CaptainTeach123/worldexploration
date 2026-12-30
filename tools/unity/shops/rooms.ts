@@ -154,7 +154,7 @@ const ROOMS: Record<string, (b: MeshBuilder, r: Rng, s: Shop) => void> = {
     sit(2.9, -1.6, 0.03, () => { for (const [x, z] of [[-0.45, 0.1], [-0.2, -0.1], [0.1, 0.12], [0.42, -0.06]] as const) mug(x, 0.76, z, r() * 6); b.push().move(0.25, 0.8, 0.16).rotZ(HP); clay(b, r, 0.9).lathe(0, 0, [[0.045, 0], [0.05, 0.02], [0.046, 0.12], [0.04, 0.12], [0, 0.03]], 10).pop(); b.mat('dressed').tint(1.6, 1.15, 0.45).lathe(-0.02, 0.0, [[0.014, 0.762], [0.013, 0.766], [0, 0.767]], 8); candle(b, r, 0.0, 0.76, 0.02, 2, 1.6); });
     // The table of the drivers. Nobody else sits there: four bowls turned over, and a light.
     sit(0.2, -1.6, -0.03, () => { for (const [x, z] of [[-0.45, 0.17], [-0.45, -0.17], [0.42, 0.17], [0.42, -0.17]] as const) { clay(b, r, 0.8).lathe(x, z, [[0.1, 0.76], [0.09, 0.8], [0.04, 0.825], [0, 0.827]], 12); } clutch(b, r, 0, 0.76, 0, 6, 0.1, 0.85); b.mat('cloth').tint(0.03, 0.028, 0.03).box(0, 0.762, 0, 0.16, 0.003, 0.74); });
-    for (const [x, z] of [[4.45, 2.4], [2.2, 2.5], [-1.0, -0.4]] as const) stool(b, r, x, z, 0.44);
+    for (const [x, z] of [[4.52, 2.55], [2.3, 2.55], [1.95, 0.3], [-1.0, -0.4]] as const) stool(b, r, x, z, 0.44);
     // Wood by the hearth is for sale, a wet cloak on a peg is not.
     b.push().move(x0, 0, -2.1).rotY(HP); hung(b, r, 'cloth', [0.12, 0.13, 0.13], -0.25, 0.25, 1.85, 0.1, 1.25, { folds: 5, deep: 0.07 }); metal(b).beam([0, 1.86, 0], [0, 1.88, 0.12], 0.025); b.pop(); b.mat('film').lathe(-4.75, -2.05, [[0.42, 0.031], [0, 0.032]], 14);
     b.mat('thatch').tint(0.55, 0.5, 0.4); for (let i = 0; i < (b.close ? 70 : 12); i++) { const x = range(r, x0 + 1.2, x1 - 0.2), z = range(r, z0 + 0.2, z1 - 0.4), a = r() * 6; b.beam([x, 0.032, z], [x + Math.sin(a) * 0.2, 0.034, z + Math.cos(a) * 0.2], 0.007); }
