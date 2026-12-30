@@ -23,6 +23,7 @@ namespace LongNight.Rules
             return lists;
         }
         private readonly List<GameEvent> _heard = new List<GameEvent>();
+        private readonly List<TelegraphState> _close = new List<TelegraphState>();
 
         /// <summary>An event waiting for the end of the tick, and who should hear of it.</summary>
         private readonly struct QueuedEvent
@@ -78,7 +79,7 @@ namespace LongNight.Rules
             {
                 IClientLink? link = p.Connection?.Link;
                 if (link == null) continue;
-                link.Send(new SnapshotMessage(TickCount, timeMs, DescribeSelf(p), EntitiesNear(p), world, quest, party, telegraphs));
+                link.Send(new SnapshotMessage(TickCount, timeMs, DescribeSelf(p), EntitiesNear(p), world, quest, party, TelegraphsNear(p, telegraphs)));
                 TellOfTown(p, link);
             }
             TellEvents();
@@ -119,6 +120,14 @@ namespace LongNight.Rules
             return states;
         }
 
+        /// <summary>Everybody hears of a great beast. The marks of demons go only to those near them.</summary>
+        private TelegraphState[] TelegraphsNear(ServerPlayer p, TelegraphState[] all)
+        {
+            _close.Clear();
+            for (int i = 0; i < all.Length; i++) if (!_telegraphs[i].IsLocal || p.DistanceTo(all[i].Mark.X, all[i].Mark.Z) < Simulation.DemonRadius) _close.Add(all[i]);
+            return _close.Count == all.Length ? all : _close.ToArray();
+        }
+
         private SelfState DescribeSelf(ServerPlayer p)
         {
             CharmState c = p.Charm;
@@ -127,7 +136,7 @@ namespace LongNight.Rules
                 Health = p.Health, Oil = p.Oil, LanternLit = p.LanternLit, Food = GameMath.RoundTo(p.Food), Sated = (int)Math.Ceiling(p.Sated),
                 Cooking = p.Cooking == null ? (double?)null : GameMath.RoundTo(p.CookingTime / Hunger.CookTime),
                 Owed = GameMath.RoundTo(p.Owed.Amount, 10), Mending = GameMath.RoundTo(p.Mending, 10), TimeLeft = p.IsUp ? (double?)null : GameMath.RoundTo(Math.Max(0, TimeLeft(p)), 10),
-                Mana = p.Mana, SpellWait = WaitFor(p.SpellReadyAt), AuraWait = WaitFor(p.AuraReadyAt), Answered = p.Answered,
+                Mana = p.Mana, SpellWait = WaitFor(p.SpellReadyAt), AuraWait = WaitFor(p.AuraReadyAt), Answered = p.Answered, MaxHealth = p.FullHealth,
                 Trophies = c.Owned, Worn = c.Worn, Rites = _charms.RitesOf(p), Tracks = _charms.TracksFor(p),
                 IsSpared = c.Grace > 0 || c.CrownUntil > Now, IsOverlooked = c.IsOverlooked, IsUnderPact = c.PactUntil > Now, IsResting = p.IsResting,
             };
@@ -150,7 +159,7 @@ namespace LongNight.Rules
             foreach (EntityState e in from)
             {
                 double radius = e.Kind == EntityKind.Gather || e.Kind == EntityKind.Clue || e.Kind == EntityKind.Sign || e.Kind == EntityKind.Grave ? NoticeRadius
-                    : e.Kind == EntityKind.Npc ? _townsfolkRadius : Simulation.InterestRadius;
+                    : e.Kind == EntityKind.Npc ? _townsfolkRadius : e.Kind >= EntityKind.Ribling && e.Kind <= EntityKind.Sexton ? Simulation.DemonRadius : Simulation.InterestRadius;
                 double dx = e.X - p.Body.X, dz = e.Z - p.Body.Z;
                 if (e.Id != p.Id && dx * dx + dz * dz < radius * radius) _nearby.Add(e);
             }

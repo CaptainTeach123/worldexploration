@@ -42,7 +42,7 @@ namespace LongNight.Rules.Tests
                 {
                     GathersEvents = true,
                     Cycle = new DayCycle(cycle.D("daylight"), cycle.D("twilight"), cycle.D("night")), Pace = Pace.Browser, Town = (world, players, random) => new BrowserTown(world, players, random), Seed = Seed, AllowDevCommands = true, Hunts = false, Persistence = this, Physics = map => new FlatPhysics(map),
-                });
+                }.OldNight());
                 _expected = fixture.GetProperty("out").EnumerateArray();
                 _snapshots = fixture.GetProperty("snaps").EnumerateArray();
             }
@@ -128,6 +128,7 @@ namespace LongNight.Rules.Tests
             private static readonly HashSet<string> New = new HashSet<string>
             {
                 "dawn", "wild", "hush", "boon", "owed", "mend", "ebb", "trophies", "worn", "rites", "spared", "lost", "pact", "rest", "tracks", "dawns", "met", "sheltered", "waits", "crowned", "grace", "trader", "graves", "hunt",
+                "tempo", "full", "xp", "closed", "chosen", "ails", "gleam", "reach",
                 // The journal has gained two beasts.
                 "lore",
             };

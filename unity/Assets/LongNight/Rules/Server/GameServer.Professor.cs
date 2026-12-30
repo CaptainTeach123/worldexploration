@@ -41,7 +41,7 @@ namespace LongNight.Rules
             Body b = p.Body;
             if (act == ActionId.Cast && b.Action == ActionId.Cast && time < Healing.CastLeaves && b.ActionTime >= Healing.CastLeaves) SendSpell(p);
             if (b.Aura == aura) return;
-            p.AuraReadyAt = Now + Healing.TurnWait;
+            p.AuraReadyAt = Now + p.Means.TurnWait;
             if (b.Aura == AuraKind.Mending) _charms.GiveBack(p, p.ShadowTook);
             p.ShadowTook = 0; p.IsSpent = false;
         }
@@ -73,8 +73,10 @@ namespace LongNight.Rules
             PlaySound(Sounds.Spell, q.Body.X, q.Body.Y + 1, q.Body.Z);
         }
 
+        /// <summary>Begins to cure somebody. What has begun runs on by itself, in <see cref="StepCures"/>.</summary>
         private void Soothe(ServerPlayer by, ServerPlayer q, double health)
         {
+            if (!by.Means.MayHeal) return;
             q.Soothing = Math.Min(q.FullHealth, q.Soothing + health);
             Tell(new CureEvent(CureKind.Spell, by.Id, q.Id), q.Body.X, q.Body.Z);
         }
@@ -98,14 +100,14 @@ namespace LongNight.Rules
             foreach (ServerPlayer q in _players)
             {
                 if (!IsUnderHand(p, q)) continue;
-                q.Herb = Healing.HerbHeals;
+                q.Herb = p.Means.HerbHeals;
                 Tell(new CureEvent(CureKind.Herb, p.Id, q.Id), q.Body.X, q.Body.Z);
                 if (q != p) Toast(q, $"{p.Name} dresses your wound with yarrow.");
             }
             HasHelped(p);
         }
 
-        private static bool IsUnderHand(ServerPlayer p, ServerPlayer q) => q.IsUp && q.IsHere && q.Health < q.FullHealth && p.DistanceTo(q.Body.X, q.Body.Z) <= Healing.HerbRadius;
+        private static bool IsUnderHand(ServerPlayer p, ServerPlayer q) => p.Means.MayHeal && q.IsUp && q.IsHere && q.Health < q.FullHealth && p.DistanceTo(q.Body.X, q.Body.Z) <= p.Means.HerbReach;
 
         /// <summary>What a spell and a herb have begun goes on, whatever else happens to them, for as long as they are on their feet.</summary>
         private void StepCures(ServerPlayer p)
@@ -141,12 +143,12 @@ namespace LongNight.Rules
             ServerPlayer? by = null;
             foreach (ServerPlayer p in _players)
             {
-                if (!p.Casts(AuraKind.Mending) || (p.DistanceTo(q.Body.X, q.Body.Z) > Healing.AuraRadius && !_charms.IsOnLeash(p, q))) continue;
-                double rate = IsBeastWithin(p.Body.X, p.Body.Z, Healing.Danger) ? Healing.AuraRateInDanger : Healing.AuraRate;
+                if (!p.Casts(AuraKind.Mending) || (p.DistanceTo(q.Body.X, q.Body.Z) > p.Means.MendReach && !_charms.IsOnLeash(p, q))) continue;
+                double rate = IsBeastWithin(p.Body.X, p.Body.Z, Healing.Danger) ? p.Means.MendInDanger : p.Means.MendRate;
                 if (rate > best) { best = rate; by = p; }
             }
             if (by == null) return;
-            Heal(q, best * Dt);
+            Cure(by, q, best * Dt);
             if (by != q) HasHelped(by);
         }
 
@@ -157,7 +159,7 @@ namespace LongNight.Rules
         private void StepShadow(ServerPlayer p)
         {
             Body b = p.Body;
-            double cost = Healing.ShadowCost * Dt, spare = p.Health - Healing.ShadowLeaves;
+            double cost = p.Means.ShadowCost * Dt, spare = p.Health - Healing.ShadowLeaves;
             if (!p.IsSpent && spare < cost)
             {
                 p.IsSpent = true;
@@ -172,19 +174,7 @@ namespace LongNight.Rules
             p.Health -= cost; p.ShadowTook += cost;
             // Settlements hold working wards. Nobody hunts from behind them.
             if (Map.IsSanctuary(b.X, b.Z)) return;
-            foreach (Beast c in _beasts)
-                if (!c.Asleep && !c.Hidden && c.DistanceTo(b.X, b.Z) - c.Species.Radius <= Healing.AuraRadius) Waste(c, p, Healing.ShadowHarm * Dt);
-        }
-
-        /// <summary>Harms a beast without a blow. It loses no footing by it, but it knows well enough where that comes from.</summary>
-        private void Waste(Beast c, ServerPlayer by, double harm)
-        {
-            c.Health -= harm * Bearing(c);
-            MusterOf(c).TookHand(by.Id);
-            if (c.Health <= 0) { Slay(c); return; }
-            Fight.Wounded(c, 0);
-            // It does not stand outside a ring of salt and waste away.
-            if (!c.HasMet || c.Kept > 3) Provoke(c, by.Id);
+            foreach (IFoe c in NearestFoes(b.X, b.Z, p.Means.ShadowReach, p.Means.ShadowMouths)) Drain(c, p, p.Means.ShadowHarm(c.Rank) * Dt, HarmKind.Shadow);
         }
 
         private string? BeginTurn(ServerPlayer p, AuraKind to)
@@ -205,12 +195,12 @@ namespace LongNight.Rules
         /// </summary>
         private void ComeHome(ServerPlayer p, Body b)
         {
-            if (p.Calling.Mana == 0 || !p.IsUp || !p.IsHere) return;
+            if (p.Means.Mana == 0 || !p.IsUp || !p.IsHere) return;
             if (p.DistanceTo(0, 0) >= Gravehaven.WallRadius + Healing.ManaRoam) { p.HasRoamed = true; return; }
             if (!p.HasRoamed || !Map.IsInsideWalls(b.X, b.Z)) return;
             p.HasRoamed = false;
-            if (p.Mana < p.Calling.Mana) Toast(p, "The wall is behind you, and your strength comes back.");
-            p.Mana = p.Calling.Mana;
+            if (p.Mana < p.Means.Mana) Toast(p, "The wall is behind you, and your strength comes back.");
+            p.Mana = p.Means.Mana;
         }
     }
 }

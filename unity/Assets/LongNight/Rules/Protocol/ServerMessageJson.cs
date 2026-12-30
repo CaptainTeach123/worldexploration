@@ -70,6 +70,8 @@ namespace LongNight.Rules
         {
             w.BeginObject();
             w.Field("id", p.Id); w.Field("name", p.Name); w.Field("cls", p.Calling.Name()); w.Field("hp", p.Health); w.Field("x", p.X); w.Field("z", p.Z); w.Field("down", p.Down);
+            if (p.Closed) w.Field("closed", true);
+            if (p.Chosen) w.Field("chosen", true);
             w.EndObject();
         }
 
@@ -105,6 +107,7 @@ namespace LongNight.Rules
             w.Field("dirX", b.DodgeX); w.Field("dirZ", b.DodgeZ); w.Field("yaw", b.Yaw); w.Field("grounded", b.Grounded); w.Field("prevBtn", (int)b.Held);
             w.Field("oil", s.Oil); w.Field("lantern", s.LanternLit); w.Field("cls", b.Calling.Name()); w.Field("food", s.Food); w.Field("hungry", b.Hungry);
             w.Optional("cooking", s.Cooking); w.Field("weapon", b.Weapon.Name());
+            w.Field("tempo", b.Tempo); w.Field("full", s.MaxHealth); w.Field("xp", s.Experience);
             w.Field("boon", (int)b.Boons); w.Field("owed", s.Owed); w.Field("mend", s.Mending); w.Optional("ebb", s.TimeLeft);
             if (s.Aura != null) { w.Field("aura", s.Aura.Value.Name()); w.Field("mana", s.Mana); w.Field("spellWait", s.SpellWait); w.Field("auraWait", s.AuraWait); }
             if (s.Answered > 0) w.Field("answered", s.Answered);
@@ -136,6 +139,9 @@ namespace LongNight.Rules
             w.Optional("s", e.Speed); w.Optional("hp", e.Health); w.Optional("l", e.Light); w.Optional("n", e.Name);
             w.Optional("w", e.Weapon?.Name()); w.Optional("v", e.Look); w.Optional("p", e.Prop); w.Optional("c", e.Calling?.Name());
             w.Optional("m", e.Manner); w.Optional("look", e.Target); if (e.Bare) w.Field("bare", true); w.Optional("aura", e.Aura?.Name());
+            if (e.Ails != Ail.None) w.Field("ails", (int)e.Ails);
+            if (e.Gleam != 0) w.Field("gleam", e.Gleam);
+            w.Optional("tempo", e.Tempo); w.Optional("reach", e.Reach);
             w.EndObject();
         }
 

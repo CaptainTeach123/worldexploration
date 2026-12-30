@@ -15,7 +15,7 @@ namespace LongNight.Rules
                 case "tp": Teleport(p, a, b); break;
                 case "road": RoadPoint r = Map.Terrain.Road.At(a); Teleport(p, r.X, r.Z); break;
                 case "food": p.Food = GameMath.Clamp(a, 0, 100); p.Sated = b; break;
-                case "mana": p.Mana = GameMath.Clamp(a, 0, p.Calling.Mana); break;
+                case "mana": p.Mana = GameMath.Clamp(a, 0, p.Means.Mana); break;
                 case "give": if (Names.Items.TryParse(subject, out ItemId item)) Gain(p, item, a == 0 ? 5 : (int)a); break;
                 case "stage": Stage = (int)GameMath.Clamp(a, 0, Expedition.StageCount - 1); break;
                 case "god": p.Health = 1e6; break;

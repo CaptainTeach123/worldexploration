@@ -79,7 +79,7 @@ namespace LongNight.Rules
         private static Dictionary<string, Move> Index()
         {
             var index = new Dictionary<string, Move>();
-            foreach (Move m in Table) index.Add(m.Id, m);
+            for (int i = 0; i < Table.Length; i++) { Table[i].Number = i; index.Add(Table[i].Id, Table[i]); }
             return index;
         }
 

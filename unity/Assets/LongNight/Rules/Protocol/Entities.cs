@@ -11,6 +11,8 @@ namespace LongNight.Rules
         Grave,
         /// <summary>What three of the trophies put into the world.</summary>
         Reeds, Grove, Echo,
+        /// <summary>The demons of the night, and what they leave on the ground. Not built yet.</summary>
+        Ribling, Snuffer, Gleaner, Reeve, Sexton, Find,
     }
 
     /// <summary>What everyone nearby is told about one thing. Fields that do not apply are null.</summary>
@@ -45,6 +47,14 @@ namespace LongNight.Rules
         public bool Bare;
         /// <summary>Only for Professors. While she changes it, this is still the old one, and <see cref="Animation"/> tells of the change.</summary>
         public AuraKind? Aura;
+        /// <summary>Only for whatever hunts: what can be seen that it suffers from.</summary>
+        public Ail Ails;
+        /// <summary>How the thing in the hand shines, in bits: edge, qualities, name. 0 for a plain one.</summary>
+        public int Gleam;
+        /// <summary>How fast the present act runs, to the hundredth. Null for the usual pace.</summary>
+        public double? Tempo;
+        /// <summary>Only for Professors whose aura does not reach as far as usual: metres.</summary>
+        public double? Reach;
     }
 
     /// <summary>What a player is told about themselves. It holds everything that prediction needs.</summary>
@@ -52,7 +62,7 @@ namespace LongNight.Rules
     {
         internal SelfState(int id, long acknowledged, Body body, IReadOnlyList<WeaponId> weapons, Inventory pack)
         {
-            Id = id; Acknowledged = acknowledged; Body = body; Weapons = weapons; Pack = pack;
+            Id = id; Acknowledged = acknowledged; Body = body; Weapons = weapons; Pack = pack; MaxHealth = Callings.Get(body.Calling).Health;
         }
 
         public int Id { get; }
@@ -64,7 +74,7 @@ namespace LongNight.Rules
         public Inventory Pack { get; }
         public double Health { get; internal set; }
         /// <summary>Full health and full breath, which are not the same for every calling.</summary>
-        public double MaxHealth => Callings.Get(Body.Calling).Health;
+        public double MaxHealth { get; internal set; }
         public double MaxStamina => Callings.Get(Body.Calling).Breath;
         /// <summary>What a Professor has left for spells, and the most that she can have. Zero for everybody else.</summary>
         public double Mana { get; internal set; }
@@ -76,6 +86,8 @@ namespace LongNight.Rules
         public double AuraWait { get; internal set; }
         /// <summary>How many spells and changes of aura the server has answered on this visit, refused ones too. Prediction needs it.</summary>
         public int Answered { get; internal set; }
+        /// <summary>What the whole company has learned so far.</summary>
+        public int Experience { get; internal set; }
         public double Oil { get; internal set; }
         public bool LanternLit { get; internal set; }
         /// <summary>Belly, from 0 to 100.</summary>
@@ -130,7 +142,11 @@ namespace LongNight.Rules
         public readonly double Health;
         public readonly int X, Z;
         public readonly bool Down;
+        /// <summary>A Professor who heals no more.</summary>
+        public readonly bool Closed;
+        /// <summary>A pack has chosen them.</summary>
+        public readonly bool Chosen;
 
-        internal PartyMember(int id, string name, CallingId calling, double health, int x, int z, bool down) { Id = id; Name = name; Calling = calling; Health = health; X = x; Z = z; Down = down; }
+        internal PartyMember(int id, string name, CallingId calling, double health, int x, int z, bool down, bool closed = false, bool chosen = false) { Id = id; Name = name; Calling = calling; Health = health; X = x; Z = z; Down = down; Closed = closed; Chosen = chosen; }
     }
 }

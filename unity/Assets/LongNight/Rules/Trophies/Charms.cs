@@ -144,13 +144,14 @@ namespace LongNight.Rules
         // --- Giving them ---
 
         /// <summary>Multiplies the harm of a blow that lands.</summary>
-        /// <param name="hide">What the nature of the beast leaves of the blow.</param>
-        public double Dealt(ServerPlayer p, Beast b, double hide)
+        /// <param name="hide">What the nature of the foe leaves of the blow.</param>
+        /// <param name="isFirst">The first body that a stroke finds. Thorns count strokes, and not bodies.</param>
+        public double Dealt(ServerPlayer p, IFoe foe, double hide, bool isFirst)
         {
             CharmState c = p.Charm;
             c.SeenUntil = Math.Max(c.SeenUntil, Now + 3); c.StillSince = Now;
             double needed = Has(p, TrophyId.SaintFarmer);
-            if (needed > 0 && !b.IsHeld && ++c.Thorns >= needed)
+            if (isFirst && needed > 0 && foe is Beast b && !b.IsHeld && ++c.Thorns >= needed)
             {
                 c.Thorns = 0;
                 Fight.Stun(b, Fight.Reel, 2.6, 1.2);
@@ -158,7 +159,7 @@ namespace LongNight.Rules
                 _world.Toast(p, "The thorns bloom.");
             }
             double pact = c.PactUntil > Now ? Math.Max(1, Has(p, TrophyId.WardenMerchant)) : 1;
-            return pact * (hide < 1 && b.Openness == LaidBare ? 1 / hide : 1);
+            return pact * (hide < 1 && foe.Openness == LaidBare ? 1 / hide : 1);
         }
 
         // --- The craft of the Professor ---
@@ -187,7 +188,7 @@ namespace LongNight.Rules
         {
             double share = Has(p, TrophyId.SaintProfessor);
             if (share == 0 || taken <= 0) return;
-            foreach (ServerPlayer q in Players) if (q != p && q.IsUp && AreNear(p, q, Healing.AuraRadius)) _world.Heal(q, taken * share);
+            foreach (ServerPlayer q in Players) if (q != p && q.IsUp && AreNear(p, q, Healing.AuraRadius)) _world.Cure(p, q, taken * share);
         }
 
         // --- Food, fire and the fallen ---
@@ -349,7 +350,7 @@ namespace LongNight.Rules
             foreach (ServerPlayer q in Players)
             {
                 if (!AreNear(p, q, 30)) continue;
-                if (q.IsUp) _world.Heal(q, mends);
+                if (q.IsUp) _world.Cure(p, q, mends);
                 else { q.DownSince = Now; _world.Toast(q, "A bell. Somebody is calling you to supper."); }
             }
             _world.PlaySound("bell", p.Body.X, p.Body.Y + 1, p.Body.Z, 0.7, 1.1);
@@ -365,9 +366,9 @@ namespace LongNight.Rules
                 double d = p.DistanceTo(q.Body.X, q.Body.Z);
                 if (q != p && !q.IsUp && d <= nearest) { fallen = q; nearest = d; }
             }
-            if (fallen == null && p.Health >= p.Calling.Health - 1) return "Nobody here needs forgiving.";
+            if (fallen == null && p.Health >= p.FullHealth - 1) return "Nobody here needs forgiving.";
             if (!p.Pack.TryTake(ItemId.Coin, price)) return $"It costs {price} coins.";
-            if (fallen != null) _world.StandUp(fallen, 60, p); else _world.Heal(p, 100);
+            if (fallen != null) _world.StandUp(fallen, 60, p); else _world.Cure(p, p, 100);
             _world.PlaySound("bell", p.Body.X, p.Body.Y + 1, p.Body.Z, 0.5, 1.3);
             return null;
         }

@@ -19,6 +19,8 @@ namespace LongNight.Rules
         public const double InterestRadius = 160;
         /// <summary>Townsfolk are sent only from this near. The camera sees about 30 m, and there are many of them.</summary>
         public const double TownsfolkRadius = 70;
+        /// <summary>Demons and the marks of their blows are sent only from this near. It also hides where a pack waits from altered clients.</summary>
+        public const double DemonRadius = 60;
         public const int MaxPlayers = 4;
     }
 
@@ -98,6 +100,8 @@ namespace LongNight.Rules
         /// they would have won. With 6 it is a fair wager to finish something with, and folly to live in.
         /// </summary>
         public const double ShadowHarm = 6, ShadowCost = 1.5, ShadowLeaves = 12;
+        /// <summary>The same from a demon, of which there are many. Asked through <see cref="Means"/>.</summary>
+        public const double ShadowHarmSmall = 2.5;
         /// <summary>Seconds that the change of aura takes, and that have to pass before the next one.</summary>
         public const double TurnTime = 1.5, TurnWait = 6;
 
@@ -120,6 +124,8 @@ namespace LongNight.Rules
         public const double Clear = 55, Far = 78;
         /// <summary>Chance of a hunt on a night on the road after a night with one, after a silent one, and after two silent ones.</summary>
         internal static readonly double[] Odds = { 0.6, 0.9, 1 };
+        /// <summary>The odds of a night without packs, which the measured fights and journeys were made with. The same until the packs come.</summary>
+        internal static readonly double[] OldOdds = { 0.6, 0.9, 1 };
         /// <summary>Signs before the beast itself. How long they take is in <see cref="Pace"/>.</summary>
         public const int OmenCount = 4;
         /// <summary>How often a beast that broke off comes back in one night.</summary>

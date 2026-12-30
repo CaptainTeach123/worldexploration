@@ -62,6 +62,8 @@ namespace LongNight.Rules
     {
         internal Move(CreatureKind beast, string name, string title, Pose pose, MoveShape shape, Veil veil) { Beast = beast; Id = beast.Name() + "_" + name; Title = title; Pose = pose; Shape = shape; Veil = veil; }
 
+        /// <summary>Its place in <see cref="Moves.All"/>, by which snapshots call it.</summary>
+        internal int Number { get; set; }
         /// <summary>Also the animation that the beast plays from the first moment of the warning.</summary>
         public string Id { get; }
         /// <summary>For the death report: what the blow was.</summary>

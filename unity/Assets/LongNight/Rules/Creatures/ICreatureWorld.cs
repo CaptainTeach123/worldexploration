@@ -88,9 +88,11 @@ namespace LongNight.Rules
         bool IsRiver(double x, double z);
         bool IsSanctuary(double x, double z);
         /// <summary>Announces a blow. The world lands it by itself when its time comes.</summary>
-        Telegraph Announce(Beast beast, Move move, double x, double z, double yaw, GroundPoint[]? points);
-        /// <summary>Takes back every blow of a beast that has not landed yet.</summary>
-        void Hush(Beast beast);
+        Telegraph Announce(IFoe foe, Move move, double x, double z, double yaw, GroundPoint[]? points);
+        /// <summary>Takes back every blow of theirs that has not landed yet.</summary>
+        void Hush(IFoe foe);
+        /// <summary>A beast has lost its last health.</summary>
+        void Fell(Beast beast);
         void Report(Beast beast, BeastDeed deed);
         void PlaySound(string sound, double x, double y, double z, double volume, double pitch = 1);
         void PlaySound(in SoundCue cue, double x, double y, double z, double pitch = 1);

@@ -576,8 +576,8 @@ namespace LongNight.Rules.Tests
         {
             string Again(ClientMessage m) { var w = new JsonWriter(); ClientMessageJson.Write(m, w); return w.ToString(); }
             Assert.That(((CastMessage)ClientMessageJson.Read(Again(new CastMessage(7)))!).Target, Is.EqualTo(7));
-            foreach (AuraKind k in Names.Auras.All) Assert.That(((AuraMessage)ClientMessageJson.Read(Again(new AuraMessage(k)))!).To, Is.EqualTo(k));
-            foreach (string bad in new[] { "{\"t\":\"cast\"}", "{\"t\":\"cast\",\"to\":-1}", "{\"t\":\"cast\",\"to\":1.5}", "{\"t\":\"cast\",\"to\":\"7\"}", "{\"t\":\"aura\"}", "{\"t\":\"aura\",\"to\":\"light\"}", "{\"t\":\"aura\",\"to\":1}" })
+            foreach (AuraKind k in new[] { AuraKind.Mending, AuraKind.Shadow }) Assert.That(((AuraMessage)ClientMessageJson.Read(Again(new AuraMessage(k)))!).To, Is.EqualTo(k));
+            foreach (string bad in new[] { "{\"t\":\"cast\"}", "{\"t\":\"cast\",\"to\":-1}", "{\"t\":\"cast\",\"to\":1.5}", "{\"t\":\"cast\",\"to\":\"7\"}", "{\"t\":\"aura\"}", "{\"t\":\"aura\",\"to\":\"light\"}", "{\"t\":\"aura\",\"to\":1}", "{\"t\":\"aura\",\"to\":\"none\"}" })
                 Assert.That(ClientMessageJson.Read(bad), Is.Null, bad);
         }
 

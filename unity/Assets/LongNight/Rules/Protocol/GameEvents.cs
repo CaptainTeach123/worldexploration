@@ -10,6 +10,8 @@ namespace LongNight.Rules
         Immune,
         /// <summary>The telling blow after a parry.</summary>
         Riposte,
+        /// <summary>A blow that follows another by itself. It stops nobody and shakes nothing.</summary>
+        Echo,
     }
 
     /// <summary>Something that happened once.</summary>

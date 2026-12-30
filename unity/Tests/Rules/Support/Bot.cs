@@ -81,8 +81,12 @@ namespace LongNight.Rules.Tests
         public static readonly (double X, double Z) Inn = (-23.6, -14.5);
         public const string Bram = "Bram of the Drowned Lantern";
 
-        public static GameServer Server(DayCycle? cycle = null, uint seed = 1337, IPersistence? persistence = null, bool dev = true, bool hunts = true) =>
-            new GameServer(Map, new GameServerOptions { Cycle = cycle ?? DayCycle.Default, Pace = Pace.Default, Seed = seed, Persistence = persistence, AllowDevCommands = dev, Hunts = hunts });
+        /// <param name="isNew">With packs, spoils and growth. All that was measured before them keeps to the old night.</param>
+        public static GameServer Server(DayCycle? cycle = null, uint seed = 1337, IPersistence? persistence = null, bool dev = true, bool hunts = true, bool isNew = false)
+        {
+            var options = new GameServerOptions { Cycle = cycle ?? DayCycle.Default, Pace = Pace.Default, Seed = seed, Persistence = persistence, AllowDevCommands = dev, Hunts = hunts };
+            return new GameServer(Map, isNew ? options : options.OldNight());
+        }
 
         /// <summary>Runs simulated seconds. The action happens before each tick.</summary>
         public static void Run(this GameServer server, double seconds, Action? each = null)

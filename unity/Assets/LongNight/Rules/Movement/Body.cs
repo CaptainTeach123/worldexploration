@@ -52,6 +52,8 @@ namespace LongNight.Rules
         public Boons Boons;
         /// <summary>Only a Professor has one. It changes at the end of the act that changes it.</summary>
         public AuraKind Aura;
+        /// <summary>How fast strokes run. Set by the server alone. The step does not ask for it yet, and 1 is the usual pace.</summary>
+        public double Tempo = 1;
 
         public Body() { }
 

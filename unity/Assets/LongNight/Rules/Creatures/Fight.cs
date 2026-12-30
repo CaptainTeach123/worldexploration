@@ -168,6 +168,16 @@ namespace LongNight.Rules
             if (b.Shaken >= 100) Stun(b, Reel, 2.4, 1.35);
         }
 
+        /// <summary>Struck on the way in, it comes at once. Shot at from behind a fire, it goes and waits in the dark.</summary>
+        public static void Provoked(Beast b, int by)
+        {
+            State<Beast> now = b.States.Current;
+            if (now == Close) { if (b.Kept > 3) b.States.Go(Leave); return; }
+            if (b.IsHeld || now == Act || now == Wide) return;
+            b.Target = by;
+            b.States.Go(b.FindPrey() is Prey p && b.Species.Bars(b, p) != null ? Leave : Close);
+        }
+
         /// <summary>A first meeting ends here, for this night.</summary>
         private static void LetGo(Beast b) { b.IsAtPeace = true; b.States.Go(Leave); }
 

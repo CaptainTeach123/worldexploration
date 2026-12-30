@@ -53,7 +53,7 @@ namespace LongNight.Rules.Tests
             int met = 0, nights = 0, warned = 0;
             for (uint seed = 1; seed < 9; seed++)
             {
-                GameServer s = new GameServer(World.Map, new GameServerOptions { Seed = seed, AllowDevCommands = true });
+                GameServer s = new GameServer(World.Map, new GameServerOptions { Seed = seed, AllowDevCommands = true }.OldNight());
                 Bot a = Bot.Join(s, "Camper");
                 a.Dev("road", 1700); a.Dev("give wood", 12); a.Dev("time", DayCycle.Default.Daylight / DayCycle.Default.Length - 0.01); s.Run(1);
                 a.Send(new CampMessage()); s.Run(1);
@@ -76,7 +76,7 @@ namespace LongNight.Rules.Tests
         {
             for (uint seed = 1; seed < 12; seed++)
             {
-                GameServer s = new GameServer(World.Map, new GameServerOptions { Seed = seed, AllowDevCommands = true });
+                GameServer s = new GameServer(World.Map, new GameServerOptions { Seed = seed, AllowDevCommands = true }.OldNight());
                 Bot a = Bot.Join(s, "Walker");
                 a.Dev("road", 1500); a.Dev("time", DayCycle.Default.Daylight / DayCycle.Default.Length - 0.01); s.Run(1);
                 s.Run(330);
@@ -136,7 +136,7 @@ namespace LongNight.Rules.Tests
         [Test]
         public void TheNightGoesByQuicklyForWhoeverKneelsByAFire()
         {
-            GameServer s = new GameServer(World.Map, new GameServerOptions { Seed = 3, AllowDevCommands = true, Hunts = false });
+            GameServer s = new GameServer(World.Map, new GameServerOptions { Seed = 3, AllowDevCommands = true, Hunts = false }.OldNight());
             Bot a = AtFire(s, "Sleeper");
             a.Dev("time", 0.62); a.Dev("weather clear"); a.Send(new CampMessage()); s.Run(0.5);
             double food = a.Self.Food, light = a.Find(e => e.Kind == EntityKind.Fire).Light!.Value;
@@ -158,7 +158,7 @@ namespace LongNight.Rules.Tests
         [Test]
         public void NobodyRestsWhileACompanionIsUpOrSomethingIsOutThere()
         {
-            GameServer s = new GameServer(World.Map, new GameServerOptions { Seed = 3, AllowDevCommands = true });
+            GameServer s = new GameServer(World.Map, new GameServerOptions { Seed = 3, AllowDevCommands = true }.OldNight());
             Bot a = AtFire(s, "One"), b = AtFire(s, "Two");
             a.Dev("time", 0.62); a.Dev("hush"); a.Send(new CampMessage()); s.Run(0.5);
             for (int i = 0; i < 60; i++) { a.Move(0, 0, Buttons.Crouch); s.Tick(); }

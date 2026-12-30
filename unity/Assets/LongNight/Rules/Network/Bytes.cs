@@ -39,6 +39,9 @@ namespace LongNight.Rules
             foreach (byte b in utf8) Byte(b);
         }
 
+        /// <summary>Everything that another one holds.</summary>
+        public void Append(ByteWriter other) { for (int i = 0; i < other.Count; i++) Byte(other._bytes[i]); }
+
         /// <summary>A copy, with room for the length in front as <see cref="Frames"/> wants it.</summary>
         public byte[] ToFrame()
         {

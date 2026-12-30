@@ -13,7 +13,7 @@ namespace LongNight.Rules.Tests
     {
         private static readonly WorldMap Map = new WorldMap();
 
-        private static GameServer Server(uint seed, bool hunts = true) => new GameServer(Map, new GameServerOptions { Seed = seed * 7919, AllowDevCommands = true, Hunts = hunts });
+        private static GameServer Server(uint seed, bool hunts = true) => new GameServer(Map, new GameServerOptions { Seed = seed * 7919, AllowDevCommands = true, Hunts = hunts }.OldNight());
 
         [Test]
         public void TheRoadIsThreeDaysLongOnFoot()

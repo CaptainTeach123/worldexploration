@@ -5,6 +5,9 @@ namespace LongNight.Rules.Tests
     /// <summary>Folds numbers and words into 32 bits. The same as Hash in tools/unity/record/write.ts.</summary>
     internal sealed class StateHash
     {
+        /// <summary>Kinds of item in the browser version. What came later is at the end of the list, and no recording knows of it.</summary>
+        public const int KnownItems = 22;
+
         public uint Value { get; private set; } = 0x811c9dc5;
 
         public StateHash Whole(int v) { unchecked { Value = (Value ^ (uint)v) * 16777619; } return this; }
@@ -38,7 +41,7 @@ namespace LongNight.Rules.Tests
                     .Whole((int)b.Held).Whole(b.Grounded ? 1 : 0).Whole(b.Hungry ? 1 : 0).Text(b.Weapon.Name())
                     .Exact(b.DodgeX, b.DodgeZ, p.NextUse, p.SilverUntil, p.LastHurt, p.NextNoise, p.Cooking == null ? 0 : p.CookingTime)
                     .Whole((int)p.Acknowledged).Whole(p.InputBudget).Whole(p.Commands.Count).Whole(p.Reviving);
-                foreach (ItemId i in Names.Items.All) h.Exact(p.Pack[i]);
+                for (int i = 0; i < KnownItems; i++) h.Exact(p.Pack[(ItemId)i]);
             }
             foreach (Townsperson n in s.Townspeople)
                 h.Exact(n.X, n.Y, n.Z, n.Yaw, n.Speed, n.Wait, n.Purse, n.Goal?.X ?? 0, n.Goal?.Z ?? 0, n.TurnSpeed, n.FacingWhenIdle, n.Stuck, n.TalkUntil).Whole(n.TalkTo).Whole(n.Indoors ? 1 : 0);

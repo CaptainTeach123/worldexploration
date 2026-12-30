@@ -35,8 +35,8 @@ namespace LongNight.Rules.Tests
         public void ItemsAreTheSame()
         {
             JsonElement items = Recorded.GetProperty("items");
-            Assert.That(items.GetArrayLength(), Is.EqualTo(Items.Count));
-            for (int i = 0; i < Items.Count; i++)
+            Assert.That(items.GetArrayLength(), Is.EqualTo(StateHash.KnownItems).And.LessThanOrEqualTo(Items.Count));
+            for (int i = 0; i < StateHash.KnownItems; i++)
             {
                 JsonElement e = items[i];
                 var id = (ItemId)i;

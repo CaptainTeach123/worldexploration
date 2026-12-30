@@ -30,6 +30,11 @@ namespace LongNight.Rules
             new ItemInfo("Southern pepper", 18, 4, "Cheap in the city. The abbey has not tasted it since spring."),
             new ItemInfo("Cask wine", 12, 4, "The brothers will say it is for the altar."),
             new ItemInfo("Pilgrim badge", 15, 6, "Stamped at Saint Veyr’s. In Gravehaven they pin them over the door."),
+            new ItemInfo("Long sinew", 3, 20, "Longer than anything it could have come out of."),
+            new ItemInfo("Black claw", 4, 20, "Hollow, and there is a little earth in it."),
+            new ItemInfo("Waking cinder", 5, 12, "An ember from somebody’s lamp. It has been out for years and has not noticed."),
+            new ItemInfo("Coffin iron", 9, 12, "Nails. They come out straight, because nobody drove them in twice."),
+            new ItemInfo("Grave charm", 12, 9, "Buried with somebody to keep them quiet. Traders buy them and do not ask."),
         };
 
         /// <summary>How many kinds of item there are.</summary>

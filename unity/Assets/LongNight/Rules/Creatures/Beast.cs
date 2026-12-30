@@ -5,7 +5,7 @@ using System.Collections.Generic;
 namespace LongNight.Rules
 {
     /// <summary>One creature: its body, its memory and the ways in which it can move. What it decides is in its states.</summary>
-    public sealed class Beast
+    public sealed class Beast : IFoe
     {
         /// <summary>Ways to slide around an obstacle, tried in this order.</summary>
         private static readonly double[] Detours = { 0.6, -0.6, 1.2, -1.2, 1.8, -1.8 };
@@ -98,6 +98,37 @@ namespace LongNight.Rules
         internal int BowedIn { get; set; } = -1;
         /// <summary>Went home because a promise was kept, not because it was driven off.</summary>
         internal bool IsAtPeace { get; set; }
+
+        // --- As a foe among others ---
+
+        private Ails _ails;
+
+        /// <summary>Who has taken part in the fight with it.</summary>
+        internal Muster Muster { get; } = new Muster();
+        FoeRank IFoe.Rank => FoeRank.Great;
+        double IFoe.Radius => Species.Radius;
+        double IFoe.Height => Species.Height;
+        bool IFoe.CanBeStruck => !Asleep && !Hidden;
+        int IFoe.Quarry => Target;
+        double IFoe.Openness => Openness;
+        Muster IFoe.Muster => Muster;
+        ref Ails IFoe.Ails => ref _ails;
+        double IFoe.HurtBy(WeaponId weapon, bool silvered) => Species.HurtBy(this, weapon, silvered);
+        /// <summary>Only a parry, lost footing and a change of manner stop it, as they always did. See <see cref="Fight"/>.</summary>
+        bool IFoe.Break(ServerPlayer? by) => false;
+        void IFoe.Shove(double dx, double dz, double metres) => Shove(dx, dz, metres);
+
+        void IFoe.Suffer(double harm, ServerPlayer by, double stagger, HarmKind how)
+        {
+            bool isBlow = how <= HarmKind.Bolt;
+            Health -= harm;
+            Muster.TookHand(by.Id);
+            if (isBlow) Memory.Note(by.Id, by.Body.X, by.Body.Z, World.Now, 1);
+            if (Health <= 0) { World.Fell(this); return; }
+            Fight.Wounded(this, stagger);
+            // Harm without a blow does not draw it out of its stalking. But it does not stand outside a ring of salt and waste away.
+            if (isBlow || !HasMet || Kept > 3) Fight.Provoked(this, by.Id);
+        }
 
         /// <summary>1 against one hunter, and more against a company.</summary>
         internal double Crowd => FullHealth / Species.Health;

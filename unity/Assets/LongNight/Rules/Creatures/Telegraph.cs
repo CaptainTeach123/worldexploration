@@ -27,6 +27,8 @@ namespace LongNight.Rules
         /// <summary>The beast can no longer turn it.</summary>
         public bool IsSet { get; set; }
         public bool HasLanded { get; set; }
+        /// <summary>Of a demon, and so told only to those near it. A great beast warns everybody.</summary>
+        public bool IsLocal { get; set; }
         public Mark Mark => new Mark(X, Z, Yaw, Points);
 
         public bool Covers(double now, double x, double z) => Move.Shape.Covers(Mark, now - LandsAt, Move.Active, x, z);

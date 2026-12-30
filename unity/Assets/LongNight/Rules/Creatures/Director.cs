@@ -76,7 +76,7 @@ namespace LongNight.Rules
             // A game that begins at night has had no dusk to decide in.
             if (phase == DayPhase.Night && (!_isDone || _hasHunted || _wasOutside)) return;
             _isDone = false; _hasHunted = false; _wasOutside = false;
-            _tonight = _random.Next() < Hunting.Odds[Math.Min(_silentNights, 2)];
+            _tonight = _random.Next() < (_world.HasPacks ? Hunting.Odds : Hunting.OldOdds)[Math.Min(_silentNights, 2)];
             _wait = _world.Now + _random.Range(_world.Pace.HuntWaitLeast, _world.Pace.HuntWaitMost);
         }
 

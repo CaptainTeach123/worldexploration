@@ -20,7 +20,6 @@ namespace LongNight.Rules
         /// <summary>For beasts alone, so that nothing they do changes the weather or the town.</summary>
         private readonly Rng _huntRandom;
         private readonly bool _hunts;
-        private readonly List<Muster> _musters = new List<Muster>();
         private readonly List<Prey> _prey = new List<Prey>(), _preyPool = new List<Prey>();
         private readonly List<NoiseMade> _noises = new List<NoiseMade>();
         private readonly PathFinder _paths = new PathFinder();
@@ -62,9 +61,7 @@ namespace LongNight.Rules
         }
 
         /// <summary>Who took part is forgotten when a night begins or ends, but not in the middle of a fight.</summary>
-        private void ClearMusters() { for (int i = 0; i < _musters.Count; i++) if (_beasts[i].Asleep) _musters[i].Clear(); }
-
-        private Muster MusterOf(Beast b) => _musters[_beasts.IndexOf(b)];
+        private void ClearMusters() { foreach (Beast b in _beasts) if (b.Asleep) b.Muster.Clear(); }
 
         private void MakeNoise(double x, double z, double loudness, int by) => _noises.Add(new NoiseMade(x, z, loudness, Now, by));
 
@@ -89,7 +86,7 @@ namespace LongNight.Rules
                 if (said == null) continue;
                 answered = true;
                 Toast(p, said);
-                MusterOf(b).TookHand(p.Id);
+                b.Muster.TookHand(p.Id);
             }
             return answered;
         }
@@ -161,7 +158,7 @@ namespace LongNight.Rules
             {
                 Beast b = _beasts[i];
                 if (b.Asleep) continue;
-                double near = CountCompany(b, _musters[i], out int hunters);
+                double near = CountCompany(b, b.Muster, out int hunters);
                 if (near > ActiveDistance) { b.Sleep(); continue; }
                 // Whoever joins later makes it stronger, but it never grows weaker again.
                 double full = b.Species.HealthAgainst(hunters) * (b.IsGentle ? Gentle.Health : 1);

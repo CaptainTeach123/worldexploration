@@ -121,7 +121,7 @@ namespace LongNight.Rules
             };
             var p = new ServerPlayer(id, token, name, calling, body) { Weapons = weapons, Pack = new Inventory(save?.Pack ?? c.Kit) };
             if (save == null) return p;
-            p.Health = Math.Min(save.Health, c.Health); p.Mana = Math.Min(save.Mana, c.Mana); p.HasRoamed = save.HasRoamed; p.Oil = save.Oil; p.Food = save.Food; p.Sated = Math.Min(save.Sated, _pace.LongestMeal);
+            p.Health = Math.Min(save.Health, p.FullHealth); p.Mana = Math.Min(save.Mana, p.Means.Mana); p.HasRoamed = save.HasRoamed; p.Oil = save.Oil; p.Food = save.Food; p.Sated = Math.Min(save.Sated, _pace.LongestMeal);
             p.Journal = new Journal(save.Journal); p.Deals = CopyDeals(save.Deals);
             p.Charm = _charms.Load(save.Charm, calling); p.Dawns = save.Dawns;
             p.Encounters = save.Encounters; p.WasSheltered = save.WasSheltered;

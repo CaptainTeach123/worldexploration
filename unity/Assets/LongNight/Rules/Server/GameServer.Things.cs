@@ -81,7 +81,18 @@ namespace LongNight.Rules
                 if (t.IsBurning) Burn(t);
                 else if (t.Kind == EntityKind.Gather) { if (t.Amount == 0 && t.AtDawn == 0) { t.GrowsBackAt -= _dayDt - Dt; if (Now > t.GrowsBackAt) t.Amount = 2; } }
                 else if (t.Kind == EntityKind.Bolt) Fly(t);
-                else if (t.Kind == EntityKind.Grove) foreach (ServerPlayer p in _players) if (p.IsUp && p.DistanceTo(t.X, t.Z) < 5) Heal(p, t.Strength * Dt);
+                else if (t.Kind == EntityKind.Grove) Shelter(t);
+            }
+        }
+
+        /// <summary>A grove heals by the hand that laid it. When that is gone from the world it grows on by itself.</summary>
+        private void Shelter(Thing grove)
+        {
+            ServerPlayer? owner = FindPlayer(grove.Owner);
+            foreach (ServerPlayer p in _players)
+            {
+                if (!p.IsUp || p.DistanceTo(grove.X, grove.Z) >= 5) continue;
+                if (owner == null) Heal(p, grove.Strength * Dt); else Cure(owner, p, grove.Strength * Dt);
             }
         }
 
@@ -100,23 +111,16 @@ namespace LongNight.Rules
             for (int k = 0; k < BoltSteps; k++)
             {
                 bolt.X += bolt.VelocityX * Dt / BoltSteps; bolt.Y += bolt.VelocityY * Dt / BoltSteps; bolt.Z += bolt.VelocityZ * Dt / BoltSteps;
-                Beast? struck = BeastAt(bolt.X, bolt.Y, bolt.Z);
+                IFoe? struck = FoeAt(bolt.X, bolt.Y, bolt.Z);
                 if (struck != null)
                 {
                     ServerPlayer? owner = FindPlayer(bolt.Owner);
-                    if (owner != null) Wound(struck, owner, bolt.Damage, WeaponId.Crossbow, bolt.Silvered, 1);
+                    if (owner != null) Land(struck, new Blow { By = owner, Harm = bolt.Damage, Weapon = WeaponId.Crossbow, Silvered = bolt.Silvered, Stagger = 1, Flags = BlowFlags.First | BlowFlags.Bolt });
                 }
                 else if (bolt.Y >= Physics.GroundHeight(bolt.X, bolt.Z) && !Physics.IsBlocked(bolt.X, bolt.Z, 0)) continue;
                 _things.Remove(bolt.Id);
                 return;
             }
-        }
-
-        private Beast? BeastAt(double x, double y, double z)
-        {
-            foreach (Beast b in _beasts)
-                if (!b.Asleep && !b.Hidden && b.DistanceTo(x, z) < b.Species.Radius + 0.35 && y > b.Y && y < b.Y + b.Species.Height + 0.2) return b;
-            return null;
         }
 
         /// <summary>

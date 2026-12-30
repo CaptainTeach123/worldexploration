@@ -58,6 +58,64 @@ namespace LongNight.Rules.Tests
             Assert.That(line.Sent, Is.GreaterThan(lost > 0 ? 300 : 700));
         }
 
+        /// <summary>Everything that has a place on the line and is still empty in play.</summary>
+        [Test]
+        public void WhatIsStillEmptyArrivesAsWell()
+        {
+            GameServer s = World.Server(hunts: false);
+            Bot a = Bot.Join(s, "A", null, CallingId.Professor);
+            a.Dev("road", 1200); s.Run(0.5);
+            var line = new Line();
+            SnapshotMessage last = a.Snapshot;
+            var random = new Random(8);
+            for (int n = 0; n < 200; n++)
+            {
+                Body b = last.Self.Body.Copy();
+                b.Boons = (Boons)random.Next(256); b.Aura = (AuraKind)random.Next(3); b.Tempo = 1 + random.Next(46) / 100.0; b.Grounded = random.Next(2) == 0; b.Hungry = random.Next(2) == 0;
+                var self = new SelfState(last.Self.Id, n, b, last.Self.Weapons, last.Self.Pack) { MaxHealth = 80 + random.Next(23), Experience = random.Next(4000), IsResting = random.Next(2) == 0 };
+                var things = new List<EntityState>();
+                foreach (EntityKind k in new[] { EntityKind.Ribling, EntityKind.Snuffer, EntityKind.Gleaner, EntityKind.Reeve, EntityKind.Sexton, EntityKind.Find, EntityKind.Player })
+                    if (random.Next(6) > 0) things.Add(new EntityState { Id = 100 + (int)k, Kind = k, Animation = "light1", AnimationTime = 0.4, Ails = (Ail)random.Next(256), Gleam = random.Next(1 << 14), Tempo = random.Next(2) == 0 ? (double?)null : 1.25, Reach = random.Next(2) == 0 ? (double?)null : 7 });
+                PartyMember[] party = { new PartyMember(1, "A", CallingId.Professor, 1, 0, 0, random.Next(2) == 0, random.Next(2) == 0, random.Next(2) == 0) };
+                line.Carry(new SnapshotMessage(n, n * 66, self, things, last.World, last.Quest, party, Array.Empty<TelegraphState>()));
+            }
+            Assert.That(line.Sent, Is.EqualTo(200));
+        }
+
+        /// <summary>An act with a tempo of its own runs on at it, or it would be sent again and again.</summary>
+        [Test]
+        public void AFastActRunsOnByItself()
+        {
+            Assert.That((SnapshotWire.RunsTo(0, 66, 0), SnapshotWire.RunsTo(100, 66, 0)), Is.EqualTo((0L, 166L)));
+            SnapshotWire.Thing t = SnapshotWire.Reduce(new EntityState { Animation = "light1", AnimationTime = 0.1, Tempo = 1.25 });
+            Assert.That(SnapshotWire.RunsTo(t.Time, 80, t.Tempo), Is.EqualTo(200));
+        }
+
+        /// <summary>Marks turn until they are set. As text nine of them took 13 KB a second.</summary>
+        [Test]
+        public void ManyMarksCostLittle()
+        {
+            GameServer s = World.Server(hunts: false);
+            Bot a = Bot.Join(s, "A");
+            SnapshotMessage last = a.Snapshot;
+            var line = new Line();
+            GroundPoint[] points = { new GroundPoint(1 / 3.0, -2 / 7.0), new GroundPoint(4, 5) };
+            var marks = new List<(int Id, int Began)>();
+            int announced = 0;
+            for (int n = 0; n < 300; n++)
+            {
+                // Each stands for a second and a half and turns for the first second. Nine of them at any time.
+                marks.RemoveAll(m => n - m.Began >= 22);
+                if (marks.Count < 9 && (n % 2 == 0 || n > 60)) marks.Add((++announced, n));
+                TelegraphState[] told = marks.Select(m => new TelegraphState(m.Id, 50 + m.Id % 9, Moves.All[m.Id * 7 % Moves.All.Count],
+                    new Mark(GameMath.RoundTo(m.Id * 1.25), GameMath.RoundTo(-m.Id * 3.17), GameMath.RoundTo(m.Id + Math.Min(n - m.Began, 14) * 0.031, 1000), m.Id % 4 == 0 ? points : null), m.Began * 66 + 1450, n - m.Began > 14)).ToArray();
+                line.Carry(new SnapshotMessage(n, n * 66, last.Self, Array.Empty<EntityState>(), last.World, last.Quest, last.Party, told));
+            }
+            Assert.That(announced, Is.GreaterThan(80));
+            TestContext.WriteLine($"{line.Bytes * 15 / 300} B/s for nine marks");
+            Assert.That(line.Bytes * 15 / 300, Is.LessThan(1500));
+        }
+
         [Test]
         public void WhoeverStandsInSilenceIsSentAlmostNothing()
         {

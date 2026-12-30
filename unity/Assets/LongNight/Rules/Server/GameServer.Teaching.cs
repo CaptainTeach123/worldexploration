@@ -54,7 +54,7 @@ namespace LongNight.Rules
         {
             foreach (ServerPlayer p in _players)
             {
-                if (!MusterOf(b).Includes(p.Id) && p.DistanceTo(b.X, b.Z) > CompanyRadius) continue;
+                if (!b.Muster.Includes(p.Id) && p.DistanceTo(b.X, b.Z) > CompanyRadius) continue;
                 if (b.IsGentle && p.Encounters == 0 && deed == BeastDeed.BreakOff) Advise(p, Species.Of(b.Kind).Name, p.Health < Gentle.LetsGoAt * 100 ? Counsel.LetGo : Counsel.DrivenOff);
                 p.Encounters++;
             }

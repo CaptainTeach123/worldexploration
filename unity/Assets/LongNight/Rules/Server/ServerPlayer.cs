@@ -11,15 +11,18 @@ namespace LongNight.Rules
 
         public ServerPlayer(int id, string token, string name, CallingId calling, Body body)
         {
-            Id = id; Token = token; Name = name; CallingId = calling; Calling = Callings.Get(calling); Body = body;
-            Health = FullHealth; Mana = Calling.Mana;
+            Id = id; Token = token; Name = name; CallingId = calling; Calling = Callings.Get(calling); Means = Means.Of(calling); Body = body;
+            Health = FullHealth; Mana = Means.Mana;
         }
 
         public int Id { get; }
         public string Token { get; }
         public string Name { get; set; }
         public CallingId CallingId { get; }
+        /// <summary>What the calling is, and the numbers that nothing changes.</summary>
         public Calling Calling { get; }
+        /// <summary>The numbers that may grow. Ask here for them, and not at the calling.</summary>
+        public Means Means { get; }
         /// <summary>Null while the traveller is away.</summary>
         public ClientConnection? Connection { get; set; }
         public double LeftAt { get; set; }
@@ -27,7 +30,7 @@ namespace LongNight.Rules
 
         public Body Body { get; set; }
         public double Health { get; set; }
-        public double FullHealth => Calling.Health;
+        public double FullHealth => Means.Health;
         /// <summary>Health as a share of full health.</summary>
         public double Share => Health / FullHealth;
         public bool IsUp => Health > 0;

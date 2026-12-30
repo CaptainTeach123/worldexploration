@@ -66,13 +66,14 @@ namespace LongNight.Rules
             {
                 X = Number(v, "x"), Y = Number(v, "y"), Z = Number(v, "z"), VelocityX = Number(v, "vx"), VelocityY = Number(v, "vy"), VelocityZ = Number(v, "vz"),
                 Stamina = Number(v, "st"), StaminaDelay = Number(v, "stDelay"), Action = action, ActionTime = Number(v, "actT"), DodgeX = Number(v, "dirX"), DodgeZ = Number(v, "dirZ"),
-                Yaw = Number(v, "yaw"), Grounded = Flag(v, "grounded"), Held = (Buttons)Whole(v, "prevBtn"), Weapon = weapon, Calling = calling, Hungry = Flag(v, "hungry"), Boons = (Boons)Whole(v, "boon"), Aura = aura,
+                Yaw = Number(v, "yaw"), Grounded = Flag(v, "grounded"), Held = (Buttons)Whole(v, "prevBtn"), Weapon = weapon, Calling = calling, Hungry = Flag(v, "hungry"), Boons = (Boons)Whole(v, "boon"), Aura = aura, Tempo = v["tempo"]?.AsNumber ?? 1,
             };
             SelfState self = ReadBelongings(v, Whole(v, "id"), Long(v, "ack"), body);
             self.Health = Number(v, "hp"); self.Oil = Number(v, "oil"); self.LanternLit = Flag(v, "lantern"); self.Food = Number(v, "food"); self.Cooking = v["cooking"]?.AsNumber;
             self.Owed = Number(v, "owed"); self.Mending = Number(v, "mend"); self.TimeLeft = v["ebb"]?.AsNumber;
             self.Mana = Number(v, "mana"); self.SpellWait = Number(v, "spellWait"); self.AuraWait = Number(v, "auraWait"); self.Answered = Whole(v, "answered");
             self.IsSpared = Flag(v, "spared"); self.IsOverlooked = Flag(v, "lost"); self.IsUnderPact = Flag(v, "pact"); self.IsResting = Flag(v, "rest");
+            self.MaxHealth = v["full"]?.AsNumber ?? self.MaxHealth; self.Experience = Whole(v, "xp");
             return self;
         }
 
@@ -103,13 +104,14 @@ namespace LongNight.Rules
                 Weapon = Names.Weapons.TryParse(v["w"]?.AsText, out WeaponId weapon) ? weapon : (WeaponId?)null, Look = Maybe(v["v"]), Prop = v["p"]?.AsText,
                 Calling = Names.Callings.TryParse(v["c"]?.AsText, out CallingId calling) ? calling : (CallingId?)null, Manner = Maybe(v["m"]), Target = Maybe(v["look"]), Bare = Flag(v, "bare"),
                 Aura = Names.Auras.TryParse(v["aura"]?.AsText, out AuraKind aura) ? aura : (AuraKind?)null,
+                Ails = (Ail)Whole(v, "ails"), Gleam = Whole(v, "gleam"), Tempo = v["tempo"]?.AsNumber, Reach = v["reach"]?.AsNumber,
             };
         }
 
         private static PartyMember ReadMember(JsonValue v)
         {
             Names.Callings.TryParse(Text(v, "cls"), out CallingId calling);
-            return new PartyMember(Whole(v, "id"), Text(v, "name"), calling, Number(v, "hp"), Whole(v, "x"), Whole(v, "z"), Flag(v, "down"));
+            return new PartyMember(Whole(v, "id"), Text(v, "name"), calling, Number(v, "hp"), Whole(v, "x"), Whole(v, "z"), Flag(v, "down"), Flag(v, "closed"), Flag(v, "chosen"));
         }
 
         internal static TelegraphState[] ReadTelegraphs(JsonValue? v)

@@ -40,6 +40,10 @@ namespace LongNight.Rules.Tests
             p.Charm.SparedUntil = 0;
         }
 
+        /// <summary>A stroke that finds this beast and nothing else.</summary>
+        public static void Wound(this GameServer s, IFoe foe, ServerPlayer by, double harm, WeaponId weapon, bool silvered, double stagger) =>
+            s.Land(foe, new Blow { By = by, Harm = harm, Weapon = weapon, Silvered = silvered, Stagger = stagger, Flags = BlowFlags.First });
+
         public static void Kill(this GameServer s, Beast b, Bot by) { b.Health = 1; s.Wound(b, s.Player(by), 99, WeaponId.Sword, true, 0); }
 
         /// <summary>Hurts it down to a share of its health, with a blow that is the last part of the way.</summary>

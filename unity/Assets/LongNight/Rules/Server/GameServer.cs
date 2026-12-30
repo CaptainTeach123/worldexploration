@@ -16,6 +16,8 @@ namespace LongNight.Rules
         private readonly IPersistence? _persistence;
         private readonly bool _devCommands, _gathersEvents;
         private readonly Rng _random;
+        /// <summary>For packs and for spoils alone, so that neither changes the weather, the town or the hunts of the great beasts.</summary>
+        private readonly Rng _packRandom, _spoilRandom;
         private readonly Pace _pace;
         private readonly WeatherSystem _weather;
         private readonly ITown _town;
@@ -45,13 +47,16 @@ namespace LongNight.Rules
             _devCommands = options.AllowDevCommands; _gathersEvents = options.GathersEvents;
             _persistence = options.Persistence;
             _huntRandom = new Rng(unchecked(options.Seed * 2654435761u + 97));
+            _packRandom = new Rng(unchecked(options.Seed * 1566083941u + 6151));
+            _spoilRandom = new Rng(unchecked(options.Seed * 1181783497u + 7741));
+            HasPacks = options.Packs && options.Hunts; HasSpoils = options.Spoils; Grows = options.Grows;
             _charms = new Charms(this);
             Director = new Director(this, _huntRandom);
             _hunts = options.Hunts;
             _wildSeed = unchecked(options.Seed * 747796405u + 2891336453u);
 
             // The order below decides every id and the first random numbers.
-            foreach (Territory t in map.Territories) { _beasts.Add(new Beast(NextId(), t, this)); _musters.Add(new Muster()); }
+            foreach (Territory t in map.Territories) { var b = new Beast(NextId(), t, this); _beasts.Add(b); _foes.Add(b); }
             // The recordings of the browser version were made with everybody sent from everywhere.
             _townsfolkRadius = options.Town == null ? Simulation.TownsfolkRadius : Simulation.InterestRadius;
             _town = options.Town?.Invoke(this, _players, _random) ?? new TownFolk(this, _players, options.Seed);
@@ -88,6 +93,11 @@ namespace LongNight.Rules
         /// <summary>Beasts that will never return to this world.</summary>
         public IReadOnlyCollection<CreatureKind> Slain => Director.Slain;
         public IReadOnlyList<Townsperson> Townspeople => _people;
+
+        /// <summary>What of the new night takes place. See <see cref="GameServerOptions"/>.</summary>
+        internal bool HasPacks { get; }
+        internal bool HasSpoils { get; }
+        internal bool Grows { get; }
 
         internal List<ServerPlayer> Players => _players;
         internal ThingList Things => _things;
