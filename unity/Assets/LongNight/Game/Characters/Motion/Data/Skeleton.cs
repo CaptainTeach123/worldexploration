@@ -25,6 +25,8 @@ namespace LongNight.Motion
         /// <summary>From the last bone to the free end.</summary>
         public Vector3 Tip;
         public float Stiff, Drag, Heavy, Radius;
+        /// <summary>How far the cloth hangs below its last bone.</summary>
+        public float Below;
         /// <summary>Place within a ring of chains, or -1.</summary>
         public int Loop = -1;
     }
@@ -83,7 +85,7 @@ namespace LongNight.Motion
             for (int i = 0; i < chains.Length; i++)
             {
                 JsonValue c = hang[i]; IReadOnlyList<JsonValue> ids = Need(c, "joints").Items, tip = Need(c, "tip").Items;
-                var info = new ChainInfo { Group = Need(c, "group").AsText!, Joints = new int[ids.Count], Tip = new Vector3(F(tip[0]), F(tip[1]), F(tip[2])), Stiff = F(Need(c, "stiff")), Drag = F(Need(c, "drag")), Heavy = F(Need(c, "heavy")), Radius = F(Need(c, "radius")), Loop = c["loop"]?.AsNumber is double l ? (int)l : -1 };
+                var info = new ChainInfo { Group = Need(c, "group").AsText!, Joints = new int[ids.Count], Tip = new Vector3(F(tip[0]), F(tip[1]), F(tip[2])), Stiff = F(Need(c, "stiff")), Drag = F(Need(c, "drag")), Heavy = F(Need(c, "heavy")), Radius = F(Need(c, "radius")), Below = c["below"]?.AsNumber is double under ? (float)under : 0, Loop = c["loop"]?.AsNumber is double l ? (int)l : -1 };
                 for (int k = 0; k < ids.Count; k++) info.Joints[k] = (int)F(ids[k]);
                 chains[i] = info;
             }

@@ -65,8 +65,8 @@ namespace LongNight.Motion
         public void Forget() => _fresh = true;
 
         /// <param name="place">Where the character stands in the world.</param>
-        /// <param name="ground">Height of the ground above the origin of the character.</param>
-        public void Update(Vector3 place, Quaternion face, float dt, float ground = 0)
+        /// <param name="ground">Height of the ground above the origin of the character, or nothing where it is flat.</param>
+        public void Update(Vector3 place, Quaternion face, float dt, IGround? ground = null)
         {
             if (_chains.Length == 0) return;
             // Weights live in the space of the character. When it moves, they lag behind by most of the way.
@@ -79,8 +79,14 @@ namespace LongNight.Motion
             for (int i = 0; i < _at.Length; i++) { _at[i] = Vector3.Transform(_at[i], half) + slip; _was[i] = Vector3.Transform(_was[i], half) + slip; }
             _left += dt; int steps = Math.Min(MostSteps, (int)(_left / Step));
             if (steps == MostSteps) _left = 0; else _left -= steps * Step;
-            Vector3 wind = Vector3.Transform(Wind, back);
-            for (int i = 0; i < steps; i++) Advance(wind * (0.75f + 0.25f * Turn.Wander(_time * 2.3f, 1)), ground);
+            Vector3 wind = Vector3.Transform(Wind, back); Vector3 plane = Vector3.Zero;
+            if (ground != null)
+            {
+                // The ground under a coat is taken as a plane.
+                const float Far = 0.35f; Vector3 ahead = Vector3.Transform(new Vector3(0, 0, Far), face), side = Vector3.Transform(new Vector3(Far, 0, 0), face); float H(Vector3 o) => ground.Height(place.X + o.X, place.Z + o.Z, place.Y) - place.Y;
+                float a = H(ahead), b = H(-ahead), c = H(side), d = H(-side); plane = new Vector3((c - d) / (2 * Far), (a + b + c + d) / 4, (a - b) / (2 * Far));
+            }
+            for (int i = 0; i < steps; i++) Advance(wind * (0.75f + 0.25f * Turn.Wander(_time * 2.3f, 1)), plane);
             Write();
         }
 
@@ -95,7 +101,7 @@ namespace LongNight.Motion
             }
         }
 
-        private void Advance(Vector3 wind, float ground)
+        private void Advance(Vector3 wind, Vector3 plane)
         {
             for (int n = 0; n < _chains.Length; n++)
             {
@@ -129,7 +135,8 @@ namespace LongNight.Motion
                 for (int k = 0; k < c.Info.Joints.Length; k++)
                 {
                     int i = c.First + k; Vector3 p = _at[i];
-                    if (p.Y < ground + 0.015f) { p.Y = ground + 0.015f; _was[i] += (p - _was[i]) * 0.3f; }
+                    float low = plane.Y + p.X * plane.X + p.Z * plane.Z + floor + (k == c.Info.Joints.Length - 1 ? c.Info.Below * Turn.Clamp((from.Y - p.Y) / _length[i]) : 0);
+                    if (p.Y < low) { p.Y = low; _was[i] += (p - _was[i]) * 0.3f; }
                     _at[i] = from + Turn.Unit(p - from, -Vector3.UnitY) * _length[i]; from = _at[i];
                 }
             }

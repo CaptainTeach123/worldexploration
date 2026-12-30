@@ -97,7 +97,7 @@ namespace LongNight.Motion
             _body.Update();
             Hold(f, act, walk, dt); foreach (Hinge h in _hinges) h.Calm(_s, dt);
             Turnabout(f, act, dt);
-            if (!f.Far) { _body.Update(); Cloth.Update(f.Place, Turn.Yaw(Facing), dt); } else for (int j = _s.Core; j < _s.P.Length; j++) _s.Follow(j);
+            if (!f.Far) { _body.Update(); Cloth.Update(f.Place, Turn.Yaw(Facing), dt, _air < 0.5f ? ground : null); } else for (int j = _s.Core; j < _s.P.Length; j++) _s.Follow(j);
         }
 
         /// <summary>Notices that a new act has begun.</summary>

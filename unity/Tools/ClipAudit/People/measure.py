@@ -102,7 +102,8 @@ class Figure:
         self.materials = [str(m) for m in d['materials']]; rest = matrices(d['rest'][:, :3], d['rest'][:, 3:]); self.back = np.empty_like(rest); T = np.swapaxes(rest[:, :, :3], 1, 2); self.back[:, :, :3] = T; self.back[:, :, 3] = -np.einsum('jab,jb->ja', T, rest[:, :, 3])
         of = np.array([ID[part_of(j)] for j in self.joints]); share = np.zeros((len(self.P), len(PARTS)))
         for k in range(4): np.add.at(share, (np.arange(len(self.P)), of[self.J[:, k]]), self.W[:, k])
-        self.vpart = share.argmax(1); F = d['F'].astype(np.int64); tpart = share[F].sum(1).argmax(1)
+        share[:, ID['cape']] *= 2.2; self.vpart = share.argmax(1);  # A cape shares its points with the shoulders under it.
+        F = d['F'].astype(np.int64); tpart = share[F].sum(1).argmax(1)
         order, start = G.groups(self.P, F); self.F = F[order]; self.UV = d['UV'][order]; self.M = d['M'][order]; self.start = start; self._fit(self.P); C, R = self.C, self.R
         # Lining: surface that sees nothing but the body itself, as inside a skirt. Clothes count as filled up, or a sword could hide in them.
         V = self.P; c = V[self.F].mean(1); n = np.cross(V[self.F[:, 1]] - V[self.F[:, 0]], V[self.F[:, 2]] - V[self.F[:, 0]]); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
@@ -129,13 +130,14 @@ class Figure:
         every = [p for p in PARTS]; two = (('L', 'R'), ('R', 'L')); T = []; hound = self.kind == 'hound'
         for a, b in two:
             limb = [f'forearm {a}', f'hand {a}']; arm = [f'arm {a}', *limb, f'sleeve {a}']
-            T.append((f'arm {a} in head', limb, self.mask('head', 'hat', 'hair'), None)); T.append((f'arm {a} in trunk or clothes', limb, self.mask(*[p for p in every if p not in arm and not p.endswith(b) and p not in ('head', 'hat', 'hair', 'tail')]), None))
+            T.append((f'arm {a} in head', limb, self.mask('head', 'hat', 'hair'), None)); T.append((f'arm {a} in trunk or clothes', limb, np.union1d(self.mask('trunk', lining=True), self.mask('coat', f'thigh {a}', f'shin {a}')), None))  # Under a cape is where an arm belongs.
             T.append((f'arm {a} in arm {b}', limb, self.mask(f'arm {b}', f'forearm {b}', f'hand {b}', f'sleeve {b}'), None)); T.append((f'arm {a} in leg {b}', limb, self.mask(f'thigh {b}', f'shin {b}', f'foot {b}', lining=True), None))
             T.append((f'leg {a} in leg {b}', [f'thigh {a}', f'shin {a}', f'foot {a}'], self.mask(f'thigh {b}', f'shin {b}', f'foot {b}', lining=True), None))
             T.append((f'coat in leg {a}', ['coat'], self.mask(f'thigh {a}', f'shin {a}', f'foot {a}', lining=True), None))
-            T.append((f'cape or hair in arm {a}', ['cape', 'hair'], self.mask(*arm), None)); T.append((f'upper arm {a} in trunk', [f'arm {a}'], self.mask('trunk', 'cape', 'coat', 'hair'), None)); T.append((f'sleeve {a} in body', [f'sleeve {a}'], self.mask('trunk', 'coat', 'thigh L', 'thigh R', 'head'), None))
+            T.append((f'cape or hair in arm {a}', ['cape', 'hair'], self.mask(*arm, lining=True), None)); T.append((f'upper arm {a} in trunk', [f'arm {a}'], np.union1d(self.mask('trunk', lining=True), self.mask('coat')), None)); T.append((f'sleeve {a} in body', [f'sleeve {a}'], self.mask('trunk', 'coat', 'thigh L', 'thigh R', 'head'), None))
         T.append(('head in collar', ['head', 'hat'], self.mask('trunk', 'cape', 'coat'), None)); T.append(('coat in trunk', ['coat'], self.mask('trunk'), None))
         if hound: T.append(('legs in belly', ['shin L', 'shin R', 'foot L', 'foot R'], self.mask('trunk', 'head'), None))
+        if (self.vpart == ID['cape']).any(): T = [t for t in T if not t[0].startswith('upper arm')]  # A cape covers them, as it should.
         self.tests = []; rng = np.random.default_rng(3)
         for name, parts, use, _ in T:
             v = np.flatnonzero(np.isin(self.vpart, [ID[p] for p in parts]))

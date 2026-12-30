@@ -133,6 +133,9 @@ class Dresser:
                     if m.sum() > 3: break
                 q = float(np.percentile(rad[m], 60)) if m.sum() > 3 else last if last else 0.1 * self.tall; q = max(q, 0.05 * self.tall); last = q; at[i, r] = (cx + np.sin(a) * q, y, cz + np.cos(a) * q)
         ids = [self.chain(s, f"{s['name']}_{i}", at[i], loop=i) for i in range(n)]
+        for i in range(n):
+            # How far the cloth hangs below the end of its last bone, so that the hem and not the bone stays above the ground.
+            off = np.abs((ang - i * step + np.pi) % (2 * np.pi) - np.pi); m = use & (off < step) & (P[:, 1] < bottom + 0.1 * self.tall); self.chains[i - n]['below'] = round(max(0.0, bottom - float(P[m, 1].min())), 4) if m.any() and not arms else 0.0
         u = (ang / step) % n; k = np.floor(u).astype(int) % n; f = u - np.floor(u); f = f * f * (3 - 2 * f); h = self.rows((top - P[:, 1]) / (top - bottom) * R, R); parent = [j['name'] for j in self.joints].index(s['parent'])
         lay = [(parent, h[0])]
         for i in range(n):
