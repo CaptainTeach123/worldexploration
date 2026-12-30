@@ -1,0 +1,29 @@
+{
+    "name": "LongNight.Play",
+    "rootNamespace": "LongNight.Play",
+    "references": [
+        "LongNight.Rules",
+        "LongNight.Contracts",
+        "LongNight.Session",
+        "LongNight.Sound",
+        "LongNight.Sound.Logic",
+        "LongNight.Interface",
+        "LongNight.Interface.Logic",
+        "LongNight.Camera",
+        "Unity.InputSystem",
+        "Unity.Burst",
+        "Unity.Collections",
+        "Unity.Mathematics",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.HighDefinition.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

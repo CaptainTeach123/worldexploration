@@ -26,8 +26,9 @@ namespace LongNight.Sound
             _mixer = mixer;
             foreach (Bus bus in System.Enum.GetValues(typeof(Bus)))
             {
-                AudioMixerGroup[]? found = mixer == null ? null : mixer.FindMatchingGroups(bus.ToString());
-                _groups[bus] = found != null && found.Length > 0 ? found[found.Length - 1] : null;
+                _groups[bus] = null;
+                if (mixer == null) continue;
+                foreach (AudioMixerGroup g in mixer.FindMatchingGroups(bus.ToString())) if (g.name == bus.ToString()) _groups[bus] = g;
             }
         }
 

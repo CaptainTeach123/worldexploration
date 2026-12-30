@@ -1,0 +1,21 @@
+{
+    "name": "LongNight.Editor.Play",
+    "rootNamespace": "LongNight.Editor.Play",
+    "references": [
+        "LongNight.Editor.Build",
+        "LongNight.Play",
+        "LongNight.Sound",
+        "LongNight.Sound.Logic",
+        "Unity.RenderPipelines.HighDefinition.Runtime",
+        "Unity.RenderPipelines.Core.Runtime"
+    ],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
