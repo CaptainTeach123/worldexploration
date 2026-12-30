@@ -8,18 +8,6 @@ using UnityEngine.UIElements;
 
 namespace LongNight.Interface
 {
-    /// <summary>Something that can be done with a thing.</summary>
-    internal readonly struct PackDeed
-    {
-        public PackDeed(string name, string text, Action act) { Name = name; Text = text; Act = act; }
-        /// <summary>Stays the same while the words change, so that the focus finds its way back.</summary>
-        public string Name { get; }
-        public string Text { get; }
-        public Action Act { get; }
-        /// <summary>May be done with a single key. Giving away needs a button, because it cannot be taken back.</summary>
-        public bool IsQuick => Name == "use" || Name == "hold" || Name == "wear";
-    }
-
     /// <summary>The side of the page that tells about one thing: picture, name, history, what it does and what can be done with it.</summary>
     internal sealed class PackAbout : VisualElement
     {
@@ -28,11 +16,16 @@ namespace LongNight.Interface
         private readonly VisualElement _head, _more = Ui.Box(""), _acts = Ui.Box("pack-acts");
         private readonly ScrollView _text;
         private readonly Action _back;
+        private readonly Action<PackDeed> _do;
+        /// <summary>The button that had the focus when it was last taken away.</summary>
+        private string? _lost;
+        private bool _isPeek;
 
         /// <param name="back">Left of the buttons lies the thing that they belong to.</param>
-        public PackAbout(Action back)
+        /// <param name="act">A button was pressed.</param>
+        public PackAbout(Action back, Action<PackDeed> act)
         {
-            _back = back;
+            _back = back; _do = act;
             _picture.style.width = _picture.style.height = Length.Percent(84);
             this.With("pack-about");
             pickingMode = PickingMode.Ignore;
@@ -47,14 +40,27 @@ namespace LongNight.Interface
         }
 
         public bool HasFocus => focusController?.focusedElement is VisualElement v && _acts.Contains(v);
-        public void FocusActs() => _acts.Q<Button>()?.Focus();
+        /// <summary>Gives the focus to the first button that can be pressed. False when there is none.</summary>
+        public bool FocusActs() => FocusAct(null);
+
+        private bool FocusAct(string? name)
+        {
+            Button? found = null;
+            foreach (VisualElement e in _acts.Children()) if (e is Button b && b.enabledSelf && (found == null || b.name == name)) found = b;
+            found?.Focus();
+            return found != null;
+        }
 
         /// <param name="hand">The weapon in the hand, to compare another one with.</param>
+        /// <param name="isPeek">The pointer only passes over it, and something else is chosen.</param>
         /// <param name="alone">A quiet line under the buttons, or nothing.</param>
-        public void Tell(PackThing? t, PackThing? hand, PageContext context, CallingId who, IReadOnlyList<PackDeed> deeds, string firstKey, string alone)
+        public void Tell(PackThing? t, PackThing? hand, PageContext context, CallingId who, IReadOnlyList<PackDeed> deeds, string firstKey, string alone, IReadOnlyList<TrophyId> worn, bool isPeek)
         {
-            string? had = HasFocus ? (focusController?.focusedElement as VisualElement)?.name : null;
+            if (HasFocus) _lost = ((VisualElement)focusController!.focusedElement).name;
+            _isPeek = isPeek;
             _more.Clear(); _acts.Clear();
+            // The button may have gone with the last of a thing. While something is only peeked at, the focus waits.
+            if (_lost != null && !isPeek) schedule.Execute(GiveBack);
             _head.style.visibility = t == null ? Visibility.Hidden : Visibility.Visible;
             _alone.Say(alone);
             if (t == null) { _tale.Say("Your pack is empty. The road will fill it, and so will the shops round the square."); _room.Say(""); return; }
@@ -63,17 +69,25 @@ namespace LongNight.Interface
             _kind.Say(PackWords.Kind(t)); _name.Say(t.Gear?.Named ?? t.Name); _tale.Say(PackWords.Tale(t)); _room.Say(PackWords.Room(t));
             if (t.Gear != null) Special(t);
             if (t.Weapon is WeaponId weapon) Compare(t, Weapons.Get(weapon), hand);
-            foreach (string line in PackWords.Effects(t, who, context.Pace)) _more.Add(Ui.Text(Words.WithKeys(line, context.KeyName), "pack-effect"));
+            foreach (string line in PackWords.Effects(t, who, context.Pace, worn)) _more.Add(Ui.Text(Words.WithKeys(line, context.KeyName), "pack-effect"));
             for (int i = 0; i < deeds.Count; i++)
             {
                 PackDeed d = deeds[i];
-                Button b = Ui.Word("", d.Act, "pack-act").Put(i == 0 && d.IsQuick && firstKey.Length > 0 ? Ui.Text(firstKey, "key craft-key") : null, Ui.Text(d.Text));
+                Button b = Ui.Word("", () => _do(d), "pack-act", d.IsAsked ? "ui_move" : "ui_accept").Put(i == 0 && d.IsQuick && firstKey.Length > 0 ? Ui.Text(firstKey, "key craft-key") : null, Ui.Text(d.Text, "pack-act-text"));
                 b.name = "act-" + d.Name;
+                b.SetEnabled(d.IsReady);
                 _acts.Add(b);
             }
-            if (had == null) return;
-            // The button may have gone with the last of a thing.
-            schedule.Execute(() => { Button? again = _acts.Q<Button>(had) ?? _acts.Q<Button>(); if (again != null) again.Focus(); else _back(); });
+        }
+
+        private void GiveBack()
+        {
+            if (_isPeek || _lost == null) return;
+            string lost = _lost;
+            _lost = null;
+            // Whoever has gone on to something else in the meantime stays there.
+            if (focusController?.focusedElement is VisualElement v && v.panel != null && (v is PackSlot || v is Button)) return;
+            if (!FocusAct(lost)) _back();
         }
 
         public void ToTop() => _text.verticalScroller.value = 0;

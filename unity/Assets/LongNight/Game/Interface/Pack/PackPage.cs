@@ -16,6 +16,10 @@ namespace LongNight.Interface
     {
         /// <summary>Below this width of the page the columns are set closer.</summary>
         private const float Narrow = 1900;
+        /// <summary>Below this one the belt lies in two rows as well.</summary>
+        private const float Tight = 1480;
+        /// <summary>Seconds in which a double click on the belt is still one press, and in which the server has answered.</summary>
+        private const float Twice = 0.5f, Answer = 2;
 
         private static string? s_chosen;
         private static PackOrder s_order;
@@ -32,13 +36,16 @@ namespace LongNight.Interface
         private readonly Button _sort;
         private readonly List<PackDeed> _deeds = new List<PackDeed>();
         private readonly Action<PackSlot> _choose, _act, _enter;
-        private readonly Action<PackSlot, bool> _peek;
+        private readonly Action<PackSlot, Vector2?> _peek;
         private PackSheet? _sheet;
         private SelfState? _self;
         private PackThing? _peeked;
+        private Vector2? _pointer;
+        private string? _why;
         private long _shown = -1;
-        private int _columns = 7;
-        private bool _isNarrow, _isPlacing, _isFilling, _gamepad, _hasHelp;
+        private int _columns = 7, _wornBefore;
+        private float _placedAt = -9, _askedAt = -9;
+        private bool _isNarrow, _isPlacing, _isFilling, _isTelling, _gamepad, _hasHelp;
 
         /// <summary>One shelf: its name and as many whole rows of slots as it needs.</summary>
         private sealed class ShelfView
@@ -54,8 +61,8 @@ namespace LongNight.Interface
             _context = context; _journal = journal;
             _choose = s => { if (s.Thing != null) Choose(s.Thing); };
             _act = _ => Act();
-            _enter = _ => { if (_deeds.Count > 0) _about!.FocusActs(); };
-            _peek = (s, on) => { PackThing? t = on ? s.Thing : null; if (t == _peeked) return; _peeked = t; TellAbout(); };
+            _enter = _ => Enter();
+            _peek = Peek;
             _sort = Ui.Word(PackSheet.NameOf(s_order), Sort, "word-small"); _sort.name = "sort";
             Head.Clear();
             Head.Put(Ui.Box("grow", Title, Leaves.Row(i => { if (i > 0) _journal(i); }, 0)), Ui.Box("pack-head", _sort, new Icon("coin", 40), _purse));
@@ -71,12 +78,14 @@ namespace LongNight.Interface
             for (int i = 0; i < _places.Length; i++)
             {
                 int place = i;
-                // A place is pressed to be filled while something is being put there. Otherwise it leads to what it holds.
-                _places[i] = new PackSlot(_choose, _peek, _ => { if (!_isPlacing) Act(); }, _ => { if (_isPlacing) PutOnBelt(place); else if (_deeds.Count > 0) _about!.FocusActs(); }, "pack-place", 44);
+                // A place is pressed to be filled while something is being put there, and going along the belt chooses nothing
+                // then. Otherwise it leads to what it holds. The place answers for itself, because the panel still names
+                // the element before it as the one with the focus while this one is told.
+                _places[i] = new PackSlot(s => { if (!_isPlacing) _choose(s); }, _peek, _ => { if (!_isPlacing && Time.unscaledTime - _placedAt > Twice) Act(); }, _ => { if (_isPlacing) PutOnBelt(place); else Enter(); }, "pack-place", 44);
                 _places[i].RegisterCallback<ClickEvent>(_ => { if (_isPlacing) PutOnBelt(place); });
                 _belt.Add(_places[i]);
             }
-            _about = new PackAbout(FocusChosen);
+            _about = new PackAbout(FocusChosen, Do);
             _content = Ui.Box("pack-page", _body, Ui.Box("pack-middle", _scroll, _beltWord, _belt), Ui.Box("pack-right", _about, _help));
             _content.RegisterCallback<GeometryChangedEvent>(e => Fit(e.newRect.width));
             // Of the whole view, with room for its bar, or the bar would come and go with the number of columns.
@@ -96,9 +105,12 @@ namespace LongNight.Interface
             _self = s.Self;
             _body.Tell(s);
             long key = KeyOf(s.Self);
-            if (key == _shown) return;
-            _shown = key;
-            Fill();
+            int worn = WornOf(s.Self);
+            if (worn != _wornBefore && Time.unscaledTime - _askedAt < Answer) { _askedAt = -9; Ui.Sound("ui_accept"); }
+            _wornBefore = worn;
+            if (key != _shown) { _shown = key; Fill(); }
+            // A wound or an empty lantern makes something useful again.
+            else if (PackDeeds.WhyNot(Shown, s.Self, _context.Pace) != _why) TellAbout();
         }
 
         /// <summary>A number that changes with everything that the page shows, but for the gauges, which look after themselves.</summary>
@@ -115,10 +127,18 @@ namespace LongNight.Interface
             return key & long.MaxValue;
         }
 
+        private static int WornOf(SelfState self)
+        {
+            int key = 0;
+            for (int i = 0; i < self.Worn.Count; i++) key = key * 100 + (int)self.Worn[i] + 1;
+            return key;
+        }
+
         // --- Laying it out ---
 
         private void Fit(float width)
         {
+            _content.EnableInClassList("pack-tight", width < Tight);
             bool narrow = width < Narrow;
             if (narrow == _isNarrow) return;
             _isNarrow = narrow;
@@ -127,7 +147,7 @@ namespace LongNight.Interface
 
         private void Count(float width)
         {
-            int columns = Mathf.Max(3, Mathf.FloorToInt(width / (_isNarrow ? 136 : 150)));
+            int columns = Mathf.Max(2, Mathf.FloorToInt(width / (_isNarrow ? 136 : 150)));
             if (columns == _columns) return;
             _columns = columns;
             if (_self != null) Fill();
@@ -180,12 +200,10 @@ namespace LongNight.Interface
 
         private void Choose(PackThing t)
         {
-            // While a place on the belt is looked for, going along the belt chooses nothing else.
-            if (_isPlacing && _content.focusController?.focusedElement is PackSlot at && Array.IndexOf(_places, at) >= 0) return;
             if (_isPlacing) Place(false);
             if (!_isFilling) Ui.Sound("ui_move");
             _peeked = null;
-            if (t.Key == s_chosen) { TellAbout(); return; }
+            if (t.Key == s_chosen) { TellSoon(); return; }
             bool hadGone = _sheet?.Find(s_chosen)?.Count == 0;
             s_chosen = t.Key;
             // What was used up goes from the page as soon as something else is chosen.
@@ -193,8 +211,33 @@ namespace LongNight.Interface
             foreach (ShelfView v in _shelves) foreach (PackSlot s in v.Slots) s.Choose(s.Thing != null && s.Thing.Key == s_chosen);
             foreach (PackSlot s in _places) s.Choose(s.Thing != null && s.Thing.Key == s_chosen);
             _body.Choose(s_chosen);
-            TellAbout();
+            TellSoon();
             _about.ToTop();
+        }
+
+        /// <summary>
+        /// Shows what the pointer moves over without choosing it. Only a mouse that has really moved does so, and not one
+        /// that lies still while the shelves slide beneath it, or E would use something that nobody pointed at.
+        /// </summary>
+        private void Peek(PackSlot slot, Vector2? at)
+        {
+            if (at is Vector2 now)
+            {
+                bool hasMoved = _pointer != null && _pointer != now;
+                _pointer = now;
+                if (!hasMoved) return;
+            }
+            PackThing? t = at == null ? null : slot.Thing;
+            if (t == _peeked) return;
+            _peeked = t;
+            TellAbout();
+        }
+
+        /// <summary>From a thing to its buttons, whatever the pointer lies on.</summary>
+        private void Enter()
+        {
+            if (_peeked != null) { _peeked = null; TellAbout(); }
+            if (!_about.FocusActs()) Ui.Sound("refuse");
         }
 
         private void FocusChosen()
@@ -203,56 +246,54 @@ namespace LongNight.Interface
             if (!_body.Focus(s_chosen)) _sort.Focus();
         }
 
+        /// <summary>
+        /// While an element is told that it gets the focus, a button on the right may still have it, and would ask for it
+        /// back. A moment later that is settled.
+        /// </summary>
+        private void TellSoon()
+        {
+            if (_isTelling) return;
+            _isTelling = true;
+            _content.schedule.Execute(() => { _isTelling = false; TellAbout(); });
+        }
+
         private void TellAbout()
         {
             if (_self == null || _sheet == null) return;
             PackThing? t = Shown;
             string alone = Deeds(t);
-            _about.Tell(t, _sheet.InHand(), _context, _self.Body.Calling, _deeds, _context.KeyName(_gamepad ? PlayAction.BeltUse : PlayAction.Interact), alone);
+            _why = PackDeeds.WhyNot(t, _self, _context.Pace);
+            _about.Tell(t, _sheet.InHand(), _context, _self.Body.Calling, _deeds, _context.KeyName(_gamepad ? PlayAction.BeltUse : PlayAction.Interact), alone, _self.Worn, _peeked != null && _peeked.Key != s_chosen);
         }
 
         // --- Doing ---
 
-        /// <summary>Lists what can be done with a thing, the likeliest first, and says why nothing can.</summary>
-        private string Deeds(PackThing? t)
-        {
-            _deeds.Clear();
-            SelfState self = _self!;
-            if (t == null) return "";
-            if (self.Health <= 0) return "Not while you lie on the ground.";
-            if (t.Weapon is WeaponId weapon)
-            {
-                if (!t.IsOn) _deeds.Add(new PackDeed("hold", "Take in hand", () => _context.Ask(new EquipMessage(weapon))));
-                return t.IsOn ? self.Weapons.Count > 1 ? "Choose another to compare it with this one." : "It is the only one you have." : "";
-            }
-            if (t.Trophy is TrophyId trophy)
-            {
-                bool full = !t.IsOn && self.Worn.Count >= Trophies.MostWorn;
-                _deeds.Add(new PackDeed("wear", t.IsOn ? "Take off" : full ? $"Wear in place of {Trophies.Get(self.Worn[0]).Name}" : "Wear", () => _context.Ask(new WearMessage(Words.Wear(self.Worn, trophy)))));
-                return "Nobody else could use it. It cannot be given or sold.";
-            }
-            ItemId item = t.Item!.Value;
-            if (t.Count == 0) return "";
-            if (Belt.CanUse(item)) _deeds.Add(new PackDeed("use", Words.Use(item, self.Body.Calling), () => _context.Use(item)));
-            if (item == ItemId.Wood) _deeds.Add(new PackDeed("use", "Make a camp", () => _context.Use(item)));
-            IReadOnlyList<PartyMember> near = _context.Near();
-            for (int i = 0; i < near.Count; i++)
-            {
-                int to = near[i].Id, n = Math.Min(Prices.Handful(item), t.Count);
-                _deeds.Add(new PackDeed("give" + to, $"Give {(n > 1 ? n + " " : "")}to {near[i].Name}", () => _context.Ask(new GiveMessage(to, item))));
-            }
-            if (Belt.CanUse(item)) _deeds.Add(new PackDeed("belt", t.Belt < 0 ? "Put on the belt" : "Move on the belt", () => { s_chosen = t.Key; Place(true); }));
-            return near.Count == 0 && _context.Snapshot()?.Party.Count > 1 ? "Whoever stands close to you can be given some of it." : "";
-        }
+        /// <summary>Lists what can be done with a thing, and says why nothing can.</summary>
+        private string Deeds(PackThing? t) => PackDeeds.List(t, _self!, _context.Near(), _context.Snapshot()?.Party.Count > 1, _context.Pace, _deeds);
 
         /// <summary>The first thing that can be done with what is shown.</summary>
         public void Act()
         {
-            if (_isPlacing) return;
-            if (_deeds.Count == 0 || !_deeds[0].IsQuick) { Ui.Sound("refuse"); return; }
-            Ui.Sound("ui_accept");
-            if (Shown is PackThing t) s_chosen = t.Key;
-            _deeds[0].Act();
+            if (_isPlacing || _self == null) return;
+            // The right side may still show what was chosen a moment ago.
+            Deeds(Shown);
+            if (_deeds.Count == 0 || !_deeds[0].IsQuick || !_deeds[0].IsReady) { Ui.Sound("refuse"); return; }
+            Ui.Sound(_deeds[0].IsAsked ? "ui_move" : "ui_accept");
+            Do(_deeds[0]);
+        }
+
+        private void Do(PackDeed deed)
+        {
+            if (!(Shown is PackThing t)) return;
+            s_chosen = t.Key;
+            switch (deed.Name)
+            {
+                case "use": _context.Use(t.Item!.Value); break;
+                case "hold": _context.Ask(new EquipMessage(t.Weapon!.Value)); break;
+                case "wear": _askedAt = Time.unscaledTime; _context.Ask(new WearMessage(Words.Wear(_self!.Worn, t.Trophy!.Value))); break;
+                case "belt": Place(true); break;
+                default: _context.Ask(new GiveMessage(deed.To, t.Item!.Value)); break;
+            }
         }
 
         public void PutOnBelt(int place)
@@ -273,6 +314,7 @@ namespace LongNight.Interface
         /// <summary>Begins or ends the choosing of a place on the belt.</summary>
         private void Place(bool on)
         {
+            if (_isPlacing && !on) _placedAt = Time.unscaledTime;
             _isPlacing = on;
             _belt.EnableInClassList("pack-belt-open", on);
             PackThing? t = _sheet?.Find(s_chosen);

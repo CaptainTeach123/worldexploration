@@ -211,7 +211,7 @@ namespace LongNight.Rules
         public double RaiseTime(ServerPlayer p, ServerPlayer fallen) =>
             Has(p, TrophyId.MarrowCook) > 0 ? 1 : Math.Min(Dying.LongestRaise, Survival.ReviveTime + Dying.LongerRaise * Math.Max(0, fallen.TimesFallen - 1));
         public double RaiseHealth(ServerPlayer p) => Math.Max(Survival.RaisedHealth, Has(p, TrophyId.MarrowCook));
-        public int CampWood(ServerPlayer p) => Has(p, TrophyId.WardenCook) > 0 ? 1 : Survival.FireStartWood;
+        public int CampWood(ServerPlayer p) => Uses.CampWood(p.Charm.Worn);
         /// <summary>Whether water can put out a fire that this player lit.</summary>
         public bool CanDrown(ServerPlayer? owner) => owner == null || Has(owner, TrophyId.WardenCook) == 0;
 

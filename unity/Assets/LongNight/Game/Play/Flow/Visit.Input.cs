@@ -133,7 +133,7 @@ namespace LongNight.Play
         private void MakeCamp(SelfState self)
         {
             _session.Send(new CampMessage());
-            if (self.Pack[ItemId.Wood] >= Survival.FireStartWood) _stage.Busy("kneel", 1.6f);
+            if (self.Pack[ItemId.Wood] >= Uses.CampWood(self.Worn)) _stage.Busy("kneel", 1.6f);
         }
 
         /// <summary>From the belt and from the page of the pack.</summary>

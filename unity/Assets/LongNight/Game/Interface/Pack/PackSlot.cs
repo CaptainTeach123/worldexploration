@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace LongNight.Interface
@@ -12,10 +13,10 @@ namespace LongNight.Interface
         private readonly VisualElement _load = Ui.Box("pack-load-fill"), _loadBox, _notches = Ui.Box("pack-notches hidden");
 
         /// <param name="chosen">Pressed, or reached by keys.</param>
-        /// <param name="peek">The pointer came over it, or left it.</param>
+        /// <param name="peek">The pointer moves over it, at this place of the panel, or has left it.</param>
         /// <param name="act">Pressed twice.</param>
         /// <param name="enter">Enter, or the lowest button of a gamepad.</param>
-        public PackSlot(Action<PackSlot> chosen, Action<PackSlot, bool> peek, Action<PackSlot> act, Action<PackSlot> enter, string classes = "", float icon = 86)
+        public PackSlot(Action<PackSlot> chosen, Action<PackSlot, Vector2?> peek, Action<PackSlot> act, Action<PackSlot> enter, string classes = "", float icon = 86)
         {
             this.With("pack-slot " + classes);
             _icon = new Icon("seal", icon).With("pack-icon");
@@ -23,8 +24,9 @@ namespace LongNight.Interface
             RegisterCallback<FocusInEvent>(_ => chosen(this));
             RegisterCallback<PointerDownEvent>(e => { if (e.button == 0 && Thing != null) Focus(); });
             RegisterCallback<ClickEvent>(e => { if (e.clickCount == 2 && Thing != null) act(this); });
-            RegisterCallback<PointerEnterEvent>(_ => peek(this, true));
-            RegisterCallback<PointerLeaveEvent>(_ => peek(this, false));
+            // Not when it is entered: a slot that slides under a mouse that lies still is entered too.
+            RegisterCallback<PointerMoveEvent>(e => peek(this, e.position));
+            RegisterCallback<PointerLeaveEvent>(_ => peek(this, null));
             RegisterCallback<NavigationSubmitEvent>(e => { enter(this); e.StopPropagation(); });
             Tell(null, false);
         }

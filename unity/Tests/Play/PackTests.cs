@@ -183,6 +183,118 @@ namespace LongNight.Play.Tests
             Assert.That(session.Snapshot!.Self.Health, Is.EqualTo(Math.Min(100, before + Survival.BandageHeals)).Within(1));
         }
 
+        /// <summary>A server of its own with one player, and a way to let time pass.</summary>
+        private static (ClientSession Session, Action<double> Run) Alone(CallingId calling)
+        {
+            var link = new SlowLink(Worlds.Server(), 0);
+            var map = new WorldMap();
+            var session = new ClientSession(link, map, new PlainPhysics(map));
+            session.Join("Osric", null, calling);
+            double now = 1;
+            void Run(double seconds) { for (double end = now + seconds; now < end; now += Simulation.Step) { link.Tick(); session.Update(now, Simulation.Step); } }
+            Run(0.5);
+            return (session, Run);
+        }
+
+        private static bool CanUse(PackThing t, SelfState self)
+        {
+            var deeds = new List<PackDeed>();
+            string line = PackDeeds.List(t, self, Array.Empty<PartyMember>(), false, Pace.Default, deeds);
+            PackDeed use = deeds.Single(d => d.Name == "use");
+            Assert.That(use.IsReady || line.Length > 0, "a dim button needs its reason");
+            return use.IsReady;
+        }
+
+        [Test]
+        public void AButtonIsDimWhenTheServerRefuses()
+        {
+            foreach (bool well in new[] { true, false })
+                foreach (ItemId item in new[] { ItemId.Bandage, ItemId.Oil, ItemId.Bread, ItemId.Yarrow, ItemId.Turnip, ItemId.Mushroom, ItemId.Stew })
+                {
+                    (ClientSession session, Action<double> run) = Alone(CallingId.Merchant);
+                    session.Send(new DevMessage("give " + item.Name(), 2));
+                    if (!well) { session.Send(new DevMessage("road", 900)); session.Send(new DevMessage("food", 0)); }
+                    run(well ? 0.3 : 40);
+                    SelfState self = session.Snapshot!.Self;
+                    if (!well) Assume.That(self.Health, Is.LessThan(self.MaxHealth - 1));
+                    PackThing t = PackSheet.Of(self, new BeltPlaces()).Find(PackSheet.KeyOf(item))!;
+                    bool can = CanUse(t, self);
+                    session.Send(new UseMessage(item));
+                    run(0.3);
+                    Assert.That(session.Snapshot!.Self.Pack[item] < t.Count, Is.EqualTo(can), $"{item} {(well ? "well" : "hurt and hungry")}");
+                }
+            // A lantern that has burnt down takes oil again.
+            SelfState dark = Somebody(CallingId.Cook, (ItemId.Oil, 1));
+            PackThing oil = PackSheet.Of(dark, new BeltPlaces()).Find("item-oil")!;
+            dark.Oil = 94; Assert.That(CanUse(oil, dark));
+            dark.Oil = 95; Assert.That(CanUse(oil, dark), Is.False);
+        }
+
+        [Test]
+        public void ACampCostsWhatThePageSays()
+        {
+            foreach (bool worn in new[] { true, false })
+            {
+                (ClientSession session, Action<double> run) = Alone(CallingId.Cook);
+                session.Send(new DevMessage("road", 900));
+                session.Send(new DevMessage("give wood", 5));
+                if (worn) session.Send(new DevMessage("trophy warden"));
+                run(0.5);
+                SelfState self = session.Snapshot!.Self;
+                int had = self.Pack[ItemId.Wood], costs = Uses.CampWood(self.Worn);
+                Assert.That(costs, Is.EqualTo(worn ? 1 : Survival.FireStartWood));
+                PackThing wood = PackSheet.Of(self, new BeltPlaces()).Find("item-wood")!;
+                Assert.That(PackWords.Effects(wood, CallingId.Cook, Pace.Default, self.Worn)[0], Does.Contain(worn ? "one piece makes a camp" : "3 pieces make a camp"));
+                wood.Count = costs; Assert.That(CanUse(wood, self));
+                if (costs > 1) { wood.Count = costs - 1; Assert.That(CanUse(wood, self), Is.False); }
+                session.Send(new CampMessage());
+                run(0.5);
+                Assert.That(session.Snapshot!.Self.Pack[ItemId.Wood], Is.EqualTo(had - costs));
+            }
+        }
+
+        [Test]
+        public void ThePageSaysWhatTradersPay()
+        {
+            foreach (CallingId who in Rules.Names.Callings.All)
+                foreach (ItemId item in Rules.Names.Items.All.Where(i => i != ItemId.Coin))
+                {
+                    string said = PackWords.Worth(item, who);
+                    Assert.That(PackWords.Effects(new PackThing("x", Shelf.Goods, "seal", "x") { Item = item, Most = 9 }, who, Pace.Default).Contains(said) || (item == ItemId.Yarrow && who == CallingId.Professor));
+                    int[] numbers = System.Text.RegularExpressions.Regex.Matches(said, "[0-9]+").Select(m => int.Parse(m.Value)).ToArray();
+                    Assert.That(numbers[0], Is.EqualTo(Items.Get(item).Price));
+                    foreach (ShopId shop in (ShopId[])Enum.GetValues(typeof(ShopId)))
+                    {
+                        int pays = Prices.Sell(item, who, shop), told = numbers.Length == 1 ? 0 : numbers.Length == 2 ? numbers[1] : shop == ShopId.Abbey ? numbers[2] : numbers[1];
+                        Assert.That(told, Is.EqualTo(pays), $"{who} {item} {shop}: {said}");
+                    }
+                }
+        }
+
+        [Test]
+        public void EverythingThatHealsIsSaidToHealSlowlyInAFight()
+        {
+            foreach (ItemId item in Rules.Names.Items.All)
+            {
+                bool heals = item == ItemId.Bandage || Items.Get(item).Food?.Heal > 0;
+                Assert.That(PackWords.Effects(new PackThing("x", Shelf.Food, "seal", "x") { Item = item, Most = 9 }, CallingId.Farmer, Pace.Default).Any(l => l.Contains("slowly")), Is.EqualTo(heals), item.ToString());
+            }
+        }
+
+        [Test]
+        public void WithThreeTrophiesWornTheLineNamesTheOneThatComesOff()
+        {
+            SelfState self = Somebody(CallingId.Cook);
+            TrophyId[] mine = Trophies.All.Where(t => t.Calling == CallingId.Cook).Select(t => t.Id).Take(4).ToArray();
+            self.Trophies = mine.Select(t => new OwnedTrophy(t, 1)).ToList();
+            self.Worn = mine.Take(3).ToList();
+            var deeds = new List<PackDeed>();
+            string line = PackDeeds.List(PackSheet.Of(self, new BeltPlaces())[Shelf.Trophies].Single(), self, Array.Empty<PartyMember>(), false, Pace.Default, deeds);
+            Assert.That(deeds.Single().Text, Is.EqualTo("Wear"));
+            TrophyId off = self.Worn.Except(Words.Wear(self.Worn, mine[3])).Single();
+            Assert.That(line, Does.StartWith(Trophies.Get(off).Name));
+        }
+
         [TestCase(8, "8 seconds"), TestCase(90, "1 and a half minutes"), TestCase(240, "4 minutes"), TestCase(700, "11 and a half minutes")]
         public void TimeIsSaidAsPeopleSayIt(double seconds, string said) => Assert.That(PackWords.Time(seconds), Is.EqualTo(said));
 

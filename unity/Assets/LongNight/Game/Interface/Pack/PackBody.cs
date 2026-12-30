@@ -45,7 +45,7 @@ namespace LongNight.Interface
             }
         }
 
-        public PackBody(Action<PackSlot> choose, Action<PackSlot, bool> peek, Action<PackSlot> act, Action<PackSlot> enter)
+        public PackBody(Action<PackSlot> choose, Action<PackSlot, Vector2?> peek, Action<PackSlot> act, Action<PackSlot> enter)
         {
             this.With("pack-body");
             pickingMode = PickingMode.Ignore;

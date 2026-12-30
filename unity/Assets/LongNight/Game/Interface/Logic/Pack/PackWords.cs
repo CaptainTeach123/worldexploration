@@ -36,7 +36,8 @@ namespace LongNight.Interface
         public static string Edge(int edge) => edge <= 0 ? "" : edge == 1 ? "Tempered once" : edge == 2 ? "Tempered twice" : "Tempered three times";
 
         /// <summary>What it does, exactly, in one sentence each.</summary>
-        public static IReadOnlyList<string> Effects(PackThing t, CallingId who, Pace pace)
+        /// <param name="worn">The worn trophies, which can change what a thing does.</param>
+        public static IReadOnlyList<string> Effects(PackThing t, CallingId who, Pace pace, IReadOnlyList<TrophyId>? worn = null)
         {
             var all = new List<string>();
             if (t.Weapon is WeaponId weapon) Of(Weapons.Get(weapon), t.Gear?.Harm ?? 1, Callings.Get(who), all);
@@ -47,7 +48,7 @@ namespace LongNight.Interface
                 if (trophy.Call != null) all.Add($"Call on it with {{Rite}}. It answers again after {Time(trophy.Wait)}.");
                 all.Add("Trophies are changed at rest: inside walls, or by a lit fire with nothing near.");
             }
-            else Of(t.Item!.Value, who, pace, all);
+            else Of(t.Item!.Value, who, pace, Uses.CampWood(worn ?? Array.Empty<TrophyId>()), all);
             return all;
         }
 
@@ -59,13 +60,13 @@ namespace LongNight.Interface
             all.Add(w.Ranged ? "Each shot needs a quarrel." : $"It reaches {w.Light.Reach:0.0} paces, and {w.Heavy.Reach:0.0} with a heavy stroke.");
         }
 
-        private static void Of(ItemId item, CallingId who, Pace pace, List<string> all)
+        private static void Of(ItemId item, CallingId who, Pace pace, int campWood, List<string> all)
         {
             Food? food = Items.Get(item).Food;
             switch (item)
             {
                 case ItemId.Wood:
-                    all.Add($"{Survival.FireStartWood} pieces make a camp, outside the walls. Each piece feeds a fire for {Time(pace.FirePerWood)} more, {Survival.FireMostWood} at the most.");
+                    all.Add((campWood == 1 ? $"With {Trophies.Get(TrophyId.WardenCook).Name} one piece makes" : $"{campWood} pieces make") + $" a camp, outside the walls. Each piece feeds a fire for {Time(pace.FirePerWood)} more, {Survival.FireMostWood} at the most.");
                     break;
                 case ItemId.Bandage:
                     all.Add($"Gives back {Survival.BandageHeals:0} health.");
@@ -88,10 +89,21 @@ namespace LongNight.Interface
                 string gives = food.Heal > 0 ? $"Fills your belly by {food.Filling:0} and gives back {food.Heal:0} health." : $"Fills your belly by {food.Filling:0}.";
                 all.Add(food.Breath ? gives + " Your breath returns at once." : gives);
                 if (food.Days > 0) all.Add($"No hunger for {Time(pace.SatedFor(food))}.");
-                if (food.Heal >= 30) all.Add(InAFight);
+                if (food.Heal > 0) all.Add(food.Heal >= 30 ? InAFight : "With a beast near it comes slowly, and the next blow undoes the rest.");
             }
             // Coin has no worth but its own.
-            if (Items.Get(item).Price > 0) all.Add($"Worth {Items.Get(item).Price} coin. Traders pay you less than that.");
+            if (Items.Get(item).Price > 0) all.Add(Worth(item, who));
+        }
+
+        /// <summary>What it is worth, and what the traders give this calling for one. Trade goods bring more in the town that they do not come from.</summary>
+        public static string Worth(ItemId item, CallingId who)
+        {
+            // The three traders of the city pay alike.
+            int city = Prices.Sell(item, who, ShopId.Innkeep), abbey = Prices.Sell(item, who, ShopId.Abbey);
+            string haggled = who == CallingId.Merchant ? ", before you haggle" : "";
+            string worth = $"Worth {Items.Get(item).Price} coin. ";
+            if (city != abbey) return worth + $"In the city they pay you {city} for one, and at the abbey {abbey}{haggled}.";
+            return worth + (city == 0 ? "Nobody pays you anything for a single one." : $"Traders pay you {city} for one{haggled}.");
         }
 
         private static readonly string InAFight = $"With a beast near it comes slowly, {Survival.MendRate:0} in a second, and the next blow undoes the rest.";

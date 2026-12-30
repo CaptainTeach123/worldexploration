@@ -55,6 +55,11 @@ namespace LongNight.MapPreview
             Page("pack_large.html", full, "item-stew", p => { p._scale = 1.4; p._near = new[] { "Mara", "Tobias" }; });
             Page("pack_large_arms.html", full, "arm-knife", p => { p._scale = 1.4; });
             Page("pack_small.html", full, "item-stew", p => p._scale = 0.7);
+            // The longest names that a button or a line has to bear, on a page with three trophies worn.
+            SnapshotMessage three = Play(CallingId.Professor, "Hedda", "give wood 1", "trophy saint", "trophy hound", "trophy voice", "trophy marrow");
+            foreach (double scale in new[] { 1.0, 1.4 }) Page($"pack_three_{scale * 10:0}.html", three, "trophy-saint_professor", p => p._scale = scale);
+            Page("pack_well.html", usual, "item-bandage", p => p._near = new[] { "Bartholomew of the Mill" });
+            foreach (double scale in new[] { 1.0, 1.4 }) Page($"pack_square_{scale * 10:0}.html", full, "item-stew", p => { p._scale = scale; p._width = 1920; p._near = new[] { "Mara" }; });
             Page("pack_wide.html", usual, "item-salt", p => p._width = 3440);
             new PackPreview { _s = usual, _folder = folder, _uss = uss, _backdrop = backdrop.Replace("town_2560x1440", "n0_street") }.Hint("hud_hint.html");
         }
@@ -75,7 +80,7 @@ namespace LongNight.MapPreview
                 c.Receive(new DevMessage(counts ? string.Join(" ", w[..^1]) : command, counts ? double.Parse(w[^1]) : 0));
             }
             for (int i = 0; i < 4; i++) server.Tick();
-            var worn = link.Last.Self.Trophies.Take(2).Select(t => t.Id).ToArray();
+            var worn = link.Last.Self.Trophies.Take(Trophies.MostWorn).Select(t => t.Id).ToArray();
             if (worn.Length > 0) c.Receive(new WearMessage(worn));
             // An empty pack: everything is handed to somebody else.
             if (strip)
@@ -108,9 +113,9 @@ namespace LongNight.MapPreview
             if (t != null) _chosen = t.Key;
             // As USS has it: 8 of 100 on both sides.
             double content = w * 0.84;
-            bool narrow = content < 1900;
-            double middle = content - (narrow ? 316 + 470 + 56 : 400 + 590 + 96);
-            int columns = Math.Max(3, (int)Math.Floor((middle - 8) / (narrow ? 136 : 150)));
+            bool narrow = content < 1900, tight = content < 1480;
+            double middle = content - (tight ? 270 + 410 + 38 : narrow ? 316 + 470 + 56 : 400 + 590 + 96);
+            int columns = Math.Max(2, (int)Math.Floor((middle - 8) / (narrow ? 136 : 150)));
 
             _b.Append("<!DOCTYPE html><meta charset=utf-8><style>").Append(Page.Css(File.ReadAllText(_uss), "file:///" + Path.GetDirectoryName(_uss).Replace('\\', '/'))).Append(".pack-shelves,.pack-about-text{overflow:hidden;flex-basis:0}.pack-row-dots,.pack-row{flex-direction:row}.pack-kind,.pack-name,.pack-who,.pack-tale,.pack-effect,.pack-room,.pack-help,.pack-alone,.pack-calling,.pack-condition,.pack-vital-text,.t{display:block}</style><body style='width:" + _width + "px'>");
             if (_backdrop.Length > 0) _b.Append($"<img src='{_backdrop}' style='position:absolute;width:{_width}px;height:1440px'>");
@@ -118,7 +123,7 @@ namespace LongNight.MapPreview
             foreach ((string n, int i) in new[] { "Pack", "Errand", "Trophies", "Accounts", "Yourself" }.Select((n, i) => (n, i))) _b.Append($"<div class='word word-small {(i == 0 ? "word-chosen" : "")}'>{n}</div>");
             _b.Append($"</div></div><div class=pack-head><div class='word word-small'>{PackSheet.NameOf(_order)}</div>{Page.Svg("coin", 40, Bone)}<div class='pack-purse strong'>{self.Pack[ItemId.Coin]}</div></div></div>");
             _b.Append("<div style='height:22px'><svg width=100% height=22><path d='M0 11 H76 M104 11 H4000' stroke='rgba(168,156,132,.5)' stroke-width=1.4 /><path d='M82 11 L90 6 L98 11 L90 16Z' fill='rgb(224,144,74)'/></svg></div>");
-            _b.Append($"<div class='pack-page {(narrow ? "pack-narrow" : "")}'>");
+            _b.Append($"<div class='pack-page {(narrow ? "pack-narrow" : "")} {(tight ? "pack-tight" : "")}'>");
 
             // Who carries it.
             string figure = "file:///" + Path.GetDirectoryName(_uss).Replace('\\', '/') + "/Figures/" + self.Body.Calling.Name() + ".png";
@@ -214,21 +219,14 @@ namespace LongNight.MapPreview
                 }
                 _b.Append("</div>");
             }
-            foreach (string line in PackWords.Effects(t, who, Pace.Default)) _b.Append($"<div class=pack-effect>{Keys(line)}</div>");
+            foreach (string line in PackWords.Effects(t, who, Pace.Default, self.Worn)) _b.Append($"<div class=pack-effect>{Keys(line)}</div>");
             _b.Append($"<div class=pack-room>{PackWords.Room(t)}</div></div><div class=pack-acts>");
-            var deeds = new List<string>();
-            string alone = "";
-            if (t.Weapon != null) { if (!t.IsOn) deeds.Add("Take in hand"); else alone = "Choose another to compare it with this one."; }
-            else if (t.Trophy != null) { deeds.Add(t.IsOn ? "Take off" : "Wear"); alone = "Nobody else could use it. It cannot be given or sold."; }
-            else
-            {
-                ItemId item = t.Item.Value;
-                if (Belt.CanUse(item)) deeds.Add(Words.Use(item, who));
-                if (item == ItemId.Wood) deeds.Add("Make a camp");
-                deeds.AddRange(_near.Select(m => $"Give to {m}"));
-                if (Belt.CanUse(item)) deeds.Add(t.Belt < 0 ? "Put on the belt" : "Move on the belt");
-            }
-            for (int i = 0; i < deeds.Count; i++) _b.Append($"<div class='word pack-act'>{(i == 0 && !deeds[i].StartsWith("Give") ? $"<div class='key craft-key'>{(_pad ? "X" : "E")}</div>" : "")}<div>{deeds[i]}</div></div>");
+            var deeds = new List<PackDeed>();
+            // Only the server may write these, so the preview has to go behind its back.
+            typeof(SelfState).GetProperty("Health").SetValue(self, self.MaxHealth * _health);
+            PartyMember Friend(string name, int id) => (PartyMember)typeof(PartyMember).GetConstructors(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)[0].Invoke(new object[] { id, name, CallingId.Cook, 100.0, 0, 0, false });
+            string alone = PackDeeds.List(t, self, _near.Select((n, i) => Friend(n, i + 2)).ToList(), _near.Length > 0, Pace.Default, deeds);
+            for (int i = 0; i < deeds.Count; i++) _b.Append($"<div class='word pack-act' style='{(deeds[i].IsReady ? "" : "color:rgb(119,109,91)")}'>{(i == 0 && deeds[i].IsQuick ? $"<div class='key craft-key' style='{(deeds[i].IsReady ? "" : "opacity:.4")}'>{(_pad ? "X" : "E")}</div>" : "")}<div class='pack-act-text t'>{deeds[i].Text}</div></div>");
             _b.Append($"</div><div class=pack-alone>{alone}</div></div><div class=pack-help>{Keys(PackWords.Help(_pad))}</div></div>");
         }
     }

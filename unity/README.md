@@ -160,12 +160,15 @@ Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera
 
 | Part | Does |
 |---|---|
-| `Game/Interface/Logic/Pack` | No engine. `PackSheet` sorts what is carried onto shelves, `PackWords` says what a thing does with numbers asked of the rules, `Arsenal` gives the dots by which two weapons are compared, `BeltPlaces` is the belt as the player has laid it out |
+| `Game/Interface/Logic/Pack` | No engine. `PackSheet` sorts what is carried onto shelves, `PackWords` says what a thing does with numbers asked of the rules, `PackDeeds` lists what can be done with it and why not, `Arsenal` gives the dots by which two weapons are compared, `BeltPlaces` is the belt as the player has laid it out |
 | `Game/Interface/Pack` | `PackPage` with `PackBody` (figure, gauges, worn trophies), `PackSlot` and `PackAbout` (the chosen thing and what can be done with it) |
 | `Resources/LongNight/Interface/Figures` | The five callings as pictures of 512 by 1024, rendered from the game's own bodies while they stand at rest |
 
 - E, X on a gamepad, or a double click does the first thing at once. Giving away needs its button. The number keys put what is chosen on that place of the belt.
 - The belt is kept in `profile.json` under `belt`, one for all characters. The server knows nothing of it.
+- What the server would refuse is dim, and the line below says why. `Rules/Items/Uses.cs` holds the reasons for both. Whether somebody is at rest only the server knows, so changing trophies sounds accepted when it has answered.
+- The pointer shows a thing without choosing it, but only when it has really moved. Slots that slide beneath a still mouse change nothing.
+- In a `FocusInEvent` the panel still names the element that had the focus before. The page therefore never asks for it there: places on the belt have a handler of their own, and the right side is written a moment later.
 - Slots are made once. The page compares one number several times a second and lays itself out only when that has changed.
 - **For what is coming:** `PackThing.Gear` holds edge, qualities, name and history of a piece, and the page shows whatever is set. New items after `Relic` land on the shelf *For the smith*. Nothing in the game sets either yet.
 - Nothing can be dropped, because the rules know no such thing.

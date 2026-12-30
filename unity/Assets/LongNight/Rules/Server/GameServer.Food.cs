@@ -27,9 +27,7 @@ namespace LongNight.Rules
         {
             Food? food = Items.Get(item).Food;
             if (food == null) return;
-            // Only refuse what would be wasted: a turnip mends nothing, so a full belly has no use for one.
-            bool full = p.Food > 95 || food.Filling == 0, well = p.Health >= p.FullHealth || food.Heal == 0;
-            if (full && well && _pace.SatedFor(food) <= p.Sated) { Toast(p, "You could not eat another bite."); return; }
+            if (WhyNot(p, item) is string why) { Toast(p, why); return; }
             SpendOne(p, item);
             Digest(p, food);
             if (food.Heal > 0) HasHelped(p);
