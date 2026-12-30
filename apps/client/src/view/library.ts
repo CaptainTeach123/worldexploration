@@ -15,6 +15,8 @@ const SURF: Record<string, SurfaceDef> = {
   iron: { tex: 'iron', tile: 1.2, metal: 0.75, porous: 0.4 }, steel: { tex: 'iron', tile: 1.2, metal: 1, rough: 0.55, porous: 0.2, tint: 0xffffff },
   cloth: { tex: 'cloth', tile: 1, porous: 0.6, doubleSided: true }, leather: { tex: 'leather', tile: 0.8, porous: 0.4, tint: 0x8a6a4c }, thatch: { tex: 'grass', tile: 1.1, porous: 0.7, tint: 0xc8a878, doubleSided: true },
 };
+// Trees and boulders place their own moss in vertex colour, so the shared moss layer only dusts them.
+SURF.bark.moss = 0.5; SURF.boulder = { tex: 'rock', tile: 2.6, moss: 0.16, porous: 0.8, normal: 1.25 };
 /** Texture repeat in metres for each material, as the mesh builder needs it. */
 export const TILES: Record<string, number> = { ...Object.fromEntries(Object.entries(SURF).map(([k, v]) => [k, v.tile])), stained: 2.2, pane: 1, wax: 1, flame: 1, ember: 1, dark: 1, beam: 1, leaf_oak: 1, leaf_ivy: 1, leaf_pine: 1, leaf_fern: 1, leaf_grass: 1 };
 

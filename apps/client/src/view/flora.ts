@@ -139,7 +139,8 @@ export class Flora {
       else if (pick < fern * 0.62 + bramble * 0.27 * smoothstep(0.25, 0.5, d) + grass) out = this.plant('grass', x, z, roll, sc * 1.05);
       else if (pick > 0.985 - f * 0.015) out = this.plant('seedling', x, z, roll, sc * 1.15);
       else if (pick > 0.9 - f * 0.05 && b < 0.45) out = this.plant('ivy', x, z, roll, sc);
-      else if (pick > 0.87 && f > 0.3 && roll < 0.1) out = this.plant(roll < 0.055 ? 'log' : 'stump', x, z, hash2(ix, iz, 8), 0.8 + pick * 0.3);
+      // Logs are up to 4 m long, so they start well clear of the road.
+      else if (pick > 0.87 && f > 0.3 && roll < 0.1 && this.wild(x, z, 6.5) !== null) out = this.plant(roll < 0.055 ? 'log' : 'stump', x, z, hash2(ix, iz, 8), 0.8 + pick * 0.3);
     }
     if (this.tufts.size > 60000) this.tufts.clear();
     this.tufts.set(k, out);

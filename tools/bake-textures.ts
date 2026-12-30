@@ -271,22 +271,22 @@ function oakBough(): Sheet {
   for (const [x, y, a, L, z] of leaves) { if (x < 34 || x > LS - 34 || y < 34 || y > LS - 24) continue; s.leaf(x, y, a, L, OVATE(0.3 + r() * 0.08), r() < 0.1 ? autumn(r, [0x7d5a2a, 0x8a7434], 0.6 + z * 0.5) : autumn(r, OAKS, 0.5 + z * 0.6), 0.25 + z * 0.75, { thin: 0.55 + r() * 0.5, stalk: 0, lod: true }); }
   return s;
 }
-/** Spruce spray: a drooping axis with flat side shoots thick with needles. */
+/** Spruce spray: a drooping axis whose side shoots branch again into thin needled twigs, with sky between them. */
 function pineSpray(): Sheet {
   const r = makeRng(5), s = new Sheet(r);
   const needles = (ps: P2[], as: number[], len: number, h: number, k: number): void => {
-    for (let i = 0; i < ps.length - 1; i++) { const a = ps[i], b = ps[i + 1], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3.4)); for (let j = 0; j < n; j++) for (const q of [-1, 1]) { const t = j / n, u = (i + t) / (ps.length - 1), x = lerp(a[0], b[0], t), y = lerp(a[1], b[1], t), na = as[i] + q * (0.6 + r() * 0.55), nl = len * (1 - u * 0.5) * (0.65 + r() * 0.5), top = r(); s.stroke([[x, y], [x + Math.cos(na) * nl * 0.6, y + Math.sin(na) * nl * 0.6], [x + Math.cos(na + q * -0.18) * nl, y + Math.sin(na + q * -0.18) * nl]], 4.4, mul(mix(hex(0x262f20), hex(0x525c3c), top), k * (0.7 + 0.45 * top) * (0.85 + u * 0.35)), h + top * 0.12, 1.6); } }
+    for (let i = 0; i < ps.length - 1; i++) { const a = ps[i], b = ps[i + 1], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3)); for (let j = 0; j < n; j++) for (const q of [-1, 1]) { const t = j / n, u = (i + t) / (ps.length - 1), x = lerp(a[0], b[0], t), y = lerp(a[1], b[1], t), na = as[i] + q * (0.5 + r() * 0.6), nl = len * (1 - u * 0.45) * (0.6 + r() * 0.6), top = r(); s.stroke([[x, y], [x + Math.cos(na) * nl * 0.6, y + Math.sin(na) * nl * 0.6], [x + Math.cos(na + q * -0.2) * nl, y + Math.sin(na + q * -0.2) * nl]], 3.6, mul(mix(hex(0x262f20), hex(0x566040), top), k * (0.7 + 0.5 * top) * (0.8 + u * 0.45)), h + top * 0.12, 1.4); } }
   };
-  const axis = wander(r, LS / 2, LS - 2, UP, LS * 0.93, 26, 0.09), side: [P2, number, number, number][] = [];
-  for (let i = 1; i < 26; i++) for (const q of [-1, 1]) if ((i + (q > 0 ? 1 : 0)) % 2 && r() < 0.92) { const t = i / 26; side.push([axis.ps[i], axis.a[i] + q * (0.82 + r() * 0.35), LS * 0.45 * (1 - t) ** 0.62 * (0.62 + r() * 0.5) * smoothstep(0, 0.16, t + 0.05) + 20, q]); }
+  const axis = wander(r, LS / 2, LS - 2, UP, LS * 0.94, 30, 0.1), side: [P2, number, number, number][] = [];
+  for (let i = 2; i < 30; i++) for (const q of [-1, 1]) if ((i + (q > 0 ? 1 : 0)) % 2 && r() < 0.9) { const t = i / 30; side.push([axis.ps[i], axis.a[i] + q * (0.78 + r() * 0.42), LS * 0.5 * (1 - t) ** 0.7 * (0.5 + r() * 0.62) * smoothstep(-0.05, 0.16, t) + 18, q]); }
   side.sort(() => r() - 0.5);
   side.forEach(([p, a, len, q], i) => {
-    const z = i / side.length, k = 0.6 + z * 0.5, n = Math.max(3, Math.round(len / 38)), b = wander(r, p[0], p[1], a, len, n, 0.16, q * -0.035);
-    s.stroke(b.ps, 5, mul(WOOD, 0.8), 0.2 + z * 0.4, 2);
-    for (let j = 1; j < n; j++) for (const w of [-1, 1]) if (r() < 0.5) { const l = len * 0.3 * (1 - j / n) + 16, c = wander(r, b.ps[j][0], b.ps[j][1], b.a[j] + w * (0.7 + r() * 0.3), l, 2, 0.2); needles(c.ps, c.a, 21, 0.2 + z * 0.4, k); }
-    needles(b.ps, b.a, 26, 0.3 + z * 0.4, k);
+    const z = i / side.length, k = 0.58 + z * 0.52, n = Math.max(3, Math.round(len / 27)), b = wander(r, p[0], p[1], a, len, n, 0.2, q * -0.03);
+    s.stroke(b.ps, 5, mul(WOOD, 0.8), 0.2 + z * 0.4, 1.8);
+    for (let j = 1; j < n; j++) for (const w of [-1, 1]) if ((j + (w > 0 ? 1 : 0)) % 2 && r() < 0.88) { const l = len * (0.2 + r() * 0.24) * (1 - j / n) ** 0.7 + 13, c = wander(r, b.ps[j][0], b.ps[j][1], b.a[j] + w * (0.65 + r() * 0.35), l, 3, 0.25); s.stroke(c.ps, 2.6, mul(WOOD, 0.8), 0.2 + z * 0.4, 1.4); needles(c.ps, c.a, 15, 0.2 + z * 0.4, k); }
+    needles(b.ps, b.a, 17, 0.3 + z * 0.4, k);
   });
-  s.stroke(axis.ps, 11, mul(WOOD, 1), 0.85, 3); needles(axis.ps.slice(8), axis.a.slice(8), 26, 0.85, 1);
+  s.stroke(axis.ps, 11, mul(WOOD, 1), 0.85, 3); needles(axis.ps.slice(10), axis.a.slice(10), 18, 0.85, 1);
   return s;
 }
 /** Bracken frond: pinnae that carry their own rows of leaflets and curl at the tips. */

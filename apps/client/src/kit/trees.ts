@@ -70,6 +70,8 @@ function grow(r: Rng, h: Habit): Skeleton {
       const t = i / n;
       // Boughs sag under their own weight, then lift towards the light at their ends.
       d = unit(add(add(d, [(r() - 0.5) * wig, (r() - 0.5) * wig * 0.8, (r() - 0.5) * wig]), [0, 1, 0], depth === 1 ? (t < 0.45 ? -h.droop : h.droop * 1.5) : 0.05 - h.droop * 0.25));
+      // Nothing solid hangs where people walk: a limb that sinks towards head height turns up again.
+      if (q[1] < 3.6 && d[1] < (3.2 - q[1]) * 0.7) d = unit([d[0], (3.2 - q[1]) * 0.7, d[2]]);
       q = add(q, d, (len / n) * range(r, 0.85, 1.15)); path.push(q); rs.push(rad * (1 - t * (depth === 1 ? 0.72 : 0.8)) + 0.006);
       if (depth < h.depth && i > 1) for (let c = depth === 1 && i % 2 === 0 ? 2 : 1; c > 0; c--) {
         if (r() < (depth === 1 ? 0.16 : 0.36)) continue;
@@ -79,6 +81,8 @@ function grow(r: Rng, h: Habit): Skeleton {
       if (!bare && depth >= 2 && t > 0.7) sprays.push({ p: q, d, depth, k: r() });
       else if (bare && depth >= 2 && t > 0.7) sprays.push({ p: q, d, depth: -1, k: r() });
     }
+    // A snapped limb ends in a torn, off-centre wedge, never in a sawn face.
+    if (stop < n) { const e = rs[stop], s = around(d, len * 97); path.push(add(add(q, d, e * 1.1), s, e * 0.25), add(add(q, d, e * 2.4), s, e * 0.62)); rs.push(e * 0.62, e * 0.1); }
     limbs.push({ path, rad: rs, depth });
     for (const k of kids) k();
   };
@@ -112,8 +116,8 @@ function trunkSkin(b: MeshBuilder, r: Rng, L: Limb, R: number, lod: number, shad
   const form = (_t: number, a: number, y: number): number => {
     const q = a + twist * y, yy = Math.max(0, y); let f = 1 + 0.075 * Math.cos(2 * q + ph[0]) + 0.065 * Math.cos(3 * q + ph[1]) + 0.05 * Math.cos(5 * q + ph[2] + y * 0.3) + 0.03 * Math.cos(9 * q + ph[3]);
     if (lod < 2) f += (noise2(a * 3.2 + 40, y * 1.4, seed) - 0.5) * 0.12 * smoothstep(0, 0.4, Math.min(a, 6.283 - a)) + (noise2(y * 3, 7, seed) - 0.5) * 0.05;
-    const S = Math.min(R, 0.62 + R * 0.2), fl = Math.exp(-yy / (S * 0.95)), slow = Math.exp(-yy / (S * 2.6)); let but = 0; for (const o of roots) but += o.k * Math.max(0, Math.cos(wrap(q - o.a))) ** o.w * (fl * 1.05 + slow * 0.34) * (S / R) ** 0.8;
-    f += fl * 0.06 + but - slow * 0.07;
+    const S = Math.min(R, 0.62 + R * 0.2), fl = Math.exp(-yy / (S * 0.95)), slow = Math.exp(-yy / (S * 2.6)); let but = 0; for (const o of roots) but += o.k * Math.max(0, Math.cos(wrap(q - o.a))) ** o.w * (fl * 1.15 + slow * 0.26) * (S / R) ** 0.8;
+    f += fl * 0.04 + but - slow * 0.1;
     // Deep furrows, wandering as they climb, that read as old bark at arm's length.
     if (lod === 0) f += (Math.abs(noise2(a * 4.6 + 20 + noise2(y * 1.3, 3, seed) * 1.6, y * 0.55, seed + 5) * 2 - 1) - 0.42) * 0.09 * smoothstep(0, 0.3, Math.min(a, 6.283 - a)); for (const u of bumps) { const da = wrap(a - u.a) * R, dy = y - u.y, g = Math.exp(-(da * da + dy * dy) / (u.s * u.s)); f += u.k * g; }
     return f;
@@ -143,11 +147,11 @@ function supple(path: P[], rad: number[], k: number): { path: P[]; rad: number[]
   out.push(path[n]); rs.push(rad[n]); return { path: out, rad: rs };
 }
 function limbSkin(b: MeshBuilder, limbs: Limb[], lod: number, shade: P, seed: number): void {
-  const maxD = [3, 2, 1, 1][lod], sides = [[0, 12, 6, 3], [0, 7, 3, 3], [0, 4], [0, 3]][lod], every = [1, 2, 3, 5][lod];
+  const maxD = [3, 2, 2, 1][lod], sides = [[0, 12, 6, 3], [0, 7, 3, 3], [0, 5, 3], [0, 3]][lod], twigEvery = [1, 2, 3, 5][lod];
   b.mat('bark');
   limbs.forEach((l, q) => {
-    if (l.depth > maxD || (lod === 3 && q % 2)) return;
-    const fine = lod === 0 ? (l.depth === 1 ? 3 : l.rad[0] > 0.07 ? 2 : 0) : lod === 1 && l.depth === 1 ? 2 : 0, { path, rad } = fine > 1 ? supple(l.path, l.rad, fine) : { path: l.path.filter((_, i) => i % every === 0 || i === l.path.length - 1), rad: l.rad.filter((_, i) => i % every === 0 || i === l.rad.length - 1) };
+    if (l.depth > maxD || (lod === 3 && q % 2) || (lod === 2 && l.depth === 2 && q % 2)) return;
+    const every = lod === 0 && l.depth === 3 ? 2 : twigEvery, fine = lod === 0 ? (l.depth === 1 ? 3 : l.rad[0] > 0.07 ? 2 : 0) : lod === 1 && l.depth === 1 ? 2 : 0, { path, rad } = fine > 1 ? supple(l.path, l.rad, fine) : { path: l.path.filter((_, i) => i % every === 0 || i === l.path.length - 1), rad: l.rad.filter((_, i) => i % every === 0 || i === l.rad.length - 1) };
     // A collar where the limb leaves its parent, and a swollen, fluted look further out.
     if (lod < 2 && l.depth === 1) rad[0] *= 1.25;
     const swell = lod === 0 && l.depth < 3 ? { steep: 0.7, form: (t: number, a: number): number => 1 + (noise2(a * 1.7 + q, t * 7, seed + q) - 0.5) * 0.42 * smoothstep(0, 0.6, Math.min(a, 6.283 - a) + 0.2), cap: true } : { cap: lod === 0 };
@@ -166,11 +170,11 @@ function broadleaf(b: MeshBuilder, r: Rng, seed: number, lod: number, kind: stri
   const c: P = [s.centre[0], s.centre[1] - s.reach[1] * 0.45, s.centre[2]];
   const depth = (p: V3): number => Math.hypot((p[0] - s.centre[0]) / s.reach[0], ((p[1] - s.centre[1]) / s.reach[1]) * 0.95, (p[2] - s.centre[2]) / s.reach[2]);
   const normal = (p: V3, face: V3): P => { const out = unit(sub(p, c)), f = dot(face, out) < 0 ? -1 : 1; return unit(add(add(out, face, 0.85 * f), [0, 1, 0], 0.2)); };
-  const ends = s.sprays.filter((p) => p.depth === 3 || p.depth === 2), dead = s.sprays.filter((p) => p.depth < 0), stride = [1, 3, 9, 34][lod], bough = lod > 0;
-  const size = [1.16, 1.8, 2.9, 4.5][lod] * (old ? 1.12 : 1);
+  const ends = s.sprays.filter((p) => p.depth === 3 || p.depth === 2), dead = s.sprays.filter((p) => p.depth < 0), stride = [1, 2, 5, 26][lod], bough = lod > 0;
+  const size = [1.1, 1.5, 2.15, 3.9][lod] * (old ? 1.12 : 1);
   ends.forEach((e, i) => {
     // Whole patches are missing from the crown, so that sky and branches show through it.
-    if (i % stride || noise2(e.p[0] * 0.62 + 40, e.p[2] * 0.62 + e.p[1] * 0.83, seed + 21) < 0.41) { q(); return; }
+    if (i % stride || noise2(e.p[0] * 0.62 + 40, e.p[2] * 0.62 + e.p[1] * 0.83, seed + 21) * 0.7 + noise2(e.p[0] * 1.5 + 60, e.p[2] * 1.5 + e.p[1] * 1.7, seed + 22) * 0.3 < 0.455) { q(); return; }
     const cards = lod === 0 ? (e.k < 0.35 ? 2 : 1) : lod === 3 ? 2 : 1;
     for (let k = 0; k < cards; k++) {
       const out = unit(sub(e.p, s.centre)), d = unit(add(add(e.d, out, 0.45), [(q() - 0.5) * 1.3, (q() - 0.5) * 0.7 + 0.12, (q() - 0.5) * 1.3])), flat = unit(cross(d, [0, 1, 0])), side = unit(add(flat, cross(d, flat), (q() - 0.5) * (lod > 1 ? 2.6 : 1.7)));
@@ -214,7 +218,7 @@ function pine(b: MeshBuilder, r: Rng, seed: number, lod: number, v: number): voi
   const trunk: Limb = { path, rad, depth: 0 }, shade: P = [1.02, 0.92, 0.84]; trunkSkin(b, makeRng(seed + 1), trunk, R, lod, shade, 0);
   const at = (y: number): P => { const f = clamp((y + 0.4) / (h.H + 0.4)) * n, k = Math.min(n - 1, Math.floor(f)); return blend(path[k], path[k + 1], f - k); };
   // Dead, snapped lower branches.
-  for (let i = 0; i < 26; i++) { const a = r() * 6.283, y = range(r, 1.3, h.H * h.bare), L = range(r, 0.25, 1.5), p = at(y), dy = range(r, -0.6, 0.02), tw = r(); if (lod > 1 || (lod && i % 2)) continue; const e: P = [p[0] + Math.sin(a) * L, y + dy * L, p[2] + Math.cos(a) * L]; bole(b.mat('bark'), [p, blend(p, e, 0.5), e], [0.03, 0.02, 0.006], lod ? 3 : 5, () => [0.95, 0.9, 0.84], { cap: true }); if (tw < 0.5 && L > 0.6) { b.mat('leaf_twig'); const d = unit(sub(e, p)); ribbon(b, blend(p, e, 0.6), d, around(d, tw * 12), 1, 0.8, { normal: (_p, f) => [f[0], f[1], f[2]], tone0: [0.7, 0.68, 0.62], tone1: [0.8, 0.78, 0.7], sway1: 0.4 }); } }
+  for (let i = 0; i < 26; i++) { const a = r() * 6.283, y = range(r, 2.1, Math.max(3.4, h.H * h.bare)), L = range(r, 0.25, 1.5), p = at(y), dy = range(r, -0.6, 0.02), tw = r(); if (lod > 1 || (lod && i % 2)) continue; const e: P = [p[0] + Math.sin(a) * L, y + dy * L, p[2] + Math.cos(a) * L]; bole(b.mat('bark'), [p, blend(p, e, 0.5), e], [0.03, 0.02, 0.006], lod ? 3 : 5, () => [0.95, 0.9, 0.84], { cap: true }); if (tw < 0.5 && L > 0.6) { b.mat('leaf_twig'); const d = unit(sub(e, p)); ribbon(b, blend(p, e, 0.6), d, around(d, tw * 12), 1, 0.8, { normal: (_p, f) => [f[0], f[1], f[2]], tone0: [0.7, 0.68, 0.62], tone1: [0.8, 0.78, 0.7], sway1: 0.4 }); } }
   const whorls = Math.round(h.H * 1.55), droopy = range(r, 0.8, 1.2), keep = [1, 1, 2, 3][lod], widen = [1, 1.12, 1.5, 2.1][lod]; let count = 0;
   for (let i = 0; i < whorls; i++) {
     const t = i / whorls, y0 = h.H * lerp(h.first, 0.975, t), m = 5 + Math.floor(r() * 2), a0 = r() * 6.283;
@@ -224,8 +228,10 @@ function pine(b: MeshBuilder, r: Rng, seed: number, lod: number, v: number): voi
       const L = ((1 - t) ** 0.72 * h.L * (0.72 + 0.28 * smoothstep(0, 0.22, t)) + 0.42) * lk * (0.8 + 0.4 * noise2(Math.sin(a) * 1.4 + 5, Math.cos(a) * 1.4 + t * 3, seed)), p = at(y0 + jy), rise = lerp(-0.22, 0.75, t ** 1.3) * droopy, d = unit([Math.sin(a), rise, Math.cos(a)]), side: P = unit([Math.cos(a), (spin - 0.5) * 0.7, -Math.sin(a)]);
       const sh = (0.5 + t * 0.42) * (0.85 + tone * 0.3), normal = (q: V3, f: V3): P => { const o = unit([q[0], 0, q[2]]); return unit(add(add([0, 0.75, 0], o, 0.75), f, f[1] < 0 ? -0.35 : 0.35)); }, warm: P = [1 + tone * 0.12, 1, 0.94];
       const T0: P = [warm[0] * sh * 0.34, warm[1] * sh * 0.34, warm[2] * sh * 0.34], T1: P = [warm[0] * sh * 1.2, warm[1] * sh * 1.2, warm[2] * sh * 1.2];
-      if (lod === 0) { const e1 = add(p, d, L * 0.5); bole(b.mat('bark'), [p, e1, add(e1, unit(add(d, [0, -1, 0], 0.25)), L * 0.4)], [0.02 + L * 0.012, 0.014 + L * 0.006, 0.006], 4, () => [0.7, 0.64, 0.58]); }
-      b.mat('leaf_pine'); const sag = lerp(0.75, 0.1, t) * droopy; ribbon(b, add(p, d, L * 0.06), d, side, L, L * 0.72 * widen, { segs: lod ? (lod > 1 ? 1 : 2) : 4, sag, curl: -sag * 1.5, normal, tone0: T0, tone1: T1, sway0: 0, sway1: 0.55 });
+      const sag = lerp(0.75, 0.1, t) * droopy;
+      // The wood follows the same sagging curve as the needles it carries.
+      if (lod === 0) { const w = [add(p, d, L * 0.02)]; let q = d; for (let s = 0; s < 4; s++) { w.push(add(w[s], q, L * 0.21)); q = unit(add(q, [0, -1, 0], (sag - (sag * 1.5 * s) / 4) / 4)); } bole(b.mat('bark'), w, [1, 0.8, 0.6, 0.4, 0.15].map((k) => k * (0.012 + L * 0.0085)), 5, (_u, an) => { const k = 0.42 + 0.14 * Math.cos(an); return [k, k * 0.9, k * 0.8]; }, { steep: 0.12, form: (u, an) => 1 + (noise2(an * 2, u * 14, seed + i) - 0.5) * 0.5 }); }
+      b.mat('leaf_pine'); ribbon(b, add(p, d, L * 0.06), d, side, L, L * 0.72 * widen, { segs: lod ? (lod > 1 ? 1 : 2) : 4, sag, curl: -sag * 1.5, normal, tone0: T0, tone1: T1, sway0: 0, sway1: 0.55 });
       // Side shoots hang from the bough like fringes and give it thickness.
       const fringe = lod === 0 ? 3 : lod === 1 && L > 1.2 ? 1 : 0;
       for (let f = 0; f < fringe; f++) { const u = 0.32 + f * 0.24 + spin * 0.08, q = add(add(p, d, L * u), [0, -1, 0], sag * L * u * u * 0.42), s = f % 2 ? 1 : -1, dd = unit([d[0] * 0.75 + side[0] * s * 0.6, -0.42, d[2] * 0.75 + side[2] * s * 0.6]), l = L * (0.52 - f * 0.07), g = 0.5 + u * 0.55; ribbon(b, q, dd, unit(add(side, [0, 1, 0], s * 0.8)), l, l * 0.75, { segs: 1, normal, tone0: [T1[0] * g * 0.55, T1[1] * g * 0.55, T1[2] * g * 0.55], tone1: [T1[0] * g, T1[1] * g, T1[2] * g], sway0: 0.2, sway1: 0.7 }); }
@@ -240,7 +246,7 @@ function sapling(b: MeshBuilder, r: Rng, lod: number, size = 1): void {
   for (let i = 0; i < n; i++) {
     const a = r() * 6.283, h = range(r, 1.7, 3.3) * size, out = range(r, 0.15, 0.5) * size, path: P[] = [[Math.sin(a) * 0.12 * size, -0.1, Math.cos(a) * 0.12 * size]]; let d: P = unit([Math.sin(a) * out, 1, Math.cos(a) * out]);
     for (let k = 1; k <= 5; k++) { d = unit(add(d, [(r() - 0.5) * 0.35, 0, (r() - 0.5) * 0.35])); path.push(add(path[k - 1], d, h / 5)); }
-    if (lod < 3) bole(b.mat('bark'), lod > 1 ? [path[0], path[3], path[5]] : path, lod > 1 ? [0.035, 0.02, 0.005] : [0.04, 0.033, 0.027, 0.02, 0.013, 0.006].map((q) => q * size), lod ? 3 : 6, () => [0.85, 0.8, 0.72]);
+    if (lod < 3) bole(b.mat('bark'), lod > 1 ? [path[0], path[3], path[5]] : path, lod > 1 ? [0.035, 0.02, 0.005] : [0.04, 0.033, 0.027, 0.02, 0.013, 0.006].map((q) => q * size * (size < 1 ? 0.62 : 1)), lod ? 3 : 6, () => [0.85, 0.8, 0.72]);
     for (let k = 1; k <= 5; k++) for (let c = 0; c < 2; c++) {
       const q = r() * 6.283, u = r(), s = range(r, 0.6, 0.95) * size * (lod > 1 ? 1.5 : 1), g = range(r, 0.62, 1) * (0.6 + k * 0.1); if (lod > 1 && (k + c + i) % (lod > 2 ? 4 : 2)) continue;
       const dd = unit([Math.sin(q), 0.35 + u * 0.5, Math.cos(q)]); b.mat('leaf_oak'); ribbon(b, path[k], dd, unit(add([Math.cos(q), 0, -Math.sin(q)], [0, 1, 0], (u - 0.5) * 0.9)), s, s, { segs: lod ? 1 : 2, sag: 0.7, normal: (p, f) => unit(add(add([0, 0.8, 0], unit([p[0], 0.2, p[2]]), 0.7), f, f[1] < 0 ? -0.4 : 0.4)), tone0: [g * 0.7, g * 0.7, g * 0.65], tone1: [g * 1.15, g * 1.05, g * 0.85], sway0: 0.2, sway1: 0.9 });
@@ -265,10 +271,10 @@ function boulder(b: MeshBuilder, r: Rng, at: V3, s: number, level: number, squas
     return [d[0] * k * s, d[1] * k * s * squash, d[2] * k * s];
   });
   const ns: P[] = vs.map((): P => [0, 0, 0]), fn = fs.map(([i, j, k]) => cross(sub(vs[j], vs[i]), sub(vs[k], vs[i]))); fs.forEach((f, q) => f.forEach((i) => { ns[i] = add(ns[i], fn[q]); }));
-  b.mat('rock');
+  b.mat('boulder');
   fs.forEach((f, q) => {
     const fc = unit(fn[q]), ax = Math.abs(fc[0]), ay = Math.abs(fc[1]), az = Math.abs(fc[2]);
-    const id = f.map((i) => { const p = vs[i], w = add(p, at), n = unit(blend(unit(ns[i]), fc, level > 2 ? 0.45 : 0.25)), wear = clamp(0.62 + (p[1] / (s * squash)) * 0.32, 0.38, 1), m = smoothstep(0.45, 0.85, n[1] + (noise2(w[0] * 1.7 + 50, w[2] * 1.7 + 50, seed + 7) - 0.5) * 1.1) * 0.45, c: P = blend([wear, wear * 0.98, wear * 0.94], [0.62 * wear, 0.92 * wear, 0.36 * wear], m); n[1] *= n[1] > 0 ? 0.75 : 1; b.tint(...c); return ay > ax && ay > az ? b.point(w, n, w[0] / 2.6, -w[2] / 2.6) : ax > az ? b.point(w, n, w[2] / 2.6, w[1] / 2.6) : b.point(w, n, w[0] / 2.6, w[1] / 2.6); });
+    const id = f.map((i) => { const p = vs[i], w = add(p, at), n = unit(blend(unit(ns[i]), fc, level > 2 ? 0.45 : 0.25)), wear = clamp(0.62 + (p[1] / (s * squash)) * 0.32, 0.38, 1), m = smoothstep(0.52, 0.8, n[1] * 0.8 + (noise2(w[0] * 1.9 + 50, w[2] * 1.9 + 50, seed + 7) - 0.5) * 1 + (noise2(w[0] * 6 + 50, w[2] * 6 + w[1] * 5 + 50, seed + 8) - 0.5) * 0.7) * 0.85, pale = 0.85 + 0.5 * smoothstep(0.55, 0.7, noise2(w[0] * 3 + 70, w[2] * 3 + w[1] * 3 + 70, seed + 9)), c: P = blend([wear * pale * 1.06, wear * pale * 1.04, wear * pale * 1.02], [0.46 * wear, 0.62 * wear, 0.22 * wear], m); n[1] *= n[1] > 0 ? 0.75 : 1; b.tint(...c); return ay > ax && ay > az ? b.point(w, n, w[0] / 2.6, -w[2] / 2.6) : ax > az ? b.point(w, n, w[2] / 2.6, w[1] / 2.6) : b.point(w, n, w[0] / 2.6, w[1] / 2.6); });
     b.face(id[0], id[1], id[2]);
   });
 }
@@ -299,7 +305,7 @@ export function buildTuft(b: MeshBuilder, kind: string, seed: number, lod: numbe
     const n = lod ? 4 : 9; for (let i = 0; i < n; i++) { const a = i * 2.4 + r() * 0.5, L = range(r, 0.6, 1), k = range(r, 0.6, 1); b.mat('leaf_ivy'); ribbon(b, [Math.sin(a) * 0.12 * (i % 3), 0.03 + r() * 0.05, Math.cos(a) * 0.12 * (i % 3)], dir(a, range(r, 0.12, 0.4)), side(a, (r() - 0.5) * 0.3), L, L * 0.85, { segs: lod ? 1 : 3, sag: 0.4, curl: 0.2, normal: lawn, tone0: grey(k * 0.7), tone1: grey(k * 1.1), sway1: 0.15 }); }
   } else if (kind === 'seedling') sapling(b, r, lod ? 2 : 0, 0.36);
   else if (kind === 'litter') {
-    for (let i = 0; i < 3; i++) { const a = r() * 6.283, s = range(r, 0.75, 1.15), p: P = [(r() - 0.5) * 0.5 - Math.sin(a) * s * 0.5, 0.025 + i * 0.014, (r() - 0.5) * 0.5 - Math.cos(a) * s * 0.5]; b.mat('leaf_litter'); ribbon(b, p, dir(a, 0.05), side(a, (r() - 0.5) * 0.06), s, s, { segs: 2, sag: 0.1, normal: () => [0, 1, 0], tone0: grey(range(r, 0.7, 1)), tone1: grey(range(r, 0.8, 1.1)), sway0: 0, sway1: 0.001 }); }
+    for (let i = 0; i < 3; i++) { const a = r() * 6.283, s = range(r, 0.75, 1.15), p: P = [(r() - 0.5) * 0.5 - Math.sin(a) * s * 0.5, 0.025 + i * 0.014, (r() - 0.5) * 0.5 - Math.cos(a) * s * 0.5]; b.mat('leaf_litter'); ribbon(b, p, dir(a, 0.05), side(a, (r() - 0.5) * 0.06), s, s, { segs: 2, sag: 0.1, normal: () => [0, 1, 0], tone0: blend([0.5, 0.47, 0.44], [0.86, 0.8, 0.7], r()), tone1: blend([0.58, 0.53, 0.48], [0.95, 0.88, 0.76], r()), sway0: 0, sway1: 0.001 }); }
   } else if (kind === 'stick') {
     for (let i = 0; i < 2; i++) { const a = r() * 6.283, L = range(r, 0.7, 1.7), rad = range(r, 0.016, 0.04), x = (r() - 0.5) * 0.6, z = (r() - 0.5) * 0.6, p: P[] = Array.from({ length: 6 }, (_, k) => [x + Math.sin(a) * L * (k / 5 - 0.5) + (r() - 0.5) * 0.08, rad * 0.8 + 0.015 + r() * 0.03, z + Math.cos(a) * L * (k / 5 - 0.5) + (r() - 0.5) * 0.08]); bole(b.mat('bark'), p, [1, 0.95, 0.85, 0.7, 0.55, 0.3].map((q) => q * rad), 5, (_t, q) => (Math.cos(q) > 0.3 ? [0.85, 1.05, 0.62] : [0.95, 0.88, 0.78]), { cap: true }); b.mat('leaf_twig'); ribbon(b, p[3], dir(a + 0.3, 0.14), side(a + 0.3, 0.12), L * 0.55, L * 0.45, { normal: lawn, tone0: grey(0.7), tone1: grey(0.8), sway1: 0.001 }); }
   } else if (kind === 'shroom') {
