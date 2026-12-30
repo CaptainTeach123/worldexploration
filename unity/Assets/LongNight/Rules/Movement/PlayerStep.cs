@@ -1,0 +1,135 @@
+#nullable enable
+using System;
+
+namespace LongNight.Rules
+{
+    /// <summary>
+    /// One fixed step of a player. It runs both on the server and in the client's prediction, so it may read only
+    /// the body, the command and static physics. Anything else would make the two disagree.
+    /// </summary>
+    public static class PlayerStep
+    {
+        private const double Dt = Simulation.Step;
+
+        public static void Run(Body b, in InputCommand command, IPhysics physics)
+        {
+            Buttons pressed = command.Buttons & ~b.Held;
+            b.Held = command.Buttons;
+            b.ActionTime += Dt;
+            double mx = command.MoveX, mz = command.MoveZ, length = StableMath.Hypot(mx, mz);
+            if (length > 1) { mx /= length; mz /= length; }
+            bool moving = length > 0.05;
+
+            Breathe(b);
+            Weapon weapon = Weapons.Get(b.Weapon);
+            Attack? attack = weapon.AttackFor(b.Action);
+            FinishAction(b, attack, weapon, command, pressed);
+            if (b.Action == ActionId.Move || b.Action == ActionId.Block) BeginAction(b, weapon, command, pressed, mx, mz, length, moving);
+
+            double speed = TurnAndPace(b, command, mx, mz, moving);
+            Accelerate(b, attack, mx * speed, mz * speed);
+            Fall(b, pressed);
+
+            double y0 = b.Y;
+            bool grounded = physics.MoveCapsule(ref b.X, ref b.Y, ref b.Z, b.VelocityX * Dt, b.VelocityY * Dt, b.VelocityZ * Dt);
+            if (b.VelocityY > 0)
+            {
+                b.Grounded = false;
+                if (b.Y - y0 < b.VelocityY * Dt * 0.3) b.VelocityY = 0;
+            }
+            else b.Grounded = grounded;
+        }
+
+        private static void Breathe(Body b)
+        {
+            b.StaminaDelay = Math.Max(0, b.StaminaDelay - Dt);
+            if (b.StaminaDelay == 0) b.Stamina = Math.Min(Stamina.Max, b.Stamina + Stamina.Regen * (b.Action == ActionId.Block ? 0.4 : 1) * (b.Hungry ? Hunger.WeakRegen : 1) * Dt);
+        }
+
+        /// <summary>An action may begin with less stamina than it costs, but not when nearly spent.</summary>
+        private static bool Spend(Body b, double cost)
+        {
+            if (b.Stamina < Math.Min(cost, 8)) return false;
+            b.Stamina = Math.Max(0, b.Stamina - cost);
+            b.StaminaDelay = Stamina.RegenDelay;
+            return true;
+        }
+
+        private static bool SpendOnStroke(Body b, Attack attack) => Spend(b, attack.Stamina * Callings.Get(b.Calling).Effort);
+
+        private static void FinishAction(Body b, Attack? attack, Weapon weapon, in InputCommand command, Buttons pressed)
+        {
+            if (attack != null)
+            {
+                bool mayChain = b.Action == ActionId.Light1 && b.ActionTime > attack.Windup + attack.Active + attack.Recover * 0.45;
+                if (mayChain && (pressed & Buttons.Light) != 0 && SpendOnStroke(b, weapon.FollowUp)) { b.Begin(ActionId.Light2); b.Yaw = command.Yaw; }
+                else if (b.ActionTime >= attack.Length) b.Begin(ActionId.Move);
+            }
+            else if (b.Action == ActionId.Dodge && b.ActionTime >= Moving.DodgeTime) b.Begin(ActionId.Move);
+            else if (b.Action == ActionId.Stagger && b.ActionTime >= 0.45) b.Begin(ActionId.Move);
+        }
+
+        private static void BeginAction(Body b, Weapon weapon, in InputCommand command, Buttons pressed, double mx, double mz, double length, bool moving)
+        {
+            if ((pressed & Buttons.Dodge) != 0 && b.Grounded && Spend(b, Stamina.Dodge))
+            {
+                if (moving)
+                {
+                    b.DodgeX = mx / Math.Max(length, 1e-4); b.DodgeZ = mz / Math.Max(length, 1e-4);
+                    double n = StableMath.Hypot(b.DodgeX, b.DodgeZ);
+                    b.DodgeX /= n; b.DodgeZ /= n;
+                }
+                else { b.DodgeX = -StableMath.Sin(b.Yaw); b.DodgeZ = -StableMath.Cos(b.Yaw); }
+                b.Begin(ActionId.Dodge);
+            }
+            else if ((pressed & Buttons.Heavy) != 0 && b.Grounded && SpendOnStroke(b, weapon.Heavy)) { b.Begin(ActionId.Heavy); b.Yaw = command.Yaw; }
+            else if ((pressed & Buttons.Light) != 0 && b.Grounded && SpendOnStroke(b, weapon.Light)) { b.Begin(ActionId.Light1); b.Yaw = command.Yaw; }
+            else if ((command.Buttons & Buttons.Block) != 0) { if (b.Action != ActionId.Block) b.Begin(ActionId.Block); }
+            else if (b.Action == ActionId.Block) b.Begin(ActionId.Move);
+        }
+
+        /// <summary>Turns the body and returns the speed that it wants.</summary>
+        private static double TurnAndPace(Body b, in InputCommand command, double mx, double mz, bool moving)
+        {
+            if (b.Action == ActionId.Block)
+            {
+                b.Yaw = GameMath.DampAngle(b.Yaw, command.Yaw, 16, Dt);
+                return Moving.Block;
+            }
+            if (b.Action != ActionId.Move) return 0;
+            bool crouching = (command.Buttons & Buttons.Crouch) != 0;
+            bool sprinting = (command.Buttons & Buttons.Sprint) != 0 && moving && b.Stamina > 1 && !crouching;
+            if (sprinting) { b.Stamina = Math.Max(0, b.Stamina - Stamina.Sprint * Dt); b.StaminaDelay = Math.Max(b.StaminaDelay, 0.25); }
+            if (moving) b.Yaw = GameMath.DampAngle(b.Yaw, GameMath.Heading(mx, mz), 11, Dt);
+            return crouching ? Moving.Crouch : sprinting ? Moving.Sprint : (command.Buttons & Buttons.Walk) != 0 ? Moving.Walk : Moving.Travel;
+        }
+
+        /// <param name="attack">The attack that was under way when the step began. A new one starts to drive forward on the next step.</param>
+        private static void Accelerate(Body b, Attack? attack, double wantedX, double wantedZ)
+        {
+            double rate = b.Grounded ? Moving.Acceleration : 3;
+            if (b.Action == ActionId.Dodge)
+            {
+                double fade = 1 - GameMath.Clamp(b.ActionTime / Moving.DodgeTime) * 0.7;
+                wantedX = b.DodgeX * Moving.Dodge * fade; wantedZ = b.DodgeZ * Moving.Dodge * fade;
+                rate = 60;
+            }
+            else if (attack != null && b.Action != ActionId.Move)
+            {
+                double drive = b.ActionTime > attack.Windup * 0.55 && b.ActionTime < attack.Windup + attack.Active ? attack.Lunge * 2.1 : 0;
+                wantedX = StableMath.Sin(b.Yaw) * drive; wantedZ = StableMath.Cos(b.Yaw) * drive;
+            }
+            else if (b.Action == ActionId.Down || b.Action == ActionId.Dead) wantedX = wantedZ = 0;
+            double k = 1 - StableMath.Exp(-rate * Dt);
+            b.VelocityX += (wantedX - b.VelocityX) * k;
+            b.VelocityZ += (wantedZ - b.VelocityZ) * k;
+        }
+
+        private static void Fall(Body b, Buttons pressed)
+        {
+            if (!b.Grounded) { b.VelocityY = Math.Max(-30, b.VelocityY - Moving.Gravity * Dt); return; }
+            b.VelocityY = -1.5;
+            if ((pressed & Buttons.Jump) != 0 && b.Action == ActionId.Move && Spend(b, Stamina.Jump)) { b.VelocityY = Moving.Jump; b.Grounded = false; }
+        }
+    }
+}

@@ -1,0 +1,64 @@
+#nullable enable
+using System.Collections.Generic;
+
+namespace LongNight.Rules
+{
+    public static class Protocol
+    {
+        /// <summary>Raise this on any incompatible change.</summary>
+        public const int Version = 2;
+    }
+
+    /// <summary>
+    /// Something that the server tells one client. Messages are never changed after they are sent, so an in-process
+    /// client may keep them.
+    /// </summary>
+    public abstract class ServerMessage { }
+
+    public sealed class WelcomeMessage : ServerMessage
+    {
+        internal WelcomeMessage(int id, string token, DayCycle cycle, Journal journal, long tick) { Id = id; Token = token; Cycle = cycle; Journal = journal; Tick = tick; }
+        public int Id { get; }
+        /// <summary>Keep this secret and send it at the next visit.</summary>
+        public string Token { get; }
+        public DayCycle Cycle { get; }
+        public Journal Journal { get; }
+        public long Tick { get; }
+    }
+
+    public sealed class RefusedMessage : ServerMessage
+    {
+        internal RefusedMessage(string reason) => Reason = reason;
+        public string Reason { get; }
+    }
+
+    public sealed class SnapshotMessage : ServerMessage
+    {
+        internal SnapshotMessage(long tick, long timeMs, SelfState self, IReadOnlyList<EntityState> entities, WorldState world, QuestState quest, IReadOnlyList<PartyMember> party)
+        {
+            Tick = tick; TimeMs = timeMs; Self = self; Entities = entities; World = world; Quest = quest; Party = party;
+        }
+
+        public long Tick { get; }
+        /// <summary>Time on the server, for interpolation.</summary>
+        public long TimeMs { get; }
+        public SelfState Self { get; }
+        /// <summary>Everything near enough to matter, without the player.</summary>
+        public IReadOnlyList<EntityState> Entities { get; }
+        public WorldState World { get; }
+        public QuestState Quest { get; }
+        public IReadOnlyList<PartyMember> Party { get; }
+    }
+
+    public sealed class EventsMessage : ServerMessage
+    {
+        internal EventsMessage(IReadOnlyList<GameEvent> events) => Events = events;
+        public IReadOnlyList<GameEvent> Events { get; }
+    }
+
+    public sealed class PongMessage : ServerMessage
+    {
+        internal PongMessage(double clock) => Clock = clock;
+        public double Clock { get; }
+    }
+}

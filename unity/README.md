@@ -20,3 +20,29 @@ A rebuild of the game for Windows PC in Unity 6 (6000.3 LTS or newer) with the H
 3. Generated files are reproducible: the same command gives the same bytes.
 4. No file over 50 MB, and as little binary data in the repository as possible.
 5. A step that has not been run in a real Unity editor is reported as not run.
+
+## The rules assembly
+
+`Assets/LongNight/Rules` holds the whole headless game, ported from `packages/shared` and `packages/game`. Start with `Server/GameServer.cs`: make a `WorldMap` and a `GameServer`, call `Connect` with an `IClientLink`, pass messages to the connection it returns, and call `Tick` 30 times a second from one thread.
+
+- **Space.** Everything inside keeps the browser version's coordinates. `Maths/UnitySpace.cs` is the only conversion. Files from the exporter are in Unity space already, so do not convert those again.
+- **Physics** is behind `IPhysics`. `PlainPhysics` needs no engine. The server and every client must use the same one, or prediction will disagree.
+- **Mathematics.** Use `StableMath` for sine, cosine, arctangent, exponential and length. `System.Math` gives other last digits on other systems, and each machine builds the world for itself. A test enforces this.
+- **Language.** C# 9 and .NET Standard 2.1. The test project compiles the library with those settings.
+
+Run the tests with .NET 8 or newer:
+
+    dotnet test unity/Tests/Rules
+
+`Tests/Rules/Fixtures` holds recordings of the browser version. After a change there, make them again and commit the result:
+
+    npx tsx tools/unity/record-rules.ts
+
+| Compared | Tolerance |
+|---|---|
+| Random numbers, mathematics, tables, prices, terrain, trees, solids, message checks | None |
+| Whole nights, town, trade, cooking and expedition: all state every tenth tick | None. Both sides use the same simple physics for these runs |
+| Messages and saves of those runs | 1e-9 |
+| Movement through the real physics (Rapier) | 0.35 m after 8 s in open country, 0.8 m among walls, 0.1 m in height. Two exceptions: the bridge rail, where Rapier loses a third of its speed, and one fall down a cliff |
+| The whole road on foot | 2% in time |
+| Rays | 5 mm |

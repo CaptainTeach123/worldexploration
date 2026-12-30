@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Run with: dotnet test unity/Tests/Rules -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>LongNight.Rules.Tests</AssemblyName>
+    <RootNamespace>LongNight.Rules.Tests</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- The library next door has its own project. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);RulesLibrary/**</DefaultItemExcludes>
+    <!-- Lets newer .NET run the tests when .NET 8 is not installed. -->
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- NUnit 3, because that is what Unity's own test runner uses. -->
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+    <ProjectReference Include="RulesLibrary/LongNight.Rules.csproj" />
+  </ItemGroup>
+</Project>
