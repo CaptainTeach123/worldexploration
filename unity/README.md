@@ -52,7 +52,7 @@ If it stays red, send back:
 |---|---|
 | Everything is pink | A shader failed. Send the console. As a test, open `Built/Settings/High`, set *GPU Resident Drawer* to *Disabled*, and play again |
 | Buildings or trees are missing | The same test |
-| Too dark, too bright, too foggy | Send a picture. The numbers are guesses that nobody has seen: `Game/World/SkyLook.cs` |
+| Too dark, too bright, too foggy | Send a picture. The numbers are guesses that nobody has seen: `tools/unity/detail/day.ts` |
 | People are capsules | The step for characters failed. The console names the file |
 | No sound | Look for a yellow line about the sound library or the mixing desk |
 | "The game is still being built" | Wait for the progress bar, then press Play again |
@@ -65,7 +65,7 @@ Saves are in `%USERPROFILE%\AppData\LocalLow\The Long Night\The Long Night` (*Lo
 2. Under *Project Settings > Quality* there are four levels, each with its own HDRP asset, and *Graphics > BatchRendererGroup Variants* says *Keep All*.
 3. On the title page a person stands in lamplight, and not a capsule. The text is in the old typeface, and buttons answer to mouse and keys.
 4. After *Walk alone*: ground, houses, trees and grass are all there, and nothing flickers. Walk behind a house and into the church: the wall and the roof open.
-5. The night is dark but readable, and the day is not white. If not, change `Game/World/SkyLook.cs`.
+5. The night is dark but readable, and the day is not white. If not, send a picture; the numbers are in `Assets/LongNight/World/day.json`.
 6. With F3 on, stand still in the middle of the town at night, then in the woods with the lantern lit. Write down both numbers, once with *Upscaling* on *Best quality* and once on *Fastest*. The second must be higher when the card is the limit.
 7. A blow, a dodge and a warning on the ground: sound, blood, sparks and marks are seen and heard at the right moment.
 8. *Make a Windows Game* finishes, and the finished game shows the same houses and trees as the editor.

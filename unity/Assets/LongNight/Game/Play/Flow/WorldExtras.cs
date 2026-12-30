@@ -16,20 +16,12 @@ namespace LongNight.Play
 
         /// <summary>
         /// Tells the world which lamps burn, which doors and shutters are open, which windows are lit and which stalls are
-        /// laid out. The method is <c>SetTown(TownState state, TownPlan plan)</c>. Without it lamps follow the hour.
+        /// laid out. Without the real world lamps follow the hour.
         /// </summary>
-        public static Action<TownState, TownPlan>? TownOf(IWorldView world)
-        {
-            MethodInfo? m = world.GetType().GetMethod("SetTown", new[] { typeof(TownState), typeof(TownPlan) });
-            return m == null ? null : (Action<TownState, TownPlan>)Delegate.CreateDelegate(typeof(Action<TownState, TownPlan>), world, m);
-        }
+        public static Action<TownState, TownPlan>? TownOf(IWorldView world) => world is NightWorld night ? night.SetTown : (Action<TownState, TownPlan>?)null;
 
-        /// <summary>Gives the world the small animals to draw. The method is <c>SetWild(WildLife life)</c>.</summary>
-        public static Action<WildLife?>? WildOf(IWorldView world)
-        {
-            MethodInfo? m = world.GetType().GetMethod("SetWild", new[] { typeof(WildLife) });
-            return m == null ? null : (Action<WildLife?>)Delegate.CreateDelegate(typeof(Action<WildLife?>), world, m);
-        }
+        /// <summary>Gives the world the small animals to draw.</summary>
+        public static Action<WildLife?>? WildOf(IWorldView world) => world is NightWorld night ? night.SetWild : (Action<WildLife?>?)null;
 
         /// <summary>Calls back at each flash of lightning, with its distance in metres. Returns what takes the call away again.</summary>
         public static Action OnLightning(IWorldView world, Action<float> flash)
