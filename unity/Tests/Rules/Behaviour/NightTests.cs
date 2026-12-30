@@ -53,7 +53,7 @@ namespace LongNight.Rules.Tests
             GameServer s = World.Server(new DayCycle(9000, 1, 1));
             Bot a = Bot.Join(s, "Ash");
             a.Dev("weather clear"); a.Dev("road", 1240); a.Dev("give wood", 3); s.Run(0.3); a.Send(new CampMessage());
-            s.Run(Survival.FireStartWood * Survival.FireFuelPerWood + 1);
+            s.Run(Survival.FireStartWood * s.Pace.FirePerWood + 1);
             Assert.That(a.Toasts, Does.Contain("The fire dies."));
         }
 

@@ -96,8 +96,10 @@ namespace LongNight.Rules
         internal double Crowd => FullHealth / Species.Health;
         /// <summary>Its weakness has been used and still counts: dried out, or stripped of its shape.</summary>
         public bool IsBare => World.Now < BareUntil;
+        /// <summary>The sun has risen on its fight. It should smoke and shrink from the light.</summary>
+        public bool IsInSun => HasMet && !Asleep && World.Phase == DayPhase.Day;
         /// <summary>Multiplies every blow that it takes.</summary>
-        internal double Openness => World.Now < OpenUntil ? _open : 1;
+        internal double Openness => (World.Now < OpenUntil ? _open : 1) * (IsInSun ? Hunting.SunWound : 1);
         /// <summary>Already helpless, turning or leaving, so that nothing more can stop it.</summary>
         internal bool IsHeld => States.Current == Fight.Reel || States.Current == Fight.Thrown || States.Current == Fight.Bow || States.Current == Fight.Turn || States.Current == Fight.Leave;
         /// <summary>Which way it likes to circle.</summary>

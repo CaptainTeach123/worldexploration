@@ -92,7 +92,14 @@ namespace LongNight.Interface
         public static string Meal(Recipe recipe)
         {
             Food? food = Items.Get(recipe.Makes).Food;
-            return food == null ? "" : $"Heals {food.Heal:0}. Holds off hunger for {food.Sated / 60:0} min.";
+            return food == null ? "" : $"Heals {food.Heal:0}. Holds off hunger for {Days(food.Days)}.";
+        }
+
+        /// <summary>A length of time that people would use. The day may last as long as it likes.</summary>
+        private static string Days(double days)
+        {
+            if (days < 0.75) return "half a day";
+            return days < 1.5 ? "a whole day" : days < 2.5 ? "two days" : $"{days:0} days";
         }
 
         /// <summary>Null when it can be cooked now.</summary>

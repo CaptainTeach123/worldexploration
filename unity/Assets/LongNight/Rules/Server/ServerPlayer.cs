@@ -76,6 +76,11 @@ namespace LongNight.Rules
         public double NextNoise { get; set; }
         public Region? Region { get; set; }
         public HashSet<string> Greeted { get; } = new HashSet<string>();
+        /// <summary>News that they have been told, and by whom.</summary>
+        public HashSet<string> Heard { get; } = new HashSet<string>();
+        /// <summary>The state of the town that they were last sent, and when.</summary>
+        public int TownVersion { get; set; }
+        public double TownSentAt { get; set; } = -99;
         /// <summary>How often they have spoken with each person.</summary>
         public Dictionary<string, int> TimesSpoken { get; } = new Dictionary<string, int>();
 

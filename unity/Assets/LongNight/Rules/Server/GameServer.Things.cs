@@ -19,14 +19,14 @@ namespace LongNight.Rules
             int wood = _charms.CampWood(p);
             if (!p.Pack.TryTake(ItemId.Wood, wood)) { Toast(p, wood == 1 ? "A camp needs a piece of firewood." : $"A camp needs {wood} pieces of firewood."); return; }
             Thing fire = Place(EntityKind.Fire, x, z);
-            fire.Yaw = b.Yaw; fire.Owner = p.Id; fire.Fuel = Survival.FireStartWood * Survival.FireFuelPerWood;
+            fire.Yaw = b.Yaw; fire.Owner = p.Id; fire.Fuel = Survival.FireStartWood * _pace.FirePerWood;
             Offend(x, z);
         }
 
         private void FeedFire(ServerPlayer p, Thing fire)
         {
             if (!p.Pack.TryTake(ItemId.Wood, 1)) { Toast(p, "You have no wood to feed it."); return; }
-            fire.Fuel = Math.Min(Survival.FireFuelMax, fire.Fuel + Survival.FireFuelPerWood);
+            fire.Fuel = Math.Min(_pace.FireFuelMax, fire.Fuel + _pace.FirePerWood);
         }
 
         /// <summary>The nearest burning fire within a distance.</summary>

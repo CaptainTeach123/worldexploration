@@ -15,6 +15,8 @@ namespace LongNight.Rules
         public const int MaxInputsPerTick = 3;
         public const int InputBudgetMax = 12;
         public const double InterestRadius = 160;
+        /// <summary>Townsfolk are sent only from this near. The camera sees about 30 m, and there are many of them.</summary>
+        public const double TownsfolkRadius = 70;
         public const int MaxPlayers = 4;
     }
 
@@ -53,30 +55,26 @@ namespace LongNight.Rules
     public static class Hunger
     {
         public const double Max = 100;
-        /// <summary>Lost per second. A full belly takes a little longer than one day and night to empty.</summary>
-        public const double Drain = 100.0 / (52 * 60);
         /// <summary>Running empties it faster.</summary>
         public const double Sprint = 1.6;
         public const double Farmer = 0.75;
         /// <summary>Below this, breath returns slowly and rest does not heal.</summary>
         public const double Weak = 20;
         public const double WeakRegen = 0.55;
-        /// <summary>Health lost per second at zero, and where that stops. Hunger wears people down but never kills.</summary>
-        public const double Starve = 0.12, StarveFloor = 25;
+        /// <summary>Hunger wears people down to this and never kills. How long everything takes is in <see cref="Pace"/>.</summary>
+        public const double StarveFloor = 25;
         public const double CookTime = 4;
     }
 
+    /// <summary>How long oil, wood and salt last belongs to the length of the night, and is in <see cref="Pace"/>.</summary>
     public static class Survival
     {
         public const double LanternOilMax = 100;
-        /// <summary>Oil per second. A full lantern lasts a little less than one night.</summary>
-        public const double LanternBurn = 100.0 / (13 * 60);
-        /// <summary>A full pack of wood lasts from dusk to dawn in dry weather, and not in rain.</summary>
-        public const double FireFuelPerWood = 112;
-        public const double FireFuelMax = 560;
-        public const int FireStartWood = 3;
+        /// <summary>What one flask gives.</summary>
+        public const double OilInFlask = 55;
+        /// <summary>Pieces of wood that begin a camp, and the most that a fire holds.</summary>
+        public const int FireStartWood = 3, FireMostWood = 5;
         public const double WardRadius = 5.5;
-        public const double WardDuration = 420;
         public const double BleedOut = 60;
         public const double ReviveTime = 3.5;
         /// <summary>Health of somebody who was helped up.</summary>
@@ -90,12 +88,15 @@ namespace LongNight.Rules
         public const double Clear = 55, Far = 78;
         /// <summary>Chance of a hunt on a night on the road after a night with one, after a silent one, and after two silent ones.</summary>
         internal static readonly double[] Odds = { 0.38, 0.62, 0.92 };
-        /// <summary>Seconds from the first sign to the beast itself, at least and at most.</summary>
-        public const double OmensLeast = 70, OmensMost = 130;
+        /// <summary>Signs before the beast itself. How long they take is in <see cref="Pace"/>.</summary>
         public const int OmenCount = 4;
-        /// <summary>Seconds before a beast that broke off comes back, and how often it does so in one night.</summary>
-        public const double BackLeast = 45, BackMost = 90;
+        /// <summary>How often a beast that broke off comes back in one night.</summary>
         public const int Returns = 2;
+        /// <summary>
+        /// A fight that has begun goes on after sunrise. In daylight a beast strikes and bears less, and goes as soon
+        /// as nobody stands within the last number of metres.
+        /// </summary>
+        public const double SunBlow = 0.75, SunWound = 1.3, SunLeave = 16;
         /// <summary>Health for each hunter beyond the first, as a share of what one faces. Its blows never grow.</summary>
         public const double PerHunter = 1.0;
         /// <summary>Share of its health that a beast wins back by the next night, and each time it breaks off. This is the price of running.</summary>

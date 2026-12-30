@@ -6,7 +6,7 @@ namespace LongNight.Rules
     public static class Protocol
     {
         /// <summary>Raise this on any incompatible change.</summary>
-        public const int Version = 4;
+        public const int Version = 5;
     }
 
     /// <summary>
@@ -70,6 +70,16 @@ namespace LongNight.Rules
     {
         internal EventsMessage(IReadOnlyList<GameEvent> events) => Events = events;
         public IReadOnlyList<GameEvent> Events { get; }
+    }
+
+    /// <summary>
+    /// How the town stands: lamps, doors, shutters, windows, smoke, stalls and shops. Sent whole to whoever is near
+    /// enough to see it, when something has changed, and at most twice a second.
+    /// </summary>
+    public sealed class TownMessage : ServerMessage
+    {
+        internal TownMessage(TownState state) => State = state;
+        public TownState State { get; }
     }
 
     public sealed class PongMessage : ServerMessage

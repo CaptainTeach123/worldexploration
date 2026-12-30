@@ -40,7 +40,7 @@ namespace LongNight.Rules.Tests
                 _snapEvery = fixture.Maybe("snapEvery")?.GetInt32() ?? 300;
                 _server = new GameServer(World.Map, new GameServerOptions
                 {
-                    Cycle = new DayCycle(cycle.D("daylight"), cycle.D("twilight"), cycle.D("night")), Seed = Seed, AllowDevCommands = true, Hunts = false, Persistence = this, Physics = map => new FlatPhysics(map),
+                    Cycle = new DayCycle(cycle.D("daylight"), cycle.D("twilight"), cycle.D("night")), Pace = Pace.Browser, Town = (world, players, random) => new BrowserTown(world, players, random), Seed = Seed, AllowDevCommands = true, Hunts = false, Persistence = this, Physics = map => new FlatPhysics(map),
                 });
                 _expected = fixture.GetProperty("out").EnumerateArray();
                 _snapshots = fixture.GetProperty("snaps").EnumerateArray();
@@ -126,7 +126,7 @@ namespace LongNight.Rules.Tests
 
             private static readonly HashSet<string> New = new HashSet<string>
             {
-                "hush", "boon", "owed", "ebb", "trophies", "worn", "rites", "spared", "lost", "pact", "tracks", "dawns", "waits", "crowned", "grace", "trader", "graves", "hunt",
+                "dawn", "hush", "boon", "owed", "ebb", "trophies", "worn", "rites", "spared", "lost", "pact", "tracks", "dawns", "waits", "crowned", "grace", "trader", "graves", "hunt",
                 // The journal has gained two beasts.
                 "lore",
             };

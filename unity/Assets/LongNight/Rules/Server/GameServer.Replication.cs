@@ -10,6 +10,7 @@ namespace LongNight.Rules
         /// <summary>Things on the ground are only sent when close enough to notice.</summary>
         private const double NoticeRadius = 45;
         private const double EventRadius = 420;
+        private readonly double _townsfolkRadius;
 
         private readonly List<QueuedEvent> _events = new List<QueuedEvent>();
         private readonly List<EntityState> _shown = new List<EntityState>(), _nearby = new List<EntityState>();
@@ -75,8 +76,17 @@ namespace LongNight.Rules
                 _heard.Clear();
                 foreach (QueuedEvent e in _events) if (e.Reaches(p)) _heard.Add(e.Event);
                 if (_heard.Count > 0) link.Send(new EventsMessage(_heard.ToArray()));
+                TellOfTown(p, link);
             }
             _events.Clear();
+        }
+
+        /// <summary>The town is told whole, but only to those who could see it, and not more often than anybody could notice.</summary>
+        private void TellOfTown(ServerPlayer p, IClientLink link)
+        {
+            if (_town.State == null || p.TownVersion == _town.Version || Now - p.TownSentAt < 0.5 || p.DistanceTo(0, 0) > Gravehaven.WallRadius + Simulation.InterestRadius) return;
+            p.TownVersion = _town.Version; p.TownSentAt = Now;
+            link.Send(new TownMessage(_town.State.Copy()));
         }
 
         private TelegraphState[] DescribeTelegraphs()
@@ -117,7 +127,8 @@ namespace LongNight.Rules
         {
             foreach (EntityState e in from)
             {
-                double radius = e.Kind == EntityKind.Gather || e.Kind == EntityKind.Clue || e.Kind == EntityKind.Sign || e.Kind == EntityKind.Grave ? NoticeRadius : Simulation.InterestRadius;
+                double radius = e.Kind == EntityKind.Gather || e.Kind == EntityKind.Clue || e.Kind == EntityKind.Sign || e.Kind == EntityKind.Grave ? NoticeRadius
+                    : e.Kind == EntityKind.Npc ? _townsfolkRadius : Simulation.InterestRadius;
                 double dx = e.X - p.Body.X, dz = e.Z - p.Body.Z;
                 if (e.Id != p.Id && dx * dx + dz * dz < radius * radius) _nearby.Add(e);
             }
@@ -172,7 +183,8 @@ namespace LongNight.Rules
         {
             // Townsfolk walk slowly, and coarser steps would show.
             EntityState e = At(n.Id, EntityKind.Npc, n.X, n.Y, n.Z, n.Yaw, 1000);
-            e.Animation = n.TalkUntil > Now ? "talk" : "move"; e.Speed = GameMath.RoundTo(n.Speed); e.Name = n.Info.Name; e.Look = n.Info.Look;
+            e.Animation = n.TalkUntil > Now ? Pastime.Talk : n.Act; e.AnimationTime = n.ActSince == 0 ? 0 : GameMath.RoundTo(Now - n.ActSince, 10); e.Prop = n.Prop;
+            e.Speed = GameMath.RoundTo(n.Speed); e.Name = n.Info.Name; e.Look = n.Info.Look;
             return e;
         }
 
@@ -180,7 +192,7 @@ namespace LongNight.Rules
         {
             EntityState e = At(t.Id, t.Kind, t.X, t.Y, t.Z, t.Yaw, 100);
             e.Animation = t.Sprung ? "sprung" : "idle"; e.AnimationTime = GameMath.RoundTo(Now - t.Since); e.Name = t.Name;
-            if (t.Kind == EntityKind.Fire) e.Light = GameMath.RoundTo(t.Fuel / Survival.FireFuelMax);
+            if (t.Kind == EntityKind.Fire) e.Light = GameMath.RoundTo(t.Fuel / _pace.FireFuelMax);
             return e;
         }
 

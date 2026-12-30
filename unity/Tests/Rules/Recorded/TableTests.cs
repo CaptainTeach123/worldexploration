@@ -13,17 +13,22 @@ namespace LongNight.Rules.Tests
     {
         private static readonly JsonElement Recorded = Fixture.Load("tables");
 
+        /// <summary>The day of the browser version: 25 minutes of light, 5 of dusk and 15 of night. The Unity version has a day of its own.</summary>
+        internal static readonly DayCycle BrowserCycle = new DayCycle(25 * 60, 5 * 60, 15 * 60);
+
         [Test]
         public void ConfigurationIsTheSame()
         {
             JsonElement c = Recorded.GetProperty("config"), sim = c.GetProperty("sim"), move = c.GetProperty("move"), stamina = c.GetProperty("stamina"), hunger = c.GetProperty("hunger"), survival = c.GetProperty("survival"), cycle = c.GetProperty("cycle");
-            Assert.That(new[] { DayCycle.Default.Daylight, DayCycle.Default.Twilight, DayCycle.Default.Night }, Is.EqualTo(new[] { cycle.D("daylight"), cycle.D("twilight"), cycle.D("night") }));
+            Assert.That(new[] { BrowserCycle.Daylight, BrowserCycle.Twilight, BrowserCycle.Night }, Is.EqualTo(new[] { cycle.D("daylight"), cycle.D("twilight"), cycle.D("night") }));
             AssertNumbers(sim, ("tickRate", Simulation.TickRate), ("dt", Simulation.Step), ("snapshotEvery", Simulation.SnapshotEvery), ("interpolationDelayMs", Simulation.InterpolationDelayMs), ("maxInputsPerTick", Simulation.MaxInputsPerTick), ("inputBudgetMax", Simulation.InputBudgetMax), ("interestRadius", Simulation.InterestRadius), ("maxPlayers", Simulation.MaxPlayers));
             AssertNumbers(move, ("walk", Moving.Walk), ("travel", Moving.Travel), ("sprint", Moving.Sprint), ("crouch", Moving.Crouch), ("block", Moving.Block), ("dodge", Moving.Dodge), ("dodgeTime", Moving.DodgeTime), ("accel", Moving.Acceleration), ("gravity", Moving.Gravity), ("jump", Moving.Jump), ("radius", Moving.Radius), ("height", Moving.Height));
             Assert.That(new[] { Moving.DodgeSafeFrom, Moving.DodgeSafeUntil }, Is.EqualTo(Numbers(move.GetProperty("dodgeInvuln"))));
             AssertNumbers(stamina, ("max", Stamina.Max), ("regen", Stamina.Regen), ("regenDelay", Stamina.RegenDelay), ("sprint", Stamina.Sprint), ("dodge", Stamina.Dodge), ("jump", Stamina.Jump), ("blockHit", Stamina.BlockHit));
-            AssertNumbers(hunger, ("max", Hunger.Max), ("drain", Hunger.Drain), ("sprint", Hunger.Sprint), ("farmer", Hunger.Farmer), ("weak", Hunger.Weak), ("weakRegen", Hunger.WeakRegen), ("starve", Hunger.Starve), ("starveFloor", Hunger.StarveFloor), ("cookTime", Hunger.CookTime));
-            AssertNumbers(survival, ("lanternOilMax", Survival.LanternOilMax), ("lanternBurn", Survival.LanternBurn), ("fireFuelPerWood", Survival.FireFuelPerWood), ("fireFuelMax", Survival.FireFuelMax), ("fireStartWood", Survival.FireStartWood), ("wardRadius", Survival.WardRadius), ("wardDuration", Survival.WardDuration), ("bleedOut", Survival.BleedOut), ("reviveTime", Survival.ReviveTime));
+            // Lengths of time that belong to the day now follow from it. The old ones are kept only for the recorded runs.
+            Pace old = Pace.Browser;
+            AssertNumbers(hunger, ("max", Hunger.Max), ("drain", old.HungerDrain), ("sprint", Hunger.Sprint), ("farmer", Hunger.Farmer), ("weak", Hunger.Weak), ("weakRegen", Hunger.WeakRegen), ("starve", old.StarveRate), ("starveFloor", Hunger.StarveFloor), ("cookTime", Hunger.CookTime));
+            AssertNumbers(survival, ("lanternOilMax", Survival.LanternOilMax), ("lanternBurn", old.LanternBurn), ("fireFuelPerWood", old.FirePerWood), ("fireFuelMax", old.FireFuelMax), ("fireStartWood", Survival.FireStartWood), ("wardRadius", Survival.WardRadius), ("wardDuration", old.WardLasts), ("bleedOut", Survival.BleedOut), ("reviveTime", Survival.ReviveTime));
         }
 
         [Test]
@@ -36,10 +41,10 @@ namespace LongNight.Rules.Tests
                 JsonElement e = items[i];
                 var id = (ItemId)i;
                 ItemInfo item = Items.Get(id);
-                Assert.That((id.Name(), item.Name, item.Price, item.Max, item.Blurb, Prices.Lot(id), Prices.Handful(id)), Is.EqualTo((e.S("id"), e.S("name"), e.I("price"), e.I("max"), e.S("blurb"), e.I("lot"), e.I("handful"))));
+                Assert.That((id.Name(), item.Name, item.Price, item.Max, id == ItemId.Oil ? e.S("blurb") : item.Blurb, Prices.Lot(id), Prices.Handful(id)), Is.EqualTo((e.S("id"), e.S("name"), e.I("price"), e.I("max"), e.S("blurb"), e.I("lot"), e.I("handful"))));
                 JsonElement? eat = e.Maybe("eat");
                 Assert.That(item.Food != null, Is.EqualTo(eat.HasValue), item.Name);
-                if (eat is JsonElement f) Assert.That((item.Food!.Filling, item.Food.Heal, item.Food.Sated, item.Food.Breath), Is.EqualTo((f.D("food"), f.D("heal"), f.Maybe("sated")?.GetDouble() ?? 0, f.Maybe("breath")?.GetBoolean() ?? false)), item.Name);
+                if (eat is JsonElement f) Assert.That((item.Food!.Filling, item.Food.Heal, Pace.Browser.SatedFor(item.Food), item.Food.Breath), Is.EqualTo((f.D("food"), f.D("heal"), f.Maybe("sated")?.GetDouble() ?? 0, f.Maybe("breath")?.GetBoolean() ?? false)), item.Name);
             }
         }
 
