@@ -119,11 +119,13 @@ namespace LongNight.Session
             Join(name, token, calling);
         }
 
-        /// <summary>A spell or a change of aura is also begun in the predicted body, unless the server is sure to refuse it.</summary>
+        /// <summary>A spell, a change of aura or a shot of the hook is also begun in the predicted body, unless the server is sure to refuse it.</summary>
         public void Send(ClientMessage message)
         {
             if (!_link.IsOpen) return;
-            if (message is CastMessage || message is AuraMessage) { _asked++; Foretell(message); }
+            // As exact as a command, so that both ends run the same numbers.
+            if (message is HookMessage shot) message = new HookMessage(GameMath.RoundTo(GameMath.WrapAngle(shot.Yaw), 1000));
+            if (message is CastMessage || message is AuraMessage || message is HookMessage) { _asked++; Foretell(message); }
             _link.Send(message);
         }
 
@@ -137,6 +139,7 @@ namespace LongNight.Session
                 Patient q = PatientOf(cast.Target)!.Value;
                 _prediction.Begin(_asked, _sequence, ActionId.Cast, q.IsHerself ? b.Yaw : GameMath.Heading(q.X - b.X, q.Z - b.Z));
             }
+            else if (message is HookMessage hook) { if (WhyNotHook() == null) _prediction.Begin(_asked, _sequence, ActionId.Hook, hook.Yaw); }
             else if (message is AuraMessage aura && WhyNotTurn(aura.To) == null) _prediction.Begin(_asked, _sequence, Healer.ActOf(aura.To), b.Yaw);
         }
 
@@ -161,6 +164,13 @@ namespace LongNight.Session
         {
             if (_prediction == null || Snapshot == null) return "";
             return Healer.WhyNotTurn(_prediction.Body, to, Snapshot.Self.Health, Snapshot.Self.AuraWait - SinceSnapshot);
+        }
+
+        /// <summary>What stops a Veteran from shooting his hook, or null when nothing does.</summary>
+        public string? WhyNotHook()
+        {
+            if (_prediction == null || Snapshot == null) return "";
+            return Grapple.WhyNot(_prediction.Body, Snapshot.Self.SpellWait - SinceSnapshot);
         }
 
         private Patient? PatientOf(int target)

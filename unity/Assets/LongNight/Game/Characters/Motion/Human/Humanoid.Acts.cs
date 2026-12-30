@@ -17,7 +17,7 @@ namespace LongNight.Motion
         /// <summary>Whether danger is near enough to stand on guard, and what a wound does to the body.</summary>
         private void Temper(in ActorFrame f, string act, float dt)
         {
-            bool fights = Arsenal.IsBlow(f.Weapon, act) || act == "block" || act == "stagger" || act == "dodge";
+            bool fights = Arsenal.IsBlow(f.Weapon, act) || act == "block" || act == "stagger" || act == "dodge" || IsHooking(act);
             _hot = fights ? 6 : Math.Max(_hot - dt, f.Alert ? 1.5f : 0);
             _armed = Turn.Damp(_armed, _hot > 0 && f.Weapon != null && _style.Beast == null ? 1 : 0, 7, dt);
             _toldOfBlow = Math.Max(0, _toldOfBlow - dt); _hurtAgo += dt; _reel.Time += dt; if (_hurtAgo > 1.5f) { _hurtFrom = Vector3.UnitZ; _hurtHard = 0.6f; }
@@ -122,6 +122,7 @@ namespace LongNight.Motion
                     _stance = Turn.Damp(_stance, 0, 14, dt); _ease = o.Ease; return new MotionKey(o.Clip, _count);
                 }
             }
+            if (Winch(f, act, walk, dt)) return new MotionKey(act, _count, Way(walk));
             if (act == "block") Guard(f, walk);
             else if (_armed > 0.02f && f.Weapon != null) Ready(f, walk);
             if (_armed < 0.98f && _drawn > 0.5f && f.Weapon != null && Arsenal.GripOf(f.Weapon)?.StowJoint == null) Burden(walk, (1 - _armed) * (act == "block" ? 0 : 1));
@@ -130,7 +131,7 @@ namespace LongNight.Motion
             else if (_style.Paces.Length > 0 && _armed < 0.2f && f.Weapon == null && _load == Load.None && walk < 1 && f.Act != "talk" && !f.Talking) Pastime(f, walk);
             else if (walk < 0.02f) _pastime = "";
             _stance = Turn.Damp(_stance, Math.Max(_standsWide, (act == "block" ? 1 : _armed) * (1 - walk) * (1 - _low01)), 9, dt); _standsWide = 0;
-            _ease = act == "block" ? 0.14f : _key.Name == "after" || _key.Name == "light1" || _key.Name == "light2" || _key.Name == "heavy" ? 0.3f : _key.Name == "roll" ? 0.2f : 0.34f;
+            _ease = act == "block" ? 0.14f : _key.Name == "after" || _key.Name == "light1" || _key.Name == "light2" || _key.Name == "heavy" || _key.Name == "riposte" || IsHooking(_key.Name) ? 0.3f : _key.Name == "roll" ? 0.2f : 0.34f;
             // While walking the stance below does not show, so its changes do not count.
             if (walk < 0.6f) { _keyStill = _still; _keyHands = _pastime; }
             return new MotionKey(_hop >= 0 ? "spring" : _mode, 0, Way(walk), _keyStill, _keyHands);

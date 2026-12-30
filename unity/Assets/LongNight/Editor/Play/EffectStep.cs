@@ -23,7 +23,7 @@ namespace LongNight.Editor.Play
             ("Dressing", new[] { "vigil" }),
         };
 
-        [BuildStep(540, "Materials of effects", Version = 2, Optional = true)]
+        [BuildStep(540, "Materials of effects", Version = 3, Optional = true)]
         public static void Materials()
         {
             PlayAssets assets = PlayPaths.Open<PlayAssets>(PlayPaths.Assets);
@@ -50,6 +50,7 @@ namespace LongNight.Editor.Play
             Unlit(assets, "streak", "streak", new Color(0.34f, 0.35f, 0.4f, 0.34f), false);
             Unlit(assets, "aim", "aim", new Color(0.85f, 0.75f, 0.55f, 0.42f), false);
             Lit(assets, "plain_stone", new Color(0.2f, 0.2f, 0.19f), 0.25f);
+            Lit(assets, "plain_iron", new Color(0.13f, 0.13f, 0.14f), 0.55f);
             Lit(assets, "plain_wax", new Color(0.72f, 0.66f, 0.5f), 0.45f);
             Lit(assets, "plain_reed", new Color(0.16f, 0.19f, 0.09f), 0.2f);
             EditorUtility.SetDirty(assets);

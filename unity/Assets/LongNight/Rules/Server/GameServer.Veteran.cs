@@ -17,13 +17,13 @@ namespace LongNight.Rules
             return null;
         }
 
-        /// <summary>Everybody whom his hook could take hold of. Whoever is hidden is not among them, and neither are friends, townsfolk and decoys.</summary>
+        /// <summary>Everybody whom his hook could take hold of. Whoever is hidden is not among them, and neither are friends, townsfolk and decoys. Their places are those that clients are told, or half a centimetre could decide whether it bites a step earlier there than here.</summary>
         private Crowd? QuarryOf(ServerPlayer p)
         {
             if (!Grapple.NeedsFoes(p.Body)) return null;
             _quarry.Clear();
             foreach (IFoe f in Foes(p.Body.X, p.Body.Z, Hooking.Reach + 2))
-                if (f.IsSolid) _quarry.Add(new Bulk { Id = f.Id, X = f.X, Z = f.Z, VelocityX = f.VelocityX, VelocityZ = f.VelocityZ, Radius = f.Radius, Weight = f.Weight });
+                if (f.IsSolid) _quarry.Add(new Bulk { Id = f.Id, X = GameMath.RoundTo(f.X), Z = GameMath.RoundTo(f.Z), VelocityX = f.VelocityX, VelocityZ = f.VelocityZ, Radius = f.Radius, Weight = f.Weight });
             return _quarry;
         }
 

@@ -44,13 +44,15 @@ namespace LongNight.Characters
         public ICharacterView Create(string kind, string look, int seed)
         {
             if (FiendForm.Is(kind)) return Fiend(kind, seed);
-            bool town = kind == "npc"; string model = Models.Of(kind, look, out int number), trade = town ? Models.TradeOf(number) : ""; Cast cast = Cast.Of(number, seed);
+            bool town = kind == "npc"; string model = Models.Of(kind, look, out int number); if (kind == "player" && !(_models.ContainsKey(model) && _rigs.ContainsKey(model))) model = Style.StandInFor(model); string trade = town ? Models.TradeOf(number) : ""; Cast cast = Cast.Of(number, seed);
             if (!_models.TryGetValue(model, out CharacterLibrary.Model? m)) { Tell($"There is no model for {kind} {look}. Choose Long Night > Build Everything."); foreach (CharacterLibrary.Model any in _models.Values) { m = any; model = any.kind; break; } }
-            GameObject body = UnityEngine.Object.Instantiate(m!.prefab!); body.name = $"{model} {seed}";
-            var figure = Figures.Make(model, kind == "npc" ? number * 7 + seed : seed, _rigs, _clips); if (figure is Humanoid h) h.Trade = trade;
+            GameObject body = UnityEngine.Object.Instantiate(m!.prefab!); body.name = $"{model} {seed}"; bool borrows = kind == "player" && look != model && Style.Has(look);
+            var figure = Figures.Make(borrows ? look : model, kind == "npc" ? number * 7 + seed : seed, _rigs, _clips); if (figure is Humanoid h) h.Trade = trade;
             // The second layer is that of the light which draws the edges of people. See Game/World/Atmosphere.cs.
             foreach (SkinnedMeshRenderer r in body.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { r.renderingLayerMask |= 1u << 1; if (town && model == cast.Body) r.sharedMaterial = Dyed(r.sharedMaterial, cast); }
             float scale = town ? cast.Stature : 1; BoneBinding? bones = BoneBinding.Make(body, figure.Bones, out string problem); if (bones != null && town) Build(bones, figure.Bones.Rig, cast);
+            // A borrowed body still has the forearm that its wearer has lost. It shrinks to the elbow, and the launcher hides the rest.
+            if (borrows && bones != null && figure is Humanoid { HasHook: true }) bones.Bone(figure.Bones.Rig.Of("LeftForeArm")).localScale = Vector3.one * 0.001f;
             if (bones == null) Tell($"{model} stands still, because {problem}. Select Assets/LongNight/Art/Characters/{model}.fbx, choose Reimport, and then Long Night > Build Everything.");
             return new CharacterView(body, figure, bones, _ground, this, kind == "npc" && (number == 5 || number == 6) ? "spear" : "", scale, kind == "npc", seed);
         }

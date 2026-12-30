@@ -9,6 +9,7 @@ namespace LongNight.Motion
         public static IFigure Make(string kind, int seed, IReadOnlyDictionary<string, Skeleton> rigs, ClipSet[] clips)
         {
             if (FiendForm.Is(kind)) return Fiend(kind, FiendForm.Of(kind).Body(seed, rigs.ContainsKey, out _), seed, rigs, clips);
+            if (!rigs.ContainsKey(kind) && Style.StandInFor(kind) is string body && rigs.TryGetValue(body, out Skeleton? borrowed) && body != kind) return new Humanoid(borrowed, clips[0], Style.Of(kind, seed), seed);
             Skeleton rig = rigs.TryGetValue(kind, out Skeleton? r) ? r : rigs["townsman"];
             return kind == "hound" ? new Hound(rig, seed) : (IFigure)new Humanoid(rig, clips[0], Style.Of(rig.Name, seed), seed);
         }

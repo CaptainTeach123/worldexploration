@@ -24,6 +24,8 @@ namespace LongNight.Contracts
         public float shadow;
         /// <summary>A point in the world that the character looks at.</summary>
         public Vector3 lookAt;
+        /// <summary>The hook of a Veteran is not on his arm, but at the other end of its chain.</summary>
+        public bool hookOut;
     }
 
     public interface ICharacterView
@@ -42,6 +44,13 @@ namespace LongNight.Contracts
         /// <summary>A blow has landed. The body gives way to the side on which it came from.</summary>
         /// <param name="strength">0 to 1.</param>
         void Struck(Vector3 from, float strength);
+    }
+
+    /// <summary>Optional. Somebody from whose arm a chain runs out.</summary>
+    public interface IHookView
+    {
+        /// <summary>Where the chain leaves the launcher, in the space of the scene. False for whoever has none.</summary>
+        bool TryMuzzle(out Vector3 muzzle);
     }
 
     /// <summary>Optional. A demon, which can go out like a candle and whose eyes shine by themselves.</summary>

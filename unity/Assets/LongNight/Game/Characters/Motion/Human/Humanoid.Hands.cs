@@ -83,7 +83,7 @@ namespace LongNight.Motion
             Vector3 hand = g.GuardHand + new Vector3(-0.02f * meet, 0.030f + 0.035f * meet + breath * 0.003f + 0.015f * beat, 0.045f + 0.060f * meet - 0.085f * beat), aim = Turn.Unit(g.GuardAim + new Vector3(0.10f * meet, 0.28f * meet + 0.22f * beat, 0.16f * meet - 0.3f * beat), Vector3.UnitY);
             Wield(shoulder + hand * _tall, aim, 0.55f, k);
             // The other hand takes its share of the weight: on the haft, or flat against the blade. A knife leaves it free.
-            if (g.TwoHanded || g.Name != "knife" && _light < 0.3f) { _grips = 1; _along = g.Name == "axe" ? 0.38f : g.Name == "sword" ? 0.52f : g.Stock ? 0.4f : 0.5f; _leftElbow = 0.5f; }
+            if (g.TwoHanded || g.Name != "knife" && g.Name != "rapier" && _light < 0.3f) { _grips = 1; _along = g.Name == "axe" ? 0.38f : g.Name == "sword" ? 0.52f : g.Stock ? 0.4f : 0.5f; _leftElbow = 0.5f; }
             else Hand(false, _s.P[_la] + new Vector3(0.02f, -0.10f, 0.17f) * _tall, 0.3f, k * (1 - _light));
         }
 
@@ -91,6 +91,7 @@ namespace LongNight.Motion
         private static readonly Dictionary<string, Stance> Stances = new Dictionary<string, Stance>
         {
             ["sword"] = new Stance(-0.075f, 0.09f, 0.085f, -0.09f, 0.55f, 0.030f, 0.06f, 0.28f), ["knife"] = new Stance(-0.08f, 0.08f, 0.09f, -0.07f, 0.45f, 0.052f, 0.15f, 0.22f), ["axe"] = new Stance(-0.09f, 0.08f, 0.10f, -0.09f, 0.6f, 0.040f, 0.10f, 0.35f),
+            ["rapier"] = new Stance(-0.06f, -0.13f, 0.05f, 0.12f, 0.05f, 0.050f, 0.05f, -0.45f),
             ["spear"] = new Stance(-0.09f, 0.13f, 0.11f, -0.13f, 0.95f, 0.055f, 0.08f, 0.95f), ["crossbow"] = new Stance(-0.08f, 0.09f, 0.10f, -0.09f, 0.75f, 0.022f, 0.06f, 0.5f),
         };
 
@@ -104,7 +105,7 @@ namespace LongNight.Motion
 
             _swings = Turn.Damp(_swings, strikes ? 1 : 0, 16, dt); if (strikes) _freeHand = Turn.Damp(_freeHand == Vector3.Zero ? at0 : _freeHand, _v[Key.LeftHold] > 0.5f ? at0 : Three(_v, Key.LeftAt) * _tall, 22, dt);
             // The lamp hangs from a bent arm, clear of the knee, and swings with its own weight.
-            _light = Turn.Damp(_light, f.Lantern && !limp && !rolls && _set < 0.3f ? 1 : 0, 9, dt);
+            _light = Turn.Damp(_light, f.Lantern && !limp && !rolls && _set < 0.3f && !(_style.HasHook && IsHooking(act)) ? 1 : 0, 9, dt);
             if (_light > 0.01f)
             {
                 float beat = Turn.Cos(_phase * Turn.Tau) * walk; Vector3 hang = LanternName == "bucket" ? new Vector3(-0.080f, -0.285f, 0.020f) : LanternName == "basket" ? new Vector3(-0.115f, -0.180f, 0.120f) : new Vector3(-0.055f, -0.15f, 0.165f), at = _s.P[_la] + (hang + new Vector3(0, 0.09f * _swings + 0.006f * beat, -0.012f * beat)) * _tall;
@@ -135,7 +136,7 @@ namespace LongNight.Motion
                 }
                 if (!f.Plain && !limp && _style.Holds == null && (hold > 0.02f && g.StowJoint == "Hips" || hold > 0.5f || g.StowJoint == null)) turn = Avoid(at, turn, g, hold, dt, ref _clearAxis, ref _fresh);
                 if (limp && act != "drag" && (_drawn >= 0.5f || _dropped)) Drop(f, g, ref at, ref turn, dt); else { Weapon = new Held { Place = Level(at, ref turn, g), Turn = turn, Shown = true }; }
-                bool grips = _grips > 0.02f && _light < 0.5f && !limp && !rolls && _drawn > 0.6f; _shownBoth = Turn.Damp(_shownBoth, grips ? _grips : 0, 16, dt);
+                bool grips = _grips > 0.02f && !_style.HasHook && _light < 0.5f && !limp && !rolls && _drawn > 0.6f; _shownBoth = Turn.Damp(_shownBoth, grips ? _grips : 0, 16, dt);
                 if (_shownBoth > 0.02f) { _shownAlong = _shownBoth < 0.05f ? _along : Turn.Damp(_shownAlong, _along, strikes ? 40 : 14, dt); LeftOn(at, turn, _shownAlong, _shownBoth, g.Stock); }
             }
             else Weapon.Shown = false;

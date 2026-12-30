@@ -209,7 +209,7 @@ namespace LongNight.Interface
         public static float ReadingTime(string text) => 2.6f + text.Length * 0.052f;
     }
 
-    /// <summary>One thing that a Professor can do, as the screen tells it.</summary>
+    /// <summary>One thing that a Professor or a Veteran can do, as the screen tells it.</summary>
     public readonly struct Craft
     {
         public Craft(PlayAction action, string text, bool isReady) { Action = action; Text = text; IsReady = isReady; }

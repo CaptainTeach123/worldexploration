@@ -12,8 +12,8 @@ namespace LongNight.Characters
     /// </summary>
     public sealed class CharacterGallery : MonoBehaviour
     {
-        private static readonly string[] Everybody = { "soldier", "merchant", "farmer", "cook", "professor", "townsman", "townswoman", "guard", "child", "hound", "warden", "marrow", "saint", "voice" };
-        private static readonly string[] Weapons = { "", "sword", "axe", "knife", "spear", "crossbow" }, Acts = { "light1", "light2", "heavy", "block", "dodge", "stagger", "down", "dead" };
+        private static readonly string[] Everybody = { "soldier", "merchant", "farmer", "cook", "professor", "veteran", "townsman", "townswoman", "guard", "child", "hound", "warden", "marrow", "saint", "voice" };
+        private static readonly string[] Weapons = { "", "sword", "axe", "knife", "spear", "crossbow", "rapier" }, Acts = { "light1", "light2", "heavy", "riposte", "hook", "block", "dodge", "stagger", "down", "dead" };
         private static readonly float[] Speeds = { 0, 1.3f, 1.7f, 3.4f, 5.7f };
 
         private CharacterFactory? _factory; private ICharacterView? _view;

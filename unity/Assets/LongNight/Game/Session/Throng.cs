@@ -24,6 +24,8 @@ namespace LongNight.Session
 
         /// <summary>For the next command.</summary>
         public Crowd Ahead { get; } = new Crowd();
+        /// <summary>Everybody whom the hook of a Veteran could reach, or null for whoever has none. See <see cref="Grapple"/>.</summary>
+        public Crowd? Quarry { get; private set; }
 
         /// <summary>Whether anybody of this kind takes up room. Whoever burns or has gone out like a candle does not.</summary>
         public static bool IsSolid(in EntityState e)
@@ -38,6 +40,8 @@ namespace LongNight.Session
         {
             Ahead.Clear(); _thrown.Clear();
             Body b = m.Self.Body;
+            if (m.Self.HasHook) (Quarry ??= new Crowd()).Clear(); else Quarry = null;
+            double reach = Quarry == null ? Reach : Hooking.Reach + 3;
             for (int i = 0; i < m.Entities.Count; i++)
             {
                 EntityState e = m.Entities[i];
@@ -45,7 +49,7 @@ namespace LongNight.Session
                 FiendKind? kind = isBeast ? null : FiendNature.KindOf(e.Kind);
                 if (!isBeast && kind == null) continue;
                 double dx = e.X - b.X, dz = e.Z - b.Z;
-                if (dx * dx + dz * dz > Reach * Reach || !IsSolid(e)) continue;
+                if (dx * dx + dz * dz > reach * reach || !IsSolid(e)) continue;
                 var f = new Bulk { Id = e.Id, X = e.X, Z = e.Z, Presses = e.Animation == "press" };
                 if (kind is FiendKind k) { FiendNature n = FiendNature.Of(k); f.Radius = n.Radius; f.Weight = n.Weight; }
                 else { f.Radius = Species.Of(Targets.CreatureOf(e.Kind)).Radius; f.Weight = Bodies.Great; }
@@ -55,7 +59,23 @@ namespace LongNight.Session
                     if (vx * vx + vz * vz < Fastest * Fastest) { f.VelocityX = vx; f.VelocityZ = vz; }
                 }
                 if (e.Animation == "thrown" || e.Animation == "stumble") _thrown.Add(e.Id);
+                Quarry?.Add(f);
+                if (dx * dx + dz * dz > Reach * Reach) continue;
                 Ahead.Add(f);
+            }
+        }
+
+        /// <summary>Whoever is near stands where they were just foretold, and the others go on as they went.</summary>
+        private void StepQuarry(Crowd quarry)
+        {
+            for (int i = 0; i < quarry.Count; i++)
+            {
+                ref Bulk f = ref quarry[i];
+                int at = -1;
+                for (int k = 0; k < Ahead.Count && at < 0; k++) if (Ahead[k].Id == f.Id) at = k;
+                if (at >= 0) { f = Ahead[at]; continue; }
+                f.X += f.VelocityX * Simulation.Step; f.Z += f.VelocityZ * Simulation.Step;
+                f.VelocityX *= Fades; f.VelocityZ *= Fades;
             }
         }
 
@@ -81,6 +101,7 @@ namespace LongNight.Session
                     f.X += mx; f.Z += mz;
                 }
             }
+            if (Quarry != null) StepQuarry(Quarry);
         }
     }
 }

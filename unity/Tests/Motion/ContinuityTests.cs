@@ -14,7 +14,7 @@ namespace LongNight.Motion.Tests
 
         // A hand that hits the ground stops within a frame or two, so a limit below that would forbid the blow itself. A joint that turns over measures 20 and more.
         /// <summary>Everything a player can do, one after the other and in the middle of each other.</summary>
-        [TestCase("sword")] [TestCase("axe")] [TestCase("knife")] [TestCase("spear")] [TestCase("crossbow")] [TestCase(null)]
+        [TestCase("sword")] [TestCase("axe")] [TestCase("knife")] [TestCase("spear")] [TestCase("crossbow")] [TestCase("rapier")] [TestCase(null)]
         public void NothingPops(string? weapon)
         {
             const float Dt = 1 / 120f; var w = new Watch(); var s = new Stage("soldier", weapon);

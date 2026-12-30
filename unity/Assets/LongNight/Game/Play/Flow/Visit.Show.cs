@@ -28,6 +28,7 @@ namespace LongNight.Play
             {
                 Vector3 at = player + Vector3.up * 1.2f;
                 if (act == ActionId.Light1 || act == ActionId.Light2) _t.Sound.Play(ranged ? "gear_rattle" : "swing", at);
+                else if (act == ActionId.Riposte) _t.Sound.Play("riposte_thrust", at);
                 else if (act == ActionId.Heavy) _t.Sound.Play(ranged ? "gear_rattle" : "swing_heavy", at);
                 else if (act == ActionId.Dodge)
                 {
@@ -120,7 +121,7 @@ namespace LongNight.Play
             {
                 snapshot = s, cycle = _session.Cycle, stamina = _session.Body?.Stamina ?? 0, prompt = up ? prompt : null, belt = _belt, tracks = _tracks, gamepad = _t.Input.Gamepad, dt = dt,
                 chosen = up && IsChosen(s),
-                boss = fight ? Species.Of(_danger.Beast!.Value).Name : leader != null ? FiendNature.Of(FiendKind.Reeve).Name : null, bossHealth = (float)((fight ? beast : leader)?.State.Health ?? 0), patient = _patient?.State.Name, patientId = _patient?.Id ?? 0, canMendPatient = _patient != null && Words.CanMend(_patient.State), bossWord = !fight && leader != null ? "" : beast != null && beast.State.Bare ? "Laid bare" : "",
+                boss = fight ? Species.Of(_danger.Beast!.Value).Name : leader != null ? FiendNature.Of(FiendKind.Reeve).Name : null, bossHealth = (float)((fight ? beast : leader)?.State.Health ?? 0), patient = _patient?.State.Name, patientId = _patient?.Id ?? 0, canMendPatient = _patient != null && Words.CanMend(_patient.State), riposte = _session.Body?.Riposte ?? 0, hasQuarry = _quarry != null, bossWord = !fight && leader != null ? "" : beast != null && beast.State.Bare ? "Laid bare" : "",
             });
             if (_t.Settings.ShowsMeasure && Time.frameCount % 20 == 0) hud.Measure(Measure()); else if (!_t.Settings.ShowsMeasure) hud.Measure(null);
         }

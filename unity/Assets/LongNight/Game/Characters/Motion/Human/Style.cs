@@ -28,6 +28,9 @@ namespace LongNight.Motion
         /// <summary>How far the blow of a beast bends its walk, and how heavy its body is.</summary>
         public float Weight = 1;
 
+        /// <summary>Has a launcher with a hook in the place of the left forearm. See <see cref="Humanoid.HookArm"/>.</summary>
+        public bool HasHook;
+
         /// <summary>Goes down as people do, with their own movements, although it otherwise moves as a beast.</summary>
         public bool Falls;
 
@@ -44,6 +47,7 @@ namespace LongNight.Motion
             ["soldier"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" }, Hem = 0.25f }, ["merchant"] = new Style { Paces = Man, Stands = new[] { "stand2", "stand" }, Hem = 0.2f },
             ["farmer"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" }, Hem = 0.25f }, ["cook"] = new Style { Paces = Cook, Stands = new[] { "stand", "stand2" }, Hem = 0.4f },
             ["professor"] = new Style { Paces = Scholar, Stands = new[] { "stand", "stand2" }, Hem = 0.75f },
+            ["veteran"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" }, Hem = 0.15f, HasHook = true },
             ["hunter"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" }, Hem = 0.15f }, ["guard"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" } },
             ["townsman"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" } }, ["townswoman"] = new Style { Paces = Woman, Hem = 0.8f },
             ["voice"] = new Style { Glide = true, Beast = "voice" }, ["marrow"] = new Style { Glide = true, Beast = "marrow", Weight = 1.4f },
@@ -61,5 +65,8 @@ namespace LongNight.Motion
             : new Style { Glide = body == "voice", Paces = body == "voice" ? Array.Empty<Pace>() : new[] { new Pace("walk_ponder", 1.6f, 0.8f), new Pace("walk", 2.6f, 0.95f), new Pace("stride", 5f, 1) }, Beast = "reeve", Holds = "crook", Hem = 0.5f, Weight = 2 };
 
         public static bool Has(string kind) => All.ContainsKey(kind);
+
+        /// <summary>Whose body somebody wears until they have one of their own.</summary>
+        public static string StandInFor(string kind) => kind == "veteran" ? "hunter" : kind;
     }
 }

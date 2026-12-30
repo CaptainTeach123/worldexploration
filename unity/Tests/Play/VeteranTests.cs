@@ -1,0 +1,245 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using LongNight.Interface;
+using LongNight.Rules;
+using LongNight.Session;
+using LongNight.Sound;
+using NUnit.Framework;
+
+namespace LongNight.Play.Tests
+{
+    /// <summary>The hook answers at once on his own screen, he sees himself pulled when he is pulled, and everybody else sees the chain.</summary>
+    public sealed class VeteranTests
+    {
+        private sealed class Table
+        {
+            public GameServer Server = null!;
+            public ClientSession His = null!, Other = null!;
+            private LossyLink _his = null!;
+            private SlowLink _other = null!;
+            public double Now = 1, Worst;
+            public List<double> Errors = new List<double>();
+            private readonly Random _random = new Random(5);
+            private double _owed;
+            private long _seen;
+
+            public ServerPlayer P => Server.Players.First(p => p.Id == His.Id);
+
+            public static Table Sit(int delay, double loss = 0, CallingId other = CallingId.Merchant)
+            {
+                var t = new Table { Server = new GameServer(new WorldMap(), new GameServerOptions { Seed = 7, AllowDevCommands = true, Cycle = new DayCycle(1, 0.2, 5000), Pace = Pace.Default }) };
+                t.Server.Clock.Time = 0.5;
+                ClientSession Join(IServerLink link, string name, CallingId c) { var map = new WorldMap(); var s = new ClientSession(link, map, new PlainPhysics(map)); s.Join(name, null, c); return s; }
+                t._his = new LossyLink(t.Server, delay, loss, 3); t.His = Join(t._his, "Gerrit", CallingId.Veteran);
+                t._other = new SlowLink(t.Server, 1); t.Other = Join(t._other, "Bran", other);
+                t.Play(1.5);
+                RoadPoint p = t.Server.Map.Terrain.Road.At(1240);
+                t.His.Send(new DevMessage("tp", p.X, p.Z)); t.Other.Send(new DevMessage("tp", p.X + 5, p.Z));
+                t.Play(1.5);
+                return t;
+            }
+
+            public void Play(double seconds, Action? each = null)
+            {
+                for (double end = Now + seconds; Now < end;)
+                {
+                    double dt = 0.006 + _random.NextDouble() * 0.014;
+                    Now += dt; _owed += dt;
+                    while (_owed >= Simulation.Step) { _owed -= Simulation.Step; _other.Deliver(); _his.Tick(); }
+                    His.Update(Now, dt); Other.Update(Now, dt);
+                    if (His.Prediction != null && His.Snapshot!.Tick != _seen) { _seen = His.Snapshot.Tick; Errors.Add(His.Prediction.Error); Worst = Math.Max(Worst, His.Prediction.Error); }
+                    each?.Invoke();
+                }
+            }
+
+            /// <summary>A beast that stands where it is, or something small.</summary>
+            public Beast Beast(CreatureKind kind, double distance)
+            {
+                His.Send(new DevMessage($"summon {kind.Name()}", 0, distance)); Play(0.5);
+                Beast b = Server.BeastOf(kind); Hold(b, distance); Play(1.2, () => Hold(b, distance));
+                return b;
+            }
+            private static readonly State<Beast> Still = new State<Beast>("still");
+            public void Hold(Beast b, double distance) { if (b.States.Current != Still) b.States.Go(Still); b.Hidden = false; b.PutAt(P.Body.X, P.Body.Z + distance); }
+
+            public Fiend Small(FiendKind kind, double distance)
+            {
+                Pack k = Server.MakePack(P, PackTemper.Hunters);
+                k.Mind.Go(new State<Pack>("puppet"));
+                var f = new Fiend(60000 + Server.FiendCount, kind, 0, k, Server);
+                f.PutAt(P.Body.X, P.Body.Z + distance, Math.PI, 60); f.Order = new Order { Gait = Gait.Hold, Prey = P.Id }; Server.PutFiend(f);
+                return f;
+            }
+
+            public void Forget() { Errors.Clear(); Worst = 0; }
+            public double Usual { get { Errors.Sort(); return Errors[Errors.Count * 9 / 10]; } }
+        }
+
+        /// <summary>At 0, 100 and 200 ms there and back, on the run, and with nothing to meet.</summary>
+        [TestCase(0), TestCase(1), TestCase(3), TestCase(6)]
+        public void TheArmIsRaisedAtOnceAndAMissIsForetoldToTheBit(int delay)
+        {
+            Table t = Table.Sit(delay);
+            t.His.Controls = () => new Intent { MoveX = 0, MoveZ = 1, Buttons = Buttons.Sprint };
+            t.Play(0.5); t.Forget(); int corrections = t.His.Prediction!.Corrections;
+            t.His.Send(new HookMessage(1.23456789));
+            Assert.That(t.His.Body!.Action, Is.EqualTo(ActionId.Hook), "in the same frame"); Assert.That(t.His.Body.Yaw, Is.EqualTo(1.235).Within(1e-9));
+            var flown = new List<double>(); int begun = 0; bool was = true;
+            t.Play(2, () => { bool now = t.His.Body!.Action == ActionId.Hook; if (now && !was) begun++; was = now; if (t.His.Body.HookOut > 0) flown.Add(t.His.Body.HookOut); });
+            Assert.That(begun, Is.Zero, "once, and never taken back"); Assert.That(flown.Max(), Is.GreaterThan(9)); Assert.That(t.His.Body.HookOut, Is.Zero);
+            Assert.That(t.His.Prediction.Corrections, Is.EqualTo(corrections)); Assert.That(t.Worst, Is.LessThan(0.001));
+            Assert.That(t.His.WhyNotHook(), Does.Contain("wound up")); Assert.That(t.His.Snapshot!.Self.SpellWait, Is.GreaterThan(1));
+        }
+
+        /// <summary>
+        /// Pulled to something that stands still, over 0, 66, 100 and 200 ms, and once with a line that loses one message in
+        /// fifty. The client knows its place as well as the server does, so hardly anything is left to correct.
+        /// </summary>
+        [TestCase(0, 0.0), TestCase(1, 0.0), TestCase(3, 0.0), TestCase(6, 0.0), TestCase(3, 0.02)]
+        public void HeSeesHimselfPulledWhenHeIsPulled(int delay, double loss)
+        {
+            foreach (CreatureKind kind in Rules.Names.Creatures.All)
+            {
+                Table t = Table.Sit(delay, loss);
+                Beast b = t.Beast(kind, 10); double x = b.X, z = b.Z;
+                t.Forget();
+                t.His.Send(new HookMessage(0));
+                double foretold = -1, came = -1, start = t.Now, jump = 0, most = 0; double lastZ = t.His.View.Z, last = t.Now;
+                t.Play(2.2, () =>
+                {
+                    if (b.States.Current.Name != "still") t.Hold(b, 0); b.PutAt(x, z);
+                    if (foretold < 0 && t.His.Body!.Action == ActionId.Haul) foretold = t.Now - start;
+                    if (came < 0 && t.P.Body.Action == ActionId.Haul) came = t.Now - start;
+                    double pace = Math.Abs(t.His.View.Z - lastZ) / Math.Max(0.004, t.Now - last); most = Math.Max(most, pace); jump = Math.Max(jump, Math.Abs(t.His.View.Z - lastZ)); lastZ = t.His.View.Z; last = t.Now;
+                });
+                TestContext.Out.WriteLine($"{delay * 66} ms, {loss:P0} lost, {kind}: foretold after {foretold:F2} s, on the server after {came:F2}, worst correction {t.Worst * 100:F1} cm, 9 of 10 under {t.Usual * 100:F1}, fastest drawn {most:F0} m/s");
+                Assert.That(foretold, Is.InRange(0.3, 0.75)); if (delay >= 3) Assert.That(foretold, Is.LessThan(came - 0.05), "without waiting for the server");
+                Assert.That(t.Worst, Is.LessThan(loss > 0 ? 0.9 : 0.35)); Assert.That(t.Usual, Is.LessThan(0.03)); Assert.That(jump, Is.LessThan(0.75));
+                Assert.That(b.DistanceTo(t.P.Body.X, t.P.Body.Z), Is.LessThan(b.Species.Radius + 2.4));
+            }
+        }
+
+        /// <summary>
+        /// The same to a beast with a mind of its own, which runs while he flies. Measured on 30 December 2026, over twelve
+        /// shots each: nine answers of ten move him by less than half a centimetre. What cannot be foretold is a blow that strikes
+        /// him off the chain. At 200 ms he has seen himself fly three metres further by then, and is set back once.
+        /// </summary>
+        [TestCase(0, 0.03, 0.3), TestCase(1, 0.03, 0.5), TestCase(3, 0.06, 3.6)]
+        public void EvenABeastThatRunsIsForetoldNearlyRight(int delay, double usual, double worst)
+        {
+            var errors = new List<double>(); int hauls = 0; double most = 0;
+            foreach (CreatureKind kind in new[] { CreatureKind.Hound, CreatureKind.Warden, CreatureKind.Saint })
+                for (int shot = 0; shot < 4; shot++)
+                {
+                    Table t = Table.Sit(delay);
+                    t.His.Send(new DevMessage($"summon {kind.Name()}", shot * 0.7, 8 + shot * 0.7)); t.Play(0.4 + shot * 0.2);
+                    t.Forget();
+                    Remote? b = Targets.NearestBeast(t.His.Remotes, t.His.View, 12, out _); if (b == null) continue;
+                    t.His.Send(new HookMessage(Hooks.Aim(t.His.Remotes, t.His.View, 0, new GroundPoint(b.Pose.X, b.Pose.Z), true)));
+                    bool hauled = false; t.Play(1.4, () => { t.P.Health = 130; hauled |= t.P.Body.Action == ActionId.Haul; });
+                    if (hauled) hauls++; errors.AddRange(t.Errors); most = Math.Max(most, t.Worst);
+                }
+            errors.Sort(); double ninety = errors[errors.Count * 9 / 10];
+            TestContext.Out.WriteLine($"{delay * 66} ms: {hauls} of 12 took hold, 9 of 10 under {ninety * 100:F1} cm, worst {most * 100:F0} cm");
+            Assert.That(hauls, Is.GreaterThan(5)); Assert.That(ninety, Is.LessThan(usual)); Assert.That(most, Is.LessThan(worst));
+        }
+
+        [TestCase(0), TestCase(3), TestCase(6)]
+        public void ADodgeLetsGoInTheSameFrame(int delay)
+        {
+            Table t = Table.Sit(delay);
+            Beast b = t.Beast(CreatureKind.Warden, 11); double x = b.X, z = b.Z;
+            t.His.Send(new HookMessage(0));
+            t.Play(2, () => { b.PutAt(x, z); if (t.His.Body!.Action == ActionId.Haul && t.His.Body.ActionTime > 0.1) t.His.Controls = () => new Intent { MoveX = 1, Buttons = Buttons.Dodge }; });
+            Assert.That(b.DistanceTo(t.P.Body.X, t.P.Body.Z), Is.GreaterThan(4)); Assert.That(t.P.HookThing, Is.Null); Assert.That(t.His.Body!.HookHolds, Is.Zero);
+        }
+
+        /// <summary>What comes to him moves nobody but itself, and arrives on his screen as it does on the server.</summary>
+        [TestCase(0), TestCase(3), TestCase(6)]
+        public void ASmallOneIsSeenToComeAndTheOtherSeesTheChain(int delay)
+        {
+            Table t = Table.Sit(delay);
+            Fiend f = t.Small(FiendKind.Ribling, 10); t.Play(0.6); t.Forget();
+            Assert.That(Hooks.Meets(t.His.Remotes, t.His.View, 0, t.His.Physics)?.Id, Is.EqualTo(f.Id));
+            t.His.Send(new HookMessage(0));
+            var chain = new List<EntityState>(); bool foretold = false;
+            t.Play(1.8, () =>
+            {
+                foretold |= t.His.Body!.HookHolds == f.Id;
+                foreach (Remote r in t.Other.Remotes.Values) if (r.State.Kind == EntityKind.Hook) chain.Add(r.State);
+            });
+            Assert.That(foretold); Assert.That(t.P.DistanceTo(f.X, f.Z), Is.LessThan(1.8));
+            Remote seen = t.His.Remotes[f.Id]; Assert.That(GameMath.Distance(seen.Pose.X, seen.Pose.Z, f.X, f.Z), Is.LessThan(0.35));
+            Assert.That(chain.Select(e => e.Look).Distinct(), Is.EqualTo(new int?[] { t.His.Id })); Assert.That(chain.Any(e => e.Target == f.Id));
+            Assert.That(t.Other.Remotes.Values.Any(r => r.State.Kind == EntityKind.Hook), Is.False, "gone again");
+            Assert.That(t.Worst, Is.LessThan(0.3)); Assert.That(t.Usual, Is.LessThan(0.05));
+        }
+
+        /// <summary>The window opens on the server. A press that comes in time there is a riposte there, and here.</summary>
+        [TestCase(0), TestCase(3)]
+        public void ARiposteBeginsAtOnceWhenTheWindowIsKnown(int delay)
+        {
+            Table t = Table.Sit(delay);
+            t.P.Body.Riposte = Fencing.RiposteTime; bool pressed = false, began = false; double open = 0;
+            t.Play(1.6, () =>
+            {
+                open = Math.Max(open, t.His.Body!.Riposte);
+                if (!pressed && t.His.Body.Riposte > 0) { pressed = true; t.His.Controls = () => new Intent { Buttons = Buttons.Light }; }
+                began |= t.His.Body.Action == ActionId.Riposte;
+            });
+            Assert.That(open, Is.GreaterThan(0.4)); Assert.That(began); Assert.That(t.P.Body.Riposte, Is.Zero);
+        }
+
+        // --- What the screen makes of it ---
+
+        private static Remote Foe(int id, double x, double z, double vx = 0, EntityKind kind = EntityKind.Ribling, string act = "run") =>
+            new Remote(id) { Pose = new DrawnPose(x, 0, z, 0), VelocityX = vx, State = new EntityState { Id = id, Kind = kind, X = x, Z = z, Health = 1, Animation = act } };
+
+        [Test]
+        public void ItGoesWhereHeAimsAndAheadOfWhoeverIsPlainlyMeant()
+        {
+            double Aim(double aim, GroundPoint? pointer, bool helps, params Remote[] all) => Hooks.Aim(all.ToDictionary(r => r.Id), new DrawnPose(0, 0, 0, 0), aim, pointer, helps);
+            Assert.That(Aim(0.3, new GroundPoint(3, 9), true), Is.EqualTo(0.3), "nobody there");
+            Assert.That(Aim(0.3, new GroundPoint(0.5, 9), true, Foe(1, 0, 9)), Is.Zero.Within(1e-9)); Assert.That(Aim(0.3, new GroundPoint(3, 9), true, Foe(1, 0, 9)), Is.EqualTo(0.3), "past it, because he points past it");
+            Assert.That(Aim(0, new GroundPoint(0, 9), true, Foe(1, 0, 9, 3)), Is.InRange(0.1, 0.2), "ahead of one that runs");
+            Assert.That(Aim(0.2, null, true, Foe(1, 0, 9)), Is.Zero.Within(1e-9)); Assert.That(Aim(0.2, null, false, Foe(1, 0, 9)), Is.EqualTo(0.2), "help can be switched off"); Assert.That(Aim(1, null, true, Foe(1, 0, 9)), Is.EqualTo(1));
+            foreach (Remote no in new[] { Foe(1, 0, 9, 0, EntityKind.Player), Foe(1, 0, 9, 0, EntityKind.Npc), Foe(1, 0, 9, 0, EntityKind.Echo), Foe(1, 0, 9, 0, EntityKind.Murmur, "out") }) { EntityState e = no.State; e.AnimationTime = 0.3; no.State = e; Assert.That(Aim(0.2, new GroundPoint(0, 9), true, no), Is.EqualTo(0.2), no.State.Kind.ToString()); }
+        }
+
+        [Test]
+        public void TheScreenTellsWhatHeCanDo()
+        {
+            Table t = Table.Sit(1); var craft = new Craft[3];
+            SelfState Look(double riposte = 0, bool has = false) { SelfState s = t.His.Snapshot!.Self; HookWords.Crafts(s, riposte, has, craft); return s; }
+            Look(); Assert.That((craft[0].Action, craft[0].Text, craft[0].IsReady, craft[1].Text, craft[2].Text), Is.EqualTo((PlayAction.Mend, "The hook", true, "", "")));
+            Look(0.5, true); Assert.That((craft[0].Text, craft[1].Text, craft[1].Action), Is.EqualTo(("Take hold", "Riposte", PlayAction.Light)));
+            int key = HookWords.Key(Look(), 0, false); Assert.That(new[] { HookWords.Key(Look(), 0.5, false), HookWords.Key(Look(), 0, true) }, Has.None.EqualTo(key));
+            t.His.Send(new HookMessage(0)); t.Play(1.2); Look(); Assert.That(craft[0].Text, Does.StartWith("The hook, in ")); Assert.That(craft[0].IsReady, Is.False); Assert.That(HookWords.Key(Look(), 0, false), Is.Not.EqualTo(key));
+            foreach (string line in HookWords.Lines) Assert.That(Words.WithKeys(line, a => "K"), Does.Not.Contain("{"));
+            Assert.That(HookWords.WhyNotBuy(WeaponId.Spear, CallingId.Veteran), Is.EqualTo("It wants two hands.")); Assert.That(HookWords.WhyNotBuy(WeaponId.Axe, CallingId.Veteran), Is.Null); Assert.That(HookWords.WhyNotBuy(WeaponId.Spear, CallingId.Cook), Is.Null); Assert.That(HookWords.WhyNotBuy(ItemId.Bread, CallingId.Veteran), Is.Null);
+            // Whoever has none is told so, and nothing is shown.
+            Assert.That(t.Other.WhyNotHook(), Does.Contain("no hook")); t.Other.Send(new HookMessage(0)); Assert.That(t.Other.Body!.Action, Is.EqualTo(ActionId.Move));
+        }
+
+        [Test]
+        public void AChainSagsWhileItIsSlackAndGoesTaut()
+        {
+            Assert.That(Hooks.Sag(10, 0), Is.InRange(0.6, 1.15)); Assert.That(Hooks.Sag(10, 1), Is.Zero); Assert.That(Hooks.Sag(4, 0), Is.LessThan(Hooks.Sag(10, 0)));
+            foreach (double tension in new[] { 0.0, 0.5, 1 })
+                foreach (double part in new[] { 0.0, 1 }) { (double down, double aside) = Hooks.Hangs(part, 9, tension, 0.3); Assert.That(Math.Abs(down) + Math.Abs(aside), Is.LessThan(1e-9), "it hangs between its ends"); }
+            Assert.That(Hooks.Hangs(0.5, 9, 0, 2).Down, Is.GreaterThan(0.5)); Assert.That(Math.Abs(Hooks.Hangs(0.5, 9, 1, 2).Down), Is.LessThan(0.01));
+        }
+
+        [Test]
+        public void TheHookIsHeardAsWhatItIs()
+        {
+            foreach (string own in new[] { "hook_shot", "hook_bite", "hook_miss" })
+            {
+                Assert.That(Sounds.Own, Does.Contain(own)); Assert.That(Interpreter.Read("parry", own, "", 1), Is.SameAs(LayerTable.Of(own)));
+                Assert.That(LayerTable.Of(own).Length, Is.GreaterThan(1));
+            }
+            foreach (string own in new[] { "hook_raise", "riposte_open", "riposte_thrust" }) Assert.That(LayerTable.All.Any(l => l.Key == own), own);
+        }
+    }
+}

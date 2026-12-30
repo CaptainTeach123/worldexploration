@@ -22,7 +22,7 @@ namespace LongNight.Play
 
         private void ReadCraft(InputReader input, SelfState self, float dt)
         {
-            if (input.Pressed(PlayAction.Mend)) Wish(input.Held(PlayAction.Walk) ? PlayAction.MendSelf : PlayAction.Mend);
+            if (input.Pressed(PlayAction.Mend)) Wish(input.Held(PlayAction.Walk) && !HasHook ? PlayAction.MendSelf : PlayAction.Mend);
             if (input.Pressed(PlayAction.MendSelf)) Wish(PlayAction.MendSelf);
             if (input.Pressed(PlayAction.Shade)) Wish(PlayAction.Shade);
             if (input.Pressed(PlayAction.Herb)) ShareHerb(self);
@@ -30,7 +30,7 @@ namespace LongNight.Play
             _wishLeft -= dt;
             if (_session.Body is Body b && !PlayerStep.CanAct(b)) { if (_wishLeft <= 0) _wish = null; return; }
             _wish = null;
-            if (wish == PlayAction.Shade) Turn(); else Cast(wish == PlayAction.Mend && _patient != null ? _patient.Id : _session.Id);
+            if (wish == PlayAction.Mend && HasHook) ShootHook(); else if (wish == PlayAction.Shade) Turn(); else Cast(wish == PlayAction.Mend && _patient != null ? _patient.Id : _session.Id);
         }
 
         private void Wish(PlayAction action) { _wish = action; _wishLeft = WishLasts; }
@@ -69,7 +69,7 @@ namespace LongNight.Play
         {
             bool mends = up && IsProfessor && _session.Body!.Aura == AuraKind.Mending && !_t.Interface.IsBusy;
             _patient = mends && !_t.Input.Held(PlayAction.Walk) ? Targets.ToMend(_session.Remotes, _session.View, _intent.Yaw, _pointer, _patient?.Id ?? 0) : null;
-            _auras.Choose(_patient == null ? null : _stage.Find(_patient.Id, _session.Id), _patient != null && _session.CanCast(_patient.Id), dt);
+            if (!HasHook) _auras.Choose(_patient == null ? null : _stage.Find(_patient.Id, _session.Id), _patient != null && _session.CanCast(_patient.Id), dt);
             _auras.Step(_session, dt);
         }
     }

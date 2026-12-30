@@ -91,7 +91,7 @@ namespace LongNight.Play
             foreach (KeyValuePair<int, Remote> pair in session.Remotes)
             {
                 Remote r = pair.Value;
-                if (IsActor(r.State.Kind)) StepActor(session, r, now, isAlert, dt); else StepProp(r, dt);
+                if (IsActor(r.State.Kind)) StepActor(session, r, now, isAlert, dt); else if (r.State.Kind != EntityKind.Hook) StepProp(r, dt);
             }
             StepFallen(dt);
         }
@@ -152,6 +152,9 @@ namespace LongNight.Play
             return f.Age < FiendGone;
         }
 
+        /// <summary>Whose hooks are out. Set by <see cref="Chains"/>, a frame behind.</summary>
+        public HashSet<int> HooksOut { get; } = new HashSet<int>();
+
         private static bool IsActor(EntityKind kind) => kind == EntityKind.Player || kind == EntityKind.Npc || Targets.IsFoe(kind);
 
         private void StepSelf(ClientSession session, SelfState self, double aim, bool isAlert, float dt)
@@ -166,7 +169,7 @@ namespace LongNight.Play
             {
                 position = at, yaw = Space.Yaw(_facing.Step(b, session.View.Yaw, aim, isAlert && up, dt)), velocity = up ? Space.Point(b.VelocityX, b.Grounded ? 0 : b.VelocityY, b.VelocityZ) : Vector3.zero,
                 act = act, actTime = hands.Length > 0 ? _pastimeAge : up ? session.ActTime : self.Body.ActionTime, weapon = b.Weapon, lantern = self.LanternLit && up, crouching = b.Action == ActionId.Move && (b.Held & Buttons.Crouch) != 0,
-                alert = isAlert, health = (float)(self.Health / self.MaxHealth), shadow = ShadeOf(0, act, session.ActTime, self.Aura == null ? (AuraKind?)null : b.Aura, dt), lookAt = at + Vector3.up * 1.5f + Space.Heading(aim) * 6,
+                alert = isAlert, health = (float)(self.Health / self.MaxHealth), shadow = ShadeOf(0, act, session.ActTime, self.Aura == null ? (AuraKind?)null : b.Aura, dt), lookAt = at + Vector3.up * 1.5f + Space.Heading(aim) * 6, hookOut = HooksOut.Contains(session.Id),
             }, this, dt);
             if (self.Cooking != null && up) Sound.Loop(-11, "pot_loop", at + Vector3.up * 0.4f, 1);
             if (self.LanternLit && up) Sound.Loop(-10, "lamp_loop", at + Vector3.up, 1);
@@ -191,7 +194,7 @@ namespace LongNight.Play
             a.Show(new ActorFrame
             {
                 position = at, yaw = Space.Yaw(r.Pose.Yaw), velocity = Space.Point(r.VelocityX, 0, r.VelocityZ), act = act, actTime = Math.Max(0, now - r.ActBegan), weapon = e.Weapon, prop = e.Prop,
-                lantern = e.Kind == EntityKind.Player && e.Light > 0 || e.Prop == TownProp.WatchLight, crouching = crouching, talking = talking, alert = e.Kind == EntityKind.Player && isAlert, health = (float)(e.Health ?? 1), shadow = ShadeOf(r.Id, act, now - r.ActBegan, e.Aura, dt), lookAt = look,
+                lantern = e.Kind == EntityKind.Player && e.Light > 0 || e.Prop == TownProp.WatchLight, crouching = crouching, talking = talking, alert = e.Kind == EntityKind.Player && isAlert, health = (float)(e.Health ?? 1), shadow = ShadeOf(r.Id, act, now - r.ActBegan, e.Aura, dt), lookAt = look, hookOut = HooksOut.Contains(r.Id),
             }, this, dt);
             if (isFiend) ShowFiend(a, r.Id, act, now - r.ActBegan, now, (at - eye).sqrMagnitude, dt);
         }

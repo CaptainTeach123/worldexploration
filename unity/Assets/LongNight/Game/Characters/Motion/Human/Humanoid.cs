@@ -76,6 +76,8 @@ namespace LongNight.Motion
             Vector3 step = f.Place - _place; float speed = Turn.Length(f.Velocity.X, f.Velocity.Z);
             // After a gap the body is simply somewhere else, and feet must not stretch across it.
             if (!_born || Turn.Length(step.X, step.Z) > 0.6f + speed * dt * 3) { Forget(); _born = true; step = Vector3.Zero; _speed = speed; _yaw = f.Yaw; _act = ""; _air = 0; }
+            // At the end of a chain nobody can run as fast as he goes. The legs do what they can.
+            if (act == "haul" && speed > 6) { f.Velocity *= 6 / speed; speed = 6; }
             Vector3 velocity = f.Velocity; float covered = Turn.Length(step.X, step.Z) / dt;
             if (speed < 0.05f && covered > 0.3f) { velocity = step / dt; speed = covered; }
             _move = step; _turned = Turn.Wrap(f.Yaw - _yaw); _place = f.Place; _yaw = f.Yaw; if (!_style.Falls || act != "still" && act != "stare" && act != "tilt") _clock += dt; // A shade that stands does not breathe.
@@ -99,6 +101,7 @@ namespace LongNight.Motion
             Stand(f, ground, own, walk, dt);
             _body.Update();
             Hold(f, act, walk, dt); foreach (Hinge h in _hinges) h.Calm(_s, dt);
+            Harness();
             Turnabout(f, act, dt);
             if (!f.Far) { _body.Update(); Cloth.Simple = f.Plain; Cloth.Update(f.Place, Turn.Yaw(Facing), dt, _air < 0.5f ? ground : null); } else for (int j = _s.Core; j < _s.P.Length; j++) _s.Follow(j);
             bool limp = Single.IsFall(act); float claws = _style.Beast != null ? 0.12f : 0.3f; if (_style.Beast != null && Blow != null && f.ActTime < Blow.Warn) claws = 0;

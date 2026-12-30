@@ -67,7 +67,7 @@ namespace LongNight.Session
             new Binding(PlayAction.BeltNext, "Next thing on the belt", "<Keyboard>/rightBracket", null, "<Gamepad>/dpad/right"),
             new Binding(PlayAction.BeltBack, "Last thing on the belt", "<Keyboard>/leftBracket", null, "<Gamepad>/dpad/left"),
             new Binding(PlayAction.BeltUse, "Use what is chosen", "<Keyboard>/h", null, "<Gamepad>/buttonWest"),
-            new Binding(PlayAction.Mend, "Professor: close a wound", "<Keyboard>/y", "<Mouse>/backButton", "<Gamepad>/rightShoulder", true),
+            new Binding(PlayAction.Mend, "Professor: close a wound. Veteran: the hook", "<Keyboard>/y", "<Mouse>/backButton", "<Gamepad>/rightShoulder", true),
             new Binding(PlayAction.MendSelf, "Professor: close your own wound", "<Keyboard>/u", null, "<Gamepad>/leftTrigger", true),
             new Binding(PlayAction.Shade, "Professor: shadow, and back", "<Keyboard>/p", "<Mouse>/forwardButton", "<Gamepad>/rightTrigger", true),
             new Binding(PlayAction.Herb, "Professor: share a herb", "<Keyboard>/n", null, "<Gamepad>/rightStickPress", true),

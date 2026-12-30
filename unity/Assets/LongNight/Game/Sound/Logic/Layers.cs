@@ -55,6 +55,13 @@ namespace LongNight.Sound
             ["spell"] = new[] { new Layer("hand_bell", 1.3, 1.6), new Layer("blow_tail", 0.8, 1.9), new Layer("step_leaves", 1.4, 1.25, 0.05) },
             ["turn_shadow"] = new[] { new Layer("whoosh_heavy", 1.1, 0.5), new Layer("impact_shade", 1.3, 0.62, 0.35), new Layer("blow_tail", 1.3, 0.55, 0.5) },
             ["turn_light"] = new[] { new Layer("whoosh_light", 1.6, 0.6), new Layer("hand_bell", 1.2, 0.95, 0.9), new Layer("step_leaves", 1.6, 1.1, 1) },
+            // The hook and the blade of the Veteran. The raising, the shot of the player's own and the riposte are heard at once.
+            ["hook_raise"] = new[] { new Layer("gear_rattle", 1.1, 0.8), new Layer("cloth_move", 0.6, 0.9) },
+            ["hook_shot"] = new[] { new Layer("crossbow_shot", 0.9, 0.72), new Layer("gear_rattle", 1.2, 1.5, 0.04), new Layer("whoosh_light", 0.7, 1.2) },
+            ["hook_bite"] = new[] { new Layer("parry", 0.6, 0.55), new Layer("impact_bone", 0.9, 0.8), new Layer("gear_rattle", 1.4, 0.7, 0.05), new Layer("blow_tail", 0.6, 1.2, 0.02) },
+            ["hook_miss"] = new[] { new Layer("parry", 0.16, 1.7), new Layer("gear_rattle", 0.9, 1.25, 0.05) },
+            ["riposte_open"] = new[] { new Layer("parry", 0.35, 1.9), new Layer("hand_bell", 0.22, 2.1, 0.03) },
+            ["riposte_thrust"] = new[] { new Layer("whoosh_light", 1.1, 1.45), new Layer("effort", 0.7, 1.1) },
             ["refuse"] = new[] { new Layer("ui_move", 1.2, 0.6) },
         };
 
