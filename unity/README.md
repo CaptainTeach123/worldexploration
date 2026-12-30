@@ -240,6 +240,7 @@ A server without a screen, for a world that stays open:
 | `dressing/` | What the plague left: kit, plan, decals, flowers, and `Rules/World/Dressing.Table.cs` |
 | `detail/` | What people left behind, and the light of the day: see "The day and the detail" |
 | `motion.ts`, then `characters.py` | `Art/Characters`: people, the hound and their motion. The clips as FBX, for an animation program, go to `Reference/Motion`, outside of what Unity imports |
+| `professor.py` | The Professor: `professor.fbx`, her entries in `rigs.json` and `avatars.json`, and her three pictures. Run it after `characters.py`. See `docs/ASSET_PIPELINE.md` |
 | `gear.py` | `Art/Characters/Gear`: tools and burdens of the town, scabbards and straps. Run it after `characters.py`, since the straps are fitted to the clothes |
 | `textures.ts`, then `materials.ts` | `Art/Textures` and `Art/materials.json` |
 | `../../unity/Tools/ClipAudit/audit.py` | Nothing. Measures clipping between all that is drawn and fails above its limits. Run it after every change to placements, meshes or solids |
@@ -409,6 +410,6 @@ A recorded clip as it lies in the file: `Strips --clip <motion.bytes> /tmp/strip
 
 How deep anything lies in anything else is measured by `unity/Tools/ClipAudit/People`.
 
-The exporter needs `<name>.rig.glb` of `soldier`, `merchant`, `farmer`, `cook`, `marrow` and `saint` as well. `tools/unity/cloth.py` says which clothes swing.
+The exporter needs `<name>.rig.glb` of `soldier`, `merchant`, `farmer`, `cook`, `marrow` and `saint` as well, and `professor.rig.glb` with `professor.reference.png`. `tools/unity/cloth.py` says which clothes swing.
 
 **Not run in a real Unity editor:** the import rules, the materials, the prefabs, the gallery and `CharacterView`. They compile against the assemblies of Unity 6000.3.

@@ -36,7 +36,7 @@ out.hang_wax = { ...out.wax, sway: -0.16 }; out.hang_flame = { ...out.flame, swa
 out.web = { ...out.leaf_twig, ...set('Foliage', 'web'), castShadows: false, roughness: 0.4, alphaCutoff: 0.32, sway: 0.03, instanceTint: false };
 out.beam = { kind: 'beam', castShadows: false, note: 'Shaft of daylight behind a church window. uv.y runs 0 at the glass to 1 at the far end, which the shader pushes 17 m along the sunlight. Vertex colour red and green times 2 minus 1 are the x and z of the direction into the room, in world space of Unity.' };
 for (const k of Object.keys(SCULPT)) out[k] = { kind: 'sculpt', ...set('Sculpts', k), uvInMetres: false, vertexColour: false, castShadows: true, metallic: 0, roughness: 1 };
-for (const k of ['soldier_body', 'merchant_body', 'farmer_body', 'cook_body', 'marrow_body', 'saint_body', 'hunter_body', 'townsman_body', 'townswoman_body', 'guard_body', 'voice_body', 'warden_body', 'hound_hide']) out[k] = { kind: 'character', ...set('Characters', k), uvInMetres: false, castShadows: true, doubleSided: true, metallic: 1, roughness: 1, maskBlue: '1 on cloth, 0 on skin' };
+for (const k of ['soldier_body', 'merchant_body', 'farmer_body', 'cook_body', 'professor_body', 'marrow_body', 'saint_body', 'hunter_body', 'townsman_body', 'townswoman_body', 'guard_body', 'voice_body', 'warden_body', 'hound_hide']) out[k] = { kind: 'character', ...set('Characters', k), uvInMetres: false, castShadows: true, doubleSided: true, metallic: 1, roughness: 1, maskBlue: '1 on cloth, 0 on skin' };
 out.hound_eyes = { kind: 'unlit', castShadows: false, color: [1, 0.618, 0.218], strength: 5.5 };
 for (const k of used) if (!out[k]) throw new Error(`No material for ${k}`);
 /** Six dyes for townsfolk, as in Cast.cloth: a factor on the base colour, which already holds the tone of the model. */
@@ -45,7 +45,7 @@ put(`${ART}materials.json`, `${json({
   version: 1, noise: 'Textures/noise.png', marks: { base: 'Textures/Decals/ground_base.png', across: 4, wet: [0, 1, 2, 15] }, wallMarks: { base: 'Textures/Decals/wall_base.png', across: 4 }, materials: out,
   terrain: { layers: [{ name: 'grass', ...set('Surfaces', 'grass'), tile: 2.6 }, { name: 'litter', ...set('Surfaces', 'litter'), tile: 2.8, weight: 'litter', from: 0.3, to: 0.7 }, { name: 'mud', ...set('Surfaces', 'mud'), tile: 3.1, weight: 'track', from: 0.22, to: 0.78 }, { name: 'cobble', ...set('Surfaces', 'cobble'), tile: 2.7, weight: 'paving', from: 0.36, to: 0.72 }, { name: 'rock', ...set('Surfaces', 'rock'), tile: 5, weight: 'steepness', from: 0.86, to: 0.7 }] },
   dyes: { factors: dyes, choice: 'dye = ((look * 47) mod 17) mod 6' },
-  people: { guard: 'look 1, 5 or 6', townswoman: 'look 2 or 9, or look >= 20 with look mod 5 = 1 or 3', townsman: 'every other look', callings: { soldier: 'soldier', merchant: 'merchant', farmer: 'farmer', cook: 'cook' } },
+  people: { guard: 'look 1, 5 or 6', townswoman: 'look 2 or 9, or look >= 20 with look mod 5 = 1 or 3', townsman: 'every other look', callings: { soldier: 'soldier', merchant: 'merchant', farmer: 'farmer', cook: 'cook', professor: 'professor' } },
 }, 3)}\n`);
 const nz = noiseTexture().image as { data: Uint8Array; width: number };
 put(`${ART}Textures/noise.png`, await sharp(Buffer.from(nz.data), { raw: { width: nz.width, height: nz.width, channels: 4 } }).flip().removeAlpha().png({ compressionLevel: 9 }).toBuffer());

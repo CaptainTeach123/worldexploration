@@ -15,7 +15,7 @@ namespace LongNight.Editor.Characters
     public static class CharacterMaterials
     {
         public const string Weave = CharacterPaths.Materials + "weave.png";
-        public static readonly string[] Bodies = { "soldier", "merchant", "farmer", "cook", "hunter", "townsman", "townswoman", "guard", "voice", "warden", "marrow", "saint" };
+        public static readonly string[] Bodies = { "soldier", "merchant", "farmer", "cook", "professor", "hunter", "townsman", "townswoman", "guard", "voice", "warden", "marrow", "saint" };
 
         /// <summary>
         /// Two garments of each body: the linear colour by which the shader finds it, reach in stops, reach in hue, and how much brighter
@@ -41,7 +41,7 @@ namespace LongNight.Editor.Characters
             ["straw"] = (new Color(0.27f, 0.185f, 0.08f), 0, 0.22f), ["page"] = (new Color(0.55f, 0.50f, 0.39f), 0, 0.18f), ["leaf"] = (new Color(0.055f, 0.085f, 0.035f), 0, 0.30f), ["water"] = (new Color(0.018f, 0.024f, 0.026f), 0, 0.94f),
         };
 
-        [BuildStep(300, "Characters: materials", Version = 5, Optional = true)]
+        [BuildStep(300, "Characters: materials", Version = 6, Optional = true)]
         public static IEnumerator Run()
         {
             CharacterPaths.Make(CharacterPaths.Materials); MakeWeave(); Shader shader = Shader.Find("LongNight/Surface"); if (shader == null) shader = Shader.Find("HDRP/Lit");

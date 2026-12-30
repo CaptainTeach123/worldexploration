@@ -180,7 +180,7 @@ Things that stand or hang still are ordinary `placements`, in the mesh group `De
 
 `Art/Characters/*.fbx`: one skinned mesh under a node named `Armature`, at true size in metres. FBX is right-handed and the characters face +Z in the file, so Unity turns them over on import, as with any FBX. Import with scale factor 1 and "Convert Units" on, and do not bake axis conversion. Every node has scale 1 and the root has no rotation. Normals are in the file. `Editor/Characters/CharacterRules.cs` sets all of this.
 
-Players are `soldier`, `merchant`, `farmer` and `cook`. Townsfolk are `townsman`, `townswoman` and `guard`. Beasts are `hound`, `marrow`, `warden`, `voice` and `saint`. `hunter` is the body on which the clips were recorded.
+Players are `soldier`, `merchant`, `farmer`, `cook` and `professor`. Townsfolk are `townsman`, `townswoman` and `guard`. Beasts are `hound`, `marrow`, `warden`, `voice` and `saint`. `hunter` is the body on which the clips were recorded.
 
 Material names match `Art/materials.json`. The files carry no texture paths. All characters need double-sided materials.
 
