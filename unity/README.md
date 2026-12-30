@@ -2,6 +2,63 @@
 
 A rebuild of the game for Windows PC in Unity 6 (6000.3 LTS or newer) with the High Definition Render Pipeline. It is built around an RTX 3080 at 1440p and 60 frames a second or better. The browser version in `apps/` and `packages/` stays playable and is the reference for how the game behaves.
 
+## Opening the project
+
+For Windows 10 or 11 with a graphics card like the RTX 3080. You need about 30 GB of free disk space, and no knowledge of Unity.
+
+**1. Install Unity.** It is free for a project of this size.
+
+1. Download the Unity Hub from https://unity.com/download, install it, and sign in. A new account gets a free Personal licence. If the Hub asks for one, choose it.
+2. In the Hub, open *Installs > Install Editor* and choose **6000.3** (Unity 6.3 LTS). The project was written against 6000.3.31f1, and any later 6000.3 should do. Other versions may not.
+3. Leave the modules as they are. "Windows Build Support" for Mono comes with the editor.
+4. Update the driver of the graphics card. DLSS needs a recent one.
+
+**2. Get the files.** Download the repository as a ZIP, or clone it with Git. Unpack it to a short path that no cloud drive watches, such as `C:\LongNight`.
+
+**3. Open it.** In the Hub, choose *Projects > Add > Add project from disk* and pick the folder **`unity`** inside the repository, not the repository itself. Click it to open.
+
+**4. Wait.** The first opening is the slow one. Nobody has measured it. Expect something like half an hour, and longer on an older disk.
+
+- Unity imports the files first. Its window may stand still and say that it does not respond. Leave it alone.
+- Then the project builds itself, with a progress bar called *Building The Long Night*. You do not have to press anything.
+- It is done when the console (*Window > General > Console*) says **`[Long Night] Everything is built.`**
+- A question about another 6000.3 version can be answered with *Continue*. A question about *Safe Mode* means that the code did not compile: choose *Ignore*, and see step 7.
+- If a window called *HDRP Wizard* opens, close it. Press nothing in it.
+
+**5. Press Play**, the triangle at the top in the middle. It works in the scene *World*, which is open when the build is done. From anywhere else, choose *Long Night > Play* in the menu bar.
+
+- Before you press Play, the scene is dark and has no ground, and the Game window says that no camera is rendering. That is as it should be. Ground, trees, light and camera are made when the game starts.
+- In the first minutes many things may be plain blue for a moment, because Unity compiles each shader when it is first seen. Look around, wait, and play again.
+- On the title page, choose who you are and then *Walk alone*. W A S D walk, and you look where the mouse points. The left mouse button strikes, Escape opens the menu, and F3 shows the pictures per second.
+- Turn on *Maximize* in the Game window (the menu that says *Play Focused*) and set its size to 2560 x 1440. The editor is slower than the finished game, so judge the speed there.
+
+**6. Make a game that runs without Unity.** Choose *Long Night > Make a Windows Game*. Or close Unity, open PowerShell in the folder `unity`, and run:
+
+    powershell -ExecutionPolicy Bypass -File build.ps1
+
+The first time takes long, because every variant of every shader is compiled. The game is then `Builds\Windows\The Long Night.exe`. The whole folder belongs to it.
+
+**7. When something is red.** Try this first: choose *Long Night > Continue the Build*. It begins again at the step that failed and keeps the rest. If the console says that the game is built "but without" something, it can still be played: plain shapes stand in for what is missing.
+
+If it stays red, send back:
+
+- a picture of the console, with the **first** red line clicked so that its details show
+- the file `%LOCALAPPDATA%\Unity\Editor\Editor.log` (paste that into the address bar of the Explorer). Take it before Unity is opened again, because every start begins a new one
+- for the finished game, the file `%USERPROFILE%\AppData\LocalLow\The Long Night\The Long Night\Player.log`
+- for `build.ps1`, the files in `unity\Logs`
+- if it runs but looks wrong, a picture of the screen with F3 on, and what you expected
+
+| What you see | What to do |
+|---|---|
+| Everything is pink | A shader failed. Send the console. As a test, open `Built/Settings/High`, set *GPU Resident Drawer* to *Disabled*, and play again |
+| Buildings or trees are missing | The same test |
+| Too dark, too bright, too foggy | Send a picture. The numbers are guesses that nobody has seen: `Game/World/SkyLook.cs` |
+| People are capsules | The step for characters failed. The console names the file |
+| No sound | Look for a yellow line about the sound library or the mixing desk |
+| "The game is still being built" | Wait for the progress bar, then press Play again |
+
+Saves are in `%USERPROFILE%\AppData\LocalLow\The Long Night\The Long Night` (*Long Night > Open the Folder of Saves*). To start all over, delete `Library` and `Assets/LongNight/Built` while Unity is closed. Saves are not touched by that.
+
 ## Layout
 
 | Folder | Holds | Rule |
@@ -23,7 +80,7 @@ A rebuild of the game for Windows PC in Unity 6 (6000.3 LTS or newer) with the H
 
 ## The game itself
 
-Open `Assets/LongNight/Built/Scenes/World.unity` and press Play, or choose `Long Night > Play`. Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera, interface, sound and characters are made at the start and nothing has to be placed. Without the built world or characters, blocks and capsules stand in and the console says so.
+Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera, interface, sound and characters are made at the start and nothing has to be placed. Without the built world or characters, blocks and capsules stand in and the console says so.
 
 **None of this has been opened in Unity yet.** It compiles against 6000.3.31f1. What was checked outside:
 
@@ -47,9 +104,9 @@ Open `Assets/LongNight/Built/Scenes/World.unity` and press Play, or choose `Long
 | `Game/Sound` | `Logic` decides without the engine, the rest plays |
 | `Editor/Play` | Build steps 520 to 560: sounds and mixing desk, effect materials, list of small things |
 
-**Characters.** `ICharacterFactory` may be a component in the scene, or a class with a static `Load()` or an empty constructor. `kind` is the name of the entity ("player", "npc", "hound"). `look` is the calling of a player or the number of a townsperson. `act` is the server's name: "light1", "heavy", "dodge", "down", a move such as "hound_pounce", and "dead" for a beast that has just been slain. The player's own body also has "gather", "kneel", "revive" and "cook". It is empty for standing and walking.
+**Characters.** `WorldExtras.FindCharacters` takes an `ICharacterFactory` that stands in the scene, or loads the built characters. A character that is also an `IBodyView` gives way to blows and says where its lantern hangs. `kind` is the name of the entity ("player", "npc", "hound"). `look` is the calling of a player or the number of a townsperson. `act` is the server's name: "light1", "heavy", "dodge", "down", a move such as "hound_pounce", and "dead" for a beast that has just been slain. The player's own body also has "gather", "kneel", "revive" and "cook". It is empty for standing and walking.
 
-**Sounds.** Files lie in `Art/Sound` as `<cue>_<n>.ogg` or `.wav`, and recorded lines in `Voice`. After adding some, choose `Long Night > Gather Sounds`.
+**Sounds.** The story of a calling is told when it is picked on the title page, and people speak their first greeting to it. Files lie in `Art/Sound` as `<cue>_<n>.ogg` or `.wav`, and recorded lines in `Voice`. After adding some, choose `Long Night > Gather Sounds`.
 
 - `tools/unity/cues.txt` and `music.txt` say what each should sound like. `python3 tools/unity/cue-list.py <file>` makes an order from them.
 - `Game/Sound/Resources/LongNight/cues.txt` holds level, reach, spread and priority of each cue. Change it here to mix the game.
@@ -151,7 +208,7 @@ The raw exports are not in the repository: `<name>.rig.glb`, `anim.<clip>.glb`, 
 
 ## The project and the world
 
-**Open it.** Unity 6000.3 LTS (written against 6000.3.31f1) with Windows Build Support. On the first opening the project imports for some minutes and then builds itself. `Long Night > Build Everything` in the menu bar does the same again from the start, and `Long Night > Continue the Build` goes on after an error. The console names the step and what to do. Everything that is made lies in `Assets/LongNight/Built`, which is not in the repository.
+**The build.** `Long Night > Build Everything` in the menu bar does the same again from the start, and `Long Night > Continue the Build` goes on after an error. The console names the step and what to do. Everything that is made lies in `Assets/LongNight/Built`, which is not in the repository.
 
 **None of this has been opened in Unity yet.** What was checked, and how:
 
@@ -163,7 +220,7 @@ The raw exports are not in the repository: `<name>.rig.glb`, `anim.<clip>.glb`, 
 | Dressing | `dotnet test unity/Tests/Rules`: same solids in picture and rules, streets, road, clues and gathering places stay free |
 | Look | Drawn in Blender from the same files with `preview.py above`. Fog, puddles, decals on uneven ground, wind, rain and the grade exist only in Unity and have not been seen |
 
-**Build steps.** Any static method with `[BuildStep(order, "title")]` from `LongNight.Editor.Build` takes part. Steps run in slices, so the editor stays alive, and finished ones are kept in `Library/LongNight.build.json`. Raise `Version` when a step makes something new.
+**Build steps.** Any static method with `[BuildStep(order, "title")]` from `LongNight.Editor.Build` takes part. Steps run in slices, so the editor stays alive, and finished ones are kept in `Library/LongNight.build.json`. Raise `Version` when a step makes something new. A step marked `Optional` may fail: the build says so, goes on, and tries it again on `Continue the Build`.
 
 | Folder | Holds |
 |---|---|

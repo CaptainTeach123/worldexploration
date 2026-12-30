@@ -20,3 +20,10 @@
 - **The Warden stands visible by day** if you are close when dawn breaks. This is intended, but nothing explains it.
 - **Occlusion** muffles sound by line of sight only. It does not know about doorways.
 - `node:sqlite` prints an experimental warning on start.
+
+## Unity version
+
+- **Nobody has opened the project in Unity yet.** `unity/README.md` says what was checked outside.
+- **A day still lasts 45 minutes in the C# rules** (`DayCycle.Default`). The twelve-minute day in `GAME_DESIGN.md`, and hunger, oil, wood and shops that fit it, are designed and not built.
+- **Light, fog and exposure are guesses.** Begin with `Game/World/SkyLook.cs`.
+- **Eight to ten lamps with shadows are drawn again in every frame.** This is probably the most expensive part, and has not been measured.
