@@ -79,10 +79,10 @@ def report(work, table, pictures):
     groups = defaultdict(list); bad = []
     for (f, k), r in best.items(): groups[f].append((k, r, max(shares[(f, k)])))
     for f in sorted(groups, key=lambda f: -max(r['depth'] for _, r, _ in groups[f])):
-        limit = next((v for q, v in LIMITS.items() if f == q or f.rsplit(' ', 1)[0] == q or q.endswith('*') and f.startswith(q[:-1])), None)
+        limit = next((v for q, v in LIMITS.items() if isinstance(v, list) and (f == q or f.rsplit(' ', 1)[0] == q or q.endswith('*') and f.startswith(q[:-1]))), None)
         print(f'\n{f}' + (f'   (limit {limit[0]:g}, share {limit[1]:.1%})' if limit else ''))
         for k, r, s in sorted(groups[f], key=lambda x: -x[1]['depth']):
-            over = limit and (r['depth'] > limit[0] or s > limit[1]); m = r['moments'][0]; unit = f"{r['depth']:.2f} times" if f == 'cloth stretched' else f"{r['depth'] * 100:5.1f} cm"; print(f"  {'!' if over else ' '} {k:11s} {unit}  {s:6.1%} of frames  {r['job']} frame {m['frame']}, {m['scene']}")
+            over = limit and f not in LIMITS['by design'].get(k, ()) and (r['depth'] > limit[0] or s > limit[1]); m = r['moments'][0]; unit = f"{r['depth']:.2f} times" if f == 'cloth stretched' else f"{r['depth'] * 100:5.1f} cm"; print(f"  {'!' if over else ' '} {k:11s} {unit}  {s:6.1%} of frames  {r['job']} frame {m['frame']}, {m['scene']}")
             if over: bad.append((f, k, r))
     if pictures:
         import numpy as np; from PIL import Image; import show; rows = []

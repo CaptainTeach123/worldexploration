@@ -58,7 +58,7 @@ namespace LongNight.Motion
             carry = Vector3.Lerp(carry, _s.At(_rh, _palm), g.TwoHanded ? 0.1f : 0.25f);
             Vector3 aim = Turn.Unit(Vector3.Lerp(g.CarryAim + new Vector3(0, 0.10f * beat.Z * (0.4f + run), 0), g.ReadyAim + new Vector3(sway * 0.05f, breath * 0.03f, 0), still), g.ReadyAim); _edge = Turn.Unit(Vector3.Lerp(_edge, g.Edge, 0.2f), g.Edge);
             Wield(Vector3.Lerp(carry, ready, still), aim, 0.25f, k);
-            if (g.TwoHanded) { _grips = g.Stock ? 1 : still; _along = g.Fore; _leftElbow = 0.15f; } // One hand carries a spear on the road.
+            if (g.TwoHanded) { _grips = g.Stock ? 1 : Turn.Smooth(0.1f, 0.6f, still); _along = g.Fore; _leftElbow = 0.15f; } // One hand carries a spear on the road.
             else if (still > 0.01f && _light < 1) Hand(false, _s.P[_la] + new Vector3(-0.015f, -0.13f + breath * 0.004f, 0.17f) * _tall, 0.2f, ks * 0.85f * (1 - _light));
         }
 
@@ -307,7 +307,7 @@ namespace LongNight.Motion
             if (_dropPlace.Y < rest) { _dropPlace.Y = rest; _dropSpeed = new Vector3(_dropSpeed.X * 0.5f, _dropSpeed.Y < -1 ? -_dropSpeed.Y * 0.25f : 0, _dropSpeed.Z * 0.5f); }
             Vector3 aim = Vector3.Transform(Vector3.UnitY, _dropTurn), flat = Turn.Unit(new Vector3(aim.X, 0, aim.Z), Vector3.UnitZ); _dropTurn = Turn.Blend(_dropTurn, Quaternion.Normalize(Turn.Arc(aim, flat) * _dropTurn), Turn.Pull(_dropPlace.Y <= rest + 0.05f ? 22 : 5, dt));
             // It comes to lie on its broad side, or the head of an axe would stand in the earth.
-            Vector3 broad = Vector3.Transform(Vector3.UnitZ, _dropTurn), lies = Vector3.UnitY * (broad.Y < 0 ? -1 : 1); _dropTurn = Turn.Blend(_dropTurn, Quaternion.Normalize(Turn.Arc(broad, lies) * _dropTurn), Turn.Pull(_dropPlace.Y <= rest + 0.05f ? 22 : 3, dt));
+            Vector3 broad = Vector3.Transform(g.Name == "crook" ? Vector3.UnitX : Vector3.UnitZ, _dropTurn), lies = Vector3.UnitY * (broad.Y < 0 ? -1 : 1); _dropTurn = Turn.Blend(_dropTurn, Quaternion.Normalize(Turn.Arc(broad, lies) * _dropTurn), Turn.Pull(_dropPlace.Y <= rest + 0.05f ? 22 : 3, dt));
             Weapon = new Held { Place = Vector3.Transform(_dropPlace - f.Place, Quaternion.Conjugate(face)), Turn = Quaternion.Normalize(Quaternion.Conjugate(face) * _dropTurn), Shown = true, Loose = true };
         }
 

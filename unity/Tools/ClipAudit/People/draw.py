@@ -15,6 +15,7 @@ GEAR = {'steel': (0.62, 0.65, 0.70), 'iron': (0.3, 0.3, 0.33), 'timber': (0.42, 
 def picture(material):
     global _materials
     if _materials is None: _materials = json.loads((ART / 'materials.json').read_text())['materials']
+    if 'base' not in _materials[material]: return np.full((1, 1, 3), 0.8)
     if material not in _pictures:
         im = Image.open(ART / _materials[material]['base']).convert('RGB').resize((1024, 1024), Image.BOX); _pictures[material] = (np.asarray(im)[::-1] / 255.0) ** 2.2
     return _pictures[material]

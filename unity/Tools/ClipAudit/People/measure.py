@@ -149,7 +149,7 @@ class Figure:
             v = v[~near]
             if len(v) >= 5: some = rng.permutation(len(v))[:140]; self.tests.append((name, v, use, v[some], len(v) / len(some)))
         cloth = np.isin(self.vpart, [ID[p] for p in ('coat', 'cape', 'hair', 'hat', 'sleeve L', 'sleeve R')]); f = self.F[cloth[self.F].all(1)]; e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1), axis=0) if len(f) else np.zeros((0, 2), int); l = np.linalg.norm(self.P[e[:, 0]] - self.P[e[:, 1]], axis=1); self.edges = e[l > 0.012 * self.size]; self.long = l[l > 0.012 * self.size]
-        self.soles = [np.flatnonzero(np.isin(self.vpart, [ID[f'foot {s}']])) for s in 'LR'] if self.kind != 'hound' else [np.flatnonzero(np.isin(self.vpart, [ID[p]])) for p in ('foot L', 'foot R', 'hand L', 'hand R')]; self.hem = np.flatnonzero(self.vpart == ID['coat'])
+        self.soles = [np.flatnonzero(np.isin(self.vpart, [ID[f'foot {s}']])) for s in 'LR'] if self.kind != 'hound' else [np.flatnonzero(np.isin(self.vpart, [ID[p]])) for p in ('foot L', 'foot R', 'hand L', 'hand R')]; self.soles = [k for k in self.soles if len(k)] or [np.array([int(self.P[:, 1].argmin())])]; self.hem = np.flatnonzero(self.vpart == ID['coat'])
         self.rest = np.flatnonzero(~np.isin(self.vpart, [ID['foot L'], ID['foot R'], ID['coat']]))
         self.solid = np.flatnonzero(~self.glining & ~np.isin(self.gpart, [ID['hand L'], ID['hand R']]))
 
