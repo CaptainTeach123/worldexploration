@@ -288,7 +288,7 @@ namespace LongNight.Rules.Tests
         public void HoodHidesWhoeverStandsStillForAWhile()
         {
             Scene t = Wearing(TrophyId.VoiceFarmer);
-            t.Other.Dev("road", 4000); t.S.Run(0.2, () => t.A.Move(1, 0));
+            t.Other.Dev("road", 4000); t.S.Run(0.2, () => t.A.Move(1, 0)); t.S.Run(0.5, () => t.A.Move(0, 0));
             // They stood still before the test began.
             t.P.Charm.SeenUntil = 0;
             Assert.That(Fight.Quarry(t.B), Is.Not.Null);

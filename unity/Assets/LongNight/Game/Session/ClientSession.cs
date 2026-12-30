@@ -58,6 +58,11 @@ namespace LongNight.Session
         /// <summary>Folklore learned so far, in the order in which it was learned.</summary>
         public List<Lesson> Lessons { get; } = new List<Lesson>();
         public SnapshotMessage? Snapshot { get; private set; }
+        /// <summary>
+        /// Lamps, doors, shutters, windows, smoke, stalls and shops of the town, by the numbers of <see cref="TownPlan"/>.
+        /// Null until the player has been near enough to see it. It stays as it was last seen from further away.
+        /// </summary>
+        public TownState? Town { get; private set; }
         public Dictionary<int, Remote> Remotes => _remotes;
         /// <summary>The predicted body. Null until the first snapshot.</summary>
         public Body? Body => _prediction?.Body;
@@ -127,6 +132,7 @@ namespace LongNight.Session
                     Id = m.Id; Cycle = m.Cycle; Lessons.Clear(); Lessons.AddRange(m.Journal.Lessons); _sequence = 0; _prediction = null; IsDead = false; Clear();
                     Joined?.Invoke(m.Token);
                     break;
+                case TownMessage m: Town = m.State; break;
                 case RefusedMessage m: Refused?.Invoke(m.Reason); break;
                 case WaitMessage m: Waiting?.Invoke(m.Reason); break;
                 case DeadMessage m: _prediction = null; IsDead = true; Died?.Invoke(m.Report); break;

@@ -87,7 +87,7 @@ namespace LongNight.Rules
                 p.TimesSpoken.TryGetValue(info.Id, out int before);
                 p.TimesSpoken[info.Id] = before + 1;
                 Tell(new SayEvent(n.Id, info.Name, topic.Text), n.X, n.Z);
-                PlaySound("say_" + topic.Voice, n.X, n.Y + 1.6, n.Z, 1);
+                PlaySound($"say_{topic.Voice}", n.X, n.Y + 1.6, n.Z, 1);
             }
             else
             {

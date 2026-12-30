@@ -15,6 +15,8 @@ namespace LongNight.Rules
         public const int MaxInputsPerTick = 3;
         public const int InputBudgetMax = 12;
         public const double InterestRadius = 160;
+        /// <summary>Townsfolk are sent only from this near. The camera sees about 30 m, and there are many of them.</summary>
+        public const double TownsfolkRadius = 70;
         public const int MaxPlayers = 4;
     }
 

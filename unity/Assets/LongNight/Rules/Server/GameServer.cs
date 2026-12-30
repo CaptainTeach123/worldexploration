@@ -50,6 +50,8 @@ namespace LongNight.Rules
 
             // The order below decides every id and the first random numbers.
             foreach (Territory t in map.Territories) { _beasts.Add(new Beast(NextId(), t, this)); _musters.Add(new Muster()); }
+            // The recordings of the browser version were made with everybody sent from everywhere.
+            _townsfolkRadius = options.Town == null ? Simulation.TownsfolkRadius : Simulation.InterestRadius;
             _town = options.Town?.Invoke(this, _players, _random) ?? new TownFolk(this, _players, options.Seed);
             foreach (PersonInfo info in _town.Residents)
             {

@@ -10,6 +10,7 @@ namespace LongNight.Rules
         /// <summary>Things on the ground are only sent when close enough to notice.</summary>
         private const double NoticeRadius = 45;
         private const double EventRadius = 420;
+        private readonly double _townsfolkRadius;
 
         private readonly List<QueuedEvent> _events = new List<QueuedEvent>();
         private readonly List<EntityState> _shown = new List<EntityState>(), _nearby = new List<EntityState>();
@@ -126,7 +127,8 @@ namespace LongNight.Rules
         {
             foreach (EntityState e in from)
             {
-                double radius = e.Kind == EntityKind.Gather || e.Kind == EntityKind.Clue || e.Kind == EntityKind.Sign || e.Kind == EntityKind.Grave ? NoticeRadius : Simulation.InterestRadius;
+                double radius = e.Kind == EntityKind.Gather || e.Kind == EntityKind.Clue || e.Kind == EntityKind.Sign || e.Kind == EntityKind.Grave ? NoticeRadius
+                    : e.Kind == EntityKind.Npc ? _townsfolkRadius : Simulation.InterestRadius;
                 double dx = e.X - p.Body.X, dz = e.Z - p.Body.Z;
                 if (e.Id != p.Id && dx * dx + dz * dz < radius * radius) _nearby.Add(e);
             }
