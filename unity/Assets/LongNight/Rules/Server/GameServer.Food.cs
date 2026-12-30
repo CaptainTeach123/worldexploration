@@ -15,11 +15,11 @@ namespace LongNight.Rules
             // Nobody grows hungry while their place is only being held for them.
             if (!p.IsHere) return;
             if (p.Sated > 0) p.Sated = Math.Max(0, p.Sated - Dt);
-            else p.Food = Math.Max(0, p.Food - Hunger.Drain * Dt * (speed > RunningSpeed ? Hunger.Sprint : 1) * (p.CallingId == CallingId.Farmer ? Hunger.Farmer : 1));
+            else p.Food = Math.Max(0, p.Food - _pace.HungerDrain * Dt * (speed > RunningSpeed ? Hunger.Sprint : 1) * (p.CallingId == CallingId.Farmer ? Hunger.Farmer : 1));
             bool wasHungry = p.Body.Hungry;
             p.Body.Hungry = p.Food < Hunger.Weak;
             if (p.Body.Hungry && !wasHungry) Toast(p, "You are weak with hunger.");
-            if (p.Food == 0 && p.Health > Hunger.StarveFloor) p.Health = Math.Max(Hunger.StarveFloor, p.Health - Hunger.Starve * Dt);
+            if (p.Food == 0 && p.Health > Hunger.StarveFloor) p.Health = Math.Max(Hunger.StarveFloor, p.Health - _pace.StarveRate * Dt);
             if (p.Cooking != null) StepPot(p, p.Cooking.Value, speed);
         }
 
@@ -29,11 +29,11 @@ namespace LongNight.Rules
             if (food == null) return;
             // Only refuse what would be wasted: a turnip mends nothing, so a full belly has no use for one.
             bool full = p.Food > 95 || food.Filling == 0, well = p.Health >= 100 || food.Heal == 0;
-            if (full && well && food.Sated <= p.Sated) { Toast(p, "You could not eat another bite."); return; }
+            if (full && well && _pace.SatedFor(food) <= p.Sated) { Toast(p, "You could not eat another bite."); return; }
             SpendOne(p, item);
             Digest(p, food);
             if (food.Heal > 0) HasHelped(p);
-            if (food.Sated > 0) Toast(p, "Warm all the way through. That will last.");
+            if (food.Days > 0) Toast(p, "Warm all the way through. That will last.");
             ShareTable(p, item, food);
         }
 
@@ -41,9 +41,9 @@ namespace LongNight.Rules
         {
             p.Food = Math.Min(Hunger.Max, p.Food + food.Filling);
             Mend(p, food.Heal);
-            p.Sated = Math.Max(p.Sated, food.Sated);
+            p.Sated = Math.Max(p.Sated, _pace.SatedFor(food));
             if (food.Breath) p.Body.Stamina = Stamina.Max;
-            if (food.Sated > 0) _charms.Bless(p);
+            if (food.Days > 0) _charms.Bless(p);
         }
 
         /// <summary>What is boiled in the black kettle turns out to be enough for all.</summary>

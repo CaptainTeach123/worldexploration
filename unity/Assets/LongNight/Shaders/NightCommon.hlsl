@@ -20,6 +20,9 @@ float2 NightNoise(float2 metres)
 #endif
 }
 
+/// The same where the hardware cannot choose a level, such as in vertices.
+float2 NightNoise_Vertex(float2 metres) { return SAMPLE_TEXTURE2D_LOD(_LN_Noise, s_linear_repeat_sampler, metres, 0).rg; }
+
 float NightFine(float2 metres)
 {
 #ifdef SHADER_STAGE_RAY_TRACING

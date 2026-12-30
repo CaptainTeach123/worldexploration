@@ -9,7 +9,6 @@ namespace LongNight.Rules
     {
         private const int MostQueued = 30;
         private const double ArmsLength = 3.4;
-        private const double GrowBackTime = 1200;
 
         private void Handle(ServerPlayer p, ClientMessage message)
         {
@@ -87,13 +86,20 @@ namespace LongNight.Rules
                 Tell(new SayEvent(n.Id, info.Name, greeting), n.X, n.Z);
                 PlaySound($"say_{info.Voice}_hail_{p.CallingId.Name()}", n.X, n.Y + 1.6, n.Z, 1);
             }
+            else if (_town.Topic(p, n) is TownLine topic)
+            {
+                p.TimesSpoken.TryGetValue(info.Id, out int before);
+                p.TimesSpoken[info.Id] = before + 1;
+                Tell(new SayEvent(n.Id, info.Name, topic.Text), n.X, n.Z);
+                PlaySound($"say_{topic.Voice}", n.X, n.Y + 1.6, n.Z, 1);
+            }
             else
             {
                 bool night = Clock.Phase == DayPhase.Night && info.ByNight != null;
                 IReadOnlyList<string> lines = night ? info.ByNight! : info.ByDay;
                 p.TimesSpoken.TryGetValue(info.Id, out int times);
                 p.TimesSpoken[info.Id] = times + 1;
-                int line = times % lines.Count;
+                int line = times / _town.UsualEvery % lines.Count;
                 Tell(new SayEvent(n.Id, info.Name, lines[line]), n.X, n.Z);
                 PlaySound($"say_{info.Voice}_{(night ? 'n' : 'd')}{line}", n.X, n.Y + 1.6, n.Z, 1);
             }
@@ -105,7 +111,7 @@ namespace LongNight.Rules
         {
             int got = Gain(p, t.Item, t.Amount + (p.CallingId == CallingId.Farmer ? 1 : 0));
             if (got == 0) { Toast(p, "You can carry no more of that."); return; }
-            t.Amount = 0; t.GrowsBackAt = Now + GrowBackTime;
+            t.Amount = 0; t.GrowsBackAt = Now + _pace.GrowsBackAfter;
             Toast(p, $"{Items.Get(t.Item).Name} ×{got}");
             if (t.Item == ItemId.Wood) Offend(t.X, t.Z);
         }
@@ -163,7 +169,7 @@ namespace LongNight.Rules
                     break;
                 case ItemId.Oil:
                     if (p.Oil >= 95) Toast(p, "The lantern is full.");
-                    else { SpendOne(p, item); p.Oil = Math.Min(Survival.LanternOilMax, p.Oil + 55); }
+                    else { SpendOne(p, item); p.Oil = Math.Min(Survival.LanternOilMax, p.Oil + Survival.OilInFlask); }
                     break;
                 case ItemId.Silver:
                     SpendOne(p, item);
@@ -172,12 +178,12 @@ namespace LongNight.Rules
                     break;
                 case ItemId.Salt:
                     SpendOne(p, item);
-                    Place(EntityKind.Ward, b.X, b.Z).Until = Now + Survival.WardDuration;
+                    Place(EntityKind.Ward, b.X, b.Z).Until = Now + _pace.WardLasts;
                     break;
                 case ItemId.Tripwire:
                     SpendOne(p, item);
                     Thing wire = Place(EntityKind.Tripwire, b.X + StableMath.Sin(b.Yaw) * 1.4, b.Z + StableMath.Cos(b.Yaw) * 1.4);
-                    wire.Yaw = b.Yaw; wire.Owner = p.Id; wire.Until = Now + 900;
+                    wire.Yaw = b.Yaw; wire.Owner = p.Id; wire.Until = Now + _pace.TripwireLasts;
                     break;
                 case ItemId.Bell: RingBell(p); break;
                 case ItemId.Rowan: LayRowan(p); break;

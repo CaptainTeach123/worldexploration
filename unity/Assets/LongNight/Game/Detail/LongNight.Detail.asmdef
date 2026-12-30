@@ -1,0 +1,21 @@
+{
+    "name": "LongNight.Detail",
+    "rootNamespace": "LongNight.Detail",
+    "references": [
+        "LongNight.Rules",
+        "LongNight.Day",
+        "LongNight.World",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.HighDefinition.Runtime",
+        "Unity.RenderPipelines.HighDefinition.Config.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

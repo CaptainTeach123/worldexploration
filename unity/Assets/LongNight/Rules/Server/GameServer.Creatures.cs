@@ -60,6 +60,9 @@ namespace LongNight.Rules
             throw new ArgumentException($"There is no {kind} in this world.", nameof(kind));
         }
 
+        /// <summary>Who took part is forgotten when a night begins or ends, but not in the middle of a fight.</summary>
+        private void ClearMusters() { for (int i = 0; i < _musters.Count; i++) if (_beasts[i].Asleep) _musters[i].Clear(); }
+
         private Muster MusterOf(Beast b) => _musters[_beasts.IndexOf(b)];
 
         private void MakeNoise(double x, double z, double loudness, int by) => _noises.Add(new NoiseMade(x, z, loudness, Now, by));
@@ -218,7 +221,7 @@ namespace LongNight.Rules
         {
             if (Map.IsSanctuary(x, z) || Physics.IsBlocked(x, z, 0.5)) return false;
             Thing sign = Place(EntityKind.Sign, x, z);
-            sign.Beast = beast; sign.Yaw = yaw; sign.Until = Now + 900;
+            sign.Beast = beast; sign.Yaw = yaw; sign.Until = Now + _pace.SignLasts;
             return true;
         }
     }

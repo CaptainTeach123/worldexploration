@@ -21,12 +21,22 @@ namespace LongNight.Rules
             bool isFar = p.FarTrader == id && p.DistanceTo(p.FarFrom.X, p.FarFrom.Z) < 4 && Director.Awake == null;
             // Some traders wander. A stall that has stopped answering must say so.
             if (!isFar && (n.Indoors || p.DistanceTo(n.X, n.Z) > 5)) { Toast(p, $"{n.Info.Name} is too far away."); return null; }
-            if (n.PurseDay != Clock.Day) { n.PurseDay = Clock.Day; n.Purse = Prices.DailyPurse; }
+            FillPurse(n);
             return n;
         }
 
-        /// <summary>Terms agreed today, or null.</summary>
-        private Deal? DealWith(ServerPlayer p, Townsperson n) => p.Deals.TryGetValue(n.Info.Id, out Deal? d) && d.Day == Clock.Day ? d : null;
+        /// <summary>A trader earns a part of the purse back each morning. See <see cref="Pace.PursePerDay"/>.</summary>
+        private void FillPurse(Townsperson n)
+        {
+            if (n.PurseDay == Clock.Day) return;
+            // A trader whom nobody has sold to yet has a full purse.
+            if (n.PurseDay > 0) n.Purse = (int)Math.Min(Prices.DailyPurse, n.Purse + (long)(Clock.Day - n.PurseDay) * _pace.PursePerDay);
+            n.PurseDay = Clock.Day;
+        }
+
+        /// <summary>Terms agreed today, or an insult that is not forgotten yet, or null.</summary>
+        private Deal? DealWith(ServerPlayer p, Townsperson n) =>
+            p.Deals.TryGetValue(n.Info.Id, out Deal? d) && Clock.Day - d.Day < (d.Sour ? _pace.SourDays : 1) ? d : null;
 
         private void OpenShop(ServerPlayer p, int trader, bool again = false)
         {

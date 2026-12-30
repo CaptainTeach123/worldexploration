@@ -16,6 +16,14 @@ namespace LongNight.Rules
         public double Z { get; internal set; }
         public double Yaw { get; internal set; }
         public double Speed { get; internal set; }
+        /// <summary>What they do with their hands, one of <see cref="Pastime"/>, or "move" while they walk or do nothing in particular.</summary>
+        public string Act { get; private set; } = "move";
+        /// <summary>When that began. Zero when it does not matter.</summary>
+        internal double ActSince { get; private set; }
+        /// <summary>What they carry, one of <see cref="TownProp"/>, or null.</summary>
+        public string? Prop { get; internal set; }
+        internal void Play(string act, double now) { if (act == Act) return; Act = act; ActSince = now; }
+
         /// <summary>Behind a door, and so nowhere to be seen.</summary>
         public bool Indoors { get; internal set; }
 

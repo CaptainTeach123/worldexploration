@@ -34,6 +34,8 @@ namespace LongNight.Rules
         public WeaponId? Weapon;
         /// <summary>Picks an appearance.</summary>
         public int? Look;
+        /// <summary>What somebody in town carries: one of <see cref="TownProp"/>, or null.</summary>
+        public string? Prop;
         public CallingId? Calling;
         /// <summary>Only for beasts: 0, 1 or 2, as it weakens.</summary>
         public int? Manner;

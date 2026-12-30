@@ -87,6 +87,8 @@ namespace LongNight.Rules
         /// <summary>Seconds kept off by something that it will not cross, and since when nobody was within reach.</summary>
         internal double Kept { get; set; }
         internal double Lonely { get; set; }
+        /// <summary>Seconds that it has spent in the sun since dawn found it.</summary>
+        internal double InSun { get; set; }
         /// <summary>Manner in which a promise or a prayer was last accepted.</summary>
         internal int BowedIn { get; set; } = -1;
         /// <summary>Went home because a promise was kept, not because it was driven off.</summary>
@@ -96,8 +98,10 @@ namespace LongNight.Rules
         internal double Crowd => FullHealth / Species.Health;
         /// <summary>Its weakness has been used and still counts: dried out, or stripped of its shape.</summary>
         public bool IsBare => World.Now < BareUntil;
+        /// <summary>The sun has risen on its fight. It should smoke and shrink from the light.</summary>
+        public bool IsInSun => HasMet && !Asleep && World.Phase == DayPhase.Day;
         /// <summary>Multiplies every blow that it takes.</summary>
-        internal double Openness => World.Now < OpenUntil ? _open : 1;
+        internal double Openness => (World.Now < OpenUntil ? _open : 1) * (IsInSun ? Hunting.SunWound : 1);
         /// <summary>Already helpless, turning or leaving, so that nothing more can stop it.</summary>
         internal bool IsHeld => States.Current == Fight.Reel || States.Current == Fight.Thrown || States.Current == Fight.Bow || States.Current == Fight.Turn || States.Current == Fight.Leave;
         /// <summary>Which way it likes to circle.</summary>
@@ -134,7 +138,7 @@ namespace LongNight.Rules
         {
             PutAt(x, z);
             Health = FullHealth * health; Asleep = false; Hidden = Species.StartsUnseen; HasMet = false; Target = 0; Drive = 0; Flag = false; Goal = null;
-            Kept = Lonely = Shaken = 0; OpenUntil = BareUntil = BareAgain = RiposteUntil = 0; BowedIn = -1; IsAtPeace = false; Move = null; Blow = null; LastMove = null;
+            Kept = Lonely = Shaken = InSun = 0; OpenUntil = BareUntil = BareAgain = RiposteUntil = 0; BowedIn = -1; IsAtPeace = false; Move = null; Blow = null; LastMove = null;
             Array.Clear(_readyAt, 0, _readyAt.Length);
             Memory.Clear(); ClearPath();
             Manner = Hunting.MannerAt(health);

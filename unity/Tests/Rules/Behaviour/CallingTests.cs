@@ -136,9 +136,9 @@ namespace LongNight.Rules.Tests
         [Test]
         public void WearsTheHungryDownWithoutKillingThem()
         {
-            GameServer s = World.Server();
+            GameServer s = World.Server(hunts: false);
             Bot a = Bot.Join(s, "H", null, CallingId.Merchant);
-            a.Dev("road", 1240); a.Dev("food", 0); s.Run(700);
+            a.Dev("road", 1240); a.Dev("food", 0); s.Run(s.Pace.StarvingLasts + 5);
             Assert.That(a.Self.Body.Hungry);
             Assert.That(a.Self.Health, Is.EqualTo(Hunger.StarveFloor).Within(0.5));
             Assert.That(a.Events.OfType<DeathEvent>(), Is.Empty);
@@ -205,12 +205,18 @@ namespace LongNight.Rules.Tests
         }
 
         [Test]
-        public void GivesEveryCallingFoodForAJourneyOf55Minutes()
+        public void GivesEveryCallingFoodForTwoDaysAndTheCoinToEatUntilTheAbbey()
         {
             foreach (CallingId id in Names.Callings.All)
             {
                 double raw = 80 + Callings.Get(id).Kit.Sum(h => (Items.Get(h.Key).Food?.Filling ?? 0) * h.Value);
-                Assert.That((raw - Hunger.Weak) / (Hunger.Drain * (id == CallingId.Farmer ? Hunger.Farmer : 1)) / 60, Is.GreaterThan(55), id.Name());
+                double drain = Pace.Default.HungerDrain * (id == CallingId.Farmer ? Hunger.Farmer : 1), days = (raw - Hunger.Weak) / drain / DayCycle.Default.Length;
+                Assert.That(days, Is.GreaterThan(1.9), id.Name());
+                // With as much bread as fits, they are at the abbey after three nights by a fire before they grow weak.
+                int bread = Items.Capacity(ItemId.Bread, Callings.Get(id)) - Callings.Get(id).Kit[ItemId.Bread];
+                double way = World.Map.Terrain.Road.Length / Moving.Travel + 3 * DayCycle.Default.Night;
+                Assert.That((raw + bread * Items.Get(ItemId.Bread).Food!.Filling - Hunger.Weak) / drain, Is.GreaterThan(way * 0.95), id.Name());
+                Assert.That(Callings.Get(id).Kit[ItemId.Coin], Is.GreaterThanOrEqualTo(bread * Prices.Buy(ItemId.Bread)), id.Name());
             }
         }
 

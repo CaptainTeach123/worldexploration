@@ -5,6 +5,7 @@
         "LongNight.Rules",
         "LongNight.Contracts",
         "LongNight.World",
+        "LongNight.Detail",
         "LongNight.Editor.Build",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Core.Editor",

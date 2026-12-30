@@ -22,6 +22,9 @@ namespace LongNight.Rules
                 case "events": return new EventsMessage(ReadEvents(v["ev"]));
                 case "dead": return v["report"] is JsonValue report ? new DeadMessage(SaveJson.ReadDeath(report)) : null;
                 case "wait": return new WaitMessage(Text(v, "why"));
+                case "town":
+                    Marks Read(string name) => Marks.FromText(Text(v, name));
+                    return new TownMessage(new TownState(Read("lamps"), Read("doors"), Read("shutters"), Read("windows"), Read("smoke"), Read("stalls"), Read("shops")));
                 case "pong": return new PongMessage(Number(v, "c"));
                 default: return null;
             }
@@ -32,7 +35,7 @@ namespace LongNight.Rules
             if (v["cycle"] is not JsonValue cycle) return null;
             var journal = new Journal();
             SaveJson.Read(v["lore"], journal);
-            return new WelcomeMessage(Whole(v, "id"), Text(v, "token"), new DayCycle(Number(cycle, "daylight"), Number(cycle, "twilight"), Number(cycle, "night")), journal, Long(v, "tick"));
+            return new WelcomeMessage(Whole(v, "id"), Text(v, "token"), new DayCycle(Number(cycle, "dawn"), Number(cycle, "daylight") - Number(cycle, "dawn"), Number(cycle, "twilight"), Number(cycle, "night")), journal, Long(v, "tick"), unchecked((uint)Long(v, "wild")));
         }
 
         // --- Snapshots ---
@@ -82,7 +85,7 @@ namespace LongNight.Rules
             {
                 Id = Whole(v, "id"), Kind = kind, X = Number(v, "x"), Y = Number(v, "y"), Z = Number(v, "z"), Yaw = Number(v, "yaw"), Animation = Text(v, "a"), AnimationTime = Number(v, "at"),
                 Speed = v["s"]?.AsNumber, Health = v["hp"]?.AsNumber, Light = v["l"]?.AsNumber, Name = v["n"]?.AsText,
-                Weapon = Names.Weapons.TryParse(v["w"]?.AsText, out WeaponId weapon) ? weapon : (WeaponId?)null, Look = Maybe(v["v"]),
+                Weapon = Names.Weapons.TryParse(v["w"]?.AsText, out WeaponId weapon) ? weapon : (WeaponId?)null, Look = Maybe(v["v"]), Prop = v["p"]?.AsText,
                 Calling = Names.Callings.TryParse(v["c"]?.AsText, out CallingId calling) ? calling : (CallingId?)null, Manner = Maybe(v["m"]), Target = Maybe(v["look"]), Bare = Flag(v, "bare"),
             };
         }

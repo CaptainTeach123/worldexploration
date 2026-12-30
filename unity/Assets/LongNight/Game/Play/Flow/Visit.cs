@@ -34,6 +34,8 @@ namespace LongNight.Play
     {
         private readonly Tools _t;
         private readonly ClientSession _session;
+        private readonly Action<TownState, TownPlan>? _showTown;
+        private TownState? _shownTown;
         private readonly Stage _stage;
         private readonly Heralds _heralds;
         private readonly Feedback _feedback;
@@ -41,6 +43,8 @@ namespace LongNight.Play
         private readonly Picture _picture;
         private readonly IntentMaker _intent = new IntentMaker();
         private readonly Danger _danger = new Danger();
+        private readonly Action<WildLife?>? _showWild;
+        private readonly Wilds _wilds;
         private readonly Surroundings _places;
         private readonly Queue<(TrophyId Id, int Degree)> _trophies = new Queue<(TrophyId, int)>();
         private readonly List<PartyMember> _near = new List<PartyMember>();
@@ -72,6 +76,9 @@ namespace LongNight.Play
             tools.Sound.Occlusion = Hidden;
             _noMoreLightning = WorldExtras.OnLightning(tools.World, away => tools.Sound.PlayLayer(new Layer("thunder", Mathf.Clamp(1.1f - away / 2200, 0.35f, 1), 1, away / 343), _stage.Ear + Vector3.up * 30, 1));
             WorldExtras.SetPhases(tools.World, session.Cycle);
+            _showTown = WorldExtras.TownOf(tools.World);
+            _showWild = WorldExtras.WildOf(tools.World);
+            _wilds = new Wilds(session);
             ConnectPages();
             tools.Interface.Hud.Reset();
         }
@@ -115,6 +122,7 @@ namespace LongNight.Play
             SnapshotMessage? s = _session.Snapshot;
             if (s == null) return;
             _t.World.SetTime((float)s.World.Time, PhaseOf(s) == DayPhase.Night, s.World.Weather.Name(), (float)s.World.Wetness, s.World.GateOpen);
+            if (_session.Town != null && _session.Town != _shownTown) { _shownTown = _session.Town; _showTown?.Invoke(_shownTown, TownPlan.Of(_session.Map)); }
             bool up = s.Self.Health > 0 && _session.Body != null;
             Remote? beast = Targets.NearestBeast(_session.Remotes, _session.View, 90, out double distance);
             _danger.Step(distance, beast == null ? (CreatureKind?)null : KindOf(beast.State.Kind), beast?.State.Manner ?? 0, s.Telegraphs.Count > 0, s.World.Hush, dt);
@@ -122,6 +130,8 @@ namespace LongNight.Play
             Vector3 player = Space.Point(_session.View);
             _t.Specks.Ground((float)_session.View.Y);
             _stage.Step(_session, now, _intent.Yaw, distance < 28, dt);
+            _wilds.Step(paused ? 0 : dt);
+            _showWild?.Invoke(_wilds.Life);
             _heralds.Step(_session, dt);
             _t.Veils.Step(dt);
             Strokes(player, up, dt);

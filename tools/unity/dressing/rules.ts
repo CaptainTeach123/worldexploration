@@ -4,10 +4,10 @@
  *   npx tsx tools/unity/dressing/rules.ts
  */
 import { put, ROOT, UNITY } from '../lib';
-import { dress } from './plan';
+import { detailed } from '../detail/plan';
 import { solidsFor } from './solids';
 
-const d = dress(), n = (v: number): string => (Object.is(v, -0) ? '0' : String(v));
+const d = detailed(), n = (v: number): string => (Object.is(v, -0) ? '0' : String(v));
 const row = (p: (typeof d.solid)[number]): string => `            yield return new Placement("${p.kind}", ${n(p.x)}, ${n(p.y)}, ${n(p.z)}, ${n(p.yaw)}, ${n(p.scale)}, ${p.seed}${p.p ? `, new Sizes { ${Object.entries(p.p).map(([k, v]) => `["${k}"] = ${n(v)}`).join(', ')} }` : ''});`;
 put(`${UNITY}Rules/World/Dressing.Table.cs`, `#nullable enable
 using System.Collections.Generic;

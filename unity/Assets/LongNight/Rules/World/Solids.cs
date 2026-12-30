@@ -125,6 +125,7 @@ namespace LongNight.Rules
                     shape.Box(3.3, 0.5, 0, 0.3, 0.55, 24);
                     break;
                 case "fence": Block(0.8, p.Sizes["len"] / 2, 0.8, 0.1); break;
+                default: DetailSolids.Add(p, into); break;
             }
 
             void Round(double radius, double halfHeight) => into.Add(Solid.Cylinder(p.X, p.Y + halfHeight * k, p.Z, radius * k, halfHeight * k));

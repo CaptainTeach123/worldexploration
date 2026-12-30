@@ -27,7 +27,7 @@ namespace LongNight.Editor.World.Files
     public sealed class MaterialFile
     {
         public string noise = "";
-        public MarkPictures? marks;
+        public MarkPictures? marks, wallMarks;
         public Dictionary<string, MaterialEntry> materials = new Dictionary<string, MaterialEntry>();
         public TerrainEntry terrain = new TerrainEntry();
     }

@@ -1,6 +1,7 @@
 /**
  * Exports every distinct building, prop, tree, rock, plant, weapon and small object of the browser game as mesh files for Unity.
  *   TLN_SOURCE=<folder of raw exports> npx tsx tools/unity/meshes.ts
+ *   npx tsx tools/unity/meshes.ts detail       makes only what tools/unity/detail adds, and the houses whose doors stand open
  *   npx tsx tools/unity/meshes.ts dressing     makes only what tools/unity/dressing adds, and drops what it no longer uses
  * Sculpted props come from <source>/props/<name>.low.glb.
  * Writes unity/Assets/LongNight/Art/Meshes/<group>/<name>.lnm and Art/Meshes/catalog.json.
@@ -19,14 +20,18 @@ import { TILES, type Library } from '../../apps/client/src/view/library';
 import { buildThing } from '../../apps/client/src/view/things';
 import { ART, borrow, json, put, SOURCE, writeMesh, type Part } from './lib';
 import { build, REPLACED, STREWN } from './dressing/build';
+import { ANIMALS } from './detail/kit/animals';
+import { DETAIL_KINDS, isDetail } from './detail/solids';
+import { OPEN } from './detail/open';
+import { placementId } from '@tln/game/world/worldMap';
 import { scene } from './prototypes';
 
 const { VARIANTS, TURN } = borrow('apps/client/src/view/flora.ts', 'const VARIANTS', 'const WHITE', ['VARIANTS', 'TURN']) as { VARIANTS: Record<string, number>; TURN: Record<string, number[][]> };
 const { SURF } = borrow('apps/client/src/view/library.ts', 'const SURF', '/** Every material in the game', ['SURF'], {}, (s) => s) as { SURF: Record<string, { tile: number }> };
 /** Tiled surfaces get UVs in metres. Cards of foliage, glass and flames keep 0..1 across the picture. */
-const METRES: Record<string, number> = { ...Object.fromEntries(Object.entries(SURF).map(([k, v]) => [k, v.tile])), stained: TILES.stained, pane: TILES.pane, marble: TILES.marble, grille: TILES.grille, soil: TILES.soil };
+const METRES: Record<string, number> = { ...Object.fromEntries(Object.entries(SURF).map(([k, v]) => [k, v.tile])), stained: TILES.stained, pane: TILES.pane, marble: TILES.marble, grille: TILES.grille, soil: TILES.soil, linen: TILES.linen, stream: TILES.stream, hang_iron: TILES.hang_iron, hang_board: TILES.hang_board, hang_cloth: TILES.hang_cloth };
 
-const out = `${ART}Meshes/`, partly = process.argv[2] === 'dressing'; if (!partly) rmSync(out, { recursive: true, force: true });
+const out = `${ART}Meshes/`, partly = process.argv[2] === 'dressing' || process.argv[2] === 'detail', justDetail = process.argv[2] === 'detail'; if (!partly) rmSync(out, { recursive: true, force: true });
 const catalog: Record<string, unknown>[] = []; let bytes = 0;
 const same = (a: Part[], b: Part[]): boolean => a.length === b.length && a.every((p, i) => p.mat === b[i].mat && p.index.length === b[i].index.length && p.attrs.position.a.length === b[i].attrs.position.a.length && Array.prototype.every.call(p.attrs.position.a, (v: number, k: number) => v === b[i].attrs.position.a[k]));
 /** Writes one prototype. Levels that repeat the one before are left out, and `fade` keeps the distance of each one that stays. */
@@ -44,15 +49,19 @@ const proto = (kind: string, seed: number, detail: number): Part[] => produce({ 
 const { list } = scene(), BIG = ['house', 'church', 'forge', 'cottage', 'gatehouse', 'wall', 'tower', 'archway', 'bridge'];
 const DRESSING = 'statue coffins deadcart carriage vigil terrace urn crosses cairn fallen barricade wheelpole gibbet lychlamp lowwall rail yardgate bier kneeler bed cage censer cistern obelisk notice chainrow slabs gutter wheelway mend rosette court'.split(' ');
 const old = partly ? (JSON.parse(readFileSync(`${out}catalog.json`, 'utf8')) as { meshes: { name: string; group: string; file: string }[] }).meshes : [];
+/** What a partial run makes again. */
+const renew = (kind: string): boolean => isDetail(kind) || (!justDetail && [...DRESSING, ...REPLACED].includes(kind)), opened = new Set([...list].filter(([, p]) => OPEN[placementId(p)]).map(([n]) => n));
 if (partly) {
-  for (const c of old) if ([...DRESSING, ...REPLACED].includes(c.name.replace(/_\d+$/, '')) || STREWN[c.name.replace(/_\d+$/, '')] || ((c.group === 'Props' || c.group === 'Buildings') && c.name !== 'portcullis' && !list.has(c.name))) rmSync(out + c.file, { force: true }); else catalog.push(c);
+  if (justDetail) for (const c of old) { const k = c.name.replace(/_\d+$/, ''); if (isDetail(k) || c.name in ANIMALS) rmSync(out + c.file, { force: true }); else if (!opened.has(c.name)) catalog.push(c); }
+  else for (const c of old) if (c.name in ANIMALS || isDetail(c.name.replace(/_\d+$/, '')) || opened.has(c.name) || [...DRESSING, ...REPLACED].includes(c.name.replace(/_\d+$/, '')) || STREWN[c.name.replace(/_\d+$/, '')] || ((c.group === 'Props' || c.group === 'Buildings') && c.name !== 'portcullis' && !list.has(c.name))) rmSync(out + c.file, { force: true }); else catalog.push(c);
 }
 for (const [name, p] of list) {
-  if (partly && old.some((c) => c.name === name) && ![...DRESSING, ...REPLACED].includes(p.kind)) continue;
+  if (partly && old.some((c) => c.name === name) && !renew(p.kind) && !opened.has(name)) continue;
   const made = ([2, 1, 0] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; build(b, p); return { parts: parts(b), marks: b.marks }; }), big = BIG.includes(p.kind);
-  save(big ? 'Buildings' : DRESSING.includes(p.kind) ? 'Dressing' : 'Props', name, made.map((m) => m.parts), big ? [78, 170, 750] : [40, 110, 260], made[0].marks, { kind: p.kind });
+  save(isDetail(p.kind) ? 'Detail' : big ? 'Buildings' : DRESSING.includes(p.kind) ? 'Dressing' : 'Props', name, made.map((m) => m.parts), big ? [78, 170, 750] : DETAIL_KINDS[p.kind]?.ends ?? [40, 110, 260], made[0].marks, { kind: p.kind });
 }
-for (const [kind, d] of Object.entries(STREWN)) d.list.forEach((q, i) => {
+for (const [name, make] of Object.entries(ANIMALS)) save('Detail', name, ([2, 1] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; make(b); return parts(b); }), [20, 60], [], { kind: name });
+if (!justDetail) for (const [kind, d] of Object.entries(STREWN)) d.list.forEach((q, i) => {
   const levels = ([2, 1] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; build(b, { kind, x: 0, y: 0, z: 0, yaw: 0, scale: 1, ...q }); return parts(b); });
   save('Undergrowth', `${kind}_${i}`, levels, [24, 60], [], { kind, flat: kind === 'flowers' ? undefined : true, tints: [[1, 1, 1]] });
 });

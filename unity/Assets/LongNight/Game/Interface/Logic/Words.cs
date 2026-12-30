@@ -76,7 +76,7 @@ namespace LongNight.Interface
 
         public static string Terms(Deal deal)
         {
-            if (deal.Sour) return "They have taken offence. Prices are up until tomorrow.";
+            if (deal.Sour) return "They have taken offence. Prices are up, and stay up tomorrow.";
             string better = $"{Better[Math.Min(deal.Won, 3)]} better terms, buying and selling.";
             if (deal.Done) return better + " They will not move again today.";
             return deal.Won > 0 ? better + " Push again and you may lose it all." : "Better terms, if they like you. Worse, if they do not.";
@@ -92,7 +92,14 @@ namespace LongNight.Interface
         public static string Meal(Recipe recipe)
         {
             Food? food = Items.Get(recipe.Makes).Food;
-            return food == null ? "" : $"Heals {food.Heal:0}. Holds off hunger for {food.Sated / 60:0} min.";
+            return food == null ? "" : $"Heals {food.Heal:0}. Holds off hunger for {Days(food.Days)}.";
+        }
+
+        /// <summary>A length of time that people would use. The day may last as long as it likes.</summary>
+        private static string Days(double days)
+        {
+            if (days < 0.75) return "half a day";
+            return days < 1.5 ? "a whole day" : days < 2.5 ? "two days" : $"{days:0} days";
         }
 
         /// <summary>Null when it can be cooked now.</summary>

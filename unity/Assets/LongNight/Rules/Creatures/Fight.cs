@@ -12,10 +12,10 @@ namespace LongNight.Rules
     {
         // --- States ---
 
-        /// <summary>Above most others. Daylight ends every hunt, and so does an empty road.</summary>
+        /// <summary>Above most others. Daylight ends every hunt that has not become a fight, and so does an empty road.</summary>
         public static readonly State<Beast> Rule = new State<Beast>("rule", tick: (b, dt) =>
         {
-            if (b.World.Phase == DayPhase.Day) return Leave;
+            if (b.World.Phase == DayPhase.Day && (!b.HasMet || (b.InSun += dt) > Hunting.SunBears || !b.IsAnyoneWithin(b.X, b.Z, Hunting.SunLeave))) return Leave;
             b.Lonely = IsAnyoneInReach(b) ? 0 : b.Lonely + dt;
             return b.HasMet && b.Lonely > Hunting.LoseAfter ? Leave : null;
         });

@@ -69,7 +69,7 @@ namespace LongNight.Rules
         private void BurnLantern(ServerPlayer p)
         {
             if (!p.LanternLit) return;
-            p.Oil = Math.Max(0, p.Oil - Survival.LanternBurn * Dt);
+            p.Oil = Math.Max(0, p.Oil - _pace.LanternBurn * Dt);
             if (p.Oil > 0) return;
             p.LanternLit = false;
             Toast(p, "The lantern burns dry.");

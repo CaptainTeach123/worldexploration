@@ -14,7 +14,7 @@ namespace LongNight.Editor.World
     /// <summary>Gathers everything that is brought to the player while he walks into one asset, Built/World.asset.</summary>
     public static class LibraryStep
     {
-        [BuildStep(130, "Library of the world", Version = 1)]
+        [BuildStep(130, "Library of the world", Version = 2)]
         public static void Run()
         {
             WorldFile world = JsonFile.Read<WorldFile>(Paths.World + "world.json");
@@ -48,6 +48,7 @@ namespace LongNight.Editor.World
             library.groundMaterial = Made("ground"); library.markMaterial = Made("mark"); library.wetMarkMaterial = Made("mark_wet");
             library.rainMaterial = Made("rain"); library.snowMaterial = Made("snow"); library.splashMaterial = Made("splash"); library.flameMaterial = Made("fire");
             library.noise = Need<Texture2D>(Paths.Art + materials.noise);
+            library.day = Need<TextAsset>(Paths.World + "day.json");
             library.mist = PictureStep.GetMist();
             library.marksAcross = materials.marks!.across;
 

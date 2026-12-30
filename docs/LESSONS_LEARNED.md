@@ -35,3 +35,9 @@
 - **When the shadow atlas is full, HDRP shrinks every shadow in it.** Count six squares for each point light before allowing more of them.
 - **A colour property without `[HDR]` is taken for a colour on a screen.** Unity makes it linear when it is set, also above 1. A linear albedo of 0.09 becomes 0.008, and a brightness of 5 becomes 40.
 - **`RenderMeshInstanced` is culled as one box.** In each pass and for each face of each shadow, all instances are drawn or none. Leave out what the camera cannot see before the call.
+- **Two open cells are not a way.** A walking grid whose cells were each clear still led people into the corner between them, where they stood for minutes. Test the line between cells, not only the cells.
+- **Look for people who stand still.** Tests for touching and clipping all passed while one person in the market had been stuck for seven minutes.
+- **A shorter day changes prices as well.** Everything that refills "each day" pays almost four times as much for an hour of play.
+- **Fog is brighter than wet stone.** With all of the sky in it, 20% of fog hid three quarters of a dark street. Between houses it may see only a third of the sky.
+- **Judge exposure in a street and in the open.** A curve tuned in the square left narrow streets black at noon.
+- **A tube flattened by `flat` gets narrower, not lower.** `lyingDown` in `tools/unity/detail/kit/index.ts` turns that round for things that lie on the ground.

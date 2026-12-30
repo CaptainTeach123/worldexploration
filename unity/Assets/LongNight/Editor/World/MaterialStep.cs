@@ -29,7 +29,7 @@ namespace LongNight.Editor.World
 
         private static readonly Vector4 FoliageGrade = new Vector4(0.62f, 0.16f, 0.58f, 0.90f);
 
-        [BuildStep(110, "Materials", Version = 1)]
+        [BuildStep(110, "Materials", Version = 2)]
         public static IEnumerator Run()
         {
             Paths.Make(Paths.Materials);
@@ -52,7 +52,7 @@ namespace LongNight.Editor.World
             }
             yield return 0.8f;
             Ground(file.terrain);
-            Marks(file.marks ?? throw new InvalidOperationException("Art/materials.json has no \"marks\". Run tools/unity/materials.ts."));
+            Marks(file.marks ?? throw new InvalidOperationException("Art/materials.json has no \"marks\". Run tools/unity/materials.ts."), file.wallMarks ?? throw new InvalidOperationException("Art/materials.json has no \"wallMarks\". Run tools/unity/materials.ts."));
             Particles();
             AssetDatabase.SaveAssets();
         }
@@ -114,10 +114,13 @@ namespace LongNight.Editor.World
                 m.SetFloat("_Puddles", e.puddles);
                 m.SetFloat("_HideRepeat", e.hideRepeat ? 0.8f : 0);
                 m.SetFloat("_Sway", e.sway);
-                m.SetVector("_Grade", e.kind == "foliage" ? FoliageGrade : Grades.TryGetValue(name, out Vector4 g) ? g : new Vector4(e.kind == "sculpt" ? 0.62f : 1, e.kind == "sculpt" ? 0.2f : 0, e.kind == "sculpt" ? 0.5f : 1, 1));
+                m.SetVector("_Grade", e.kind == "foliage" ? FoliageGrade : Grades.TryGetValue(Alike(name), out Vector4 g) ? g : new Vector4(e.kind == "sculpt" ? 0.62f : 1, e.kind == "sculpt" ? 0.2f : 0, e.kind == "sculpt" ? 0.5f : 1, 1));
                 Glow(m, name, e);
             });
         }
+
+        /// <summary>Things that hang or wave are made of the same stuff as those that stand still.</summary>
+        private static string Alike(string name) => name switch { "hang_iron" => "grille", "hang_board" => "board", "hang_cloth" => "cloth", "linen" => "cloth", _ => name };
 
         /// <summary>Things that shine by themselves, in nits. White paper by moonlight has about 5 at the exposure of the night.</summary>
         private static void Glow(Material m, string name, MaterialEntry e)
@@ -128,7 +131,9 @@ namespace LongNight.Editor.World
                 "stained" => (2f, new Color(1, 0.86f, 0.68f) * 60),
                 "flame" => (3f, Linear(e.color ?? new[] { 1f, 0.55f, 0.2f }) * 95),
                 "ember" => (4f, Linear(e.emissive ?? new[] { 1f, 0.22f, 0.04f }) * 260),
-                "wax" => (3f, new Color(0.9f, 0.42f, 0.14f) * 0.9f),
+                "hang_flame" => (3f, Linear(e.color ?? new[] { 1f, 0.55f, 0.2f }) * 95),
+                "stream" => (5f, Color.black),
+                "wax" or "hang_wax" => (3f, new Color(0.9f, 0.42f, 0.14f) * 0.9f),
                 _ => (0f, Color.black),
             };
             m.SetFloat("_Glow", kind);
@@ -159,12 +164,12 @@ namespace LongNight.Editor.World
             Save("river", Shader.Find(Paths.Surface), m => { m.SetColor("_BaseColor", Stored(new Color(0.010f, 0.013f, 0.016f))); m.SetFloat("_Smoothness", 0.93f); }, m => { m.SetFloat("_Glow", 5); m.SetFloat("_Whole", 1); });
         }
 
-        private static void Marks(MarkPictures marks)
+        private static void Marks(MarkPictures marks, MarkPictures walls)
         {
             Shader decal = Find("HDRP/Decal");
-            void Make(string name, float smooth, Color tint) => Save(name, decal, m =>
+            void Make(string name, float smooth, Color tint, MarkPictures? from = null) => Save(name, decal, m =>
             {
-                m.SetTexture("_BaseColorMap", Picture(marks.picture));
+                m.SetTexture("_BaseColorMap", Picture((from ?? marks).picture));
                 m.SetColor("_BaseColor", tint);
                 m.SetFloat("_AffectAlbedo", 1);
                 m.SetFloat("_AffectNormal", 0);
@@ -176,6 +181,7 @@ namespace LongNight.Editor.World
             }, null);
             Make("mark", 0.22f, new Color(0.78f, 0.78f, 0.80f));
             Make("mark_wet", 0.93f, new Color(0.72f, 0.70f, 0.70f));
+            Make("mark_wall", 0.28f, new Color(0.80f, 0.80f, 0.80f), walls);
         }
 
         private static void Particles()

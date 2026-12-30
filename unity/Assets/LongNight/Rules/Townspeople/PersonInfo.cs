@@ -26,6 +26,8 @@ namespace LongNight.Rules
         public double Roam { get; }
         /// <summary>Goes indoors at nightfall.</summary>
         public bool GoesIndoors { get; }
+        /// <summary>A child, to be drawn at two thirds of the size of a grown person.</summary>
+        public bool IsChild { get; internal set; }
         /// <summary>Whose recorded lines to use.</summary>
         public string Voice { get; }
     }
