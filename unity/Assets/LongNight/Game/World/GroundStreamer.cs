@@ -125,7 +125,7 @@ namespace LongNight.World
 
         private Piece New()
         {
-            var o = new GameObject("Ground") { hideFlags = HideFlags.DontSave, layer = Mathf.Max(0, LayerMask.NameToLayer("Ground")) };
+            var o = new GameObject("Ground") { layer = Mathf.Max(0, LayerMask.NameToLayer("Ground")) };
             o.transform.SetParent(_parent, false);
             var mesh = new Mesh { name = "Ground", hideFlags = HideFlags.DontSave };
             mesh.MarkDynamic();

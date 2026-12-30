@@ -3,6 +3,8 @@ import type { Placement } from '@tln/game/world/types';
 import { makeRng, range } from '@tln/shared/math';
 import { TILES } from '../../../apps/client/src/view/library';
 import { buildProp } from '../../../apps/client/src/kit/props';
+import { lanternHead } from '../../../apps/client/src/kit/house';
+import { chain } from './kit/iron';
 import { MOURNING } from './kit/mourning';
 import { buildTuft } from './kit/trees';
 
@@ -15,9 +17,24 @@ function flowers(b: MeshBuilder, p: Placement): void {
   for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + r(), d = i ? range(r, 0.16, 0.42) : 0; b.push().move(Math.sin(a) * d, 0, Math.cos(a) * d).rotY(r() * 6.283).scale(range(r, 0.55, 0.95)); buildTuft(b, i === 3 && r() < 0.5 ? 'ivy' : 'bloom', 1 + ((i + (p.p?.v ?? 0)) % 4), lod); b.pop(); }
 }
 
+/** Iron chain across a street with lanterns, and a few black ribbons. It hangs where the browser game has coloured pennants, and has its lights at the same places. */
+function hanging(b: MeshBuilder, p: Placement): void {
+  const r = makeRng(p.seed), L = p.p!.len, h = p.p!.h ?? 6.4, sag = L * 0.09, lamps = p.p!.lamps ?? 3, y = (t: number): number => h - sag * 4 * t * (1 - t);
+  chain(b, [-L / 2, h, 0], [L / 2, h, 0], sag, 0.09);
+  for (let i = 0; i < lamps; i++) { const t = (i + 1) / (lamps + 1), x = (t - 0.5) * L; chain(b, [x, y(t), 0], [x, y(t) - 0.42, 0], 0, 0.055); lanternHead(b, x, y(t) - 1.05, 0, 0.85); }
+  for (let i = 0; i < L / 2.2; i++) {
+    const t = 0.06 + r() * 0.88, x = (t - 0.5) * L, w = range(r, 0.035, 0.07), d = range(r, 0.5, 1.15), a = (r() - 0.5) * 0.3, k = range(r, 0.5, 1); b.mat('cloth').tint(0.05 * k, 0.045 * k, 0.05 * k);
+    for (let q = 0; q < 3; q++) { const u = q / 3, v = (q + 1) / 3, z = (e: number): number => a * e + Math.sin(e * 4 + i) * 0.05; b.quad([x - w, y(t) - d * v, z(v)], [x + w, y(t) - d * v, z(v) * 0.7], [x + w, y(t) - d * u, z(u) * 0.7], [x - w, y(t) - d * u, z(u)]); }
+  }
+}
+
+/** What the dressing builds in place of the browser game's version. */
+export const REPLACED = ['garland'];
+
 /** Builds anything that the world of the Unity version can hold: the kit of the browser game, and the dressing. */
 export function build(b: MeshBuilder, p: Placement): void {
   if (p.kind === 'flowers') return flowers(b, p);
+  if (p.kind === 'garland') return hanging(b, p);
   const own = MOURNING[p.kind];
   if (own) own(b, makeRng(p.seed), p); else buildProp(b, p);
 }

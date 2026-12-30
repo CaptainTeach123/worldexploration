@@ -6,6 +6,7 @@
  * Sculpted props come from <source>/props/<name>.low.glb.
  * Writes unity/Assets/LongNight/Art/Meshes/<group>/<name>.lnm and Art/Meshes/catalog.json.
  */
+import type { Placement } from '@tln/game/world/types';
 import { rmSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NodeIO } from '@gltf-transform/core';
@@ -13,14 +14,13 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import * as THREE from 'three/webgpu';
 import { MeshBuilder } from '@nocturne/engine/renderer/meshBuilder';
-import type { Placement } from '@tln/game/world/types';
 import { Cast } from '../../apps/client/src/characters/cast';
 import { TUFTS } from '../../apps/client/src/kit/trees';
 import { produce, type GeoRequest } from '../../apps/client/src/view/geometryWorker';
 import { TILES, type Library } from '../../apps/client/src/view/library';
 import { buildThing } from '../../apps/client/src/view/things';
-import { ART, borrow, json, put, ROOT, SOURCE, writeMesh, type Part } from './lib';
-import { build, STREWN } from './dressing/build';
+import { ART, borrow, json, put, SOURCE, writeMesh, type Part } from './lib';
+import { build, REPLACED, STREWN } from './dressing/build';
 import { scene } from './prototypes';
 
 const { VARIANTS, TURN } = borrow('apps/client/src/view/flora.ts', 'const VARIANTS', 'const WHITE', ['VARIANTS', 'TURN']) as { VARIANTS: Record<string, number>; TURN: Record<string, number[][]> };
@@ -62,12 +62,12 @@ const proto = (kind: string, seed: number, detail: number): Part[] => produce({ 
 // Buildings and props. Distances are those of the browser game on its highest setting.
 const { list } = scene(), BIG = ['house', 'church', 'forge', 'cottage', 'gatehouse', 'wall', 'tower', 'archway', 'bridge'];
 const DRESSING = 'statue coffins deadcart carriage vigil terrace urn crosses cairn fallen barricade wheelpole gibbet lychlamp lowwall rail yardgate bier kneeler bed cage censer cistern obelisk notice chainrow slabs gutter wheelway mend rosette court footing'.split(' ');
-const old = partly ? (JSON.parse(readFileSync(`${out}catalog.json`, 'utf8')) as { meshes: { name: string; group: string; file: string }[] }).meshes : [];
+const AGAIN = walls ? BIG : [...DRESSING, ...REPLACED], old = partly ? (JSON.parse(readFileSync(`${out}catalog.json`, 'utf8')) as { meshes: { name: string; group: string; file: string }[] }).meshes : [];
 if (partly) {
-  for (const c of old) if ((walls ? BIG : DRESSING).includes(c.name.replace(/_\d+$/, '')) || STREWN[c.name.replace(/_\d+$/, '')] || ((c.group === 'Props' || c.group === 'Buildings') && c.name !== 'portcullis' && !list.has(c.name))) rmSync(out + c.file, { force: true }); else catalog.push(c);
+  for (const c of old) if (AGAIN.includes(c.name.replace(/_\d+$/, '')) || STREWN[c.name.replace(/_\d+$/, '')] || ((c.group === 'Props' || c.group === 'Buildings') && c.name !== 'portcullis' && !list.has(c.name))) rmSync(out + c.file, { force: true }); else catalog.push(c);
 }
 for (const [name, p] of list) {
-  if (partly && old.some((c) => c.name === name) && !(walls ? BIG : DRESSING).includes(p.kind)) continue;
+  if (partly && old.some((c) => c.name === name) && !AGAIN.includes(p.kind)) continue;
   const made = ([2, 1, 0] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; build(b, p); return { parts: parts(b, p), marks: b.marks }; }), big = BIG.includes(p.kind);
   save(big ? 'Buildings' : DRESSING.includes(p.kind) ? 'Dressing' : 'Props', name, made.map((m) => m.parts), big ? [78, 170, 750] : [40, 110, 260], made[0].marks, { kind: p.kind });
 }

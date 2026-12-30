@@ -156,7 +156,7 @@ namespace LongNight.Editor.Build
         {
             Stop();
             AssetDatabase.SaveAssets();
-            Debug.Log("[Long Night] Everything is built. Open Assets/LongNight/Built/Scenes/Night.unity and press Play.");
+            Debug.Log("[Long Night] Everything is built. The scenes are in Assets/LongNight/Built/Scenes.");
         }
 
         private static void Stop()

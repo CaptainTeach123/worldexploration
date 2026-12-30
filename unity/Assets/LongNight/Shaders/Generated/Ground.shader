@@ -231,6 +231,8 @@ Shader "LongNight/Ground"
         [Enum(None, 0, Leaded panes, 1, Stained glass, 2, Flame, 3, Ember, 4, Water, 5)] _Glow("Special", Float) = 0
         [HDR] _GlowColor("Glow", Color) = (0, 0, 0, 1)
         [ToggleUI] _Whole("Never cut away", Float) = 0
+        [ToggleUI] _Hollow("Backs show as solid masonry where a wall is cut", Float) = 0
+        _Grade("Dark, crisp, colour, dull", Vector) = (1, 0, 1, 1)
 
         _GroundTile("Ground weights", 2D) = "black" {}
         _GroundRect("Corner x and z, size", Vector) = (0, 0, 512, 0)

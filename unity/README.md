@@ -91,10 +91,42 @@ A server without a screen, for a world that stays open:
 | Script | Makes |
 |---|---|
 | `meshes.ts` | `Art/Meshes`: buildings, props, trees, plants, weapons and sculpted props |
-| `world.ts` | `World`: terrain, placements, trees, undergrowth, colliders, lights, places, people |
+| `world.ts` | `World`: terrain, placements, trees, undergrowth, colliders, lights, stains, places, people |
+| `dressing/` | What the plague left: kit, plan, decals, flowers, and `Rules/World/Dressing.Table.cs` |
 | `motion.ts`, then `characters.py` | `Art/Characters`: people, the hound and their motion as FBX |
 | `textures.ts`, then `materials.ts` | `Art/Textures` and `Art/materials.json` |
 | `check.py` | Nothing. Reads every file back and fails when something is wrong |
 | `preview.py` | Pictures of the exported files, to be looked at after every change |
 
 The raw exports are not in the repository: `<name>.rig.glb`, `anim.<clip>.glb`, `hound.low.glb` and `props/<name>.low.glb`, as for `npm run import-models`. `world.ts` and `materials.ts` work without them. The exporters read private tables out of the source of the browser game, so that it needs no change. They stop with a message when such a table has moved.
+
+## The project and the world
+
+**Open it.** Unity 6000.3 LTS (written against 6000.3.31f1) with Windows Build Support. On the first opening the project imports for some minutes and then builds itself. `Long Night > Build Everything` in the menu bar does the same again from the start, and `Long Night > Continue the Build` goes on after an error. The console names the step and what to do. Everything that is made lies in `Assets/LongNight/Built`, which is not in the repository.
+
+**None of this has been opened in Unity yet.** What was checked, and how:
+
+| Part | Checked |
+|---|---|
+| C# | Compiles against the managed assemblies and package sources of 6000.3.31f1 |
+| Shaders | `Surface` and `Ground` compile with DXC, all raster passes and three of the ray tracing passes. Unity itself uses FXC for the raster passes, which can be stricter |
+| Importers | `dotnet test unity/Tests/World` reads every mesh, tile, tree, plant and placement with the code that Unity runs |
+| Dressing | `dotnet test unity/Tests/Rules`: same solids in picture and rules, streets, road, clues and gathering places stay free |
+| Look | Drawn in Blender from the same files with `preview.py above`. Fog, puddles, decals on uneven ground, wind, rain and the grade exist only in Unity and have not been seen |
+
+**Build steps.** Any static method with `[BuildStep(order, "title")]` from `LongNight.Editor.Build` takes part. Steps run in slices, so the editor stays alive, and finished ones are kept in `Library/LongNight.build.json`. Raise `Version` when a step makes something new.
+
+| Folder | Holds |
+|---|---|
+| `Editor/Project` | The build itself, player settings, one HDRP asset for each quality level |
+| `Editor/World` | Importer for `.lnm`, texture rules, materials, prefabs, library and scene of the world |
+| `Game/World` | `NightWorld` (the `IWorldView`): land, trees, plants, lamps, sky, mist, rain, cutaway, marks |
+| `Shaders` | `NightSurface.hlsl` holds weather, moss, glass and the cutaway. `Generated` is HDRP's Lit shader with calls to it |
+
+**Shaders follow the package.** `Editor/World/HdrpTemplate.cs` copies Lit.shader, LitData.hlsl and LitProperties.hlsl of the installed HDRP and adds a few lines. The step "Shaders" does so again when the package differs, and says so when it no longer fits. To make the copies outside Unity: `LONG_NIGHT_HDRP=<package folder> LONG_NIGHT_WRITE=1 dotnet test unity/Tests/World`.
+
+**Quality levels** (`NightQuality.Set`): Low, Medium, High and Ray traced. High is meant for an RTX 3080 at 1440p: DLSS Quality, shadows of 4096 texels, eight lamps with shadows. Where DLSS is missing, HDRP falls back to STP. Ray traced adds reflections and bounced light and needs Direct3D 12.
+
+**Numbers to turn first** if the picture is too dark, too bright or too foggy: `Game/World/SkyLook.cs` (light, exposure, fog and grade for night, dusk and day), `Brightness` in `LampField.cs`, `Grades` in `MaterialStep.cs`.
+
+**Dressing.** `tools/unity/dressing/plan.ts` lays about 800 solid things and 3,000 flat ones over the world of the browser game, which it does not change. After an edit: `npx tsx tools/unity/meshes.ts dressing`, `world.ts`, `dressing/rules.ts`, then both test projects. `new WorldMap()` is the dressed world. `WorldMap.Bare()` is the one that the recordings were made in.

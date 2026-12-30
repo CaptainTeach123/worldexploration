@@ -8,7 +8,7 @@ namespace LongNight.World
     {
         public static ParticleSystem Light(Transform parent, Vector3 localPosition, float height, Material material)
         {
-            var o = new GameObject("Flame") { hideFlags = HideFlags.DontSave };
+            var o = new GameObject("Flame");
             o.transform.SetParent(parent, false);
             o.transform.localPosition = localPosition;
             o.transform.rotation = Quaternion.Euler(-90, 0, 0);

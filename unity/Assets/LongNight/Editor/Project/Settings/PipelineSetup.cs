@@ -1,0 +1,153 @@
+#nullable enable
+using System.Collections.Generic;
+using System.IO;
+using LongNight.Editor.Build;
+using LongNight.World;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+
+namespace LongNight.Editor.Project
+{
+    /// <summary>
+    /// The HDRP assets, one for each quality level. "High" is meant for an RTX 3080 at 1440p with DLSS. "Ray traced"
+    /// adds traced reflections and bounced light for those who prefer them to frames.
+    /// </summary>
+    public static class PipelineSetup
+    {
+        private const string Folder = "Assets/LongNight/Built/Settings";
+
+        [BuildStep(10, "HDRP and quality levels", Version = 1)]
+        public static void Run()
+        {
+            Directory.CreateDirectory(Folder);
+            AssetDatabase.Refresh();
+            var assets = new HDRenderPipelineAsset[NightQuality.Names.Length];
+            for (int i = 0; i < assets.Length; i++) assets[i] = Make((NightQuality.Level)i);
+            GraphicsSettings.defaultRenderPipeline = assets[(int)NightQuality.Level.High];
+            MakeLevels(assets);
+            AssetDatabase.SaveAssets();
+            if (!SystemInfo.supportsRayTracing) Debug.Log("[Long Night] This graphics card or its driver does not offer ray tracing, or the editor runs on Direct3D 11. The level \"Ray traced\" will look like \"High\".");
+        }
+
+        private static HDRenderPipelineAsset Make(NightQuality.Level level)
+        {
+            string path = $"{Folder}/{NightQuality.Names[(int)level]}.asset";
+            HDRenderPipelineAsset asset = AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>(path);
+            if (asset == null)
+            {
+                asset = ScriptableObject.CreateInstance<HDRenderPipelineAsset>();
+                AssetDatabase.CreateAsset(asset, path);
+            }
+            RenderPipelineSettings s = asset.currentPlatformRenderPipelineSettings;
+            bool low = level == NightQuality.Level.Low, high = level >= NightQuality.Level.High, traced = level == NightQuality.Level.RayTraced;
+
+            s.supportedLitShaderMode = RenderPipelineSettings.SupportedLitShaderMode.DeferredOnly;
+            s.colorBufferFormat = RenderPipelineSettings.ColorBufferFormat.R11G11B10;
+            s.supportSSR = !low;
+            s.supportSSAO = true;
+            s.supportSSGI = traced;
+            s.supportVolumetrics = true;
+            s.supportVolumetricClouds = false;
+            s.supportSubsurfaceScattering = true;
+            s.supportDecals = true;
+            s.supportMotionVectors = true;
+            s.supportWater = false;
+            s.supportDistortion = true;
+            s.supportShadowMask = false;
+            s.supportRayTracing = traced;
+            s.supportedRayTracingMode = RenderPipelineSettings.SupportedRayTracingMode.Both;
+            s.lightProbeSystem = RenderPipelineSettings.LightProbeSystem.LegacyLightProbes;
+
+            s.decalSettings.drawDistance = 90;
+            // Without this, a decal may not make the ground wet.
+            s.decalSettings.perChannelMask = true;
+
+            // Eight lamps with shadows have six faces each. The sun and moon use two cascades over 75 m.
+            s.hdShadowInitParams.maxShadowRequests = 96;
+            s.hdShadowInitParams.punctualLightShadowAtlas.shadowAtlasResolution = high ? 4096 : 2048;
+            s.hdShadowInitParams.areaLightShadowAtlas.shadowAtlasResolution = 512;
+            s.hdShadowInitParams.cachedPunctualLightShadowAtlas = 1024;
+            s.hdShadowInitParams.cachedAreaLightShadowAtlas = 512;
+            s.hdShadowInitParams.maxDirectionalShadowMapResolution = 4096;
+            s.hdShadowInitParams.shadowResolutionDirectional = new IntScalableSetting(new[] { 1024, 2048, 2048, low ? 1024 : high ? 4096 : 2048 }, ScalableSettingSchemaId.With4Levels);
+            s.hdShadowInitParams.shadowResolutionPunctual = new IntScalableSetting(new[] { 256, high ? 512 : 256, 1024, 2048 }, ScalableSettingSchemaId.With4Levels);
+            s.hdShadowInitParams.directionalShadowFilteringQuality = low ? HDShadowFilteringQuality.Low : high ? HDShadowFilteringQuality.High : HDShadowFilteringQuality.Medium;
+            s.hdShadowInitParams.punctualShadowFilteringQuality = low ? HDShadowFilteringQuality.Low : HDShadowFilteringQuality.Medium;
+
+            s.lightLoopSettings.maxLocalVolumetricFogOnScreen = 64;
+            s.lightLoopSettings.maxLocalVolumetricFogSize = LocalVolumetricFogResolution.Resolution64;
+            s.lightLoopSettings.skyReflectionSize = SkyResolution.SkyResolution128;
+
+            s.lodBias = new FloatScalableSetting(new[] { 1f, 1f, low ? 0.8f : 1.2f }, ScalableSettingSchemaId.With3Levels);
+
+            // Buildings, props and trees are thousands of objects with few materials, which is what the drawer is for.
+            s.gpuResidentDrawerSettings.mode = GPUResidentDrawerMode.InstancedDrawing;
+            s.gpuResidentDrawerSettings.enableOcclusionCullingInCameras = true;
+            s.gpuResidentDrawerSettings.useDepthPrepassForOccluders = true;
+
+            ref GlobalDynamicResolutionSettings d = ref s.dynamicResolutionSettings;
+            d.enabled = true;
+            d.dynResType = DynamicResolutionType.Hardware;
+            // DLSS where the card has it, otherwise the upscalers that run on anything.
+            d.advancedUpscalersByPriority = new List<AdvancedUpscalers> { AdvancedUpscalers.DLSS, AdvancedUpscalers.STP };
+            d.advancedUpscalerNames = new List<string> { AdvancedUpscalers.DLSS.ToString(), AdvancedUpscalers.STP.ToString() };
+            d.DLSSUseOptimalSettings = true;
+            d.DLSSPerfQualitySetting = (uint)(low ? 0 : 2);
+            d.DLSSInjectionPoint = DynamicResolutionHandler.UpsamplerScheduleType.BeforePost;
+            d.upsampleFilter = DynamicResUpscaleFilter.TAAU;
+            d.useMipBias = true;
+            d.forceResolution = true;
+            d.forcedPercentage = d.maxPercentage = low ? 50 : 67;
+            d.minPercentage = 50;
+
+            asset.currentPlatformRenderPipelineSettings = s;
+            EditorUtility.SetDirty(asset);
+            return asset;
+        }
+
+        private static void MakeLevels(HDRenderPipelineAsset[] assets)
+        {
+            Object[] found = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/QualitySettings.asset");
+            if (found.Length == 0) { Debug.LogError("[Long Night] ProjectSettings/QualitySettings.asset could not be opened. Add the assets in " + Folder + " to the quality levels by hand."); return; }
+            var quality = new SerializedObject(found[0]);
+            SerializedProperty levels = quality.FindProperty("m_QualitySettings");
+            levels.arraySize = assets.Length;
+            for (int i = 0; i < assets.Length; i++)
+            {
+                SerializedProperty level = levels.GetArrayElementAtIndex(i);
+                Set(level, "name", p => p.stringValue = NightQuality.Names[i]);
+                Set(level, "customRenderPipeline", p => p.objectReferenceValue = assets[i]);
+                Set(level, "vSyncCount", p => p.intValue = 0);
+                Set(level, "anisotropicTextures", p => p.intValue = 2);
+                Set(level, "lodBias", p => p.floatValue = 1);
+                Set(level, "maximumLODLevel", p => p.intValue = 0);
+                // The name of this one has changed over the years.
+                Set(level, "textureQuality", p => p.intValue = i == 0 ? 1 : 0);
+                Set(level, "globalTextureMipmapLimit", p => p.intValue = i == 0 ? 1 : 0);
+                Set(level, "skinWeights", p => p.intValue = 4);
+                Set(level, "enableLODCrossFade", p => p.boolValue = true);
+                Set(level, "softParticles", p => p.boolValue = true);
+                Set(level, "asyncUploadTimeSlice", p => p.intValue = 4);
+                Set(level, "asyncUploadBufferSize", p => p.intValue = 64);
+            }
+            Set(quality, "m_CurrentQuality", p => p.intValue = (int)NightQuality.Level.High);
+            quality.ApplyModifiedPropertiesWithoutUndo();
+            QualitySettings.SetQualityLevel((int)NightQuality.Level.High, true);
+        }
+
+        private static void Set(SerializedProperty parent, string name, System.Action<SerializedProperty> set)
+        {
+            SerializedProperty? p = parent.FindPropertyRelative(name);
+            if (p != null) set(p);
+            else if (name == "customRenderPipeline") Debug.LogError($"[Long Night] The quality levels could not be connected with their HDRP assets. In Edit > Project Settings > Quality, choose the asset of the same name from {Folder} for each level.");
+        }
+
+        private static void Set(SerializedObject parent, string name, System.Action<SerializedProperty> set)
+        {
+            SerializedProperty? p = parent.FindProperty(name);
+            if (p != null) set(p);
+        }
+    }
+}
