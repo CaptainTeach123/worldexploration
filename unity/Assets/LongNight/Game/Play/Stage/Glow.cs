@@ -7,8 +7,9 @@ namespace LongNight.Play
     /// <summary>A living flame that is carried or stands in the world. The world's own lamps are lit by the world.</summary>
     internal sealed class Glow
     {
-        /// <summary>From the candela of the first version of the game to those of the world's exposure. The same as for the lamps in the streets.</summary>
-        private const float Brightness = 5.2f;
+        /// <summary>From the candela of the first version of the game to those of the world's exposure. A third more than the lamps of
+        /// the streets have in LampField, because a lantern is often the only light in the woods: 106 candela at the hip.</summary>
+        private const float Brightness = 4.4f;
 
         private readonly Light _light;
         private readonly HDAdditionalLightData _data;

@@ -48,7 +48,7 @@ namespace LongNight.Play
             Quaternion facing = Quaternion.Euler(0, Facing, 0);
             _lamp.Position = at + facing * new Vector3(1.15f, 2.15f, 1.35f);
             _rim.Position = at + facing * new Vector3(-1.2f, 2.5f, -1.5f);
-            _lamp.Step(7.5f, 0.12f, dt); _rim.Step(3.2f, 0, dt);
+            _lamp.Step(8.9f, 0.12f, dt); _rim.Step(3.8f, 0, dt);
             // A slow breath of the camera, at the height of the eyes. The traveller stands at the right, clear of the words.
             Transform camera = _t.Camera.transform;
             Vector3 eye = at + facing * new Vector3(1.35f + Mathf.Sin(_time * 0.13f) * 0.1f, 1.42f + Mathf.Sin(_time * 0.21f) * 0.03f, Away);

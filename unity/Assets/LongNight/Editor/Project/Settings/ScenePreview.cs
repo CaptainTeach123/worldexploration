@@ -80,6 +80,7 @@ namespace LongNight.Editor.Project
             curve.Sample(Hour, out DayLook look);
 
             s_root = new GameObject(Name) { hideFlags = HideFlags.DontSave };
+            Weather(library);
             Light(look);
             Air(look);
             Ground(library);
@@ -88,6 +89,21 @@ namespace LongNight.Editor.Project
             if (view != null) { view.sceneLighting = true; view.LookAt(library.cityCentre + Vector3.up * 3, Quaternion.Euler(32, -45, 0), 34, false, true); }
             EditorApplication.QueuePlayerLoopUpdate();
             SceneView.RepaintAll();
+        }
+
+        /// <summary>
+        /// What the shaders are told by the game while it runs (NightWorld). Without it they divide by nothing where the snow
+        /// begins, and half of the city would lie white.
+        /// </summary>
+        private static void Weather(WorldLibrary library)
+        {
+            Shader.SetGlobalTexture("_LN_Noise", library.noise);
+            Shader.SetGlobalVector("_LN_Snow", new Vector4(library.abbeyCentre.z + 760, library.abbeyCentre.z + 140, 0, 0));
+            Shader.SetGlobalVector("_LN_Weather", new Vector4(0.42f, 0, 0, 0.3f));
+            Shader.SetGlobalVector("_LN_Light", new Vector4(0, 1, 0, 0));
+            // Nothing is cut open for a player who is not there yet, also after a game has just ended.
+            Shader.SetGlobalVector("_LN_CutCamera", Vector4.zero);
+            Shader.SetGlobalVector("_LN_Roof", Vector4.zero);
         }
 
         private static GameObject Child(string name)

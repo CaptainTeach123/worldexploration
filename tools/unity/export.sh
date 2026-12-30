@@ -13,6 +13,9 @@ npx tsx tools/unity/dressing/rules.ts
 npx tsx tools/unity/world.ts
 "$PY" tools/unity/detail/litter.py
 npx tsx tools/unity/detail/life.ts
+# Doors, windows and stalls, read back from the houses as they are now.
+"$PY" tools/unity/doors.py
+"$PY" tools/unity/town-parts.py
 npx tsx tools/unity/detail/day.ts
 "$PY" tools/unity/detail/day.py > /dev/null
 npx tsx tools/unity/motion.ts

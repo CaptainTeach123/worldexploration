@@ -244,6 +244,11 @@ export function dress(): Dressing {
   grove(ax - 13.6, az + 30.6, 0, 6, 3, 0.65, 0.7); put('lowwall', ax + 12.6, az + 36, 0, { len: 5.6 }); put('cage', ax - 9.4, az + 20.6); put('coffins', ax - 15.8, az + 11.6, 0.4, { n: 3 }); put('coffins', ax - 13.6, az + 8.8, 1.8, { n: 2 }); put('bier', ax + 9.4, az + 9.6, 0.2); put('censer', ax + 4.6, az + 17.4); put('fallen', ax + 13, az + 24.4, -0.8);
   for (const [x, z, a] of [[-4.4, 12.4, 0], [7.6, 12.4, 0], [14.8, 21.8, -0.4]] as const) vigil(ax + x, az + z, a);
   for (const [n, x, z, w, l, a] of [['drag', 0.6, 19, 1.5, 8, 0.1], ['pool', 1.4, 24.4, 2, 2, 0], ['petals', 0, 31, 3, 3, 0], ['wax', -4.4, 13, 1.2, 1.2, 0], ['water', -2.6, 26, 3, 3, 1], ['damp', 3, 27, 4, 4, 0], ['papers', 2.6, 13.6, 2.4, 2.4, 1]] as const) mark(n, ax + x, az + z, w, l, a);
+  // --- Under the city gate ------------------------------------------------------------------------------------------------
+  // The gatehouse has four lanterns. The browser version lights only the two outside.
+  // Last of all, so that nothing before it gets other random numbers.
+  for (const s of [-1, 1]) { lights.push({ x: s * 3.75, y: t.cityY + 3.25, z: -112.95, r: 1, g: 0.5, b: 0.16, intensity: 26, radius: 15, kind: 'torch' }); }
+
   return settle({ removed, solid, flat, marks, lights, refused, tools: { base, free, hit, inWay, block, mark, ground } }, (now, things) => {
     // Whatever is laid over the dressing later finds room among the things as they stand now.
     cells.clear();
