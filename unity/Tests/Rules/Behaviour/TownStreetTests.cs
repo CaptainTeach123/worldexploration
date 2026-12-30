@@ -100,6 +100,17 @@ namespace LongNight.Rules.Tests
         }
 
         [Test]
+        public void TheCrierNamesWhatTheDayBrings()
+        {
+            (GameServer s, Bot a) = Day(1, 84);
+            Townsperson crier = s.Townspeople.First(n => n.Info.Id == "folk15");
+            a.Events.Clear();
+            s.Run(34, () => { if (s.TickCount % 30 == 0) a.Dev("tp", -3.2, 5.5); });
+            string[] said = a.Events.OfType<SayEvent>().Where(e => e.Speaker == crier.Id).Select(e => e.Text).ToArray();
+            Assert.That(said.Length, Is.GreaterThan(1)); Assert.That(said.Any(t => t.Contains("coffin")));
+        }
+
+        [Test]
         public void RainSendsCitizensUnderARoofAndAStormEverybodyWhoNeedNotBeOut()
         {
             (GameServer s, Bot a) = Day(2, 150);

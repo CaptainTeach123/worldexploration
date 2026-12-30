@@ -167,17 +167,34 @@ namespace LongNight.Rules
             _lastX = facts.X; _lastZ = facts.Z; _lastSeconds = facts.Seconds;
             if (jumped) { Clear(); _seconds = facts.Seconds; _t = TownDay.Moving(_seconds, facts.Cycle); Admit(true); _isFresh = false; _owed = 0; }
             _owed = Math.Min(_owed + dt, 0.2);
+            Ahead();
             for (; _owed >= Fixed; _owed -= Fixed) { _seconds = facts.Seconds - _owed + Fixed; Tick(); }
         }
 
         /// <summary>Has the plan of this day at hand, or asks for it.</summary>
+        private Task<CrowdPlan>? _next;
+        private int _nextDay;
+
+        /// <summary>The next day is worked out in the dead of the night, when nobody walks who would need the same grid.</summary>
+        private void Ahead()
+        {
+            if (_next != null || _waits || _shown.Count > 0 || _plan == null || Hour.At(_seconds, _now.Cycle).Part != DayPart.Night) return;
+            CrowdPlanner p = _planner.Result;
+            int day = _now.Day + 1; uint seed = _seed; DayCycle cycle = _now.Cycle;
+            _nextDay = day; _next = Task.Run(() => p.Make(day, seed, cycle));
+        }
+
         private bool Prepare()
         {
             if (!_planner.IsCompleted) return false;
             if (_planner.IsFaulted) return false;
-            if (_plan != null && _plan.Day == _now.Day && _planned.Length == _now.Cycle.Length) return true;
+            // Until the next day has been worked out nobody may walk, should the clock be turned back.
+            if (_plan != null && _plan.Day == _now.Day && _planned.Length == _now.Cycle.Length) return _next == null || _next.IsCompleted;
+            if (_making == null && _next != null && _nextDay == _now.Day) { _making = _next; _next = null; Clear(); _plan = null; }
             if (_making == null)
             {
+                if (_next != null && !_next.IsCompleted) return false;
+                _next = null;
                 CrowdPlanner p = _planner.Result;
                 int day = _now.Day; uint seed = _seed; DayCycle cycle = _now.Cycle;
                 _grid = p.Grid; _solids = p.Solids; _planned = cycle;
@@ -229,7 +246,7 @@ namespace LongNight.Rules
 
         private bool ComesOut(CrowdMember m)
         {
-            switch (_now.Weather) { case Weather.Rain: return m.Hardiness < 0.5; case Weather.Storm: return m.Hardiness < 0.1; default: return true; }
+            switch (_now.Weather) { case Weather.Rain: return m.Hardiness < 0.6; case Weather.Storm: return m.Hardiness < 0.1; default: return true; }
         }
 
         private void Admit(bool isBeginning)

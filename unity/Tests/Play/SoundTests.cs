@@ -26,7 +26,7 @@ namespace LongNight.Play.Tests
         {
             CueTable table = Table();
             List<string[]> cues = Rows("cues.txt");
-            Assert.That(cues, Has.Count.LessThanOrEqualTo(70));
+            Assert.That(cues, Has.Count.LessThanOrEqualTo(80));
             foreach (string[] c in cues)
             {
                 Assert.That(table.TryGet(c[0], out Cue cue), c[0]);

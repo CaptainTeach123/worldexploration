@@ -75,6 +75,8 @@ namespace LongNight.Rules
         /// half of the act. Whoever is left waiting too long shrugs.
         /// </summary>
         public string? With { get; set; }
+        /// <summary>Cries the news of the day instead of a line of <see cref="Calls"/>.</summary>
+        public bool IsNews { get; set; }
         /// <summary>Said aloud on arrival, one of these each time.</summary>
         public IReadOnlyList<string>? Calls { get; set; }
     }

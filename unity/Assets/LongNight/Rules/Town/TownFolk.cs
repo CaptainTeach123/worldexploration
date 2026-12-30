@@ -296,8 +296,8 @@ namespace LongNight.Rules
 
         private void Call(Walker w, Stop s)
         {
-            string line = s.Calls![_random.Index(s.Calls.Count)];
-            if (_world.CallOut(w.N, line, s.Act == Pastime.Preach ? 17 : 13)) w.N.TalkUntil = Math.Max(w.N.TalkUntil, _now + 2.5);
+            string line = s.IsNews ? News() : s.Calls![_random.Index(s.Calls.Count)];
+            if (_world.CallOut(w.N, line, s.Act == Pastime.Preach || s.IsNews ? 17 : 13)) w.N.TalkUntil = Math.Max(w.N.TalkUntil, _now + 2.5);
         }
 
         // --- Doors ---

@@ -80,6 +80,24 @@ namespace LongNight.Rules
             return s.Act;
         }
 
+        // --- News ---
+
+        private int _cried;
+
+        /// <summary>One thing after another: what the day brings, the sky, and the dead of the company, each by name.</summary>
+        private string News()
+        {
+            var all = new List<string>
+            {
+                TownDay.AffairOf(_clock.Day) == TownAffair.Funeral ? "A coffin leaves East street when the bell begins to count. Make way for it, and take off your hats!" : TownDay.AffairOf(_clock.Day) == TownAffair.Penitents ? "The penitents come in by the gate this afternoon. Eight went out. Count them, if you like!" : "Market until the light goes! Whatever is left on the boards at dusk goes to the poor, and what the poor leave goes to the pigs!",
+                _world.Weather == Weather.Rain ? "Rain, and more of it. The gutters are to be kept open, by order!" : _world.Weather == Weather.Storm ? "A storm! Whoever has a door, stand behind it!" : _world.Weather == Weather.Mist ? "Mist on the road. Nobody goes out alone, by order. Nobody comes back alone, by custom!" : "Dry stones and a pale sky! Curfew is at the first stroke of dusk, as it was yesterday!",
+            };
+            IReadOnlyList<Grave> graves = _world.Graves;
+            for (int i = graves.Count - 1; i >= 0 && i >= graves.Count - 3; i--) all.Add($"{graves[i].Of.Name}, who went out by this gate, is dead upon the road. Say the name once, and then go on!");
+            if (_world.Slain.Count > 0) all.Add($"There {(_world.Slain.Count == 1 ? "is one thing" : $"are {_world.Slain.Count} things")} fewer in the wood than there {(_world.Slain.Count == 1 ? "was" : "were")}. Thank those who did it, while they are here to be thanked!");
+            return all[_cried++ % all.Count];
+        }
+
         // --- The bell, and the dead ---
 
         /// <summary>

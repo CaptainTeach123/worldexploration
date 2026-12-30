@@ -175,6 +175,20 @@ namespace LongNight.Rules.Tests
         }
 
         [Test]
+        public void TheNextDayIsReadyWhenItBeginsOnAnotherThread()
+        {
+            var crowd = new Crowd(Seed, () => new WorldMap());
+            CrowdFacts At(int day, double seconds) => new CrowdFacts { X = 0, Z = -70, Day = day, Seconds = seconds, Cycle = Cycle, Weather = Weather.Overcast };
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (!crowd.IsReady && watch.Elapsed.TotalSeconds < 20) { crowd.Step(1 / 60.0, At(1, 600)); System.Threading.Thread.Sleep(5); }
+            Assert.That(crowd.IsReady); Assert.That(crowd.Count, Is.Zero, "nobody at night");
+            for (int i = 0; i < 100; i++) { crowd.Step(1 / 60.0, At(1, 600 + i / 60.0)); System.Threading.Thread.Sleep(10); }
+            int late = 0;
+            for (int i = 0; i < 60 * 40; i++) { crowd.Step(1 / 60.0, At(2, i / 60.0)); if (!crowd.IsReady) late++; if (late > 0 && !crowd.IsReady) System.Threading.Thread.Sleep(1); }
+            Assert.That(late, Is.LessThan(5)); Assert.That(crowd.Count, Is.GreaterThan(5));
+        }
+
+        [Test]
         public void CostsLittle()
         {
             var street = new Street(3, 190, -11, -12); street.Run(5);

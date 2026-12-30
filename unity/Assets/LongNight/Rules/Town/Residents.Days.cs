@@ -28,6 +28,7 @@ namespace LongNight.Rules
             Weather();
             foreach (Timetable t in _all) if (_more.TryGetValue(t.Who.Id, out List<Timetable>? more)) t.OtherDays = more;
             Meetings();
+            Crier();
         }
 
         private Timetable Of(string id) => _all.First(t => t.Who.Id == id);
@@ -140,6 +141,17 @@ namespace LongNight.Rules
             Meet("folk4", "folk14", 244, 2.6, -56.5, Pastime.Converse, 278); Meet("water_b", "sweeper_b", 184, -26.5, 25, Pastime.Converse, 200); Meet("water_b", "folk19", 236, -52, -3.8, Pastime.Give, 250);
         }
 
+        /// <summary>Every morning before the steps, somebody with a good voice says what there is to know.</summary>
+        private void Crier()
+        {
+            GroundPoint at = Spot(-3.2, 9.6);
+            Timetable main = Of("folk15");
+            Timetable Cries(Timetable t) => With(t, 84, 116, at, Math.PI, Pastime.CallOut, null);
+            Timetable changed = Cries(main);
+            changed.OtherDays = main.OtherDays.Select(Cries).ToArray(); changed.InRain = main.InRain; changed.InStorm = main.InStorm;
+            _all[_all.IndexOf(main)] = changed;
+        }
+
         /// <summary>
         /// Puts a meeting into every day of both, except in the rain. Each sets out as long before it as their way takes, from where they are
         /// likely to be, and goes on afterwards with what they did before.
@@ -157,7 +169,7 @@ namespace LongNight.Rules
             }
         }
 
-        private static Timetable With(Timetable t, double at, double until, GroundPoint own, double yaw, string act, string with)
+        private static Timetable With(Timetable t, double at, double until, GroundPoint own, double yaw, string act, string? with)
         {
             DayCycle u = DayCycle.Default;
             Duty before = t.Duties[t.At(at, u)];
@@ -175,7 +187,7 @@ namespace LongNight.Rules
                 if (when > leaves && when < until) { resumed = Again(d, until); continue; }
                 duties.Add(d);
             }
-            duties.Add(new Duty(Hour.At(Math.Max(1, leaves), u), new[] { new Stop(own, yaw, act, 400) { With = with } }) { Speed = 1.2, Prop = before.Prop });
+            duties.Add(new Duty(Hour.At(Math.Max(1, leaves), u), new[] { with == null ? new Stop(own, yaw, act, 11) { IsNews = true, Calls = Array.Empty<string>() } : new Stop(own, yaw, act, 400) { With = with } }) { Speed = 1.2, Prop = before.Prop });
             duties.Add(resumed ?? Again(before, until));
             return new Timetable(t.Who, t.Home, duties.ToArray());
 

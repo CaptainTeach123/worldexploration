@@ -68,7 +68,7 @@ namespace LongNight.Rules
     internal sealed class CrowdMember
     {
         public int Id, Look, Party;
-        /// <summary>From 0 to 1. In the rain those above a half stay indoors.</summary>
+        /// <summary>From 0 to 1. In the rain those above 0.6 stay indoors, and in a storm nearly everybody.</summary>
         public double Hardiness;
         /// <summary>Metres to the right of the way and behind the first of the party.</summary>
         public double Right, Behind;

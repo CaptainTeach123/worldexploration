@@ -166,7 +166,13 @@ namespace LongNight.Rules
         private void Carter(string id, HouseDoor home, string load, params (GroundPoint At, string Act, double Seconds)[] round)
         {
             // Laden one way, and empty-handed back to where they load.
-            Stop[] stops = round.Select((r, i) => new Stop(r.At, _random.Range(-3, 3), r.Act, r.Seconds) { Prop = i > 0 ? load : "" }).ToArray();
+            Stop[] stops = round.SelectMany((r, i) =>
+            {
+                double yaw = _random.Range(-3, 3);
+                var works = new Stop(r.At, yaw, r.Act, r.Seconds) { Prop = i > 0 ? load : "" };
+                // A back has to be straightened before the next load.
+                return i == 0 ? new[] { new Stop(r.At, yaw + 0.9, _drinkers % 2 == 0 ? Pastime.Stretch : Pastime.RubHands, 7) { Prop = "" }, works } : new[] { works };
+            }).ToArray();
             double a = _drinkers++ * GameMath.Tau / 4;
             GroundPoint mug = Spot(-20.6 + StableMath.Sin(a) * 1.3, -14.8 + StableMath.Cos(a) * 1.3, 1);
             Add(Known(id), home,
@@ -212,7 +218,9 @@ namespace LongNight.Rules
             all[0] = new Duty(first.From, new[] { new Stop(home.Step, home.Yaw + Math.PI, Pastime.Shutter, 2.5, Chore.OpenShutters, home.Number) });
             Hour then = new Hour(first.From.Part, first.From.Share + (first.From.Part == DayPart.Dawn ? 0.12 : 0.02));
             all.Insert(1, new Duty(then, first.Stops) { Loops = first.Loops, Speed = first.Speed, Prop = first.Prop });
-            all.Add(new Duty(bed, new[] { new Stop(home.Step, home.Yaw + Math.PI, Pastime.Shutter, 2, Chore.CloseShutters, home.Number) }) { MustFinish = true, Speed = 1.4 });
+            // Everybody goes home in their own way, and does one last thing before the door.
+            (string last, double seconds, double yaw, double speed) = id == "folk0" ? (Pastime.Look, 6, home.Yaw, 1.4) : id == "folk5" ? (Pastime.Peer, 3, home.Yaw, 2.3) : id == "folk10" ? (Pastime.CallOut, 6, home.Yaw, 1.45) : id == "folk15" ? (Pastime.Cross, 5.6, home.Yaw, 1.25) : id == "folk20" ? (Pastime.Knock, 5.2, home.Yaw + Math.PI, 1.6) : (Pastime.Mourn, 7, home.Yaw, 1.1);
+            all.Add(new Duty(bed, new[] { new Stop(home.Step, home.Yaw + Math.PI, Pastime.Shutter, 2, Chore.CloseShutters, home.Number), new Stop(home.Step, yaw, last, seconds) }) { MustFinish = true, Speed = speed });
             all.Add(AtHome(new Hour(bed.Part, bed.Share + 0.02)));
             Add(Known(id), home, all.ToArray());
         }
@@ -249,9 +257,9 @@ namespace LongNight.Rules
             Stop Door(double x, double z) => new Stop(Spot(x, z, 2), x > 0 ? 1.57 : -1.57, Pastime.Load, 5) { Calls = cry };
             Add(New("gravedigger", "Hob, the gravedigger", 52, new[] { "Six feet. I do not cut corners, whatever they tell you. Corners are how they get out.", "You will want to know if I am paid by the head. I am not. I would be a rich man." }, new[] { "Do not look in the cart. You would only start counting." }),
                 Home(31.7, -32.85, true),
-                At(Day(0.12), Post(pit, 2.6, Pastime.Dig)).With(d => d.Prop = TownProp.Shovel),
+                At(Day(0.12), Digs(pit, 2.6)).With(d => { d.Prop = TownProp.Shovel; d.Loops = true; }),
                 AtHome(Day(0.4)),
-                At(Day(0.62), Post(grave, 3, Pastime.Dig)).With(d => d.Prop = TownProp.Shovel),
+                At(Day(0.62), Digs(grave, 3)).With(d => { d.Prop = TownProp.Shovel; d.Loops = true; }),
                 AtHome(Dusk(0.1)),
                 new Duty(Night(0.62), new[] { new Stop(yard, 2.8, Pastime.Load, 3) { Prop = "" }, Door(1.2, -45), Door(-1.2, -70.4), Door(1, -88), Door(-1, -80), Door(1, -54.6), new Stop(yard, 2.8, Pastime.Unpack, 12) }) { MustFinish = true, Prop = TownProp.Handcart, Speed = 1.05 });
 
@@ -262,7 +270,15 @@ namespace LongNight.Rules
 
         private void Sweeper(string id, string name, int look, HouseDoor home, int first, (double X, double Z)[] places)
         {
-            Stop[] stops = places.Select(p => new Stop(Spot(p.X, p.Z), _random.Range(-3, 3), Pastime.Sweep, _random.Range(8, 13))).ToArray();
+            // Between two places they lean on the broom, cough, or look at what they have swept.
+            string[] rests = { Pastime.Cough, Pastime.Look, Pastime.Stamp, Pastime.Yawn };
+            Stop[] stops = places.SelectMany((p, i) =>
+            {
+                GroundPoint at = Spot(p.X, p.Z);
+                double yaw = _random.Range(-3, 3);
+                var sweeps = new Stop(at, yaw, Pastime.Sweep, _random.Range(10, 17));
+                return i % 2 == first ? new[] { sweeps, new Stop(at, yaw + 1.3, rests[i / 2 % rests.Length], 6.5) } : new[] { sweeps };
+            }).ToArray();
             Add(New(id, name, look, new[] { "Ash, mostly. You learn not to ask whose.", "I sweep it to the gutter, and in the morning it has come back. I have stopped mentioning it." }, new[] { "I should be indoors. So should you." }), home,
                 new Duty(Dawn(0.15 + first * 0.2), stops) { Loops = true, Prop = TownProp.Broom, Speed = 1 }, AtHome(Day(0.94)));
         }
@@ -290,6 +306,11 @@ namespace LongNight.Rules
                 new Duty(Dusk(0.55), stops) { Loops = true, Prop = TownProp.WatchLight, Speed = 1.1 }, AtHome(Dawn(0.3)));
         }
 
+        private static Stop[] Digs(GroundPoint at, double yaw) => new[] { new Stop(at, yaw, Pastime.Dig, 24), new Stop(at, yaw + 0.5, Pastime.Look, 8.5), new Stop(at, yaw, Pastime.Dig, 17), new Stop(at, yaw + 2, Pastime.Cough, 6.5) };
+
+        /// <summary>One runs, another counts, a third looks round a corner, and all of them are dead at least once.</summary>
+        private static readonly (string Act, double Seconds)[] Games = { (Pastime.Look, 1.5), (Pastime.Peer, 5), (Pastime.Play, 9), (Pastime.Point, 2.6), (Pastime.CallOut, 5), (Pastime.Play, 7.5), (Pastime.Jeer, 4), (Pastime.Look, 1.2), (Pastime.Weep, 4), (Pastime.Play, 6) };
+
         /// <summary>They play where they can be seen, and are all indoors before the light begins to go.</summary>
         private void Children()
         {
@@ -305,7 +326,7 @@ namespace LongNight.Rules
             {
                 var stops = new List<Stop>();
                 // Each runs the same ring from another place, so that they are always after one another.
-                for (int k = 0; k < ring.Length; k++) stops.Add(new Stop(Spot(ring[(k + i * 2) % ring.Length].X, ring[(k + i * 2) % ring.Length].Z), _random.Range(-3, 3), k % 3 == 2 ? Pastime.Play : Pastime.Look, k % 3 == 2 ? 9 : 1.5));
+                for (int k = 0; k < ring.Length; k++) stops.Add(new Stop(Spot(ring[(k + i * 2) % ring.Length].X, ring[(k + i * 2) % ring.Length].Z), _random.Range(-3, 3), Games[(k + i * 3) % Games.Length].Act, Games[(k + i * 3) % Games.Length].Seconds));
                 PersonInfo who = New(all[i].Id, all[i].Name, all[i].Look, new[] { all[i].Line, "You smell of outside." }, new[] { "I am not supposed to open the door." });
                 who.IsChild = true;
                 Add(who, Home(all[i].X, all[i].Z), new Duty(Day(0.1 + i * 0.02), stops) { Loops = true, Speed = 2.1, Prop = i == 0 ? TownProp.Hoop : null }, new Duty(Day(0.77 + i * 0.01), Array.Empty<Stop>()) { Speed = 1.9 });
