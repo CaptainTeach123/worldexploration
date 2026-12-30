@@ -45,6 +45,12 @@ namespace LongNight.Play
 
         private void Tell(string text) => _t.Interface.Hud.Note(text);
 
+        /// <summary>
+        /// 0 for none, 1 for the maps, 2 for the ground too. Whoever asks for the way out with the key gets to see it, whatever
+        /// the settings say: on the maps at least, or on the ground if there is no small map.
+        /// </summary>
+        private int Guidance => _guide.Chosen?.Kind == GoalKind.WayOut ? Math.Max(_t.Settings.Way, _t.Interface.Maps.Size == SmallMapSize.None ? 2 : 1) : _t.Settings.Way;
+
         /// <summary>One press, wherever the player stands.</summary>
         public void ToggleWayOut()
         {
@@ -65,7 +71,7 @@ namespace LongNight.Play
             _art.Step(x, z);
 
             _context.X = x; _context.Z = z; _context.Yaw = _session.View.Yaw; _context.ViewYaw = _t.Camera.Yaw;
-            _context.ShowsWay = _t.Settings.Way > 0;
+            _context.ShowsWay = Guidance > 0;
             _context.Town = _session.Town;
             if (Time.time > _nextHour)
             {
@@ -126,7 +132,7 @@ namespace LongNight.Play
             _lastX = x; _lastZ = z;
             if (!ReferenceEquals(_goal, _guide.Goal)) { _goal = _guide.Goal; _named = 6; }
             _named -= dt;
-            if (!may || route == null || _t.Settings.Way < 2 || route.Left < Close) { if (_hasMark) { _hasMark = false; _t.Interface.Maps.Ahead(null, 0, false); } return; }
+            if (!may || route == null || Guidance < 2 || route.Left < (_context.Hindrance.Length > 0 ? Ahead : Close)) { if (_hasMark) { _hasMark = false; _t.Interface.Maps.Ahead(null, 0, false); } return; }
 
             GroundPoint at = route.Ahead(Ahead), to = route.Ahead(Beyond);
             Vector3 wanted = Space.Point(at.X, _session.View.Y, at.Z), heading = Space.Point(to.X, 0, to.Z) - Space.Point(at.X, 0, at.Z);

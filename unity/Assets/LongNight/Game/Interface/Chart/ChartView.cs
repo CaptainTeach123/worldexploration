@@ -15,8 +15,6 @@ namespace LongNight.Interface
     internal sealed class ChartView : VisualElement
     {
         public static readonly Color Ink = new Color32(38, 25, 17, 255), Red = new Color32(150, 34, 20, 255);
-        private const float DotGap = 13;
-        private const int MostDots = 1500;
 
         /// <summary>A sign that lies at a place and stands upright however the map is turned.</summary>
         public sealed class Mark
@@ -38,7 +36,7 @@ namespace LongNight.Interface
         private ChartLens _lens;
         private float _width, _height, _arrowTurn = float.NaN;
         private int _artShown = -1, _wayShown = -1;
-        private double _leftShown = -1, _scaleShown;
+        private readonly ChartDots _dots = new ChartDots();
         private bool _wayVisible, _isDirty = true;
         private Texture2D? _paper;
 
@@ -119,7 +117,7 @@ namespace LongNight.Interface
         private void Place(Mark m, bool force)
         {
             _lens.ToPoints(m.X, m.Z, out float right, out float down);
-                        bool visible = !m.IsHidden;
+            bool visible = !m.IsHidden;
             if (visible)
             {
                 if (_isRound)
@@ -190,47 +188,30 @@ namespace LongNight.Interface
         {
             Route? route = _context!.Guide.Route;
             bool visible = _context.ShowsWay && route != null;
-            double left = route?.Left ?? 0, gap = DotGap / _lens.Scale;
-            if (visible == _wayVisible && (!visible || (_context.Guide.Version == _wayShown && Math.Abs(left - _leftShown) < gap && Math.Abs(_lens.Scale / Math.Max(1e-6, _scaleShown) - 1) < 0.12))) return;
-            _wayVisible = visible; _wayShown = _context.Guide.Version; _leftShown = left; _scaleShown = _lens.Scale;
+            double reach = ChartDots.ReachOf(_width, _height, _lens.Scale, _isRound);
+            if (visible == _wayVisible && (!visible || (_context.Guide.Version == _wayShown && !_dots.AreStale(_lens, reach, route!.Left)))) return;
+            _wayVisible = visible; _wayShown = _context.Guide.Version;
+            if (visible) _dots.Lay(route!, _context.Known, _lens, reach);
             _way.MarkDirtyRepaint();
         }
 
         private void DrawWay(MeshGenerationContext context)
         {
-            Route? route = _context?.Guide.Route;
-            if (!_wayVisible || route == null || _scaleShown <= 0) return;
-            double gap = DotGap / _scaleShown, half = 3.1 / _scaleShown, reach = _isRound ? _width / _scaleShown + gap : double.PositiveInfinity;
-            // Counted from the goal, so that the dots lie still while the player walks along them.
-            int from = 1, to = (int)Math.Floor(Math.Max(0, route.Left - gap * 0.9) / gap);
-            if (route.Left > reach) from = (int)((route.Left - reach) / gap);
-            to = Math.Min(to, from + MostDots);
-            int count = 0;
-            for (int i = from; i <= to; i++) if (IsDrawn(route, i * gap)) count++;
-            if (count == 0) return;
-            MeshWriteData mesh = context.Allocate(count * 4, count * 6, _context!.Art.Dot);
+            int count = _dots.All.Count;
+            if (_context == null || !_wayVisible || count == 0) return;
+            double half = 3.1 / _dots.Scale;
+            MeshWriteData mesh = context.Allocate(count * 4, count * 6, _context.Art.Dot);
             Color tint = Red;
-            ushort n = 0;
-            for (int i = from; i <= to; i++)
+            for (int i = 0; i < count; i++)
             {
-                if (!IsDrawn(route, i * gap)) continue;
-                GroundPoint p = route.At(i * gap);
-                float x = (float)(p.X - Discovery.West), y = (float)(p.Z - Discovery.North), h = (float)(half * (0.85 + 0.3 * Noise.Hash(i, 3)));
+                (GroundPoint p, int number) = _dots.All[i];
+                float x = (float)(p.X - Discovery.West), y = (float)(p.Z - Discovery.North), h = (float)(half * (0.85 + 0.3 * Noise.Hash(number, 3)));
                 mesh.SetNextVertex(new Vertex { position = new Vector3(x - h, y - h, Vertex.nearZ), uv = new Vector2(0, 0), tint = tint });
                 mesh.SetNextVertex(new Vertex { position = new Vector3(x + h, y - h, Vertex.nearZ), uv = new Vector2(1, 0), tint = tint });
                 mesh.SetNextVertex(new Vertex { position = new Vector3(x + h, y + h, Vertex.nearZ), uv = new Vector2(1, 1), tint = tint });
                 mesh.SetNextVertex(new Vertex { position = new Vector3(x - h, y + h, Vertex.nearZ), uv = new Vector2(0, 1), tint = tint });
-                for (int k = 0; k < 6; k++) mesh.SetNextIndex((ushort)(n + Order[k]));
-                n += 4;
+                for (int k = 0; k < 6; k++) mesh.SetNextIndex((ushort)(i * 4 + Order[k]));
             }
-        }
-
-        /// <summary>Where nobody has been, only the next stretch is shown. The course of the road is one of the secrets of the wood.</summary>
-        private bool IsDrawn(Route route, double left)
-        {
-            if (route.Left - left < 90) return true;
-            GroundPoint p = route.At(left);
-            return _context!.Known.Knows(p.X, p.Z);
         }
 
         /// <summary>The player: a pen stroke that points where they look.</summary>

@@ -22,24 +22,19 @@ namespace LongNight.Interface
         }
 
         private readonly Study _study;
-        private readonly Discovery _known;
-        private readonly List<ChartTile> _wanted = new List<ChartTile>();
-        private readonly List<ChartTile> _country = new List<ChartTile>(ChartTile.Country());
+        private readonly ChartOrders _orders;
         private readonly List<Piece> _pieces = new List<Piece>();
         private readonly bool _linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
         private readonly byte[] _bytes = new byte[InkCanvas.Size * InkCanvas.Size * 4];
         private byte[]? _sheetBytes = new byte[SheetWidth * SheetHeight * 4], _frameBytes = new byte[SheetWidth * SheetHeight * 4], _roundBytes = new byte[RoundSize * RoundSize * 4];
         private ChartPainter? _painter;
         private ChartTile _asked;
-        private int _seen;
         /// <summary>0 when nothing is asked for, 1 while the study works, 2 when a piece is painted, 3 when it is blank, 4 for the sheets.</summary>
         private volatile int _state;
 
         public ChartArt(Study study, Discovery known)
         {
-            _study = study; _known = known; _seen = known.Version;
-            _wanted.AddRange(ChartTile.City());
-            foreach (ChartTile t in _country) if (IsTouched(t)) _wanted.Add(t);
+            _study = study; _orders = new ChartOrders(known);
             Dot = MakeDot();
             _state = 1;
             byte[] sheet = _sheetBytes, frame = _frameBytes, round = _roundBytes;
@@ -56,48 +51,17 @@ namespace LongNight.Interface
         /// <summary>Rises with every new or repainted piece.</summary>
         internal int Version { get; private set; }
 
-        private bool IsTouched(ChartTile t) => _known.Touches(t.West, t.North, t.West + t.Side, t.North + t.Side);
-
         /// <summary>Call it once a frame with the place that matters most.</summary>
         public void Step(double x, double z)
         {
-            if (_known.Version != _seen) { _seen = _known.Version; WantAround(x, z); }
             if (_state == 1) return;
             if (_state != 0) Take();
-            else if (_wanted.Count > 0) AskFor(Nearest(x, z));
+            else if (_orders.TryTake(x, z, out ChartTile tile, out Discovery known)) AskFor(tile, known);
         }
 
-        /// <summary>Only what lies near the player or a companion can have changed.</summary>
-        private void WantAround(double x, double z)
-        {
-            foreach (ChartTile t in _country)
-            {
-                bool isNear = x > t.West - 130 && x < t.West + t.Side + 130 && z > t.North - 130 && z < t.North + t.Side + 130;
-                if (!_wanted.Contains(t) && IsTouched(t) && (isNear || !Has(t))) _wanted.Add(t);
-            }
-        }
-
-        private bool Has(ChartTile t) { foreach (Piece p in _pieces) if (p.Tile.Equals(t)) return true; return false; }
-
-        private ChartTile Nearest(double x, double z)
-        {
-            int best = 0;
-            double least = double.PositiveInfinity;
-            for (int i = 0; i < _wanted.Count; i++)
-            {
-                ChartTile t = _wanted[i];
-                double dx = t.West + t.Side / 2 - x, dz = t.North + t.Side / 2 - z, d = dx * dx + dz * dz;
-                if (d < least) { least = d; best = i; }
-            }
-            ChartTile found = _wanted[best];
-            _wanted.RemoveAt(best);
-            return found;
-        }
-
-        private void AskFor(ChartTile t)
+        private void AskFor(ChartTile t, Discovery known)
         {
             _asked = t; _state = 1;
-            Discovery known = _known.Copy();
             bool linear = _linear;
             _study.Ask(map => { _painter ??= new ChartPainter(map); _state = _painter.Paint(t, known, _bytes, linear) ? 2 : 3; }, false);
         }

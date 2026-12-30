@@ -1,6 +1,8 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using LongNight.Rules;
+using LongNight.Session;
 
 namespace LongNight.Interface
 {
@@ -23,6 +25,19 @@ namespace LongNight.Interface
             ["scroll"] = "1.8 M14 10 H36 C31 13 32 17 32 20 V38 H11 C16 36 14 31 14 28 Z;1.8 M14 10 C9 10 8 16 12 17 H14;1.8 M32 38 C38 38 39 32 35 31 H32;1.2 M19 17 H28 M19 22 H28 M19 27 H26;!M24 31 L26 34 L29 34 L27 37 L28 41 L24 39 L20 41 L21 37 L19 34 L22 34 Z",
             ["compass"] = "1.6 M24 4 C35 4 44 13 44 24 C44 35 35 44 24 44 C13 44 4 35 4 24 C4 13 13 4 24 4 Z;!M24 7 L29 24 L24 22 L19 24 Z;1.4 M19 24 L24 41 L29 24",
         };
+
+        /// <summary>Where the sign of a house stands: on its roof. The keeper stands before it, where the goal is.</summary>
+        public static GroundPoint PlaceOf(Goal g)
+        {
+            switch (g.Id)
+            {
+                case "priest": return new GroundPoint(0, 70);
+                default: return new GroundPoint(g.At.X + (g.At.X > 0 ? 8 : -8), g.At.Z);
+            }
+        }
+
+        /// <summary>The name as it stands on the sheet. The longest takes two lines, which fit within the walls.</summary>
+        public static string NameOf(Goal g) => g.Id == "priest" ? g.Name.Replace("the Lamp", "the\nLamp") : g.Name;
 
         public static IEnumerable<string> Names => Sources.Keys;
         public static string? Find(string name) => Sources.TryGetValue(name, out string? s) ? s : null;

@@ -124,6 +124,62 @@ namespace LongNight.Play.Tests
         }
 
         [Test]
+        public void NoWayLeadsThroughTheRiver()
+        {
+            LandTerrain land = Map.Terrain;
+            RoadPoint abbey = land.Road.At(land.Road.Length);
+            GroundPoint[] ends = { Goals.Threshold, new GroundPoint(abbey.X, abbey.Z), new GroundPoint(land.Bridge.X, land.Bridge.Z) };
+            // Some of the way along both banks, near the water and well into the wood.
+            var banks = new List<GroundPoint>();
+            for (double x = -300; x <= 400; x += 25)
+                foreach (double off in new[] { 10.0, 16, 30, 70 })
+                    foreach (int side in new[] { -1, 1 })
+                    {
+                        double z = RiverAt(x) + side * off / 0.92;
+                        if (!Solids.IsBlocked(x, z, 0.5)) banks.Add(new GroundPoint(x, z));
+                    }
+            Assert.That(banks.Count, Is.GreaterThan(150));
+            foreach (GroundPoint from in banks)
+                foreach (GroundPoint to in ends) { AssertIsDry(Find(from, to)); AssertIsDry(Find(to, from)); }
+            for (int i = 0; i + 37 < banks.Count; i += 3) AssertIsDry(Find(banks[i], banks[i + 37]));
+
+            // The middle of the river, from how far away it is.
+            double RiverAt(double x)
+            {
+                double best = 0, least = double.PositiveInfinity;
+                for (double z = LandTerrain.RiverZ - 80; z < LandTerrain.RiverZ + 80; z += 0.5) { double d = land.RiverDistance(x, z); if (d < least) { least = d; best = z; } }
+                return best;
+            }
+
+            void AssertIsDry(List<GroundPoint> path)
+            {
+                for (int i = 1; i < path.Count; i++)
+                    for (double k = 0, n = Math.Ceiling(path[i - 1].DistanceTo(path[i])); k <= n; k++)
+                    {
+                        double x = GameMath.Lerp(path[i - 1].X, path[i].X, k / Math.Max(1, n)), z = GameMath.Lerp(path[i - 1].Z, path[i].Z, k / Math.Max(1, n));
+                        Assert.That(land.RiverDistance(x, z) >= 7.9 || land.Bridge.Covers(x, z), $"The way from {path[0]} to {path[path.Count - 1]} is wet at {x:0}, {z:0}.");
+                    }
+            }
+        }
+
+        /// <summary>Wherever a body has room there is an answer, also between two trunks where only just one fits.</summary>
+        [Test]
+        public void EveryPlaceBesideTheRoadHasAWay()
+        {
+            var random = new Rng(7);
+            var path = new List<GroundPoint>();
+            foreach (GroundPoint tight in new[] { new GroundPoint(-309.15, -1592.59) }) Assert.That(Known.Value.TryFind(tight, Goals.Threshold, path), tight.ToString());
+            for (int n = 0; n < 700;)
+            {
+                RoadPoint p = Map.Terrain.Road.At(random.Range(80, Map.Terrain.Road.Length - 100));
+                double a = random.Range(0, GameMath.Tau), r = random.Range(6, 50), x = p.X + Math.Sin(a) * r, z = p.Z + Math.Cos(a) * r;
+                if (Solids.IsBlocked(x, z, 0.42)) continue;
+                n++;
+                Assert.That(Known.Value.TryFind(new GroundPoint(x, z), Goals.Threshold, path), $"{x}, {z}");
+            }
+        }
+
+        [Test]
         public void NobodyIsSentIntoAWall()
         {
             Assert.That(Known.Value.TryStand(new GroundPoint(0, 118), out _, 1), Is.False);
@@ -268,6 +324,45 @@ namespace LongNight.Play.Tests
             Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.Zero);
             for (int i = 0; i < 3000 && guide.Version == had; i++) { guide.Step(60, -3, 0.02); System.Threading.Thread.Sleep(1); }
             Assert.That(guide.Route!.Points[0].DistanceTo(60, -3), Is.LessThan(0.1));
+        }
+
+        /// <summary>From deep in the wood the first way is only a direction. Near the road it becomes a real one.</summary>
+        [Test]
+        public void ADirectionBecomesAWayOnceTheRoadIsNear()
+        {
+            using var study = new Study();
+            var guide = new Guide(Map, study);
+            int walks = 0;
+            foreach (double along in new[] { 900.0, 1500, 3000 })
+            {
+                Wayside deep = Map.Terrain.Road.Beside(along, 120);
+                if (!Known.Value.TryStand(new GroundPoint(deep.X, deep.Z), out GroundPoint at)) continue;
+                guide.Choose(null); guide.SetStage(Expedition.StateAt(1, Map));
+                Settle(guide, study, at.X, at.Z);
+                if (double.IsPositiveInfinity(guide.Route!.RoughLeft)) continue;
+                walks++;
+                int had = guide.Version;
+                for (int i = 0; i < 400 && guide.Route!.RoughLeft > 45 && !double.IsPositiveInfinity(guide.Route.RoughLeft); i++) { at = guide.Route.Ahead(0.5); guide.Step(at.X, at.Z, 0.1); }
+                for (int i = 0; i < 3000 && guide.Version == had; i++) { guide.Step(at.X, at.Z, 0.02); System.Threading.Thread.Sleep(1); }
+                Assert.That(guide.Version, Is.GreaterThan(had));
+                Assert.That(guide.Route!.RoughLeft, Is.EqualTo(double.PositiveInfinity), $"beside {along}");
+                AssertIsWalkable(guide.Route.Points.Skip(1).ToList());
+            }
+            Assert.That(walks, Is.GreaterThan(0));
+        }
+
+        /// <summary>A search that fails must not leave the player waiting.</summary>
+        [Test]
+        public void AFaultInTheStudyIsARefusal()
+        {
+            using var study = new Study(() => null!);
+            var guide = new Guide(Map, study);
+            Goal? refused = null;
+            guide.Refused += g => refused = g;
+            guide.ChoosePlace(new GroundPoint(double.NaN, double.NaN));
+            for (int i = 0; i < 4000 && refused == null; i++) { guide.Step(0, -22, 0.02); System.Threading.Thread.Sleep(1); }
+            Assert.That(refused, Is.Not.Null);
+            Assert.That(study.Fault, Is.Not.Null, "It is not hidden either.");
         }
 
         // --- What is known ---

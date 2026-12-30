@@ -103,7 +103,7 @@ Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera
 | Prediction, interpolation, joining, death and return, saves | `dotnet test unity/Tests/Play`, against the real server, also over TCP |
 | Marks on the ground | Every move of every beast: what is painted is what the server strikes, at thousands of points and moments |
 | Keys, sounds, ambience, score | The same tests: no key twice, every sound of the server and every layer has a cue, music changes on the bar |
-| Ways | `WayTests`: 160 places inside the walls to the gate, every shop, every landmark and every stage, step by step against the real solids |
+| Ways | `WayTests`: 160 places inside the walls to the gate, every shop, every landmark and every stage, step by step against the real solids. No way through the river, from both banks. An answer at 700 places in the wood |
 | Maps | `ChartTests` for places, turning, secrets and seams. The page and the small map drawn in a web browser from the game's own pieces and `Night.uss`, and looked at. Not seen in Unity |
 | Look of marks and effect pictures | Painted with the game's own code and looked at |
 | Layout of the interface | Drawn in a web browser from `Night.uss`. UI Toolkit may break lines elsewhere |
@@ -142,8 +142,8 @@ Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera
 | Part | Does |
 |---|---|
 | `Rules/World/Ways.cs` | Finds a way on foot from anywhere to anywhere: over the open ground of the city, which comes from the real solids, then along the road and off it |
-| `Game/Session/Wayfinding` | `Goals`: whom each stage of the expedition leads to, also the first two, which the rules leave without a target. `Guide`: the present goal and the way there, found again when the player strays by 5 m. `Discovery`: what the company has come near, 74 m to each side. `Study`: the one thread at the back that searches and draws |
-| `Game/Interface/Logic/Chart` | `ChartPainter` draws the map with pen and wash from the placements of the world, in pieces of 512 points. `Parchment` makes the sheet. `ChartLens` is the only way between places and points of the screen |
+| `Game/Session/Wayfinding` | `Goals`: whom each stage of the expedition leads to, also the first two, which the rules leave without a target. `Guide`: the present goal and the way there, found again when the player strays by 5 m, or when a stretch through the wood that was only a direction comes within reach. `Discovery`: what the company has come near, 74 m to each side. `Study`: the one thread at the back that searches and draws |
+| `Game/Interface/Logic/Chart` | `ChartPainter` draws the map with pen and wash from the placements of the world, in pieces of 512 points. `Parchment` makes the sheet. `ChartLens` is the only way between places and points of the screen. `ChartOrders` knows which pieces are out of date, `ChartDots` which dots lie under the window, `ChartNames` which names have room |
 | `Game/Interface/Chart` | `ChartView` moves the finished pieces, `MapPage` is the page, `MapViews` the small map and the mark on the ground |
 | `Game/Play/Flow/WayKeeper.cs` | Joins them to one visit |
 
@@ -151,7 +151,7 @@ Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera
 - Nothing is baked into files. The study needs about a tenth of a second for the ground of the city and one to three seconds for all pieces, measured with .NET 8 and not in Unity. Ways go first.
 - In a frame the maps only move elements, which costs no layout and makes no garbage. Dots are laid again as the player passes them, and words only when they would say something else.
 - What is known is kept in `profile.json` under `map.<world>`, for each world and not for each character. The course of the road beyond that is not shown, not even by the dots.
-- *Settings > Play* has *Small map* (no, usual, large) and *Show the way* (no, on the maps, on the ground too).
+- *Settings > Play* has *Small map* (no, usual, large) and *Show the way* (no, on the maps, on the ground too). The key for the way out shows that way whatever is set.
 - The map does not stop the world, not even alone. The journal does not either.
 - To look at the maps without Unity: `dotnet run -c Release -- <folder>` in `unity/Tools/MapPreview` writes every piece as PNG and both maps as web pages.
 

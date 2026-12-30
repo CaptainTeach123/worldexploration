@@ -17,9 +17,12 @@ namespace LongNight.Rules
         private static readonly GroundPoint Outside = new GroundPoint(Gravehaven.GateX, Gravehaven.GateZ - 10);
         /// <summary>Beyond every tower.</summary>
         private const double RoundTheWalls = 134;
-        private const double Body = 0.42;
+        /// <summary>A little more than what the search asks of the cell it begins on.</summary>
+        private const double Body = TownGrid.Room + 0.005;
         /// <summary>As far as the search for a way through a wood reaches, and how much ground is looked at for it.</summary>
         private const double Near = 52, ClearingReach = 66;
+        /// <summary>Half the length of the bridge with a step to spare, and how far from the middle of the river it is dry underfoot.</summary>
+        private const double HalfBridge = 26, Dry = 13;
 
         private readonly WorldMap _map;
         private readonly SolidIndex _solids;
@@ -27,6 +30,7 @@ namespace LongNight.Rules
         /// <summary>The ground about the walker and that about the goal, kept while they serve.</summary>
         private Clearing? _here, _there;
         private readonly List<GroundPoint> _leg = new List<GroundPoint>();
+        private readonly List<(int From, int To)> _rough = new List<(int, int)>();
 
         /// <param name="map">Not to be used by any other thread from now on.</param>
         public Ways(WorldMap map)
@@ -44,6 +48,12 @@ namespace LongNight.Rules
             public Clearing(SolidIndex solids, GroundPoint middle) { _middle = middle; Grid = new TownGrid(solids, middle.X, middle.Z, ClearingReach, middle.X, middle.Z); }
             public bool Holds(GroundPoint p) => _middle.DistanceTo(p) < ClearingReach - 3;
         }
+
+        /// <summary>
+        /// Stretches of the way found last that are only a direction, by the numbers of their first and last corners. Nobody
+        /// has looked there for trees. Whoever comes near the end of one can ask again and gets a real way.
+        /// </summary>
+        public IReadOnlyList<(int From, int To)> Rough => _rough;
 
         private static bool IsInCity(double x, double z) => GameMath.Distance(x, z, 0, 0) < Gravehaven.WallRadius + 2;
 
@@ -72,7 +82,7 @@ namespace LongNight.Rules
         /// </summary>
         public bool TryFind(GroundPoint from, GroundPoint goal, List<GroundPoint> path)
         {
-            path.Clear();
+            path.Clear(); _rough.Clear();
             if (!TryStand(goal, out GroundPoint to, 6)) return false;
             path.Add(from);
             bool starts = IsInCity(from.X, from.Z), ends = IsInCity(to.X, to.Z);
@@ -92,7 +102,7 @@ namespace LongNight.Rules
         {
             if (from.DistanceTo(to) < Near && Walk(from, to)) { path.AddRange(_leg); return true; }
             Road road = _map.Terrain.Road;
-            double least = AlongAt(Outside), a = Math.Max(least, Nearest(from)), b = Math.Max(least, Nearest(to));
+            double a = Nearest(from), b = Nearest(to);
             RoadPoint on = road.At(a), off = road.At(b);
             Reach(from, new GroundPoint(on.X, on.Z), path);
             int step = b < a ? -1 : 1;
@@ -107,8 +117,24 @@ namespace LongNight.Rules
         {
             if (from.DistanceTo(to) < 1.5) { path.Add(to); return; }
             if (from.DistanceTo(to) < Near && Walk(from, to)) { path.AddRange(_leg); return; }
+            int first = path.Count - 1;
             GoRound(from, to, path);
+            KeepToTheBank(from, to, path);
             path.Add(to);
+            _rough.Add((first, path.Count - 1));
+        }
+
+        /// <summary>The river bends, so that a straight line between two places on one bank may cross it twice.</summary>
+        private void KeepToTheBank(GroundPoint from, GroundPoint to, List<GroundPoint> path)
+        {
+            LandTerrain land = _map.Terrain;
+            double side = land.BeyondRiver(from.X, from.Z) > 0 ? 1 : -1, dx = to.X - from.X, dz = to.Z - from.Z;
+            int parts = (int)Math.Ceiling(Math.Abs(dx) / 4);
+            for (int i = 1; i < parts; i++)
+            {
+                double t = (double)i / parts, x = from.X + dx * t, z = from.Z + dz * t, dry = land.BeyondRiver(x, z) * side;
+                if (dry < Dry) path.Add(new GroundPoint(x, z - (Dry - dry) * side));
+            }
         }
 
         /// <summary>Whoever stands behind the city is led round its walls and not through them.</summary>
@@ -135,17 +161,27 @@ namespace LongNight.Rules
             return _there.Grid.TryFind(from.X, from.Z, to, _leg) || (_here.Grid.TryNearest(to.X, to.Z, out GroundPoint door, 9, 1) && _here.Grid.TryFind(from.X, from.Z, door, _leg));
         }
 
-        /// <summary>The place on the road that is nearest, from however far away.</summary>
+        /// <summary>The place on the road that is nearest without crossing the river, from however far away.</summary>
         private double Nearest(GroundPoint p)
         {
-            if (_map.Terrain.Road.TryNearest(p.X, p.Z, out RoadHit hit)) return hit.Along;
-            double best = double.PositiveInfinity, along = 0;
-            foreach (ref readonly Road.Node n in _map.Terrain.Road.Nodes)
-            {
-                double d = GameMath.Distance(n.X, n.Z, p.X, p.Z);
-                if (d < best) { best = d; along = n.Along; }
-            }
+            Road road = _map.Terrain.Road;
+            BridgeSite bridge = _map.Terrain.Bridge;
+            bool isNear = road.TryNearest(p.X, p.Z, out RoadHit hit);
+            if (isNear && bridge.Covers(p.X, p.Z)) return hit.Along;
+            bool isBeyond = _map.Terrain.BeyondRiver(p.X, p.Z) > 0;
+            double least = isBeyond ? bridge.Along + HalfBridge : AlongAt(Outside), most = isBeyond ? road.Length : bridge.Along - HalfBridge;
+            if (isNear && hit.Along >= least && hit.Along <= most) return hit.Along;
+            double best = double.PositiveInfinity, along = least;
+            Try(least); Try(most);
+            foreach (ref readonly Road.Node n in road.Nodes) if (n.Along > least && n.Along < most) Try(n.Along);
             return along;
+
+            void Try(double at)
+            {
+                RoadPoint on = road.At(at);
+                double d = GameMath.Distance(on.X, on.Z, p.X, p.Z);
+                if (d < best) { best = d; along = at; }
+            }
         }
 
         private double AlongAt(GroundPoint p) { _map.Terrain.Road.TryNearest(p.X, p.Z, out RoadHit hit); return hit.Along; }

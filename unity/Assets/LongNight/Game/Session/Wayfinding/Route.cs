@@ -13,9 +13,13 @@ namespace LongNight.Session
         private readonly double[] _left;
         private int _at;
         private double _share;
+        private readonly (int From, int To)[] _rough;
 
-        public Route(Goal goal, List<GroundPoint> points)
+        /// <param name="rough">From <see cref="Ways.Rough"/>.</param>
+        public Route(Goal goal, List<GroundPoint> points, IReadOnlyList<(int From, int To)>? rough = null)
         {
+            _rough = new (int, int)[rough?.Count ?? 0];
+            for (int i = 0; i < _rough.Length; i++) _rough[i] = rough![i];
             if (points.Count == 0) throw new ArgumentException("A way has at least one end.");
             Goal = goal; _points = points.ToArray(); _left = new double[_points.Length];
             for (int i = _points.Length - 2; i >= 0; i--) _left[i] = _left[i + 1] + _points[i].DistanceTo(_points[i + 1]);
@@ -29,6 +33,16 @@ namespace LongNight.Session
         public double Length => _left[0];
         /// <summary>How far the walker has strayed from it.</summary>
         public double Off { get; private set; }
+
+        /// <summary>Metres to the end of the stretch that is only a direction, or infinite where the walker is on a real way.</summary>
+        public double RoughLeft
+        {
+            get
+            {
+                for (int i = 0; i < _rough.Length; i++) if (_at >= _rough[i].From && _at < _rough[i].To) return Left - _left[_rough[i].To];
+                return double.PositiveInfinity;
+            }
+        }
 
         /// <summary>Tells it where the walker is. Only the stretch near the last place is looked at, so that a loop is not cut short.</summary>
         public void Follow(double x, double z)

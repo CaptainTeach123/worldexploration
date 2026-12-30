@@ -154,7 +154,7 @@ namespace LongNight.Interface
 
             void Try(Goal g)
             {
-                GroundPoint at = ChartSignsOf.SignAt(g);
+                GroundPoint at = ChartSigns.PlaceOf(g);
                 lens.ToPoints(at.X, at.Z, out float x, out float y);
                 double d = Math.Sqrt((x - right) * (x - right) + (y - down) * (y - down));
                 if (d < least) { least = d; best = g; }

@@ -66,6 +66,7 @@ namespace LongNight.MapPreview
             new Page(map, known, folder) { At = new GroundPoint(-70, -3), Yaw = Math.PI / 2, Goal = Stage(0), IsPage = true, Errand = Stage(0), Quest = Expedition.Get(0).Title, NorthUp = true }.Write("page_city_north.html", uss);
             new Page(map, known, folder) { At = there, Yaw = north, Goal = Stage(2), IsPage = true, Errand = Stage(2), Quest = Expedition.Get(2).Title }.Write("page_country.html", uss);
             new Page(map, known, folder) { At = new GroundPoint(20, -2300), Yaw = Math.PI, Goal = Stage(4), IsPage = true, Errand = Stage(4), Quest = Expedition.Get(4).Title, NorthUp = true, Zoom = 0.32 }.Write("page_far.html", uss);
+            new Page(map, known, folder) { At = spawn, Goal = Stage(4), IsPage = true, Errand = Stage(4), Quest = Expedition.Get(4).Title, Interface = 1.4 }.Write("page_city_large.html", uss);
             new Page(map, known, folder) { At = spawn, Goal = goals.WayOut, Mates = mates, Backdrop = backdrop, Hindrance = ChartWords.Gate(-4) }.Write("small_city.html", uss);
             new Page(map, known, folder) { At = there, Yaw = north, Goal = Stage(2), Large = true, Backdrop = backdrop }.Write("small_country.html", uss);
         }

@@ -55,6 +55,7 @@ namespace LongNight.Interface
                 _size = value;
                 _corner.EnableInClassList("small-map-large", value == SmallMapSize.Large);
                 _corner.Show(_context != null && value != SmallMapSize.None);
+                _shownPaces = -1;
                 _chart.Forget();
             }
         }
@@ -93,7 +94,9 @@ namespace LongNight.Interface
             if (ReferenceEquals(goal, _shownGoal) && paces == _shownPaces && _shownGate == _context.GateMinutes && _shownAbed == _context.IsAbed) return;
             _shownGoal = goal; _shownPaces = paces; _shownGate = _context.GateMinutes; _shownAbed = _context.IsAbed;
             _words = goal == null ? "" : paces > 0 ? $"{goal.Name}, {ChartWords.Distance(paces)}" : goal.Name;
-            _name.Say(_words); _hindrance.Say(_context.Hindrance); _aheadText.Say(_words);
+            _name.Say(_words); _hindrance.Say(_context.Hindrance); 
+            // Without the small map nothing else would say why the gate does not open.
+            _aheadText.Say(_size == SmallMapSize.None && _context.Hindrance.Length > 0 ? _words + "\n" + _context.Hindrance : _words);
         }
 
         /// <summary>The mark on the ground.</summary>
@@ -168,7 +171,7 @@ namespace LongNight.Interface
         private void Begin(ChartContext c)
         {
             Goals goals = c.Guide.Goals;
-            foreach (Goal g in goals.Houses) Fix(g, SignAt(g));
+            foreach (Goal g in goals.Houses) Fix(g, ChartSigns.PlaceOf(g));
             Fix(goals.WayOut, new GroundPoint(Gravehaven.GateX, Gravehaven.GateZ + 1));
             foreach (Goal g in goals.Places)
             {
@@ -183,7 +186,7 @@ namespace LongNight.Interface
 
             void Fix(Goal g, GroundPoint at)
             {
-                ChartView.Mark m = _chart.Put(Sign(g.Sign, _isPage ? 36 : 25, _isPage ? g.Name : ""), false);
+                ChartView.Mark m = _chart.Put(Sign(g.Sign, _isPage ? 36 : 25, _isPage ? ChartSigns.NameOf(g) : ""), false);
                 m.X = at.X; m.Z = at.Z;
                 _fixed.Add((m, g));
             }
@@ -191,15 +194,34 @@ namespace LongNight.Interface
 
         private static bool IsAt(Goal? goal, Goal place) => goal != null && goal.At.DistanceTo(place.At) < 4;
 
-        /// <summary>On its roof. The keeper stands before it, where the goal is.</summary>
-        public static GroundPoint SignAt(Goal g)
+        /// <summary>
+        /// Hides each name that would lie across another at this size. Pushing the sheet changes nothing about it, so it is
+        /// only asked when the sheet is turned or enlarged, or when a name comes or goes.
+        /// </summary>
+        private void SortNames(ChartContext c)
         {
-            switch (g.Id)
+            ChartLens lens = _chart.Lens;
+            if (!_isPage || lens.Scale <= 0 || (!_namesChanged && lens.Scale == _namesScale && lens.Turn == _namesTurn)) return;
+            _namesChanged = false; _namesScale = lens.Scale; _namesTurn = lens.Turn;
+            _names.Clear();
+            if (_goal != null && !_goal.IsHidden && _goalName != null) Try(_goal, _goalName, -52, false);
+            for (int i = _fixed.Count - 1; i >= 0; i--) Try(_fixed[i].Mark, _fixed[i].Mark.Root.Q<Label>(), 15, true);
+            foreach ((ChartView.Mark m, _) in _places) Try(m, m.Root.Q<Label>(), 15, true);
+
+            void Try(ChartView.Mark m, Label? name, float top, bool mayHide)
             {
-                case "priest": return new GroundPoint(0, 48);
-                default: return new GroundPoint(g.At.X + (g.At.X > 0 ? 8 : -8), g.At.Z);
+                if (name == null || m.IsHidden) return;
+                Vector2 size = name.MeasureTextSize(name.text, 340, VisualElement.MeasureMode.AtMost, 0, VisualElement.MeasureMode.Undefined);
+                // Before the first layout nothing has a size.
+                if (float.IsNaN(size.x) || size.x < 1) { _namesChanged = true; return; }
+                lens.ToPoints(m.X, m.Z, out float right, out float down);
+                bool fits = _names.TryPut(right, down + top, size.x, size.y);
+                if (mayHide) name.style.visibility = fits ? StyleKeyword.Null : Visibility.Hidden;
             }
         }
+        private readonly ChartNames _names = new ChartNames();
+        private bool _namesChanged = true;
+        private double _namesScale, _namesTurn;
 
         public void Step(ChartContext c)
         {
@@ -207,7 +229,7 @@ namespace LongNight.Interface
             Goal? goal = c.Guide.Goal;
             if (_knownShown != c.Known.Version || !ReferenceEquals(goal, _goalShown))
             {
-                _knownShown = c.Known.Version;
+                _knownShown = c.Known.Version; _namesChanged = true;
                 // Where the goal is, its own mark and name are enough.
                 foreach ((ChartView.Mark m, Goal g) in _places) m.IsHidden = !c.Known.Knows(g.At.X, g.At.Z) || IsAt(goal, g);
                 foreach ((ChartView.Mark m, Goal g) in _fixed) m.IsHidden = g.Kind == GoalKind.WayOut && IsAt(goal, g);
@@ -232,6 +254,7 @@ namespace LongNight.Interface
                 l.Say(c.Mates[i].name);
             }
             for (int i = c.Mates.Count; i < _mates.Count; i++) _mates[i].Mark.IsHidden = true;
+            SortNames(c);
         }
 
         /// <summary>A ring and a cross in red, as a clerk would mark a place.</summary>

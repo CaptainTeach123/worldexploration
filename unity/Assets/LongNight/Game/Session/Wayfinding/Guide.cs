@@ -14,6 +14,8 @@ namespace LongNight.Session
         /// <summary>Whoever strays further than this from the way gets a new one.</summary>
         private const double Astray = 5;
         private const double Patience = 0.7, Arrival = 3;
+        /// <summary>So near the end of a stretch that was only a direction, a real way can be found, and is looked for after every few steps until there is one.</summary>
+        private const double Findable = 48, FewSteps = 8;
 
         private readonly Study _study;
         private readonly object _door = new object();
@@ -22,6 +24,7 @@ namespace LongNight.Session
         private bool _wanders, _wasInside, _asked;
         private int _question, _stage = -1;
         private double _wait;
+        private GroundPoint _askedFrom;
         /// <summary>The answer of the study, until the next frame takes it. Guarded by <see cref="_door"/>.</summary>
         private (int Question, Route? Route)? _answer;
         private volatile bool _hasAnswer;
@@ -93,7 +96,7 @@ namespace LongNight.Session
             if (_hasAnswer) Take();
             Route?.Follow(x, z);
             _wait -= dt;
-            if (Goal is Goal goal && _wait <= 0 && (Route == null || Route.Off > Astray)) { _wait = Patience; Ask(goal, new GroundPoint(x, z)); }
+            if (Goal is Goal goal && _wait <= 0 && (Route == null || Route.Off > Astray || (Route.RoughLeft < Findable && _askedFrom.DistanceTo(x, z) > FewSteps))) { _wait = Patience; Ask(goal, new GroundPoint(x, z)); }
         }
 
         private void Take()
@@ -110,13 +113,19 @@ namespace LongNight.Session
         private void Ask(Goal goal, GroundPoint from)
         {
             int question = ++_question;
+            _askedFrom = from;
             GroundPoint to = goal.Id == "gate" && !IsInside(from.X, from.Z) ? Goals.Within : goal.At;
             _study.Ask(map =>
             {
-                _ways ??= new Ways(map);
-                var path = new List<GroundPoint>();
-                Route? found = _ways.TryFind(from, to, path) ? new Route(goal, path) : null;
-                lock (_door) { _answer = (question, found); _hasAnswer = true; }
+                Route? found = null;
+                try
+                {
+                    _ways ??= new Ways(map);
+                    var path = new List<GroundPoint>();
+                    if (_ways.TryFind(from, to, path)) found = new Route(goal, path, _ways.Rough);
+                }
+                // Whatever goes wrong, the player gets an answer. The study keeps the fault.
+                finally { lock (_door) { _answer = (question, found); _hasAnswer = true; } }
             }, true);
         }
     }

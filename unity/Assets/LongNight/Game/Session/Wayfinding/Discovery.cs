@@ -82,11 +82,15 @@ namespace LongNight.Session
         private double Is(int i, int j) => Has(i, j) ? 1 : 0;
 
         /// <summary>Whether anything at all is known within a rectangle.</summary>
-        public bool Touches(double x0, double z0, double x1, double z1)
+        public bool Touches(double x0, double z0, double x1, double z1) => Count(x0, z0, x1, z1) > 0;
+
+        /// <summary>How many squares are known within a rectangle and next to it. Nothing is ever forgotten, so a different number is the only sign of a change.</summary>
+        public int Count(double x0, double z0, double x1, double z1)
         {
+            int n = 0;
             for (int j = (int)Math.Floor((z0 - North) / Cell) - 1; j <= (int)Math.Floor((z1 - North) / Cell) + 1; j++)
-                for (int i = (int)Math.Floor((x0 - West) / Cell) - 1; i <= (int)Math.Floor((x1 - West) / Cell) + 1; i++) if (Has(i, j)) return true;
-            return false;
+                for (int i = (int)Math.Floor((x0 - West) / Cell) - 1; i <= (int)Math.Floor((x1 - West) / Cell) + 1; i++) if (Has(i, j)) n++;
+            return n;
         }
     }
 }

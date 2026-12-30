@@ -36,6 +36,8 @@ namespace LongNight.MapPreview
         public bool NorthUp { get; set; }
         public bool Large { get; set; }
         public double Zoom { get; set; }
+        /// <summary>The scale of the interface, from the settings.</summary>
+        public double Interface { get; set; } = 1;
         public double Balance { get; set; } = 1;
         public string Hindrance { get; set; } = "";
         public string Backdrop { get; set; } = "";
@@ -50,7 +52,7 @@ namespace LongNight.MapPreview
             var path = new List<GroundPoint>();
             Route route = Goal != null && new Ways(new WorldMap()).TryFind(At, Goal.At, path) ? new Route(Goal, path) : null;
             if (Backdrop.Length > 0) _b.Append($"<img src='{Backdrop}' style='position:absolute;width:2560px;height:1440px'>");
-            _b.Append("<div class=root>");
+            _b.Append(FormattableString.Invariant($"<div class=root style='width:{2560 / Interface}px;height:{1440 / Interface}px;zoom:{Interface}'>"));
             if (IsPage) Full(route); else Small(route);
             _b.Append("</div>");
             File.WriteAllText(Path.Combine(_folder, file), _b.ToString());
@@ -83,7 +85,7 @@ namespace LongNight.MapPreview
 
         private void Full(Route route)
         {
-            const double width = 1610, height = 1141;
+            double width = 2560 / Interface - 950, height = 1440 / Interface - 299;
             bool inside = Guide.IsInside(At.X, At.Z);
             double scale = Zoom > 0 ? Zoom : inside ? height / 276 : 1.9;
             var lens = inside && Zoom <= 0 ? new ChartLens(0, 0, scale, NorthUp ? 0 : ChartLens.TurnFor(ViewYaw)) : new ChartLens(At.X, At.Z, scale, NorthUp ? 0 : ChartLens.TurnFor(ViewYaw));
@@ -128,18 +130,21 @@ namespace LongNight.MapPreview
             }
             if (route != null)
             {
-                double gap = 13 / lens.Scale, half = 3.1 / lens.Scale;
-                for (int i = 1; i * gap < route.Left - gap * 0.9; i++)
+                double half = 3.1 / lens.Scale;
+                var dots = new ChartDots();
+                dots.Lay(route, _known, lens, ChartDots.ReachOf(w, h, lens.Scale, isRound));
+                foreach ((GroundPoint p, int i) in dots.All)
                 {
-                    GroundPoint p = route.At(i * gap);
-                    if (route.Left - i * gap > 90 && !_known.Knows(p.X, p.Z)) continue;
                     double r = half * (0.85 + 0.3 * Noise.Hash(i, 3)) * 0.74;
                     _b.Append($"<div style='position:absolute;left:{N(p.X - Discovery.West - r)}px;top:{N(p.Z - Discovery.North - r)}px;width:{N(2 * r)}px;height:{N(2 * r)}px;border-radius:50%;background:rgb(150,34,20)'></div>");
                 }
             }
             _b.Append($"</div></div>{(isRound ? "" : "<div class=chart-frame style='background-image:url(frame.png)'></div>")}<div class=chart-window>");
-            foreach (Goal g in _goals.Houses) Sign(lens, w, h, SignAt(g), g.Sign, isRound ? 25 : 36, isRound ? "" : g.Name, isRound);
+            // The same order in which the game gives out room, with the width of the words by a rough count.
+            var names = new ChartNames();
+            if (Goal != null) Fits(Goal.At, Goal.Name, -52, 27);
             if (!IsAt(_goals.WayOut)) Sign(lens, w, h, new GroundPoint(0, -117), "gate", isRound ? 25 : 36, isRound ? "" : "The north gate", isRound);
+            foreach (Goal g in _goals.Houses.Reverse()) Sign(lens, w, h, ChartSigns.PlaceOf(g), g.Sign, isRound ? 25 : 36, isRound ? "" : ChartSigns.NameOf(g), isRound);
             foreach (Goal g in _goals.Places)
                 if (_known.Knows(g.At.X, g.At.Z) && !IsAt(g)) Sign(lens, w, h, g.At, g.Sign, g.Sign == "fire" ? isRound ? 18 : 24 : isRound ? 26 : 38, isRound || g.Sign == "fire" ? "" : g.Name, isRound);
             if (Goal != null)
@@ -163,23 +168,30 @@ namespace LongNight.MapPreview
                 _b.Append($"<div class='chart-needle-north fell' style='transform:translate({N(60 + Math.Sin(a) * 58)}px,{N(60 - Math.Cos(a) * 58)}px)'>N</div></div>");
             }
             _b.Append("</div>");
+
+            bool Fits(GroundPoint at, string name, double top, double size)
+            {
+                lens.ToPoints(at.X, at.Z, out float x, out float y);
+                string[] lines = name.Split('\n');
+                return names.TryPut(x, y + top, lines.Max(l => l.Length) * size * 0.45, lines.Length * size * 1.2);
+            }
+
+            void Sign(ChartLens lens, double w, double h, GroundPoint at, string icon, double size, string name, bool isRound)
+            {
+                bool fits = name.Length > 0 && Fits(at, name, 15, 23);
+                lens.ToPoints(at.X, at.Z, out float x, out float y);
+                if (isRound ? Math.Sqrt(x * x + y * y) > w / 2 - 24 : Math.Abs(x) > w / 2 - 46 || Math.Abs(y) > h / 2 - 46) return;
+                _b.Append($"<div class='chart-sign chart-place' style='transform:translate({N(w / 2 + x)}px,{N(h / 2 + y)}px)'>{Svg(icon, size, "rgb(38,25,17)")}{(fits ? $"<div class='chart-name fell'>{name.Replace("\n", "<br>")}</div>" : "")}</div>");
+            }
         }
 
         private bool IsAt(Goal place) => Goal != null && Goal.At.DistanceTo(place.At) < 4;
-        private static GroundPoint SignAt(Goal g) => g.Id == "priest" ? new GroundPoint(0, 48) : new GroundPoint(g.At.X + (g.At.X > 0 ? 8 : -8), g.At.Z);
 
         private static void Cling(ChartLens lens, double w, double h, double px, double pz, bool isRound, out double x, out double y)
         {
             lens.ToPoints(px, pz, out float right, out float down);
             double k = isRound ? Math.Min(1, (w / 2 - 17) / Math.Max(1, Math.Sqrt(right * right + down * down))) : Math.Min(1, Math.Min((w / 2 - 46) / Math.Max(1, Math.Abs(right)), (h / 2 - 46) / Math.Max(1, Math.Abs(down))));
             x = w / 2 + right * k; y = h / 2 + down * k;
-        }
-
-        private void Sign(ChartLens lens, double w, double h, GroundPoint at, string icon, double size, string name, bool isRound)
-        {
-            lens.ToPoints(at.X, at.Z, out float x, out float y);
-            if (isRound ? Math.Sqrt(x * x + y * y) > w / 2 - 24 : Math.Abs(x) > w / 2 - 46 || Math.Abs(y) > h / 2 - 46) return;
-            _b.Append($"<div class='chart-sign chart-place' style='transform:translate({N(w / 2 + x)}px,{N(h / 2 + y)}px)'>{Svg(icon, size, "rgb(38,25,17)")}{(name.Length > 0 ? $"<div class='chart-name fell'>{name}</div>" : "")}</div>");
         }
 
         /// <summary>The style sheet of Unity in the words of a browser.</summary>

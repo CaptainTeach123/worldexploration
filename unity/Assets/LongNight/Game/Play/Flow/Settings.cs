@@ -77,7 +77,7 @@ namespace LongNight.Play
             Choice(play, "Aim is drawn to beasts", "assist", no, 1, "Only with a gamepad.");
             Choice(play, "The view leads the aim", "lead", no, 1);
             Choice(play, "Small map", "smallmap", new[] { "No", "Usual", "Large" }, 1, "In the corner. It turns with the view.");
-            Choice(play, "Show the way", "way", new[] { "No", "On the maps", "On the ground too" }, 2, "The way to your goal through the streets. Without it you find your own.");
+            Choice(play, "Show the way", "way", new[] { "No", "On the maps", "On the ground too" }, 2, "The way to your goal through the streets. Without it you find your own. The key for the way out always shows that way.");
             Choice(play, "Show measurements", "measure", no, 0, "Pictures a second, and how the connection is doing.");
 
             foreach (Session.Binding b in Bindings.All)

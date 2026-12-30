@@ -155,6 +155,79 @@ namespace LongNight.Play.Tests
             for (int i = 0; i < n * 4; i++) Assert.That(Math.Abs(a[(n - 2) * n * 4 + i] - b[i]), Is.LessThan(4), $"point {i / 4}");
         }
 
+        /// <summary>What a companion finds far away is drawn as well, and nothing is painted twice for nothing.</summary>
+        [Test]
+        public void WhatACompanionFindsIsPainted()
+        {
+            var known = new Discovery();
+            var orders = new ChartOrders(known);
+            var last = new Dictionary<ChartTile, Discovery>();
+            int Work() { int n = 0; while (orders.TryTake(0, 0, out ChartTile t, out Discovery d)) { last[t] = d; n++; } return n; }
+            Assert.That(Work(), Is.GreaterThan(ChartTile.City().Count()));
+            Assert.That(Work(), Is.Zero);
+            for (double s = 0; s <= 1200; s += 5)
+            {
+                RoadPoint p = Map.Terrain.Road.At(s);
+                known.Reveal(p.X, p.Z);
+                // The study is slower than the walker.
+                if (s % 60 == 0 && orders.TryTake(0, 0, out ChartTile t, out Discovery d)) last[t] = d;
+            }
+            Assert.That(Work(), Is.GreaterThan(0));
+            foreach (ChartTile t in ChartTile.Country())
+            {
+                int now = known.Count(t.West, t.North, t.West + t.Side, t.North + t.Side);
+                Assert.That(last.TryGetValue(t, out Discovery? d) ? d.Count(t.West, t.North, t.West + t.Side, t.North + t.Side) : 0, Is.EqualTo(now), t.ToString());
+            }
+            known.Reveal(Map.Terrain.Road.At(600).X, Map.Terrain.Road.At(600).Z);
+            Assert.That(Work(), Is.Zero, "Nothing new was seen.");
+        }
+
+        /// <summary>The dots begin at the player, however far the goal is and however near the sheet.</summary>
+        [Test]
+        public void TheDotsBeginAtThePlayer()
+        {
+            Goals goals = new Goals(Map);
+            var ways = new Ways(new WorldMap());
+            var known = new Discovery();
+            var path = new List<GroundPoint>();
+            var dots = new ChartDots();
+            RoadPoint wood = Map.Terrain.Road.At(1960);
+            for (int stage = 0; stage <= 5; stage++)
+            {
+                QuestState q = Expedition.StateAt(stage, Map);
+                Goal goal = goals.OfStage(stage, q.Title, q.Target)!;
+                foreach (GroundPoint at in new[] { new GroundPoint(Gravehaven.SpawnX, Gravehaven.SpawnZ), new GroundPoint(wood.X, wood.Z) })
+                {
+                    known.Reveal(at.X, at.Z);
+                    Assert.That(ways.TryFind(at, goal.At, path));
+                    var route = new Route(goal, path);
+                    foreach (double scale in new[] { 0.17, 0.32, 0.8, 1.9, 2.5, 4.13, 6, 9 })
+                    {
+                        // Only as far as there is a way at all: near the goal its own mark is enough.
+                        if (route.Left < 2 * ChartDots.Gap / scale) continue;
+                        var lens = new ChartLens(at.X, at.Z, scale, 135);
+                        double reach = ChartDots.ReachOf(1610, 1141, scale, false);
+                        dots.Lay(route, known, lens, reach);
+                        Assert.That(dots.All.Count, Is.InRange(1, ChartDots.Most));
+                        Assert.That(dots.All.Min(d => d.At.DistanceTo(at)), Is.LessThan(2 * ChartDots.Gap / scale), $"stage {stage}, scale {scale}");
+                        Assert.That(dots.AreStale(lens, reach, route.Left), Is.False);
+                        Assert.That(dots.AreStale(lens.Pushed(900, 0), reach, route.Left), Is.True, "A pushed sheet needs others.");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void NamesDoNotLieAcrossEachOther()
+        {
+            var names = new ChartNames();
+            Assert.That(names.TryPut(0, 0, 200, 28), Is.True);
+            Assert.That(names.TryPut(120, 5, 100, 28), Is.False);
+            Assert.That(names.TryPut(120, 40, 100, 28), Is.True);
+            Assert.That(names.TryPut(160, 5, 100, 28), Is.True);
+            Assert.That(ChartSigns.NameOf(new Goals(Map).Houses.Last()), Is.EqualTo("Cathedral of the\nLamp Unfailing"));
+        }
+
         // --- Words and signs ---
 
         [Test]
