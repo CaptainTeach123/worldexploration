@@ -13,6 +13,8 @@ Northern European Gothic of the 14th century, weathered and structurally believa
 | Dusk | Dusty rose and violet, dark ground | Low sun, lamps being lit |
 | Night | Charcoal and slate blue, amber lamps | Moon for shape, fire for detail |
 
+**Cities are colourful.** Limewash in ochre, rose, sage and woad, painted shutters and doors, tiled and slate roofs, awnings, flowers, pennants and lanterns. The wilderness has none of these, and the contrast is the point.
+
 **Night must stay readable.** Silhouettes should be visible against fog without a lantern, and detail only with one.
 
 **Type:** IM Fell English for titles and voices, Cormorant Garamond for everything else. No frames, no gold ornament.

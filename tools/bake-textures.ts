@@ -104,9 +104,9 @@ const MAT: Record<string, { fn: Fn; n: number }> = {
     return { h: gap * (0.65 + id * 0.15) + g * 0.28 - split * 0.35, c, r: 0.76 + g * 0.2 };
   } },
   plaster: { n: 4, fn: (u, v) => {
-    const f = F(u, v, 10, 6, 91), fine = F(u, v, 60, 3, 92), fall = smoothstep(0.6, 0.66, F(u, v, 5, 5, 93)), stain = F2(u, v, 14, 2, 4, 94), crack = smoothstep(0.01, 0, Math.abs(F(u, v, 6, 5, 95) - 0.52));
+    const f = F(u, v, 10, 6, 91), fine = F(u, v, 60, 3, 92), fall = smoothstep(0.66, 0.7, F(u, v, 7, 6, 93)) * 0.8, stain = F2(u, v, 14, 2, 4, 94), crack = smoothstep(0.01, 0, Math.abs(F(u, v, 6, 5, 95) - 0.52));
     let c = mix(hex(0x8d8069), hex(0xa79a80), f); c = mix(c, hex(0x5a5041), smoothstep(0.45, 0.75, stain) * 0.6); c = mul(c, 0.86 + fine * 0.25);
-    c = mix(c, hex(0x2c261f), crack * 0.6); c = mix(c, mul(hex(0x5e4f3f), 0.6 + fine * 0.8), fall);
+    c = mix(c, hex(0x2c261f), crack * 0.6); c = mix(c, mul(hex(0x716250), 0.7 + fine * 0.6), fall);
     return { h: 0.7 + f * 0.2 + fine * 0.06 - fall * 0.32 - crack * 0.15, c, r: 0.92 };
   } },
   bark: { n: 9, fn: (u, v) => {

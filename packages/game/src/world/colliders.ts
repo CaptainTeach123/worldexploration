@@ -8,9 +8,11 @@ type Local = [lx: number, ly: number, lz: number, hx: number, hy: number, hz: nu
 const BOXES: Record<string, Local[]> = {
   wagon: [[0, 0.9, 0, 1.1, 0.9, 1.9]], stall: [[0, 0.5, 0, 1.5, 0.5, 0.6]], barrel: [[0, 0.5, 0, 0.35, 0.5, 0.35]], crates: [[0, 0.6, 0, 0.7, 0.6, 0.6]],
   tomb: [[0, 0.5, 0, 0.5, 0.5, 1.0]], cross: [[0, 1, 0, 0.35, 1, 0.3]], grave: [[0, 0.4, 0, 0.36, 0.4, 0.14]], bench: [[0, 0.25, 0, 0.9, 0.25, 0.25]],
+  planter: [[0, 0.3, 0, 0.5, 0.3, 0.28]], woodpile: [[0, 0.55, 0, 0.95, 0.55, 0.26]], sacks: [[0, 0.4, 0, 0.6, 0.4, 0.32]],
+  m_stallfood: [[0, 0.6, 0, 1.6, 0.6, 0.8]], m_stallcloth: [[0, 0.6, 0, 1.6, 0.6, 0.8]], m_horsecart: [[0, 0.9, 0, 0.85, 0.9, 2.3]], m_clutter: [[0, 0.5, 0, 0.75, 0.5, 0.55]],
   shrine: [[0, 1.5, 0, 0.8, 1.5, 0.7]], ruinwall: [[0, 1.4, 0, 2.6, 1.4, 0.45]], stone: [[0, 1.7, 0, 0.75, 1.7, 0.45]], log: [[0, 0.25, 0, 1.4, 0.25, 0.28]],
 };
-const CYLS: Record<string, [r: number, hh: number]> = { lamp: [0.2, 2], well: [1.15, 0.5], monument: [2.6, 1.6], rock: [1.05, 0.8], brazier: [0.4, 0.6], torch: [0.12, 1] };
+const CYLS: Record<string, [r: number, hh: number]> = { lamp: [0.2, 2], well: [1.15, 0.5], monument: [2.6, 1.6], rock: [1.05, 0.8], brazier: [0.4, 0.6], torch: [0.12, 1], m_fountain: [2.7, 1.2], m_knight: [0.5, 1.5] };
 
 export function collidersFor(pl: Placement): Collider[] {
   const { x, y, z, yaw, scale: sc } = pl;

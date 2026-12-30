@@ -59,7 +59,7 @@ async function select(p: Placement | null): Promise<void> {
   sel = p; ghost.clear(); fill(); inspect();
   if (!p) { gizmo.detach(); return; }
   pivot.position.set(p.x, p.y, p.z); pivot.rotation.set(0, p.yaw, 0); pivot.scale.setScalar(p.scale); gizmo.attach(pivot);
-  const parts = await stage.world.geo.request({ t: 'static', ox: 0, oz: 0, list: [{ ...p, x: 0, y: 0, z: 0, yaw: 0, scale: 1 }], tiles: TILES });
+  const parts = await stage.world.geo.request({ t: 'static', ox: 0, oz: 0, fine: false, list: [{ ...p, x: 0, y: 0, z: 0, yaw: 0, scale: 1 }], tiles: TILES });
   if (sel !== p) return; ghost.clear();
   for (const g of parts) { const m = new THREE.Mesh(g.geo, new THREE.MeshBasicMaterial({ color: 0xffa040, wireframe: true, transparent: true, opacity: 0.12, fog: false })); ghost.add(m); }
 }

@@ -15,6 +15,8 @@ export function shots(map: WorldMap): Record<string, Shot> {
   const N = 0.82, D = 0.3, T = (DUSK + NIGHT) / 2 - 0.005, ab = map.terrain.abbey;
   return {
     square_day: { cam: [-13, 2.6, -25], look: [4, 11, 26], t: D, weather: 'overcast', ground: true, fov: 62 },
+    market_day: { cam: [-9, 2.3, -26], look: [3, 4.2, 4], t: 0.36, weather: 'clear', ground: true, fov: 64 }, street_day: { cam: [1.8, 2, -96], look: [-0.6, 6.4, -50], t: 0.36, weather: 'clear', ground: true, fov: 62 },
+    market_night: { cam: [15, 2.4, 12], look: [-6, 4, -14], t: N, weather: 'mist', wet: 0.7, ground: true, fov: 62 }, side_street: { cam: [30, 2, -4.2], look: [70, 4.5, -2.6], t: T, weather: 'clear', wet: 0.4, ground: true, fov: 60 },
     street_night: { cam: [-1.6, 2.1, -100], look: [0.6, 7.5, -40], t: N, weather: 'mist', wet: 0.8, ground: true },
     square_night: { cam: [-15, 2.2, -24], look: [5, 9, 26], t: N, weather: 'rain', wet: 1, ground: true, fov: 62 },
     street_dusk: { cam: [2.4, 1.9, -36], look: [-0.5, 5, -118], t: T, weather: 'clear', wet: 0.4, ground: true },

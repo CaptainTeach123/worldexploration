@@ -5,6 +5,7 @@
 - **Normal maps need a `uv` attribute** even when sampling by world position, because tangents come from its derivatives. Without it, lamps stopped lighting the ground.
 - **Exponential fog integrals divide by the ray's slope.** Keep the slope away from zero or a line appears at the horizon.
 - **Rough surfaces turned white at a distance** because three reflects ambient light at grazing angles without occlusion. Isolate lights one at a time to find such things, rather than guessing.
+- **A wrong threshold can look like a style.** Puddles covered nearly all paving for days of work, and read as "pale stone". Three fixes treated the symptom. Giving puddles a true reflection made the mistake obvious. When a surface looks wrong, draw its masks.
 - **Bounds of compressed skinned meshes are not in metres.** Scale characters by joint positions.
 - **Generated models arrive with a million triangles or more.** Remesh before rigging.
 - **A passing test suite hid an empty game.** Every creature test passed while real expeditions met nothing at night, because a steady walker had left every territory by then. `tools/soak.ts` found it in 8 seconds. Simulate the whole experience, not only its parts.

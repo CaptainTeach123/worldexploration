@@ -10,6 +10,8 @@ export interface Settlement { placements: Placement[]; lights: LightSpot[] }
 
 export const lampLight = (x: number, y: number, z: number): LightSpot => ({ x, y, z, r: 1, g: 0.56, b: 0.2, intensity: 28, radius: 17, kind: 'lamp' });
 
+const STREET = ['barrel', 'crates', 'planter', 'planter', 'woodpile', 'sacks', 'bench', 'm_clutter'] as const;
+
 /** Handcrafted plan of the city. Procedure only fills in variation along each street front. */
 export function buildGravehaven(y: number): Settlement {
   const r = makeRng(7331), out: Placement[] = [], lights: LightSpot[] = [];
@@ -29,6 +31,9 @@ export function buildGravehaven(y: number): Settlement {
       const w = (f / total) * len, d = range(r, 9, 11), mid = t + w / 2;
       const cx = x0 + ux * mid - Math.sin(yaw) * d / 2, cz = z0 + uz * mid - Math.cos(yaw) * d / 2;
       put('house', cx, cz, yaw, { w: w - 0.02, d, floors: Math.floor(range(r, floors[0], floors[1] + 0.999)), style: Math.floor(r() * 4), grand });
+      // Things left at the foot of the wall, clear of the doorway.
+      const fx = Math.sin(yaw), fz = Math.cos(yaw);
+      for (const e of [-1, 1]) if (r() < 0.62) { const along = mid + e * (w / 2 - 0.75); put(pick(r, STREET), x0 + ux * along + fx * 0.72, z0 + uz * along + fz * 0.72, yaw + range(r, -0.12, 0.12), undefined, undefined, range(r, 0.88, 1.05)); }
       t += w;
     }
   };
@@ -74,13 +79,13 @@ export function buildGravehaven(y: number): Settlement {
   lamp(-28, 36); lamp(26, 33); lamp(-28, 62); lamp(48, 60);
 
   // Market square furniture.
-  put('monument', 0, -3, Math.PI);
+  put('m_fountain', 0, -3, Math.PI); put('plaza', 0, -3);
   put('well', 15, -20);
-  const stalls: [number, number, number][] = [[-14, -18, 0.5], [-18, -10, 1.3], [-17, 3, 1.7], [15, 6, -1.8], [18, -6, -1.5], [-10, 12, 2.7]];
-  for (const [x, z, a] of stalls) put('stall', x, z, a);
+  const stalls: [number, number, number][] = [[-14, -19, 2.2], [-18, -10, 1.3], [-17, 3, 1.7], [15, 6, -1.8], [18, -6, -1.5], [-10, 12, 2.7], [11, 13, -2.6], [-8, -20.5, 2.75]];
+  stalls.forEach(([x, z, a], i) => put(i % 3 === 0 ? 'm_stallfood' : i % 3 === 1 ? 'm_stallcloth' : 'stall', x, z, a));
   for (const [x, z] of [[-21, -23], [21, -23], [-21, 17], [21, 17], [-8, -12], [8, -12], [-8, 7], [8, 7]] as const) lamp(x, z);
   for (const [x, z] of [[-25, -10], [-24.5, -12], [24, 4], [22, 19], [-23, 5], [11, -25], [-12, -26]] as const) put(pick(r, ['barrel', 'crates']), x, z, r() * 3);
-  put('wagon', 20.5, -12, 0.4); put('brazier', -5.5, 20); put('brazier', 5.5, 20);
+  put('m_horsecart', 20.5, -13, 0.5); put('m_horsecart', -4, -34, 0.1); put('brazier', -5.5, 20); put('brazier', 5.5, 20);
   for (const s of [-1, 1]) lights.push({ x: s * 5.5, y: y + 1.7, z: 20, r: 1, g: 0.5, b: 0.16, intensity: 26, radius: 14, kind: 'torch' });
 
   // Street lamps.
@@ -103,5 +108,17 @@ export function buildGravehaven(y: number): Settlement {
     } else put('wall', mx, mz, yaw, { len });
     put('tower', p0[0], p0[1], yaw, { r: 4.2, h: 15 });
   }
+  // Mark walls that no neighbour covers, so that they are finished like a front instead of left blank.
+  const houses = out.filter((h) => h.kind === 'house' || h.kind === 'forge');
+  const covered = (x: number, z: number, self: Placement): boolean => houses.some((h) => { if (h === self) return false; const dx = x - h.x, dz = z - h.z, s = Math.sin(h.yaw), c = Math.cos(h.yaw); return Math.abs(dx * c - dz * s) < h.p!.w / 2 && Math.abs(dx * s + dz * c) < h.p!.d / 2; });
+  for (const h of houses) if (h.kind === 'house') for (const [key, lx, lz] of [['left', -h.p!.w / 2 - 0.7, h.p!.d * 0.2], ['right', h.p!.w / 2 + 0.7, h.p!.d * 0.2], ['rear', 0, -h.p!.d / 2 - 0.7]] as const) { const [x, z] = toWorld(h.x, h.z, h.yaw, lx, lz); if (!covered(x, z, h)) h.p![key] = 1; }
+  // Lines strung over the streets. Each carries one real light, so that they pool on the paving below.
+  const string = (kind: string, x: number, z: number, yaw: number, len: number, h = 6.4, lamps = 3): void => { put(kind, x, z, yaw, { len, h, lamps }); if (kind === 'garland') lights.push({ x, y: y + h - len * 0.09 - 0.8, z, r: 1, g: 0.58, b: 0.24, intensity: 15, radius: 13, kind: 'lamp' }); };
+  for (const [i, z] of [-101, -91, -80, -70, -52, -43, -33].entries()) string('garland', 0, z, i % 2 ? 0.1 : -0.12, 11, 6.2 + (i % 3) * 0.5);
+  for (const s of [-1, 1]) { string('garland', s * 12, -10, s * 0.6, 21, 5.6, 5); string('garland', s * 12, 5, s * -0.6, 21, 5.6, 5); for (let i = 0; i < 3; i++) { string('garland', s * (47 + i * 17), -3, Math.PI / 2, 8.2, 5.8, 2); string('laundry', s * (55 + i * 17), -3, Math.PI / 2, 7.6); } }
+  // Stone company for the great buildings.
+  for (const s of [-1, 1]) { put('m_knight', s * 4.6, 23.2, Math.PI); put('m_knight', s * 4.5, -110.5, s > 0 ? -Math.PI / 2 : Math.PI / 2); for (const x of [5.4, 12.1]) for (const h of [11.2, 25.2]) out.push({ kind: 'm_gargoyle', x: s * x, y: y + h, z: 25.9, yaw: Math.PI, scale: 1, seed: 1 }); for (const [q, z] of [[Math.PI, -122.2], [0, -113.8]] as const) out.push({ kind: 'm_gargoyle', x: s * 4.4, y: y + 12.4, z, yaw: q, scale: 0.9, seed: 1 }); }
+  // Guild and garrison colours.
+  for (const s of [-1, 1]) { put('banner', s * 4.6, GATE.z + 4.35, 0, { h: 4.4 }); put('banner', s * 26.3, 7.4, s > 0 ? -Math.PI / 2 : Math.PI / 2, { h: 3.4 }); put('banner', s * 8.9, 25.6, Math.PI, { h: 6 }); }
   return { placements: out, lights };
 }

@@ -30,6 +30,13 @@ export class AudioEngine {
   async load(names: readonly string[]): Promise<void> {
     await Promise.all(names.map(async (n) => { try { const r = await fetch(`${this.base}${n}.mp3`); this.buffers.set(n, await this.ctx.decodeAudioData(await r.arrayBuffer())); } catch { console.warn(`Sound unavailable: ${n}`); } }));
   }
+  private readonly lastPick = new Map<string, number>();
+  /** Chooses among name, name2, name3 and so on, never the same take twice running. */
+  private take(name: string): AudioBuffer | undefined {
+    const all = [name, `${name}2`, `${name}3`].filter((n) => this.buffers.has(n)); if (all.length < 2) return this.buffers.get(name);
+    let i = Math.floor(Math.random() * all.length); if (i === this.lastPick.get(name)) i = (i + 1) % all.length;
+    this.lastPick.set(name, i); return this.buffers.get(all[i]);
+  }
   resume(): void { void this.ctx.resume(); }
   set volume(v: number) { this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
 
@@ -39,11 +46,13 @@ export class AudioEngine {
   }
   private panner(x: number, y: number, z: number, reach: number): PannerNode { return new PannerNode(this.ctx, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: Math.max(1.5, reach * 0.06), maxDistance: reach, rolloffFactor: 1.1, positionX: x, positionY: y, positionZ: z }); }
   play(name: string, x: number, y: number, z: number, gain = 1, reach = 40, pitch = 1): void {
-    const buf = this.buffers.get(name); if (!buf || this.ctx.state !== 'running') return;
+    const buf = this.take(name); if (!buf || this.ctx.state !== 'running') return;
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain(), f = this.ctx.createBiquadFilter(), p = this.panner(x, y, z, reach), o = this.occlusion(x, y, z);
     s.buffer = buf; s.playbackRate.value = pitch * (0.96 + Math.random() * 0.08); g.gain.value = gain * (1 - o * 0.45); f.type = 'lowpass'; f.frequency.value = 18000 * (1 - o) + 700 * o;
     s.connect(f).connect(g).connect(p); p.connect(this.dry); p.connect(this.wet); s.start(); s.onended = () => { p.disconnect(); };
   }
+  /** Fetch on first use, then play. For the many spoken lines that a session may never reach. */
+  async speak(name: string, x: number, y: number, z: number, gain = 1, reach = 24): Promise<void> { if (!this.buffers.has(name)) await this.load([name]); this.play(name, x, y, z, gain, reach); }
   /** Non-positional, for interface and narration. */
   flat(name: string, gain = 1, pitch = 1): void { const buf = this.buffers.get(name); if (!buf) return; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = buf; s.playbackRate.value = pitch; g.gain.value = gain; s.connect(g).connect(this.dry); s.start(); }
   bed(name: string, gain: number): void {

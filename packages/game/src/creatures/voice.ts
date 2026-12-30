@@ -3,7 +3,9 @@ import { choose } from '@nocturne/engine/ai/utility';
 import { clamp } from '@tln/shared/math';
 import type { Beast, Prey } from './beast';
 
-const CALLS: [string, string][] = [['voice_hello', 'Hello? Is someone there? Please. Over here!'], ['voice_lost', 'I’ve lost the road. I can see your light. Please, come this way.']];
+const CALLS: [string, string][] = [['voice_hello', 'Hello? Is someone there? Please. Over here!'], ['voice_lost', 'I’ve lost the road. I can see your light. Please, come this way.'],
+  // It has been listening at the walls: these are the voices of people met in Gravehaven.
+  ['voice_innkeep', 'There’s a fire here, and bread. Come and sit!'], ['voice_captain', 'Traveller! The caravan, I’ve found it. Hurry!'], ['voice_priest', 'The abbey is this way. You’ve missed the turning.'], ['voice_sister', 'Please. I can’t find my sister. She was just here.']];
 
 function pickPrey(b: Beast): Prey | null {
   const open = b.w.prey.filter((p) => !p.safe && !p.down && Math.hypot(p.x - b.home.x, p.z - b.home.z) < b.home.radius);

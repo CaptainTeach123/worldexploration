@@ -1,17 +1,21 @@
 export type Preset = 'low' | 'medium' | 'high' | 'ultra';
 export interface Quality {
-  pixelRatio: number; samples: number; shadowMap: number; shadowRange: number; ao: boolean; bloom: boolean; godrays: boolean;
+  pixelRatio: number; samples: number; shadowMap: number; shadowRange: number; ao: boolean; bloom: boolean; shafts: boolean;
   /** Real point lights evaluated per pixel. */
   lights: number;
   /** Ground vegetation radius in metres and density multiplier. */
   grassRadius: number; grassDensity: number;
   treeRadius: number; treeDetail: number; lanternShadow: boolean;
+  /** Shadow cascades and their reach in metres. One cascade uses shadowRange alone. */
+  cascades: number; cascadeFar: number;
+  /** Buildings within this many metres use their full mesh. */
+  buildingDetail: number;
 }
 export const QUALITY: Record<Preset, Quality> = {
-  low: { pixelRatio: 0.7, samples: 0, shadowMap: 1024, shadowRange: 34, ao: false, bloom: true, godrays: false, lights: 4, grassRadius: 16, grassDensity: 0.35, treeRadius: 150, treeDetail: 20, lanternShadow: false },
-  medium: { pixelRatio: 1, samples: 0, shadowMap: 2048, shadowRange: 44, ao: false, bloom: true, godrays: false, lights: 6, grassRadius: 24, grassDensity: 0.6, treeRadius: 210, treeDetail: 34, lanternShadow: false },
-  high: { pixelRatio: 1, samples: 4, shadowMap: 2048, shadowRange: 52, ao: true, bloom: true, godrays: false, lights: 8, grassRadius: 34, grassDensity: 1, treeRadius: 270, treeDetail: 48, lanternShadow: false },
-  ultra: { pixelRatio: 1.5, samples: 4, shadowMap: 4096, shadowRange: 64, ao: true, bloom: true, godrays: true, lights: 12, grassRadius: 44, grassDensity: 1.4, treeRadius: 330, treeDetail: 64, lanternShadow: true },
+  low: { pixelRatio: 0.7, samples: 0, shadowMap: 1024, shadowRange: 34, ao: false, bloom: true, shafts: false, lights: 4, grassRadius: 16, grassDensity: 0.35, treeRadius: 150, treeDetail: 20, lanternShadow: false, cascades: 1, cascadeFar: 0, buildingDetail: 40 },
+  medium: { pixelRatio: 1, samples: 0, shadowMap: 2048, shadowRange: 44, ao: false, bloom: true, shafts: true, lights: 6, grassRadius: 24, grassDensity: 0.6, treeRadius: 210, treeDetail: 34, lanternShadow: false, cascades: 1, cascadeFar: 0, buildingDetail: 75 },
+  high: { pixelRatio: 1, samples: 4, shadowMap: 2048, shadowRange: 52, ao: true, bloom: true, shafts: true, lights: 8, grassRadius: 34, grassDensity: 1, treeRadius: 270, treeDetail: 48, lanternShadow: false, cascades: 2, cascadeFar: 120, buildingDetail: 105 },
+  ultra: { pixelRatio: 1.5, samples: 4, shadowMap: 4096, shadowRange: 64, ao: true, bloom: true, shafts: true, lights: 12, grassRadius: 44, grassDensity: 1.4, treeRadius: 330, treeDetail: 64, lanternShadow: true, cascades: 3, cascadeFar: 220, buildingDetail: 170 },
 };
 
 /** Lowers render resolution while the frame budget is missed, and restores it slowly. */

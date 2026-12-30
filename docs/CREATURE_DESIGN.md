@@ -16,6 +16,8 @@ Each creature is a different problem, not a different health bar.
 
 **Fair play:** nothing wakes within 55 m of a player, creatures work towards travellers in their territory but stop 38 to 78 m short until their senses take over, and no creature enters a sanctuary.
 
+**The Voice borrows real voices.** Four of its lures are spoken by the actors of the innkeeper, the captain, the canon and Sister Hale, so players may recognise someone they left behind in the city.
+
 ## Adding one
 
 1. Write a state table in `creatures/`. Give it a parent state that handles dawn.

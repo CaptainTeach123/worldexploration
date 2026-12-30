@@ -8,8 +8,10 @@
 | Server memory | 260 MB resident | same |
 | Bandwidth per client | 189 kbit/s down | same |
 | Fast-forward simulation | One 35-minute expedition in about 8 s | `npm run soak` |
-| Scene load, high preset | 155 to 325 draw calls, 0.5 to 1.7 M triangles | `npm run test:visual` |
-| Production build | 17 MB in total, including 4.8 MB of models and 3.5 MB of textures | `npm run build` |
+| Scene load, high preset | See below | `npm run test:visual` |
+| Production build | about 24 MB in total. Spoken lines load only when heard | `npm run build` |
+
+**City views** on high draw 360 to 515 calls and 2.9 to 3.3 M triangles, shadow passes included. Forest views draw about 190 to 240 calls and 1.4 to 2.6 M.
 
 ## Not measured
 

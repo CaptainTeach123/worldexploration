@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
-import type { GeoPart, GeoReply, GeoRequest } from './geometryWorker';
+import type { GeoPart, GeoReply, GeoRequest, Mark } from './geometryWorker';
 
 type Body = GeoRequest extends infer R ? (R extends unknown ? Omit<R, 'id'> : never) : never;
+export type Parts = Part[] & { marks: Mark[] };
 export interface Part { mat: string; geo: THREE.BufferGeometry }
 
 const toGeometry = (p: GeoPart): Part => {
@@ -36,11 +37,11 @@ export class GeometryPool {
     for (const q of this.requests.values()) this.runInline(q);
   }
   private runInline(q: GeoRequest): void { void this.inline!.then((m) => { const f = this.waiting.get(q.id); if (f) { this.waiting.delete(q.id); f(m.produce(q)); } }); }
-  request(body: Body): Promise<Part[]> {
+  request(body: Body): Promise<Parts> {
     const q = { ...body, id: this.next++ } as GeoRequest;
     this.requests.set(q.id, q);
     return new Promise((ok) => {
-      this.waiting.set(q.id, (r) => { this.requests.delete(q.id); ok(r.parts.map(toGeometry)); });
+      this.waiting.set(q.id, (r) => { this.requests.delete(q.id); ok(Object.assign(r.parts.map(toGeometry), { marks: r.marks })); });
       if (this.workers.length) this.workers[q.id % this.workers.length].postMessage(q); else this.runInline(q);
     });
   }

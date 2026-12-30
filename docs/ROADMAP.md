@@ -16,7 +16,7 @@
 
 1. **Measure on real hardware.** Desktop at 1080p and a mid-range phone. Fill in `PERFORMANCE.md` and fix what it shows.
 2. **Playtest the full expedition with people.** The soak bot measures danger, not fear.
-3. Cascaded shadows, then image-based lighting for metals and wet stone.
+3. Image-based lighting for metals and wet stone.
 4. Tavern and chapel interiors with doors, and townsfolk who walk home at dusk.
 5. More human animation variety, plus proper sheathing and lantern poses.
 6. Carrying the injured, watch rotations, shelter barricades.

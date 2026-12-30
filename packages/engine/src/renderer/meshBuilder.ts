@@ -25,10 +25,16 @@ export class MeshBuilder {
   /** Darkens geometry near this local height, standing in for baked occlusion and splash-back grime. */
   grimeBase: number | null = null;
   sway = 0;
+  /** When false, chamfers and hidden faces of mouldings are left out. Used for buildings seen from afar. */
+  fine = true;
   /** Texture offset, to hide repetition between identical parts. */
   uvShift: [number, number] = [0, 0];
 
   constructor(private readonly tiles: TileTable) { this.mat(Object.keys(tiles)[0]); }
+
+  /** Named points in final coordinates, such as chimney mouths, for effects to attach to. */
+  readonly marks: { name: string; x: number; y: number; z: number }[] = [];
+  mark(name: string, x: number, y: number, z: number): this { this.v.set(x, y, z).applyMatrix4(this.m); this.marks.push({ name, x: this.v.x, y: this.v.y, z: this.v.z }); return this; }
 
   mat(key: string, shade = 1): this { let b = this.bufs.get(key); if (!b) this.bufs.set(key, (b = new Buf())); this.b = b; this.tile = this.tiles[key] ?? 1; this.col = [shade, shade, shade]; return this; }
   tint(r: number, g: number, b: number): this { this.col = [r, g, b]; return this; }
@@ -70,7 +76,7 @@ export class MeshBuilder {
 
   /** Box centred on x and z, resting on y. Chamfered edges catch light where `bevel` is set. */
   box(x: number, y: number, z: number, w: number, h: number, d: number, bevel = 0, skipBottom = true): this {
-    const X = w / 2, Z = d / 2, y1 = y + h, e = Math.min(bevel, w * 0.45, d * 0.45, h * 0.45);
+    const X = w / 2, Z = d / 2, y1 = y + h, e = !this.fine ? 0 : Math.min(bevel, w * 0.45, d * 0.45, h * 0.45);
     if (e <= 0) {
       this.quad([x - X, y, z + Z], [x + X, y, z + Z], [x + X, y1, z + Z], [x - X, y1, z + Z]).quad([x + X, y, z - Z], [x - X, y, z - Z], [x - X, y1, z - Z], [x + X, y1, z - Z]);
       this.quad([x + X, y, z + Z], [x + X, y, z - Z], [x + X, y1, z - Z], [x + X, y1, z + Z]).quad([x - X, y, z - Z], [x - X, y, z + Z], [x - X, y1, z + Z], [x - X, y1, z - Z]);
@@ -122,6 +128,7 @@ export class MeshBuilder {
     for (let i = 0; i < (closed ? n : n - 1); i++) {
       const j = (i + 1) % n, a = path[i], b = path[j], c: V2 = [b[0] + off[j][0], b[1] + off[j][1]], d: V2 = [a[0] + off[i][0], a[1] + off[i][1]];
       this.quad([a[0], a[1], z1], [d[0], d[1], z1], [c[0], c[1], z1], [b[0], b[1], z1]);
+      if (!this.fine) continue;
       this.quad([a[0], a[1], z0], [a[0], a[1], z1], [b[0], b[1], z1], [b[0], b[1], z0]);
       this.quad([d[0], d[1], z1], [d[0], d[1], z0], [c[0], c[1], z0], [c[0], c[1], z1]);
     }
@@ -130,6 +137,7 @@ export class MeshBuilder {
 
   /** Surface of revolution. Profile points are [radius, y], from bottom to top. */
   lathe(x: number, z: number, profile: V2[], sides: number, smooth = true, turn = 0): this {
+    if (!this.fine && smooth) sides = Math.max(4, sides >> 1);
     for (let i = 0; i < profile.length - 1; i++) {
       const [r0, y0] = profile[i], [r1, y1] = profile[i + 1], sl = Math.hypot(r1 - r0, y1 - y0) || 1, ny = (r0 - r1) / sl, nr = (y1 - y0) / sl, per = Math.max(1, Math.round((Math.max(r0, r1) * Math.PI * 2) / this.tile)), v0 = y0 / this.tile, v1 = v0 + sl / this.tile;
       for (let k = 0; k < sides; k++) {

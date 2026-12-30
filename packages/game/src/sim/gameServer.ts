@@ -176,6 +176,7 @@ export class GameServer implements BeastWorld {
       const d = npc.def, set = this.clock.phase === 'night' && d.lines.night ? d.lines.night : d.lines.day, i = p.talk[d.id] ?? 0;
       p.talk[d.id] = i + 1;
       this.events.push({ ev: { e: 'say', id, name: d.name, text: set[i % set.length] }, x: npc.x, z: npc.z });
+      this.sound(`say_${d.voice ?? d.id}_${set === d.lines.night ? 'n' : 'd'}${i % set.length}`, npc.x, npc.y + 1.6, npc.z, 1);
       if (d.shop) this.events.push({ ev: { e: 'shop', npc: id, to: p.id, stock: SHOPS[d.shop].map((s) => ({ item: s, price: this.price(s) })) } });
       this.trigger(`talk:${d.id}`);
       return;

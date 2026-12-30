@@ -16,4 +16,8 @@
 
 **The Hound** has no humanoid rig. `autoSkin` binds its mesh to a skeleton defined in `characters/hound.ts`, and its gaits are procedural.
 
-**Generated content.** Characters: hunter, townsman, townswoman, guard, voice, warden, hound. Sounds: 19 effects made with `eleven_text_to_sound_v3`. Voice lines: 5, using the voices Callum and Edward with `eleven_v4`. Check the terms of both services for your plan before a commercial release.
+**Sculpted props** (`m_*.glb`) are imported with `npm run import-models -- <folder> m_`, listed in `SCULPT` in `worldView.ts`, and drawn as one instanced mesh each.
+
+**Sound variants.** `name2` and `name3` beside `name` are alternate takes. The engine picks between them and never repeats one twice running. Spoken lines are named `say_<npc id>_<d or n><index>` after the line they match in `npcs.ts`, and load on first use.
+
+**Generated content.** Characters: hunter, townsman, townswoman, guard, voice, warden, hound. Props: fountain, gargoyle, knight, two market stalls, horse and cart, street clutter. Sounds: 29 effects made with `eleven_text_to_sound_v3`. Voice lines: 37 with `eleven_v4`, using Lily (Ysolde), Jeanette (Tansy), Julian (Harrow), George (Bram), Daniel and Adam Stone (gate wardens), Frederick (Oswin), William (Anselm), Allison (Hale), Alice, Callum and Edward. Check the terms of both services for your plan before a commercial release.

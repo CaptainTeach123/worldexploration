@@ -1,6 +1,6 @@
 /**
  * Turns raw character exports into game assets.
- *   npm run import-models -- <folder>
+ *   npm run import-models -- <folder> [prefix]
  * Expects <name>.rig.glb or <name>.low.glb for characters and anim.<clip>.glb for motion.
  * Writes assets/models/<name>.glb with small WebP textures and meshopt geometry, plus
  * assets/models/motion.json, a compact clip library shared by every humanoid.
@@ -13,8 +13,8 @@ import { dedup, meshopt, prune, textureCompress } from '@gltf-transform/function
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
 
-const src = process.argv[2], out = new URL('../assets/models/', import.meta.url).pathname;
-if (!src) throw new Error('Usage: npm run import-models -- <folder>');
+const src = process.argv[2], prefix = process.argv[3] ?? '', out = new URL('../assets/models/', import.meta.url).pathname;
+if (!src) throw new Error('Usage: npm run import-models -- <folder> [prefix]');
 mkdirSync(out, { recursive: true });
 await MeshoptEncoder.ready; await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
@@ -30,8 +30,8 @@ await Promise.all(names.map(async (n) => {
   const f = files.includes(`${n}.rig.glb`) ? `${n}.rig.glb` : `${n}.low.glb`, d = await io.read(join(src, f));
   d.getRoot().listAnimations().forEach((a) => a.dispose());
   await d.transform(dedup(), prune({ keepAttributes: false }), textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], quality: 84, slots: /^(?!metallicRoughness).*$/ }), textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [512, 512], quality: 80, slots: /^metallicRoughness/ }), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
-  await io.write(join(out, `${n}.glb`), d);
-  console.log(n, validate(d, n), `${(statSync(join(out, `${n}.glb`)).size / 1024).toFixed(0)} KB`);
+  await io.write(join(out, `${prefix}${n}.glb`), d);
+  console.log(n, validate(d, n), `${(statSync(join(out, `${prefix}${n}.glb`)).size / 1024).toFixed(0)} KB`);
 }));
 
 // Clips: rotations as 16-bit quaternions, and hip travel in units of hip height, sampled at 30 Hz.
@@ -49,6 +49,7 @@ await Promise.all(files.filter((f) => /^anim\.\w+\.glb$/.test(f)).map(async (f) 
   }
   lib[name] = clip;
 }));
+if (!Object.keys(lib).length) process.exit(0); // A folder of props has no motion.
 const sorted = Object.fromEntries(Object.entries(lib).sort(([a], [b]) => a.localeCompare(b)));
 writeFileSync(join(out, 'motion.json'), JSON.stringify({ version: 1, fps: 30, clips: sorted }));
 console.log('motion', Object.entries(sorted).map(([k, c]) => `${k}:${(c.frames / 30).toFixed(1)}s`).join(' '), `${(statSync(join(out, 'motion.json')).size / 1024).toFixed(0)} KB`);

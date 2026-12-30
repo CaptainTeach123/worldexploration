@@ -59,7 +59,7 @@ export class Game {
 
   private onEvent(e: GameEvent): void {
     const { audio, hud } = this, now = performance.now();
-    if (e.e === 'sound') { const [reach, g] = VOICE[e.s] ?? [40, 0.8]; audio?.play(e.s, e.x, e.y, e.z, g * e.v, reach); if (e.s === 'stomp') this.shake = Math.max(this.shake, clamp(1.1 - Math.hypot(e.x - this.s.view.x, e.z - this.s.view.z) / 40) * 0.5); }
+    if (e.e === 'sound' && e.s.startsWith('say_')) void audio?.speak(e.s, e.x, e.y, e.z, 1.2); else if (e.e === 'sound') { const [reach, g] = VOICE[e.s] ?? [40, 0.8]; audio?.play(e.s, e.x, e.y, e.z, g * e.v, reach); if (e.s === 'stomp') this.shake = Math.max(this.shake, clamp(1.1 - Math.hypot(e.x - this.s.view.x, e.z - this.s.view.z) / 40) * 0.5); }
     else if (e.e === 'say') hud.speak(e.name, e.text, now); else if (e.e === 'toast') hud.toast(e.text); else if (e.e === 'lore') hud.toast('Your journal has a new line.');
     else if (e.e === 'hit') { this.specks.burst(e.x, e.y, e.z, e.r === 'hit' ? 16 : 12, e.r === 'hit' ? 'blood' : e.r === 'immune' ? 'dust' : 'spark'); if (e.id === this.s.id && e.r === 'hit') { this.hurt = 1; this.shake = 0.45; } else if (e.by === this.s.id) this.shake = Math.max(this.shake, 0.12); if (e.r === 'immune' && e.by === this.s.id) hud.toast('The blow finds almost nothing.'); }
     else if (e.e === 'death') { const v = this.views.get(e.id); if (v && MONSTER.has(v.kind)) this.specks.burst(v.last.x, v.last.y + 1, v.last.z, 60, 'dust'); }

@@ -11,9 +11,9 @@ export function buildAbbey(ax: number, az: number, y: number): Settlement {
   const lamp = (x: number, z: number): void => { put('lamp', x, z); lights.push(lampLight(ax + x, y + 3.75, az + z)); };
   put('church', 0, 6, 0, { naveW: 10, aisleW: 4, bays: 5, bay: 6, aisleH: 8, naveH: 20, towerH: 34, towers: 2, door: 3 }, "Saint Veyr's");
   for (const s of [-1, 1]) for (let i = 0; i < 2; i++) lights.push({ x: ax + s * 4, y: y + 2.2, z: az - 8 - i * 13, r: 1, g: 0.62, b: 0.28, intensity: 15, radius: 13, kind: 'candle' });
-  put('house', -26, -2, Math.PI / 2, { w: 16, d: 9, floors: 2, style: 0, grand: 0, free: 1 }, 'Refectory');
-  put('house', 26, -4, -Math.PI / 2, { w: 14, d: 9, floors: 3, style: 0, grand: 0, free: 1 }, 'Infirmary');
-  put('house', -22, 18, Math.PI / 2 + 0.3, { w: 9, d: 8, floors: 2, style: 1, grand: 0, free: 1 });
+  put('house', -26, -2, Math.PI / 2, { w: 16, d: 9, floors: 2, style: 0, grand: 0, left: 1, right: 1, rear: 1 }, 'Refectory');
+  put('house', 26, -4, -Math.PI / 2, { w: 14, d: 9, floors: 3, style: 0, grand: 0, left: 1, right: 1, rear: 1 }, 'Infirmary');
+  put('house', -22, 18, Math.PI / 2 + 0.3, { w: 9, d: 8, floors: 2, style: 1, grand: 0, left: 1, right: 1, rear: 1 });
   put('archway', 0, 40, 0, { w: 6.4, h: 5.5 });
   put('wall', -14.5, 40, 0, { len: 22, h: 5 }); put('wall', 14.5, 40, 0, { len: 22, h: 5 });
   put('tower', -26, 40, 0, { r: 3.4, h: 12 }); put('tower', 26, 40, 0, { r: 3.4, h: 12 });

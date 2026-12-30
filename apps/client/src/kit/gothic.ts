@@ -61,9 +61,9 @@ export function parapet(b: MeshBuilder, x0: number, x1: number, y: number, z: nu
 }
 
 /** Gable roof along local Z with ridge crest and eaves. */
-export function gableRoof(b: MeshBuilder, w: number, d: number, y: number, rise: number, over = 0.4, mat = 'slate', crest = true): void {
+export function gableRoof(b: MeshBuilder, w: number, d: number, y: number, rise: number, over = 0.4, mat = 'slate', crest = true, tint: readonly [number, number, number] = [1, 1, 1]): void {
   const X = w / 2 + over, Z = d / 2 + over, drop = (rise / (w / 2)) * over, t = 0.14;
-  b.mat(mat);
+  b.mat(mat).tint(...tint);
   const len = Math.hypot(X, rise + drop), T = 2.8, k = (z: number, u: number): V2 => [z / T, u / T];
   for (const s of [-1, 1]) {
     const e = [s * X, y - drop, 0] as const, a: [number, number, number][] = [[e[0], e[1], Z], [e[0], e[1], -Z], [0, y + rise, -Z], [0, y + rise, Z]];
@@ -74,7 +74,7 @@ export function gableRoof(b: MeshBuilder, w: number, d: number, y: number, rise:
   b.mat('timber', 0.6);
   for (const s of [-1, 1]) for (const z of [Z, -Z]) b.beam([s * X, y - drop - t, z], [0, y + rise - t, z], 0.12, 0.22);
   for (const s of [-1, 1]) { b.quad([s * X, y - drop - t, s * Z], [s * X, y - drop - t, -s * Z], [s * X, y - drop, -s * Z], [s * X, y - drop, s * Z]); b.quad([s * X, y - drop - 0.02, -s * Z], [s * X, y - drop - 0.02, s * Z], [0, y + rise - 0.05, s * Z], [0, y + rise - 0.05, -s * Z]); }
-  if (crest) { b.mat('slate', 0.7); const n = Math.round((2 * Z) / 0.55); for (let i = 0; i < n; i++) b.box(0, y + rise - 0.09, -Z + (i + 0.5) * ((2 * Z) / n), 0.3, 0.2, (2 * Z) / n - 0.03, 0.06); }
+  if (crest) { b.mat('slate').tint(tint[0] * 0.7, tint[1] * 0.7, tint[2] * 0.7); const n = Math.round((2 * Z) / 0.55); for (let i = 0; i < n; i++) b.box(0, y + rise - 0.09, -Z + (i + 0.5) * ((2 * Z) / n), 0.3, 0.2, (2 * Z) / n - 0.03, 0.06); }
 }
 
 /** Hooded, weeping figure on a plinth. */

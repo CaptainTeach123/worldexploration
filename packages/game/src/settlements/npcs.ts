@@ -1,5 +1,5 @@
 import type { WorldMap } from '../world/worldMap';
-export interface NpcDef { id: string; name: string; x: number; z: number; yaw: number; look: number; shop?: string; lines: { day: string[]; night?: string[] }; /** Wander radius in metres. */ roam?: number; /** Goes indoors at dusk. */ indoors?: boolean }
+export interface NpcDef { id: string; name: string; x: number; z: number; yaw: number; look: number; shop?: string; lines: { day: string[]; night?: string[] }; /** Wander radius in metres. */ roam?: number; /** Goes indoors at dusk. */ indoors?: boolean; /** Recorded lines to use, when they belong to another person's id. */ voice?: string }
 
 export function npcDefs(map: WorldMap): NpcDef[] {
   const a = map.terrain.abbey, HP = Math.PI / 2;
@@ -14,8 +14,8 @@ export function npcDefs(map: WorldMap): NpcDef[] {
     { id: 'prior', name: 'Prior Anselm', x: a.x + 1.5, z: a.z + 9.5, yaw: 0, look: 8, lines: { day: ['You walked it? Through the night? Then sit. The boy is alive. What he carried is another matter.', 'The reliquary was empty when he set it down. He swears it was heavy when he left.'] } },
     { id: 'monk', name: 'Sister Hale', x: a.x - 8, z: a.z + 15, yaw: 1, look: 9, roam: 5, lines: { day: ['We ring the hour all night, so that anyone out there has something true to walk toward.'] } },
   ];
-  const folk = [[-10, -8], [12, -14], [6, 10], [-14, 8], [-3, -40], [3, -72], [-2, -92], [16, 2], [-48, -3], [52, -3]] as const;
+  const folk = [[-10, -8], [12, -14], [6, 10], [-14, 8], [-3, -40], [3, -72], [-2, -92], [16, 2], [-48, -3], [52, -3], [-12, -14], [9, 9], [-15, -5], [14, -9], [3, -30], [-3, -55], [2, -84], [-9, 16], [60, -3], [-66, -3], [12, 17], [-19, 14]] as const;
   const say = ['My cousin drives for Corvin.', 'Dusk comes earlier each week. No one says so.', 'I heard my own name from the wall last night.', 'Keep right of the monument. Luck.', 'You are going out there? By choice?', 'The birds stop first. Remember that.', 'They say the wood was here before the ground was.', 'Buy the bell. Trust me.', 'The tavern bars its door from the inside now.', 'My grandmother left rowan on the sill. I laughed at her.'];
-  folk.forEach(([x, z], i) => out.push({ id: `folk${i}`, name: ['Townsman', 'Townswoman', 'Carter', 'Weaver', 'Lamplighter'][i % 5], x, z, yaw: i, look: 20 + i, roam: 7, indoors: i % 3 !== 0, lines: { day: [say[i]] } }));
+  folk.forEach(([x, z], i) => out.push({ id: `folk${i}`, name: ['Townsman', 'Townswoman', 'Carter', 'Weaver', 'Lamplighter'][i % 5], x, z, yaw: i, look: 20 + i, roam: 7, indoors: i % 3 !== 0, voice: `folk${i % 10}`, lines: { day: [say[i % 10]] } }));
   return out;
 }

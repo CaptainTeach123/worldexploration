@@ -38,12 +38,13 @@ export class Stage {
     this.renderer = new NocturneRenderer(canvas, this.quality, o.webgl);
     const { scene } = this.renderer;
     this.pool = new LightPool(scene, this.quality.lights, this.quality.lanternShadow);
-    this.sky = new Atmosphere(scene, this.quality.shadowMap, this.quality.shadowRange);
+    this.sky = new Atmosphere(scene, this.quality.shadowMap, this.quality.shadowRange, this.quality.cascades, this.quality.cascadeFar);
+    this.renderer.onLens = () => this.sky.lensChanged();
     this.world = new WorldView(scene, map, this.lib, this.pool, this.quality);
   }
   async init(): Promise<void> {
     await this.renderer.init();
-    this.renderer.buildPipeline(this.pool, this.sky.key);
+    this.renderer.buildPipeline(this.pool);
     await this.world.load();
   }
   get night(): number { return env.night.value as number; }
@@ -60,7 +61,7 @@ export class Stage {
     this.sky.update({ sun: sunHeight(s.t, s.nightAt), arc: clamp(s.t / s.nightAt), night, dusk: clamp(dusk), ...n, baseY: this.map.height(focus.x, focus.z) - 1, regional: region === 'gravehaven' ? 0.75 : region === 'wychwood' ? 1.25 : region === 'abbey' ? 0.6 : 1, indoor: inside }, focus, this.time, cut ? 100 : dt);
     this.sky.dome.position.copy(cam.position);
     cam.getWorldDirection(this.look);
-    this.world.update(focus, { dt: cut ? 100 : dt, lampsLit: light < 0.62 || n.rain > 0.5, rain: n.rain * (1 - inside), gateOpen: s.gate, budget: cut ? 1000 : 6 });
+    this.world.update(focus, { dt: cut ? 100 : dt, lampsLit: light < 0.62 || n.rain > 0.5, rain: n.rain * (1 - inside), gateOpen: s.gate, day: s.t < s.duskAt - 0.01 && s.t > 0.02, budget: cut ? 1000 : 6 });
     if (cut) this.pool.settle(cam.position, this.look, this.time); else this.pool.update(cam.position, this.look, this.time, dt);
   }
   /** 1 inside a roofed church. */

@@ -1,9 +1,8 @@
 import * as THREE from 'three/webgpu';
-import { atan, dot, exp, float, Fn, getViewPosition, Loop, mix, pass, renderOutput, screenUV, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
+import { atan, dot, exp, float, Fn, getViewPosition, interleavedGradientNoise, Loop, mix, pass, renderOutput, screenCoordinate, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
-import { godrays } from 'three/addons/tsl/display/GodraysNode.js';
 import { env } from './env';
 import type { LightPool } from './lightPool';
 import type { Quality } from './quality';
@@ -19,6 +18,7 @@ export class NocturneRenderer {
   /** Screen effects that gameplay may drive, all 0..1. */
   readonly fx = { hurt: uniform(0), fade: uniform(0), grey: uniform(0) };
   resolutionScale = 1;
+  onLens: () => void = () => {};
   private pipeline: THREE.RenderPipeline | null = null;
 
   constructor(canvas: HTMLCanvasElement, readonly quality: Quality, forceWebGL = false) {
@@ -29,7 +29,7 @@ export class NocturneRenderer {
   async init(): Promise<void> { await this.three.init(); this.three.info.autoReset = false; }
   get backend(): 'webgpu' | 'webgl2' { return (this.three.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'webgpu' : 'webgl2'; }
 
-  buildPipeline(pool: LightPool, key: THREE.DirectionalLight): void {
+  buildPipeline(pool: LightPool): void {
     const q = this.quality, p = pass(this.scene, this.camera, { samples: q.samples });
     let c: N = p.getTextureNode();
     const depth: N = p.getTextureNode('depth');
@@ -42,13 +42,13 @@ export class NocturneRenderer {
     }
     const air: N = this.airlight(depth, pool);
     c = vec4(c.rgb.add(air), 1);
-    if (q.godrays) { const g = godrays(depth, this.camera, key); g.density.value = 0.35; g.maxDensity.value = 0.35; c = vec4(c.rgb.add((g.getTextureNode() as N).r.mul(env.sunColor as N).mul(0.22)), 1); }
+    if (q.shafts) c = vec4(c.rgb.add(this.shafts(depth)), 1);
     if (q.bloom) c = c.add(bloom(c, 0.34, 0.75, 0.95));
     const toned: N = renderOutput(c, THREE.AgXToneMapping, THREE.SRGBColorSpace);
     const out: N = Fn(() => {
       const v: N = toned.toVar(), g: N = dot(v.rgb, vec3(0.3, 0.59, 0.11)).toVar();
       // Restrained grade: contrast curve, cool shadows and warm highlights.
-      let r: N = mix(vec3(g), v.rgb, 1.14);
+      let r: N = mix(vec3(g), v.rgb, 1.26);
       r = mix(r, r.mul(r).mul(float(3).sub(r.mul(2))), 0.42);
       r = r.mul(mix(vec3(0.93, 0.99, 1.07), vec3(1.05, 1.0, 0.93), smoothstep(0.08, 0.6, g)));
       const d: N = screenUV.sub(0.5).length();
@@ -61,6 +61,22 @@ export class NocturneRenderer {
     pipe.outputColorTransform = false;
     pipe.outputNode = fxaa(out);
     this.pipeline = pipe;
+  }
+
+  private readonly sun = { at: uniform(new THREE.Vector2()), power: uniform(0) };
+  private readonly v = new THREE.Vector3();
+  /** Shafts of light: open sky smeared outward from the sun or moon, so that trunks and towers cut through it. */
+  private shafts(depth: N): N {
+    const { at, power } = this.sun, STEPS = 26;
+    return Fn(() => {
+      const step: N = (at as N).sub(screenUV).div(STEPS).mul(0.92), jit: N = interleavedGradientNoise(screenCoordinate.xy), p: N = screenUV.add(step.mul(jit)).toVar(), sum: N = float(0).toVar(), w: N = float(1).toVar();
+      Loop(STEPS, () => {
+        const inside: N = smoothstep(0, 0.03, p.x).mul(smoothstep(1, 0.97, p.x)).mul(smoothstep(0, 0.03, p.y)).mul(smoothstep(1, 0.97, p.y));
+        sum.addAssign(smoothstep(0.9990, 0.9999, depth.sample(p).r).mul(w).mul(inside)); w.mulAssign(0.95); p.addAssign(step);
+      });
+      const near: N = smoothstep(0.95, 0, (at as N).sub(screenUV).mul(vec2(1.6, 1)).length());
+      return (env.sunColor as N).mul(sum.div(STEPS)).mul(near.mul(near)).mul(power);
+    })();
   }
 
   /** Light scattered towards the eye by fog around each lamp: a closed-form integral, with no ray marching. */
@@ -77,7 +93,7 @@ export class NocturneRenderer {
         const s: N = atan(dist.sub(b).div(h)).add(atan(b.div(h))).div(h);
         sum.addAssign(C.rgb.mul(C.w).mul(s).mul(smoothstep(P.w, 0, h)).mul(exp(l.length().mul(-0.018))));
       });
-      return sum.mul((env.fogDensity as N).mul(0.12).add(0.0003));
+      return sum.mul((env.fogDensity as N).mul(0.062).add(0.00016));
     })();
   }
 
@@ -85,10 +101,13 @@ export class NocturneRenderer {
     const q = this.quality;
     this.three.setPixelRatio(Math.min(devicePixelRatio, 2) * Math.min(1, q.pixelRatio) * this.resolutionScale * (q.pixelRatio > 1 ? Math.min(1, q.pixelRatio / devicePixelRatio + 0.4) : 1));
     this.three.setSize(w, h);
-    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.onLens();
   }
   render(exposure: number): void {
     this.three.info.reset();
+    const c = this.camera, dir = env.sunDir.value as THREE.Vector3, facing = this.v.set(0, 0, -1).transformDirection(c.matrixWorld).dot(dir);
+    this.v.copy(dir).multiplyScalar(500).add(c.position).project(c); this.sun.at.value.set(this.v.x * 0.5 + 0.5, 0.5 - this.v.y * 0.5);
+    this.sun.power.value = Math.max(0, Math.min(1, (facing - 0.15) * 2)) * Math.min(1, (env.fogDensity.value as number) * 95) * 1.1;
     this.three.toneMappingExposure = exposure;
     if (this.pipeline) this.pipeline.render(); else this.three.render(this.scene, this.camera);
   }
