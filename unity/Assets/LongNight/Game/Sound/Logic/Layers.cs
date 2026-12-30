@@ -75,10 +75,10 @@ namespace LongNight.Sound
         {
             switch (kind)
             {
-                case "hound": case "saint": return "impact_bone";
-                case "warden": return "impact_wood";
+                case "hound": case "saint": case "ribling": return "impact_bone";
+                case "warden": case "reeve": return "impact_wood";
                 case "marrow": return "impact_wet";
-                case "voice": return "impact_shade";
+                case "voice": case "murmur": return "impact_shade";
                 default: return "impact_flesh";
             }
         }

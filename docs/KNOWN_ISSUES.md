@@ -23,6 +23,10 @@
 
 ## Unity version
 
+- **The packs have not been seen in Unity.** Their motion was looked at in still pictures of our own renderer, and their minds in plans from above. Darkness, eyes, smoke, ash, sounds, music and words on the screen are untried, and so is the cost on the graphics card.
+- **The demons wear borrowed bodies and voices.** A Ribling is a small black hound, a Murmur a black townsman, a Reeve the Voice with a staff. The taunts have no recordings, so they can only be read.
+- **The push of a pack is not foretold to the inch.** Over a slow line that loses packets, nine of ten answers of the server move the player by less than 22 cm, and a single one by up to 70 cm.
+
 - **The circles of the dark on the map have not been seen in Unity.** They were drawn in a web browser from the same triangles. At the smallest zoom some of their names find no room and are left out.
 - **Only walked through so far.** Fights, beasts, trade and company have not been played in Unity. `unity/README.md` says what was checked outside.
 - **Scraps of what is cut away hang in the air:** the rags of a chain across a street, half a lantern, the edge of a crown.

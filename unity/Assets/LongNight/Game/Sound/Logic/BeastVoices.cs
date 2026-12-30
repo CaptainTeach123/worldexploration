@@ -14,6 +14,37 @@ namespace LongNight.Sound
 
         public static bool IsBeast(string kind) => kind == "hound" || kind == "marrow" || kind == "warden" || kind == "voice" || kind == "saint";
 
+        /// <summary>
+        /// Demons speak with recordings that were made for others, in another pitch and never as loud as a great beast. A cue of
+        /// their own, such as "ribling_warn", takes the place of these when it is made: change it here and in cues.txt.
+        /// </summary>
+        public static bool IsFiend(string kind) => kind == "ribling" || kind == "murmur" || kind == "reeve";
+
+        /// <summary>The warning of a small one is short and close. That of a leader carries.</summary>
+        public static Layer FiendWarning(string kind, double warning)
+        {
+            double slow = Math.Min(1.1, 0.95 / Math.Max(0.7, warning));
+            switch (kind)
+            {
+                case "ribling": return new Layer("hound_warn", 0.45, 1.6 * slow);
+                case "murmur": return new Layer("voice_warn", 0.42, 0.78 * slow);
+                default: return new Layer("saint_warn", 0.7, 0.85 * slow);
+            }
+        }
+
+        public static Layer[] FiendBlow(string kind)
+        {
+            switch (kind)
+            {
+                case "ribling": return new[] { new Layer("hound_blow", 0.45, 1.5), new Layer("whoosh_light", 0.4, 1.3) };
+                case "murmur": return new[] { new Layer("impact_shade", 0.6, 1.2), new Layer("whoosh_light", 0.5, 0.7) };
+                default: return new[] { new Layer("whoosh_heavy", 0.9, 0.85), new Layer("impact_wood", 0.7, 0.7, 0.03), new Layer("blow_tail", 0.4, 1, 0.05) };
+            }
+        }
+
+        /// <summary>What it cries when it is hurt badly, thrown, or slain.</summary>
+        public static Layer FiendCry(string kind) => kind == "ribling" ? new Layer("hound_cry", 0.22, 1.85) : kind == "murmur" ? new Layer("voice_cry", 0.2, 0.7) : new Layer("saint_cry", 0.4, 0.9);
+
         /// <summary>The warning of a move.</summary>
         /// <param name="move">Named after its beast, such as "hound_pounce".</param>
         /// <param name="warning">Seconds until the blow.</param>

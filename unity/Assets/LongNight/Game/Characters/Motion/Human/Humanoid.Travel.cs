@@ -153,7 +153,7 @@ namespace LongNight.Motion
         /// <summary>Does not walk. It hangs a hand's breadth above the ground with trailing legs.</summary>
         private void Hover(in ActorFrame f, float dt)
         {
-            float k = Turn.Smooth(0.1f, 2.5f, _speed), sway = Turn.Sin(_clock * 0.9f), dead = _act == "dead" ? 1 : 0; _hang = Turn.Damp(_hang, 1 - dead, 2.2f, dt);
+            float k = Turn.Smooth(0.1f, 2.5f, _speed), sway = Turn.Sin(_clock * 0.9f), dead = Single.IsDead(_act) ? 1 : 0; _hang = Turn.Damp(_hang, 1 - dead, 2.2f, dt);
             float low = Math.Min(_feet.Sole(_feet.Left), _feet.Sole(_feet.Right));
             _s.Rotate(_lu, Turn.Vector(new Vector3((0.10f + 0.32f * k) * _hang, 0, 0))); _s.Rotate(_ru, Turn.Vector(new Vector3((0.18f + 0.45f * k + sway * 0.03f) * _hang, 0, 0))); _s.Rotate(_ll, Turn.Vector(new Vector3((0.12f + 0.3f * k + sway * 0.04f) * _hang, 0, 0))); _s.Rotate(_rl, Turn.Vector(new Vector3((0.22f + 0.45f * k) * _hang, 0, 0)));
             if (_hang < 0.98f)

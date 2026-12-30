@@ -36,6 +36,8 @@ namespace LongNight.Rules
 
         /// <summary>Where they look. While they run it is where they run, and otherwise where they aim.</summary>
         public double Gaze { get; internal set; }
+        public double VelocityX { get; internal set; }
+        public double VelocityZ { get; internal set; }
         public double Breath { get; internal set; }
         public bool IsBusy { get; internal set; }
         public bool IsRaising { get; internal set; }

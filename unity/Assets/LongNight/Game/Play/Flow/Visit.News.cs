@@ -30,9 +30,12 @@ namespace LongNight.Play
                     string name = _session.Remotes.TryGetValue(s.Trader, out Remote? r) ? r.State.Name ?? "Trade" : "Trade";
                     _t.Interface.Shop(name, s);
                     break;
-                case PhaseEvent s: hud.Note(s.Phase == DayPhase.Dusk ? "The birds have stopped." : s.Phase == DayPhase.Day ? "Dawn." : "The gate is shut. Nothing holds beyond the lamps."); break;
+                case PhaseEvent s: if (s.Phase == DayPhase.Dusk) _taunts.Forget(); hud.Note(s.Phase == DayPhase.Dusk ? "The birds have stopped." : s.Phase == DayPhase.Day ? "Dawn." : "The gate is shut. Nothing holds beyond the lamps."); break;
                 case OmenEvent s: if (s.To == _session.Id || s.To == 0) hud.Omen(s.Words); break;
                 case BeastEvent s: Beast(s); break;
+                case PackEvent s: Pack(s); break;
+                case FellEvent s: _stage.Fell(s, _session); break;
+                case TauntEvent s: Taunt(s); break;
                 case CounselEvent s: if (s.To == _session.Id) hud.Counsel(s.Title, s.Text); break;
                 case TrophyEvent s: if (s.To == _session.Id) _trophies.Enqueue((s.Id, s.Degree)); break;
                 case DeathEvent s: Fell(s.Id); break;
@@ -67,6 +70,57 @@ namespace LongNight.Play
             }
         }
 
+        private void Pack(PackEvent e)
+        {
+            bool was = _pack.Press != PackPress.None;
+            _pack.Tell(e);
+            Vector3 at = Space.Point(e.X, _session.View.Y, e.Z);
+            switch (e.Deed)
+            {
+                case PackDeed.Stalk: if (!was) _t.Interface.Hud.Omen("Something keeps step with you."); break;
+                case PackDeed.Rush:
+                    // Everything that was silent, at once.
+                    _stage.Shake(at, 0.35f, 30); _t.Input.Rumble(0.5f, 0.3f, 0.35f);
+                    _t.Sound.PlayLayer(new Layer("hound_cry", 0.4, 1.8), at, 1); _t.Sound.PlayLayer(new Layer("voice_cry", 0.35, 1.5, 0.06), at, 1);
+                    break;
+                case PackDeed.Burn: _t.Sound.PlayLayer(new Layer("voice_cry", 0.3, 1.7), at, 1); break;
+            }
+        }
+
+        private string? _whispered;
+        private Vector3 _whisperFrom;
+        private float _whisperFor;
+
+        /// <summary>
+        /// Whoever is meant hears and reads it. The others hear that something is said. Without a recording it is only read.
+        /// </summary>
+        private void Taunt(TauntEvent e)
+        {
+            CallingId calling = _session.Snapshot!.Self.Body.Calling;
+            foreach (PartyMember m in _session.Snapshot.Party) if (m.Id == e.To) calling = m.Calling;
+            if (!(_taunts.Find(e.Moment, calling, e.To == _session.Id) is TauntLine line)) return;
+            Vector3 at = Space.Point(e.X, e.Y, e.Z);
+            _t.Sound.Taunt(line.Name, at, line.IsMine);
+            if (!line.IsMine || !_t.Settings.ShowsTaunts) return;
+            _whispered = line.Words; _whisperFrom = at; _whisperFor = 3.4f;
+        }
+
+        /// <summary>The words stand on the side from which they come, and turn with the view.</summary>
+        private void StepWhisper(float dt)
+        {
+            // Whom they have chosen hears somebody breathe behind them, and nobody else does. In the silence it stops too.
+            if (_pack.Press == PackPress.Stalked && _pack.Hush < 0.5 && IsChosen(_session.Snapshot!))
+            {
+                float back = Space.Yaw(_session.View.Yaw) + 180;
+                _t.Sound.Loop(-2999, "breath_tired", _stage.Ear + Quaternion.Euler(0, back, 0) * Vector3.forward * 1.3f, 0.16f, 0.72f);
+            }
+            _whisperFor -= dt;
+            if (_whispered == null) return;
+            if (_whisperFor <= 0) { _whispered = null; _t.Interface.Hud.Whisper(null, default); return; }
+            Vector3 to = Quaternion.Euler(0, -_t.Camera.Yaw, 0) * (_whisperFrom - _stage.Ear);
+            _t.Interface.Hud.Whisper(_whispered, Vector2.ClampMagnitude(new Vector2(to.x, to.z) / 9, 1));
+        }
+
         private void Sound(SoundEvent e)
         {
             Vector3 at = Space.Point(e.X, e.Y, e.Z);
@@ -75,6 +129,7 @@ namespace LongNight.Play
             if (e.Sound == "swing" && e.Cue == null && (at - _stage.Ear).sqrMagnitude < 1.2f * 1.2f) return;
             string beast = "";
             Remote? near = Targets.NearestBeast(_session.Remotes, new DrawnPose(e.X, e.Y, e.Z, 0), 5, out _);
+            near ??= Targets.NearestFiend(_session.Remotes, new DrawnPose(e.X, e.Y, e.Z, 0), 1.6, out _);
             if (near != null) beast = near.State.Kind.Name();
             double weight = 1;
             if (e.Cue != null)

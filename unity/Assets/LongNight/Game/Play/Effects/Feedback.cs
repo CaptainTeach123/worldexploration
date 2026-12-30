@@ -16,7 +16,7 @@ namespace LongNight.Play
         private readonly IDecalView _marks;
         private readonly InputReader _input;
         private readonly SoundBoard _sound;
-        private float _nextBreath;
+        private float _nextBreath, _struckAt = -1;
 
         public Feedback(Stage stage, OverheadCamera camera, IDecalView marks, InputReader input, SoundBoard sound) { _stage = stage; _camera = camera; _marks = marks; _input = input; _sound = sound; }
 
@@ -32,11 +32,18 @@ namespace LongNight.Play
             Vector3 along = target != null && by != null ? target.Position - by.Position : Vector3.forward;
             along.y = 0; along = along.sqrMagnitude > 0.01f ? along.normalized : Vector3.forward;
             bool mine = e.By == session.Id, me = e.Target == session.Id, beast = target != null && Targets.IsBeast(target.Kind);
+            // One stroke may find several of them. The view and the hand answer to the first.
+            bool again = mine && target != null && Targets.IsFiend(target.Kind) && Time.time - _struckAt < 0.06f;
+            if (mine) _struckAt = Time.time;
             float weight = Mathf.Clamp01(e.Damage / 55f);
             if (target != null && e.Result != HitResult.Immune) target.Struck(target.Position - along, e.Result == HitResult.Hit || e.Result == HitResult.Riposte ? 0.35f + weight * 0.65f : 0.2f);
             switch (e.Result)
             {
-                case HitResult.Hit: case HitResult.Riposte: Wound(e.Result == HitResult.Riposte ? 1 : weight, at, along, target, by, beast); break;
+                case HitResult.Hit: case HitResult.Riposte: Wound(e.Result == HitResult.Riposte ? 1 : weight, at, along, target, again ? null : by, beast); break;
+                case HitResult.Winded:
+                    _stage.Specks.Throw(Speck.Breath, at, along * 0.8f + Vector3.up * 0.3f, 0.25f, 10, 0.22f, 1.6f, 0.1f);
+                    if (me) { _camera.Shake(0.2f); _input.Rumble(0.2f, 0.5f, 0.5f); _sound.Play("refuse"); }
+                    return;
                 case HitResult.Block:
                     _stage.Specks.Throw(Speck.Spark, at, -along * 1.8f + Vector3.up, 2.2f, 12, 0.035f, 0.35f);
                     Hold(target, by, 0.05f);
@@ -59,7 +66,7 @@ namespace LongNight.Play
                 _input.Rumble(0.5f + weight * 0.5f, 0.6f, 0.25f + weight * 0.2f);
             }
             else if (me) _input.Rumble(0.35f, e.Result == HitResult.Parry ? 1 : 0.5f, 0.14f);
-            else if (mine)
+            else if (mine && !again)
             {
                 _camera.Shake(0.12f + weight * 0.25f); _camera.Kick(along * (0.06f + weight * 0.2f));
                 if (e.Result == HitResult.Riposte || weight > 0.5f) _camera.Punch(0.25f + weight * 0.5f);
@@ -79,6 +86,9 @@ namespace LongNight.Play
             }
             else if (kind == EntityKind.Voice) _stage.Specks.Throw(Speck.Dust, at, along * 1.4f + Vector3.up, 1, 16, 0.5f, 1.2f);
             else if (kind == EntityKind.Marrow) { _stage.Specks.Throw(Speck.Splash, at, along * 3 + Vector3.up * 1.6f, 1.5f, drops, 0.045f, 0.7f); Blood(at, along, drops / 3, weight * 0.6f); }
+            else if (kind == EntityKind.Murmur) _stage.Specks.Throw(Speck.Gloom, at, along * 1.8f + Vector3.up * 0.6f, 0.9f, 7 + (int)(weight * 8), 0.45f, 1);
+            else if (kind == EntityKind.Reeve) { _stage.Specks.Throw(Speck.Leaf, at, along * 2 + Vector3.up * 1.4f, 1.4f, 8, 0.07f, 1.2f); _stage.Specks.Throw(Speck.Dust, at, along, 0.7f, 4, 0.3f, 0.8f); }
+            else if (kind == EntityKind.Ribling) { _stage.Specks.Throw(Speck.Dust, at, along * 1.4f + Vector3.up * 0.5f, 0.6f, 4, 0.25f, 0.8f); Blood(at, along, Mathf.Min(12, drops), weight * 0.5f); }
             else Blood(at, along, drops, weight);
             Hold(target, by, 0.045f + weight * (beast ? 0.09f : 0.05f));
         }

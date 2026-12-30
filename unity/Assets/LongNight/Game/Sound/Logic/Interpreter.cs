@@ -33,6 +33,11 @@ namespace LongNight.Sound
                         case "3": return new[] { new Layer(kind + "_warn", 0.8, 0.8) };
                     }
                 }
+                if (first > 0 && last > first && BeastVoices.IsFiend(own.Substring(0, first)))
+                {
+                    string kind = own.Substring(0, first);
+                    return own.EndsWith("_tell", StringComparison.Ordinal) ? new[] { BeastVoices.FiendWarning(kind, weight) } : BeastVoices.FiendBlow(kind);
+                }
                 if (own == "riposte") return new[] { new Layer("parry", 0.7, 0.8), new Layer(LayerTable.Impact(beast), 1.3, 0.86), new Layer("blow_tail", 0.9, 1, 0.03) };
                 if (own == "spell" || own == "turn_shadow" || own == "turn_light") return LayerTable.Of(own);
                 if (own == "fire_out") return new[] { new Layer("impact_wet", 0.8, 0.7) };
@@ -47,6 +52,12 @@ namespace LongNight.Sound
                     case "stomp": return new[] { new Layer(beast + "_blow", 0.5, 0.9) };
                     case "flesh": return new[] { new Layer(LayerTable.Impact(beast)) };
                 }
+            }
+            if (BeastVoices.IsFiend(beast))
+            {
+                if (sound == "flesh") return new[] { new Layer(LayerTable.Impact(beast), 0.9, beast == "ribling" ? 1.25 : 1), new Layer("cloth_move", 0.5) };
+                if (sound == "growl" || sound == "voice_lost" || sound == "groan") return new[] { BeastVoices.FiendCry(beast), new Layer("body_fall", 0.5, beast == "ribling" ? 1.4 : 1, 0.25) };
+                if (sound == "voice_closer") return new[] { new Layer("whoosh_light", 0.5, 0.5), BeastVoices.FiendWarning(beast, 1) };
             }
             // The great bell hangs in the city. Any other is held in a hand.
             if (sound == "bell_near") return LayerTable.Of("bell_hand");

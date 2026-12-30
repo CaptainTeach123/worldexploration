@@ -31,6 +31,8 @@ namespace LongNight.Interface
         public int patientId;
         /// <summary>That companion has a wound that a spell can close.</summary>
         public bool canMendPatient;
+        /// <summary>A pack wants the player.</summary>
+        public bool chosen;
         public float dt;
     }
 
@@ -48,7 +50,9 @@ namespace LongNight.Interface
         private readonly Label _armName = Ui.Text("", "arms-name"), _purse = Ui.Text("", "purse"), _dialText = Ui.Text("", "dial-text backed"), _promptText = Ui.Text("", "backed"), _promptKey = Ui.Text("E", "key"),
             _sayName = Ui.Text("", "say-name fell-italic backed"), _sayText = Ui.Text("", "say-text backed"), _questTitle = Ui.Text("", "quest-title fell"), _questText = Ui.Text("", "quest-text backed"),
             _bossName = Ui.Text("", "boss-name fell"), _bossWord = Ui.Text("", "boss-word italic"), _middle = Ui.Text("", "fell"), _omenText = Ui.Text("", "fell-italic backed"), _measure = Ui.Text("", "measure"), _state = Ui.Text("", "ember italic");
-        private readonly VisualElement _prompt, _say, _quest, _boss, _toasts, _party, _rites, _crafts, _manaBox, _belt, _omen, _pot;
+        private readonly Label _whisperText = Ui.Text("", "whisper-text fell-italic");
+        private readonly Icon _eye = new Icon("eye", 46) { Tone = new Color(0.80f, 0.88f, 1, 0.8f) };
+        private readonly VisualElement _whisper, _prompt, _say, _quest, _boss, _toasts, _party, _rites, _crafts, _manaBox, _belt, _omen, _pot;
         private readonly Gauge _potGauge = new Gauge(Ui.Ember, 8);
         private readonly List<Slot> _slots = new List<Slot>();
         private readonly List<(Label Label, float Until)> _notes = new List<(Label, float)>();
@@ -75,6 +79,8 @@ namespace LongNight.Interface
             public VisualElement Root = null!;
             public Label Text = null!;
             public Gauge Health = null!;
+            /// <summary>Shown while a pack wants them.</summary>
+            public Icon Eye = null!;
         }
 
         public HudView(VisualElement parent, Func<PlayAction, string> keyName)
@@ -97,9 +103,11 @@ namespace LongNight.Interface
             _party = Ui.Box("party");
             _omen = Ui.Box("omen fades gone", _omenText);
             _omen.style.transitionDuration = new List<TimeValue> { new TimeValue(1.6f) };
+            _whisper = Ui.Box("whisper fades gone", _whisperText);
+            _eye.AddToClassList("eye-chosen");
             _pot = Ui.Box("pot hidden", new Icon("stew", 54), _potGauge);
             _measure.Show(false);
-            _root = Ui.Box("layer hidden", vitals, _belt, Ui.Box("dial", _dial, _dialText), _toasts, _party, _quest, _omen, _boss, _say, _prompt, Ui.Box("middle", _middle), _pot, _measure);
+            _root = Ui.Box("layer hidden", vitals, _belt, Ui.Box("dial", _dial, _dialText), _toasts, _party, _quest, _omen, _whisper, _eye, _boss, _say, _prompt, Ui.Box("middle", _middle), _pot, _measure);
             parent.Add(_root);
         }
 
@@ -166,6 +174,16 @@ namespace LongNight.Interface
             _omenUntil = _now + 5.5f;
         }
 
+        /// <summary>What a shade says to the player: small, pale and a little crooked, where it comes from. Null takes it away.</summary>
+        /// <param name="from">To the right and up on the screen, each from -1 to 1.</param>
+        public void Whisper(string? words, Vector2 from)
+        {
+            _whisper.Fade(words != null);
+            if (words == null) return;
+            if (_whisperText.text != words) { _whisperText.Say(words); _whisperText.style.rotate = new Rotate(from.x >= 0 ? -4 : 5); LastWord = words; }
+            _whisper.style.left = Length.Percent(50 + from.x * 27); _whisper.style.top = Length.Percent(46 - from.y * 25);
+        }
+
         public void Measure(string? text) { _measure.Show(text != null); if (text != null) _measure.Say(text); }
 
         /// <summary>Forgets the last world.</summary>
@@ -174,7 +192,7 @@ namespace LongNight.Interface
             _stage = _purseShown = _armShown = _ritesShown = _craftShown = -1; _pack = null; _sayUntil = _questUntil = _omenUntil = 0;
             foreach ((Label l, _) in _notes) l.RemoveFromHierarchy();
             _notes.Clear();
-            _say.Fade(false); _quest.Fade(false); _omen.Fade(false); _boss.Fade(false); _middle.Say("");
+            _say.Fade(false); _whisper.Fade(false); _quest.Fade(false); _omen.Fade(false); _boss.Fade(false); _middle.Say("");
         }
 
         // --- Every frame ---
@@ -187,7 +205,7 @@ namespace LongNight.Interface
             _breath.Tone(_now < _breathlessUntil ? Ui.Blood : Breath);
             _breath.Set((float)(f.stamina / self.MaxStamina), 0, f.dt * 3);
             _food.Set((float)(self.Food / Hunger.Max), true, self.Food < Hunger.Weak, self.Sated > 0);
-            _oil.Set((float)(self.Oil / Survival.LanternOilMax), self.LanternLit, self.LanternLit && self.Oil < 12);
+            _oil.Set((float)(self.Oil / Survival.LanternOilMax), self.LanternLit && !self.IsDim, self.LanternLit && (self.Oil < 12 || self.IsDim));
             StepArms(self);
             StepBelt(self, f);
             StepDial(f);
@@ -209,6 +227,7 @@ namespace LongNight.Interface
                 if (left < 0) { _notes[i].Label.RemoveFromHierarchy(); _notes.RemoveAt(i); }
             }
 
+            _eye.Show(f.chosen);
             _boss.Fade(f.boss != null);
             if (f.boss != null) { _bossName.Say(f.boss); _bossWord.Say(f.bossWord); _bossHealth.Set(f.bossHealth, 0, f.dt * 0.6f); }
             _pot.Show(self.Cooking != null);
@@ -276,14 +295,15 @@ namespace LongNight.Interface
                 hasHelp |= !m.Down;
                 if (n == _mates.Count)
                 {
-                    var mate = new Mate { Text = Ui.Text(""), Health = new Gauge(new Color32(176, 66, 50, 255), 7) };
+                    var mate = new Mate { Eye = new Icon("eye", 30) { Tone = new Color(0.80f, 0.88f, 1, 0.9f) }, Text = Ui.Text(""), Health = new Gauge(new Color32(176, 66, 50, 255), 7) };
                     mate.Health.style.width = 230; mate.Health.style.alignSelf = Align.FlexEnd;
-                    mate.Root = Ui.Box("mate backed", mate.Text, mate.Health);
+                    mate.Root = Ui.Box("mate backed", Ui.Box("mate-name", mate.Eye, mate.Text), mate.Health);
                     _mates.Add(mate); _party.Add(mate.Root);
                 }
                 Mate q = _mates[n++];
                 q.Root.Show(true);
                 q.Text.EnableInClassList("ember", m.Id == patient);
+                q.Eye.Show(m.Chosen);
                 q.Health.Set((float)m.Health, 0, 0.1f);
                 if (Time.frameCount % 12 == 0 || q.Text.text.Length == 0) q.Text.Say(Words.Mate(m, (int)Math.Round(GameMath.Distance(m.X, m.Z, self.Body.X, self.Body.Z) / 5) * 5));
             }

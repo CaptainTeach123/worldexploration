@@ -9,7 +9,7 @@ namespace LongNight.Motion
         private Single? _single; private float _singleTime, _dodge, _hop = -1, _ease = 0.3f;
         private float _stance, _leftFootTurn, _rightFootTurn, _raiseLeft, _raiseRight; private Vector2 _leftFoot, _rightFoot;
         private float _hot, _armed; private Track? _after; private float _afterTime;
-        private Vector3 _flinch, _flinchSpeed, _hurtFrom = Vector3.UnitZ; private float _healthBefore = 1, _hurtHard = 0.6f, _hurtAgo = 9; private Reel _reel;
+        private Vector3 _flinch, _flinchSpeed, _hurtFrom = Vector3.UnitZ; private float _healthBefore = 1, _hurtHard = 0.6f, _hurtAgo = 9; private Reel _reel; private float _lame;
         /// <summary>How hard something beat upon the guard, and what is left of it.</summary>
         private float _brunt, _bruntSpeed;
         private float _pitch, _roll; private Vector3 _pull;
@@ -21,7 +21,7 @@ namespace LongNight.Motion
             _hot = fights ? 6 : Math.Max(_hot - dt, f.Alert ? 1.5f : 0);
             _armed = Turn.Damp(_armed, _hot > 0 && f.Weapon != null && _style.Beast == null ? 1 : 0, 7, dt);
             _toldOfBlow = Math.Max(0, _toldOfBlow - dt); _hurtAgo += dt; _reel.Time += dt; if (_hurtAgo > 1.5f) { _hurtFrom = Vector3.UnitZ; _hurtHard = 0.6f; }
-            if (f.Health < _healthBefore - 0.004f && act != "dead" && _toldOfBlow <= 0) Hurt(Vector3.Zero, Turn.Clamp((_healthBefore - f.Health) * (_style.Beast == null ? 2.2f : 7)));
+            if (f.Health < _healthBefore - 0.004f && !Single.IsDead(act) && _toldOfBlow <= 0) Hurt(Vector3.Zero, Turn.Clamp((_healthBefore - f.Health) * (_style.Beast == null ? 2.2f : 7)));
             _healthBefore = f.Health;
             // The body gives way like a stiff spring, and swings back once.
             int n = Math.Max(1, (int)Math.Ceiling(dt / 0.01f)); float q = dt / n, stiff = 190 / _style.Weight, drag = 15 / (float)Math.Sqrt(_style.Weight);
@@ -41,7 +41,7 @@ namespace LongNight.Motion
             _flinchSpeed += Away(own) * (1.6f + 5.5f * strength) / _style.Weight;
             // The news of the blow and that of its effect may come in either order.
             if (_act == "stagger" && _actTime < 0.15f && told) Stagger();
-            else if (Single.IsFall(_act) && _actTime < 0.15f && told && _style.Beast == null) { _single = Fallen(); _onBack = _single.OnBack; _count++; }
+            else if (Single.IsFall(_act) && _actTime < 0.15f && told && (_style.Beast == null || _style.Falls)) { _single = _act == "thrown" ? Single.Quickly(Fallen(), 0.68f) : Fallen(); _onBack = _single.OnBack; _count++; }
         }
 
         private void Stagger()
@@ -65,6 +65,9 @@ namespace LongNight.Motion
             Recoil();
             // Weight goes into a turn, a start and a stop with the whole trunk, and the head stays level.
             if (_style.Beast == null) { _s.Rotate(_mid, Turn.Vector(new Vector3(-_inhale * 0.7f, 0, 0))); _s.Rotate(_chest, Turn.Vector(new Vector3(-_inhale * 0.5f, 0, 0))); _s.Rotate(_neck, Turn.Vector(new Vector3(_inhale * 0.9f, 0, 0))); _s.Rotate(_ls, Turn.Vector(new Vector3(0, 0, -_inhale * 1.3f))); _s.Rotate(_rs, Turn.Vector(new Vector3(0, 0, _inhale * 1.3f))); }
+            // A shade under a third of its strength sinks over one leg at every other step.
+            _lame = Turn.Damp(_lame, _style.Falls && Blow == null && _healthBefore > 0 && _healthBefore < 0.34f ? 1 : 0, 5, _dt); float drags = _lame * Turn.Smooth(0.2f, 1, _speed) * Math.Max(0, Turn.Sin(_clock * 6.5f));
+            if (drags > 0.001f) { _s.Shift(new Vector3(0, -0.055f * drags * _tall, 0)); _s.Rotate(_hips, Turn.Vector(new Vector3(0.14f, 0, 0.30f) * drags)); }
             Vector3 give = new Vector3(_pitch, 0, _roll) + new Vector3(_flinch.X, _flinch.Y, _flinch.Z);
             if (give.LengthSquared() < 1e-7f) return;
             _s.Rotate(_hips, Turn.Vector(new Vector3(_pitch * 0.25f + _flinch.X * 0.15f, 0, _roll * 0.45f + _flinch.Z * 0.15f)));
@@ -96,7 +99,7 @@ namespace LongNight.Motion
         {
             Blow = null; _grips = 0; float stance = 0; _raiseLeft = _raiseRight = 0;
             if (_hop >= 0) { _hop += dt / 0.72f; if (_hop >= 1) _hop = -1; }
-            if (_style.Beast != null) return Beast(f, act, walk, dt, ref stance);
+            if (_style.Beast != null && !(_style.Falls && _single != null)) return Beast(f, act, walk, dt, ref stance);
 
             if (Arsenal.IsBlow(f.Weapon, act))
             {

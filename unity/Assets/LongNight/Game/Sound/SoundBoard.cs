@@ -126,6 +126,28 @@ namespace LongNight.Sound
             if (v != null) _speakingUntil = Time.unscaledTime + v.Source.clip.length;
         }
 
+        private readonly Cue _taunt = new Cue("taunt", Bus.Voice, 0.95, 34, 0, 0);
+
+        /// <summary>
+        /// A shade speaks: a voice, and the same words again a little later and lower, as if somebody stood behind it, after a
+        /// tail that begins before them. The room is that of the place, and it opens as it comes nearer. Returns the seconds
+        /// that it takes, or 0 when there is no recording or somebody else is speaking.
+        /// </summary>
+        /// <param name="isClear">False for whoever is not meant. They hear that something is said, and not what.</param>
+        public float Taunt(string name, Vector3 at, bool isClear)
+        {
+            if (_library.Takes(name).Length == 0 || Time.unscaledTime < _speakingUntil) return 0;
+            float strength = isClear ? 1 : 0.4f;
+            PlayLayer(new Layer("blow_tail", 0.3, 0.45), at, strength);
+            Voice? first = StartVoice(_taunt, name, new Layer(name, 0.9, 0.97, 0.24), at, strength), second = StartVoice(_taunt, name, new Layer(name, 0.42, 0.9, 0.29), at + Vector3.up * 0.4f, strength);
+            if (first != null) first.Veil = isClear ? 0 : 0.92f;
+            if (second != null) second.Veil = isClear ? 0.35f : 0.95f;
+            if (first == null) return 0;
+            float lasts = first.Source.clip.length + 0.5f;
+            _speakingUntil = Time.unscaledTime + lasts;
+            return lasts;
+        }
+
         /// <summary>Not called Start, because Unity takes a method of that name for its own.</summary>
         private Voice? StartVoice(Cue cue, string files, in Layer layer, Vector3 at, float strength)
         {
@@ -202,7 +224,7 @@ namespace LongNight.Sound
         private void Muffle(Voice v, float distance)
         {
             if (v.Cue!.Reach <= 0) { v.Source.volume = Mathf.Clamp01(v.Level * v.Gain * _desk.Gain(v.Cue.Bus)); return; }
-            float hidden = Occlusion == null || distance < 1 ? 0 : Occlusion(v.Position);
+            float hidden = Mathf.Max(v.Veil, Occlusion == null || distance < 1 ? 0 : Occlusion(v.Position));
             v.Muffle(Hearing.Cutoff(distance, hidden));
             v.Source.volume = Mathf.Clamp01(v.Level * v.Gain * (float)Hearing.Behind(hidden) * _desk.Gain(v.Cue.Bus));
         }

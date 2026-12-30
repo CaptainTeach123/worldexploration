@@ -35,13 +35,16 @@ namespace LongNight.Rules
 
             double speed = TurnAndPace(b, command, mx, mz, moving);
             Crowd.Pressure pressure = default;
+            double drive = 1;
             if (crowd != null && crowd.Count > 0 && b.Action != ActionId.Down && b.Action != ActionId.Dead)
             {
                 double way = StableMath.Hypot(mx, mz);
-                pressure = moving ? crowd.On(b, mx / way, mz / way, speed * way) : crowd.On(b, 0, 0, 0);
-                if (pressure.InTheWay > 0) speed = Shoulder(b, speed, pressure.InTheWay);
+                // A stroke carries nobody through those whom it meets either.
+                bool drives = attack != null && b.Action != ActionId.Move && b.Action != ActionId.Dodge;
+                pressure = drives ? crowd.On(b, StableMath.Sin(b.Yaw), StableMath.Cos(b.Yaw), double.PositiveInfinity) : moving ? crowd.On(b, mx / way, mz / way, speed * way) : crowd.On(b, 0, 0, 0);
+                if (drives) drive = Crowd.PaceIn(pressure.InTheWay); else if (pressure.InTheWay > 0) speed = Shoulder(b, speed, pressure.InTheWay);
             }
-            Accelerate(b, attack, mx * speed, mz * speed);
+            Accelerate(b, attack, mx * speed, mz * speed, drive);
             if (crowd != null && crowd.Count > 0) crowd.Halt(b);
             Fall(b, pressed);
 
@@ -228,7 +231,8 @@ namespace LongNight.Rules
         }
 
         /// <param name="attack">The attack that was under way when the step began. A new one starts to drive forward on the next step.</param>
-        private static void Accelerate(Body b, Attack? attack, double wantedX, double wantedZ)
+        /// <param name="share">What a crowd leaves of the way that a stroke carries them.</param>
+        private static void Accelerate(Body b, Attack? attack, double wantedX, double wantedZ, double share = 1)
         {
             double rate = b.Grounded ? Moving.Acceleration : 3;
             if (b.Action == ActionId.Dodge)
@@ -239,7 +243,7 @@ namespace LongNight.Rules
             }
             else if (attack != null && b.Action != ActionId.Move)
             {
-                double drive = b.ActionTime > attack.Windup * 0.55 && b.ActionTime < attack.Windup + attack.Active ? attack.Lunge * 2.1 : 0;
+                double drive = b.ActionTime > attack.Windup * 0.55 && b.ActionTime < attack.Windup + attack.Active ? attack.Lunge * 2.1 * share : 0;
                 wantedX = StableMath.Sin(b.Yaw) * drive; wantedZ = StableMath.Cos(b.Yaw) * drive;
             }
             else if (b.Action == ActionId.Down || b.Action == ActionId.Dead) wantedX = wantedZ = 0;

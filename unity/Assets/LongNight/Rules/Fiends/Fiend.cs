@@ -13,6 +13,8 @@ namespace LongNight.Rules
         Creep,
         /// <summary>Stands for a while, is suddenly nearer, and stands again.</summary>
         Burst,
+        /// <summary>Beside somebody who walks, as fast as they do. It stops when they stop, one step late.</summary>
+        Follow,
         Run,
         /// <summary>Shoulder to shoulder against somebody, to walk them where the pack wants them.</summary>
         Press,
@@ -48,7 +50,7 @@ namespace LongNight.Rules
         private const double HeavyStagger = 0.65;
         /// <summary>Seconds in which a small one, and a leader, cannot be robbed of another blow.</summary>
         internal const double SmallRest = 4, LeaderRest = 12;
-        private const double ReelTime = 0.5, ThrownTime = 1.05, LeaderReel = 2, LeaderProof = 6;
+        private const double ReelTime = 0.5, ThrownTime = 1.05, PersonThrownTime = 1.45, LeaderReel = 2, LeaderProof = 6;
         /// <summary>A shade is gone for so long, and shows itself again no nearer than this to anybody.</summary>
         internal const double OutTime = 0.55, OutClear = 3, OutFar = 3;
         /// <summary>From sunrise until nothing is left of it, and how much later the last of them begin to burn.</summary>
@@ -173,13 +175,16 @@ namespace LongNight.Rules
         private void Obey(double dt)
         {
             Prey? p = Order.Prey == 0 ? null : Pack.FindPrey(Order.Prey);
-            // Leaders turn their face to whoever looks, and go on.
-            if (IsWatched && !Nature.IsLeader && Order.Gait != Gait.Run) { Play("stare"); if (p != null) Face(p.X, p.Z, dt, 2); return; }
+            // It has only just come back, and stands there.
+            if (Animation == "in" && World.Now < AnimationStart + 0.4) { if (p != null) Face(p.X, p.Z, dt, 4); return; }
+            // Leaders turn their face to whoever looks, and go on. And so does whoever has come so far that it can lean on them.
+            if (IsWatched && !Nature.IsLeader && Order.Gait != Gait.Run && Order.Gait != Gait.Press) { Play("stare"); if (p != null) Face(p.X, p.Z, dt, 2); return; }
             switch (Order.Gait)
             {
                 case Gait.Hold: Play(Pack.Tilts ? "tilt" : "still"); if (p != null) Face(p.X, p.Z, dt, 5); break;
                 case Gait.Creep: GoTo(Order.X, Order.Z, Nature.Creep, 0.4, p, dt); break;
                 case Gait.Burst: Burst(p, dt); break;
+                case Gait.Follow: Follow(p, dt); break;
                 case Gait.Run: GoTo(Order.X, Order.Z, Nature.Run, 0.8, p, dt); break;
                 case Gait.Press: if (p != null) LeanOn(p, dt); break;
                 case Gait.Strike: if (p != null) CloseIn(p, dt); break;
@@ -191,6 +196,15 @@ namespace LongNight.Rules
             if (Walk(x, z, speed, stop, dt)) { Play(Pack.Tilts ? "tilt" : "still"); if (look != null) Face(look.X, look.Z, dt, 5); return; }
             Play(speed > Nature.Creep * 1.5 ? "run" : "creep");
         }
+
+        private void Follow(Prey? p, double dt)
+        {
+            if (p != null && p.Speed > 0.4) _followsUntil = World.Now + 0.35;
+            double far = GameMath.Distance(X, Z, Order.X, Order.Z);
+            if (World.Now > _followsUntil && far < 2.5) { Play(Pack.Tilts ? "tilt" : "still"); if (p != null) Face(p.X, p.Z, dt, 7); return; }
+            GoTo(Order.X, Order.Z, GameMath.Clamp((p?.Speed ?? 0) + (far - 0.8) * 0.9, Nature.Creep, Nature.Run), 0.5, p, dt);
+        }
+        private double _followsUntil;
 
         /// <summary>It stands, it is suddenly somewhere else, and it stands again. Now and then it sets out the wrong way.</summary>
         private void Burst(Prey? p, double dt)
@@ -367,8 +381,10 @@ namespace LongNight.Rules
             _loss += harm;
             if (isHeavy)
             {
-                Shove(dx, dz, 1.5 * by.Calling.Push);
-                if (!Lose(State.Thrown, "thrown", ThrownTime, SmallRest, false)) Trip();
+                // Whoever has just been robbed of a blow sets its feet for the next one, and stands.
+                bool stands = IsWindingUp && World.Now < LostUntil;
+                Shove(dx, dz, stands ? 0.25 : 1.5 * by.Calling.Push);
+                if (!Lose(State.Thrown, "thrown", Kind == FiendKind.Murmur ? PersonThrownTime : ThrownTime, SmallRest, false)) Trip();
                 _loss = 0;
             }
             else if (_loss >= FullHealth * FootingShare) { Shove(dx, dz, 0.4); Lose(State.Reel, "reel", ReelTime, SmallRest, false); _loss = 0; }
@@ -498,7 +514,7 @@ namespace LongNight.Rules
             return false;
         }
 
-        /// <summary>Whether it could be at a place at all: open ground, outside every sanctuary, and nothing there that it will not cross.</summary>
-        internal bool CanStand(double x, double z) => !World.Physics.IsBlocked(x, z, Nature.Radius) && !World.Map.IsSanctuary(x, z) && !Pack.IsBarred(this, x, z);
+        /// <summary>Whether it could be at a place at all: open ground, outside every sanctuary, and nothing there that it will not cross. Whoever is caught in something may get out of it.</summary>
+        internal bool CanStand(double x, double z) => (!World.Physics.IsBlocked(x, z, Nature.Radius) || World.Physics.IsBlocked(X, Z, Nature.Radius)) && !World.Map.IsSanctuary(x, z) && !Pack.IsBarred(this, x, z);
     }
 }

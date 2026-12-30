@@ -97,7 +97,7 @@ namespace LongNight.Motion
         /// <summary>The last word on both hands, the weapon and the lamp, once the feet stand where they belong.</summary>
         private void Hold(in ActorFrame f, string act, float walk, float dt)
         {
-            string? weapon = _style.Holds ?? f.Weapon; Grip? g = Arsenal.GripOf(weapon); bool limp = act == "dead" || act == "down" || act == "drag", rolls = _single == Single.Roll;
+            string? weapon = _style.Holds ?? f.Weapon; Grip? g = Arsenal.GripOf(weapon); bool limp = Single.IsDead(act) || act == "thrown" || act == "down" || act == "drag", rolls = _single == Single.Roll;
             if (weapon != _weapon) { _weapon = weapon; _drawn = g?.StowJoint == null || _hot > 0 ? 1 : 0; }
             Vector3 at0 = _s.P[_la] + new Vector3(-0.055f, -0.06f, 0.165f) * _tall; bool wants = g != null && (g.StowJoint == null || _hot > 0 && !(_single != null && !_single.Free)); bool strikes = Blow != null;
             _drawn = Turn.Clamp(_drawn + (wants ? dt / (strikes ? 0.1f : 0.45f) : -dt / 0.6f));

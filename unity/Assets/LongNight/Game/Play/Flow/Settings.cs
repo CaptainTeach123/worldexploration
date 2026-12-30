@@ -78,6 +78,7 @@ namespace LongNight.Play
             Choice(play, "The view leads the aim", "lead", no, 1);
             Choice(play, "Small map", "smallmap", new[] { "No", "Usual", "Large" }, 1, "In the corner. It turns with the view.");
             Choice(play, "Show the way", "way", new[] { "No", "On the maps", "On the ground too" }, 2, "The way to your goal through the streets. Without it you find your own. The key for the way out always shows that way.");
+            Choice(play, "Words of the shades", "taunts", no, 1, "What they whisper is also written, at the side from which it comes.");
             Choice(play, "Show measurements", "measure", no, 0, "Pictures a second, and how the connection is doing.");
 
             foreach (Session.Binding b in Bindings.All)
@@ -109,6 +110,8 @@ namespace LongNight.Play
             Screen.SetResolution(size.x, size.y, Modes[Mathf.Clamp(Whole("window", 1), 0, 2)]);
         }
 
+        /// <summary>The words of the shades are written as well as whispered.</summary>
+        public bool ShowsTaunts => Whole("taunts", 1) != 0;
         public bool LeadsAim => Whole("lead", 1) != 0;
         public bool Assists => Whole("assist", 1) != 0;
 

@@ -22,6 +22,12 @@ namespace LongNight.Rules
         private static readonly double[] Tempts = { 0, 0.50, 0.45, 0.38, 0.32 };
         /// <summary>The most small ones that lean on one person at once.</summary>
         private const int MostPress = 4;
+        /// <summary>
+        /// While a friend is near, most of them hold that friend back, and only two lean on the one whom they want. Measured in
+        /// 120 fights of two careless people for 20 s each: four on the one whom they want only pin them beside their friend,
+        /// who are then further than 5 m apart for 0.8 s. So shared it is 6.4 s, and 3.0 s when nobody presses at all.
+        /// </summary>
+        private const int MostHold = 3, PressBesideFriend = 2;
         /// <summary>The angle between two of them who lean on the same person, shoulder to shoulder.</summary>
         private const double Beside = 1.06;
 
@@ -297,10 +303,14 @@ namespace LongNight.Rules
                 double r = Math.Max(shot, GameMath.Lerp(RingLeast[t], RingMost[t], spread) + (f.Nature.IsLeader ? 2.5 : 0));
                 // They come a little closer as they lose their patience.
                 if (k.Temper != PackTemper.Opportunists && shot == 0) r -= 2.2 * k.Nerve;
-                double x = p.X + StableMath.Sin(a) * r, z = p.Z + StableMath.Cos(a) * r, far = GameMath.Distance(f.X, f.Z, x, z);
+                // Round the ring and never across it: through the middle nobody could creep unseen.
+                double now = GameMath.Heading(f.X - p.X, f.Z - p.Z), turn = GameMath.WrapAngle(a - now);
+                if (Math.Abs(turn) > 0.6) a = now + Math.Sign(turn) * 0.6;
+                // Where that will be in a moment, or they would trail behind whoever walks.
+                double x = p.X + p.VelocityX * 0.7 + StableMath.Sin(a) * r, z = p.Z + p.VelocityZ * 0.7 + StableMath.Cos(a) * r, far = GameMath.Distance(f.X, f.Z, x, z);
                 // Nobody walks across the ring in sight of the one in the middle.
                 double d = GameMath.Distance(f.X, f.Z, p.X, p.Z);
-                Gait gait = quickly || far > 9 || d > r + 7 ? Gait.Run : f.Kind == FiendKind.Reeve ? Gait.Creep : f.Kind == FiendKind.Murmur && (f.Id + (int)(k.World.Now / 5)) % 2 == 0 ? Gait.Creep : Gait.Burst;
+                Gait gait = quickly || far > 8 || d > r + 5 ? Gait.Run : p.Speed > 1.2 ? Gait.Follow : f.Kind == FiendKind.Reeve ? Gait.Creep : f.Kind == FiendKind.Murmur && (f.Id + (int)(k.World.Now / 5)) % 2 == 0 ? Gait.Creep : Gait.Burst;
                 Send(k, f, gait, p.Id, x, z);
             }
         }
@@ -329,9 +339,10 @@ namespace LongNight.Rules
         }
 
         /// <summary>
-        /// The rush and what follows. As many as have a turn go in to strike. Up to four lean on the one whom they want, from
-        /// the side on which their friends are, and so walk them away from those. One in three stands against the friend who
-        /// is nearest, and pushes them off. The others go round and wait.
+        /// The rush and what follows. As many as have a turn go in to strike. Two lean on the one whom they want, from the
+        /// side on which their friends are, and up to three stand against the friend who is nearest and push them off. Up to
+        /// four lean on somebody who is alone. The others wait on the far side, so that whoever goes for them goes away from
+        /// their friends by themselves.
         /// </summary>
         private static void Swarm(Pack k, Prey p)
         {
@@ -348,6 +359,9 @@ namespace LongNight.Rules
                 fx += q.X; fz += q.Z; friends++;
                 if (d < least && !k.IsBehindABar(q)) { least = d; friend = q; }
             }
+
+            bool lures = k.MayLure && friends > 0;
+            double away = friends > 0 ? GameMath.Heading(p.X - fx / friends, p.Z - fz / friends) : 0;
 
             // Those who strike now, or go in to.
             int wanted = w.Turns.For(p, k.Step), strikers = 0, free = 0;
@@ -366,7 +380,7 @@ namespace LongNight.Rules
                 {
                     if (f.IsSent || !f.IsFree || f.Nature.IsLeader || w.Now + 0.35 < f.RestsUntil) continue;
                     double d = GameMath.Distance(f.X, f.Z, p.X, p.Z), behind = Math.Abs(GameMath.WrapAngle(GameMath.Heading(f.X - p.X, f.Z - p.Z) - p.Gaze));
-                    double score = (f.Order.Gait == Gait.Strike ? 3 : 0) - d * 0.45 + (behind > 1.6 ? 1.6 : 0) - (f.IsWatched ? 2.5 : 0) - (f.Presses ? 0.8 : 0);
+                    double score = (f.Order.Gait == Gait.Strike ? 3 : 0) - d * 0.45 + (behind > 1.6 ? 1.6 : 0) - (f.IsWatched ? 2.5 : 0) - (f.Presses ? 0.8 : 0) + (lures ? 1.2 * StableMath.Cos(GameMath.Heading(f.X - p.X, f.Z - p.Z) - away) : 0);
                     if (score > most) { most = score; best = f; }
                 }
                 if (best == null) break;
@@ -375,20 +389,28 @@ namespace LongNight.Rules
             }
 
             // Those who shut somebody off from their friends, and those who push the friend away.
+            // Whoever walks on finds somebody in the way.
+            bool walks = p.Speed > 2;
+            double ahead = GameMath.Heading(p.VelocityX, p.VelocityZ);
             double lead = friends > 0 ? GameMath.Heading(fx / friends - p.X, fz / friends - p.Z) : first != null ? GameMath.Heading(p.X - first.X, p.Z - first.Z) : p.Gaze + Math.PI;
             int left = 0;
             foreach (Fiend f in k.Members) if (!f.IsSent && f.IsFree && !f.Nature.IsLeader) left++;
-            int holders = friend != null && least < 9 ? Math.Min(2, left / 3) : 0, pressers = Math.Min(MostPress, left - holders);
-            for (int i = 0; i < pressers; i++) Lean(k, p, lead + (i == 0 ? 0 : i == 1 ? Beside : i == 2 ? -Beside : friends > 0 ? Beside * 2 : Math.PI));
-            if (friend != null) for (int i = 0; i < holders; i++) Lean(k, friend, GameMath.Heading(p.X - friend.X, p.Z - friend.Z) + (i == 0 ? Beside / 2 : -Beside / 2));
+            int holders = friend != null && least < 9 ? Math.Min(MostHold, left / 2) : 0, pressers = Math.Min(friend != null && least < 9 ? PressBesideFriend : MostPress, left - holders);
+            if (!k.MayPress) holders = pressers = 0;
+            if (walks && pressers > 1) { Lean(k, p, ahead); pressers--; }
+            // Between two who stand shoulder to shoulder there is no room yet. Then they push from both sides of the gap.
+            bool hasRoom = friend == null || least > 1.5;
+            for (int i = hasRoom ? 0 : 1; i < pressers + (hasRoom ? 0 : 1); i++) Lean(k, p, lead + (i == 0 ? 0 : i == 1 ? Beside : i == 2 ? -Beside : friends > 0 ? Beside * 2 : Math.PI));
+            if (friend != null) for (int i = 0; i < holders; i++) Lean(k, friend, GameMath.Heading(p.X - friend.X, p.Z - friend.Z) + (i == 0 ? Beside / 2 : i == 1 ? -Beside / 2 : Beside * 1.5));
 
             int around = 0;
             foreach (Fiend f in k.Members)
             {
                 if (f.IsSent) continue;
                 if (f.Nature.IsLeader) { f.Order = new Order { Gait = Gait.Strike, Prey = p.Id, X = p.X, Z = p.Z }; continue; }
-                double a = GameMath.Heading(f.X - p.X, f.Z - p.Z) + (k.Id % 2 == 0 ? 0.5 : -0.5), r = 3.4 + around++ % 3 * 0.8;
-                Send(k, f, Gait.Burst, p.Id, p.X + StableMath.Sin(a) * r, p.Z + StableMath.Cos(a) * r);
+                double now = GameMath.Heading(f.X - p.X, f.Z - p.Z), a = now + (lures ? GameMath.Clamp(GameMath.WrapAngle(away + (around % 3 - 1) * 0.7 - now), -0.6, 0.6) : k.Id % 2 == 0 ? 0.5 : -0.5), r = 3.4 + around++ % 3 * 0.8;
+                double x = p.X + p.VelocityX * 0.6 + StableMath.Sin(a) * r, z = p.Z + p.VelocityZ * 0.6 + StableMath.Cos(a) * r;
+                Send(k, f, GameMath.Distance(f.X, f.Z, x, z) > 3.5 ? Gait.Run : p.Speed > 1.2 ? Gait.Follow : Gait.Burst, p.Id, x, z);
             }
         }
 

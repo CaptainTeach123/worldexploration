@@ -87,6 +87,8 @@ namespace LongNight.Rules
         private bool Say(Pack k, TauntMoment moment, Prey to, bool swarms)
         {
             if (_world.Now < k.HoldsUntil || _world.Now < _warnedAt + AfterWarning) return false;
+            // The silence before a rush is that of every pack.
+            foreach (Pack o in _world.Packs) if (o.Mind.Current == PackMind.Hush && GameMath.Distance(o.X, o.Z, to.X, to.Z) < Pack.Knows) return false;
             Ear ear = EarOf(to.Id);
             if (_world.Now < ear.Next || _world.Now < ear.Said[(int)moment] + Stale) return false;
             // Near them in a fight. Before that from the wrong side: from where they do not look.
