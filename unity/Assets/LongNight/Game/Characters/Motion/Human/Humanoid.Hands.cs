@@ -12,7 +12,7 @@ namespace LongNight.Motion
         /// <summary>Turn of the weapon against the right hand.</summary>
         private Quaternion _toolTurn = Quaternion.Identity;
         private Vector3 _edge = -Vector3.UnitY;
-        private float _grips, _along, _leftElbow, _shownBoth, _shownAlong;
+        private float _grips, _along, _leftElbow, _shownBoth, _shownAlong, _slid;
         private string? _weapon; private float _drawn, _light, _lightShown; private bool _dropped;
         private float _swings; private Vector3 _freeHand; private bool _fresh = true; private Vector3 _pushLeft, _pushRight, _clearAxis;
 
@@ -133,9 +133,15 @@ namespace LongNight.Motion
             Lamp(f, dt, limp);
         }
 
+        /// <summary>A left hand that cannot reach its place slides along the haft to the nearest one that it can.</summary>
+        private float Within(Vector3 at, Vector3 aim, float along)
+        {
+            Vector3 d = at - _s.P[_la]; float reach = (_s.Span(_la, _lf) + _s.Span(_lf, _lh)) * 1.02f, b = -Vector3.Dot(d, aim), rest = reach * reach - (d.LengthSquared() - b * b); if (rest <= 0) return b; float half = (float)Math.Sqrt(rest); return Turn.Clamp(along, b - half, b + half);
+        }
+
         private void LeftOn(Vector3 at, Quaternion turn, float along, float k, bool stock)
         {
-            Vector3 aim = Vector3.Transform(Vector3.UnitY, turn), palm = at + aim * (along * _tall / 1.86f) + (stock ? Vector3.Transform(new Vector3(0, 0, -0.03f), turn) : Vector3.Zero), from = _s.P[_lh]; Quaternion own = _s.R[_lh];
+            Vector3 aim = Vector3.Transform(Vector3.UnitY, turn); _slid = k < 0.05f ? Within(at, aim, along * _tall / 1.86f) : Turn.Damp(_slid, Within(at, aim, along * _tall / 1.86f), 38, _dt); along = _slid; Vector3 palm = at + aim * along + (stock ? Vector3.Transform(new Vector3(0, 0, -0.03f), turn) : Vector3.Zero), from = _s.P[_lh]; Quaternion own = _s.R[_lh];
             Shrug(false, palm, k); Vector3 pole = Pole(false, _leftElbow, palm), fore = Turn.Unit(palm - (_s.P[_la] + _s.P[_lf]) / 2, Vector3.UnitZ); Quaternion hand = own;
             for (int i = 0; i < 3; i++) { hand = Fist(fore, aim, false); _s.Reach(_la, _lf, _lh, Vector3.Lerp(from, palm - Vector3.Transform(_palm, hand), k), pole, 1 - k); fore = Turn.Unit(_s.P[_lh] - _s.P[_lf], fore); }
             _s.Orient(_lh, Turn.Blend(own, hand, k));
@@ -271,6 +277,8 @@ namespace LongNight.Motion
             Blow? b = Pastimes.Of(Trade, _clock, _seed, out string name); if (walk < 0.02f) _pastime = name; if (b == null || _pastime != name) return;
             Track t = Pastimes.TrackOf(b); t.Sample(Turn.Repeat(_clock * (0.92f + _seed * 0.16f) / t.Warn) * t.Warn, _v); _s.Shift(Three(_v, Key.HipsAt) * (_tall * (1 - walk))); Strike(_v, 1 - walk, 0, 1 - walk, false);
         }
+        /// <summary>The hammer of a smith, for as long as he uses it.</summary>
+        public Held Tool => new Held { Shown = Trade == "smith" && _pastime == "hammer" && _weapon == null && _going < 0.5f, Place = _s.At(_rh, _palm), Turn = Quaternion.Normalize(_s.R[_rh] * new Quaternion(0.7071068f, 0, 0, 0.7071068f)) };
         /// <summary>Work that this person does when nobody talks to them. See <see cref="Pastimes"/>.</summary>
         public string Trade = "";
     }

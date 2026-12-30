@@ -2,7 +2,7 @@
     "name": "LongNight.Detail",
     "rootNamespace": "LongNight.Detail",
     "references": [
-        "LongNight.Contracts",
+        "LongNight.Rules",
         "LongNight.Day",
         "LongNight.World",
         "Unity.RenderPipelines.Core.Runtime",

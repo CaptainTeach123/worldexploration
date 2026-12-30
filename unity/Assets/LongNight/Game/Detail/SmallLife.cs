@@ -65,6 +65,19 @@ namespace LongNight.Detail
             return kind;
         }
 
+        /// <summary>Moths come only to lamps that burn.</summary>
+        public void TellLamp(Vector3 lamp, bool burns)
+        {
+            Kind moths = _kinds[2];
+            for (int i = 0; i < moths.All.Length; i++)
+            {
+                Vector3 to = moths.All[i].position - lamp;
+                if (to.x * to.x + to.z * to.z > 1.5f || moths.Rests[i] == !burns) continue;
+                moths.Rests[i] = !burns;
+                _chosenAt = new Vector3(float.MaxValue, 0, 0);
+            }
+        }
+
         /// <summary>The server says whether a hearth burns in the house at a place. Its chimney smokes accordingly.</summary>
         public void TellHearth(Vector3 house, bool burns)
         {

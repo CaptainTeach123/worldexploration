@@ -15,7 +15,7 @@ namespace LongNight.Rules
         /// <summary>Above most others. Daylight ends every hunt that has not become a fight, and so does an empty road.</summary>
         public static readonly State<Beast> Rule = new State<Beast>("rule", tick: (b, dt) =>
         {
-            if (b.World.Phase == DayPhase.Day && (!b.HasMet || !b.IsAnyoneWithin(b.X, b.Z, Hunting.SunLeave))) return Leave;
+            if (b.World.Phase == DayPhase.Day && (!b.HasMet || (b.InSun += dt) > Hunting.SunBears || !b.IsAnyoneWithin(b.X, b.Z, Hunting.SunLeave))) return Leave;
             b.Lonely = IsAnyoneInReach(b) ? 0 : b.Lonely + dt;
             return b.HasMet && b.Lonely > Hunting.LoseAfter ? Leave : null;
         });
@@ -50,7 +50,7 @@ namespace LongNight.Rules
                 b.Meet();
                 b.Move = null;
                 // It hesitates less the more there are of them.
-                b.Timer = b.Species.Pace[b.Manner] * b.World.Random.Range(0.7, 1.3) / (1 + 0.16 * (b.Crowd - 1));
+                b.Timer = b.Species.Pace[b.Manner] * b.World.Random.Range(0.7, 1.3) / (1 + 0.3 * (b.Crowd - 1));
                 b.Kept = Math.Max(0, b.Kept - 1);
             },
             FaceDown);
@@ -230,7 +230,7 @@ namespace LongNight.Rules
             {
                 b.Kept += dt;
                 Prowl(b, p, bar.Value, dt);
-                if (b.Kept > Hunting.Patience) return Leave;
+                if (b.Kept > b.Species.Patience) return Leave;
                 if (!b.Species.ReachesOverBarriers) return null;
             }
             // It only strikes at what it can see. Otherwise it walks round whatever stands between.

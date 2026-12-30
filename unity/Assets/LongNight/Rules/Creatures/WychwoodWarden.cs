@@ -7,13 +7,14 @@ namespace LongNight.Rules
     /// </summary>
     internal sealed class WychwoodWarden : Species
     {
-        public WychwoodWarden() : base(CreatureKind.Warden, "The Wychwood Warden", 1500, 1.3, 5.5, new Senses(46, 6.2, 0.9, 0.5))
+        public WychwoodWarden() : base(CreatureKind.Warden, "The Wychwood Warden", 1850, 1.3, 5.5, new Senses(46, 6.2, 0.9, 0.5))
         {
+            Company = new[] { 2.3, 3.8, 5.2 };
             Walk = 2.3; Run = 4.6; Keep = 4.4; Spin = 1.9; Pace = new[] { 1.8, 1.5, 1.2 }; Footing = 7;
             Cry = Voice("warden_cry", "groan", 0.75); HurtCry = Voice("warden_hurt", "groan", 1.3);
         }
 
-        public override double HurtBy(Beast beast, WeaponId weapon, bool silvered) => weapon == WeaponId.Axe ? 1.15 : 0.75;
+        public override double HurtBy(Beast beast, WeaponId weapon, bool silvered) => weapon == WeaponId.Axe ? 1.15 : 0.82;
 
         internal override bool Follows(Beast b, Prey p) => b.Home.Contains(p.X, p.Z);
 

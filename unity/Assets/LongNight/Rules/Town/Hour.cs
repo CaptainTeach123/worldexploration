@@ -32,10 +32,11 @@ namespace LongNight.Rules
             }
         }
 
-        public static Hour At(DayClock clock)
+        public static Hour At(DayClock clock) => At(clock.Seconds, clock.Cycle);
+
+        /// <param name="s">Seconds after first light.</param>
+        public static Hour At(double s, DayCycle c)
         {
-            DayCycle c = clock.Cycle;
-            double s = clock.Seconds;
             if (s < c.Dawn) return Dawn(s / c.Dawn);
             if (s < c.Daylight) return Day((s - c.Dawn) / c.Day);
             if (s < c.Daylight + c.Twilight) return Dusk((s - c.Daylight) / c.Twilight);

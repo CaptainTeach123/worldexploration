@@ -71,6 +71,8 @@ namespace LongNight.Rules
         public double? Cooking { get; internal set; }
         /// <summary>Health that striking back would still win.</summary>
         public double Owed { get; internal set; }
+        /// <summary>Health that a bandage or a meal will still give, unless a blow lands first.</summary>
+        public double Mending { get; internal set; }
         /// <summary>Seconds until death for the fallen, or null.</summary>
         public double? TimeLeft { get; internal set; }
         /// <summary>Trophies owned, and those that are worn, in the order of the slots.</summary>

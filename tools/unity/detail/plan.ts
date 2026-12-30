@@ -22,7 +22,7 @@ export type WallMark = (typeof WALL_MARKS)[number];
 /** A mark on a wall. `yaw` is the way the wall faces, and `y` the middle of the picture. */
 export interface Wall { i: number; x: number; y: number; z: number; yaw: number; w: number; h: number }
 /** Something that moves by itself. See ./life.ts. */
-export interface Living { kind: 'smoke' | 'drip' | 'moth' | 'crow' | 'rat' | 'eddy' | 'candle' | 'runnel' | 'fly' | 'steam'; x: number; y: number; z: number; yaw: number; size: number }
+export interface Living { kind: 'smoke' | 'drip' | 'moth' | 'eddy' | 'candle' | 'runnel' | 'fly' | 'steam'; x: number; y: number; z: number; yaw: number; size: number }
 export interface Detail extends Dressing { walls: Wall[]; living: Living[]; told: { story: Story; x: number; z: number; missing: string[] }[]; count: Record<string, number> }
 
 const TAU = Math.PI * 2, HP = Math.PI / 2;
@@ -111,7 +111,6 @@ export function detailed(): Detail {
     if (!f.windows.length || q() < 0.35) { const lx = away * (end - 0.1), [x, z] = P(lx, 0.45), [a, c] = P(lx, -0.27); if (!(kind === 'trade' || h.tag)) { hang('bracket', a, y0 + 2.7, c, h.yaw); hang('hanger', x, y0 + 2.7, z, h.yaw, { v: [0, 1, 2, 4][Math.floor(q() * 4)] }); } }
     if (q() < 0.13 && f.half > 3.6) { const lx = -away * (end - 0.6), hgt = f.ground - 0.2; if (clear(lx, 0.4) && !hit(...P(lx, hgt * 0.26), 0.25)) { const [x, z] = P(lx, 0.02); hang('ladder', x, y0 + 0.05, z, h.yaw, { h: hgt }); keepFree(...P(lx, 0.7), 0.5); } }
     if (q() < 0.22) stand('hitch', range(q, -end, end), 1.55);
-    if (q() < 0.5) { const [x, z] = P(range(q, -end, end), 1.2); live('rat', x, y0, z, h.yaw); }
   }
   // --- What gathers round things ------------------------------------------------------------------------------------------
   // Nothing that people care about, fear or use stands alone for long. Each kind draws its own small company.
@@ -149,11 +148,9 @@ export function detailed(): Detail {
   for (const p of [...base.settlements, ...d.solid]) {
     if (p.kind === 'brazier') live('smoke', p.x, p.y + 1.15, p.z, 0, 0.45);
     if (p.kind === 'deadcart' || p.kind === 'gibbet' || (p.kind === 'coffins' && q() < 0.35)) live('fly', p.x, p.y + 0.9, p.z);
-    if (['gibbet', 'wheelpole', 'obelisk', 'fallen'].includes(p.kind) && q() < 0.6) live('crow', p.x, p.y + ({ gibbet: 4.1, wheelpole: 3.35, obelisk: 4.6, fallen: 1.0 } as Record<string, number>)[p.kind] * p.scale, p.z, p.yaw);
     if (p.kind === 'm_fountain' || p.kind === 'well' || p.kind === 'cistern') live('drip', p.x, p.y + 1.6, p.z, 0, 2);
   }
-  for (let i = 0; i < 26; i++) { const a = q() * TAU, e = range(q, 7, 24), x = Math.sin(a) * e, z = -3 + Math.cos(a) * e; if (!hit(x, z, 0.3)) live(i % 2 ? 'crow' : 'eddy', x, ground(x, z), z, q() * TAU); }
-  for (const [x, z] of [[26, 40], [48, 70], [30, -80], [52, -66], [-40, -84], [-30, 52]] as const) for (let i = 0; i < 4; i++) { const a = x + range(q, -5, 5), c = z + range(q, -5, 5); if (!hit(a, c, 0.3)) live('crow', a, ground(a, c), c, q() * TAU); }
+  for (let i = 0; i < 18; i++) { const a = q() * TAU, e = range(q, 7, 24), x = Math.sin(a) * e, z = -3 + Math.cos(a) * e; if (!hit(x, z, 0.3)) live('eddy', x, ground(x, z), z, q() * TAU); }
 
   // --- The road ---------------------------------------------------------------------------------------------------------
   // Between the scenes, each stretch keeps small things from whoever passed: more near the town, fewer and stranger further out.
@@ -163,7 +160,7 @@ export function detailed(): Detail {
     const side = q() < 0.5 ? -1 : 1, b = t.road.beside(s, side * range(q, 3.7, 5.3)), wild = s > 700 && s < last - 700, k = q(), turn = q() * TAU; if (t.riverDist(b.x, b.z) < 20) continue;
     if (k < 0.13) put('bones', b.x, b.z, turn, { v: pick(q, wild ? [0, 1, 1, 3, 4] : [0, 1]) }, { steep: 0.26 }); else if (k < 0.24) put('dropped', b.x, b.z, turn, { v: pick(q, [0, 2, 3, 4, 5]) }, { steep: 0.26 }); else if (k < 0.33) put('shoes', b.x, b.z, b.yaw, { v: 0 }, { steep: 0.26 }); else if (k < 0.43) put('offering', b.x, b.z, b.yaw, { v: Math.floor(q() * 5) }, { steep: 0.26 });
     else if (k < 0.5) put('chattel', b.x, b.z, turn, { v: Math.floor(q() * 5) }, { steep: 0.26 }); else if (k < 0.57) put('nest', b.x, b.z, turn, { v: 0 }, { steep: 0.26 }); else if (k < 0.66) put('rubbish', b.x, b.z, turn, { v: 0 }, { steep: 0.26 }); else if (k < 0.71) { if (put('clutch', b.x, b.z, turn, { v: 1 }, { steep: 0.26 })) mark('wax', b.x, b.z, 0.9); } else if (k < 0.75) put('toy', b.x, b.z, turn, { v: Math.floor(q() * 4) }, { steep: 0.26 }); else if (k < 0.8) put('vermin', b.x, b.z, turn, { v: 1 }, { steep: 0.26 });
-    if (q() < 0.4) live('eddy', b.x, ground(b.x, b.z), b.z, turn); if (wild && q() < 0.2) live('crow', b.x + side, ground(b.x + side, b.z), b.z, turn);
+    if (q() < 0.4) live('eddy', b.x, ground(b.x, b.z), b.z, turn);
     if (q() < 0.3) { const w = t.road.beside(s + 3, side * range(q, 4.4, 6)); if (!hit(w.x, w.z, 0.2)) hang('web', w.x, ground(w.x, w.z) + 0.22, w.z, turn, { v: 2, s: range(q, 0.5, 0.9) < 0.7 ? 0.6 : 0.85 }); }
   }
   made = { ...d, walls, living, told, count }; return made;

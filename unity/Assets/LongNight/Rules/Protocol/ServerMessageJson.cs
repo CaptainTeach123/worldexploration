@@ -34,7 +34,7 @@ namespace LongNight.Rules
 
         private static void Write(WelcomeMessage m, JsonWriter w)
         {
-            w.Field("t", "welcome"); w.Field("id", m.Id); w.Field("token", m.Token); w.Field("tick", m.Tick);
+            w.Field("t", "welcome"); w.Field("id", m.Id); w.Field("token", m.Token); w.Field("tick", m.Tick); w.Field("wild", (long)m.Wild);
             w.Name("cycle").BeginObject();
             w.Field("dawn", m.Cycle.Dawn); w.Field("daylight", m.Cycle.Daylight); w.Field("twilight", m.Cycle.Twilight); w.Field("night", m.Cycle.Night);
             w.EndObject();
@@ -96,7 +96,7 @@ namespace LongNight.Rules
             w.Optional("cooking", s.Cooking); w.Field("weapon", b.Weapon.Name());
             w.Name("weapons"); SaveJson.Write(s.Weapons, w);
             w.Name("inv"); SaveJson.Write(s.Pack, w);
-            w.Field("boon", (int)b.Boons); w.Field("owed", s.Owed); w.Optional("ebb", s.TimeLeft);
+            w.Field("boon", (int)b.Boons); w.Field("owed", s.Owed); w.Field("mend", s.Mending); w.Optional("ebb", s.TimeLeft);
             w.Name("trophies"); SaveJson.Write(s.Trophies, w);
             w.Name("worn").BeginArray();
             foreach (TrophyId id in s.Worn) w.Value(id.Name());

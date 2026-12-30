@@ -14,7 +14,7 @@ namespace LongNight.Editor.World
     {
         private const string Life = Paths.Materials + "small_life.mat";
 
-        [BuildStep(135, "Smoke, moths, crows and rats", Version = 1)]
+        [BuildStep(135, "Smoke, moths and animals", Version = 1)]
         public static void Run()
         {
             Shader shader = Shader.Find("LongNight/SmallLife");
@@ -39,7 +39,8 @@ namespace LongNight.Editor.World
             int across = JsonFile.Read<MaterialFile>(Paths.MaterialFile).wallMarks?.across ?? 4;
             root.AddComponent<DetailWorld>().Assign(Need<TextAsset>(Paths.World + "detail.json"), Need<Material>(Life), Need<Material>(Paths.Materials + "mark_wall.mat"), across, new CritterLook
             {
-                crowSitting = Part("crow_sit"), crowFlying = Part("crow_fly"), crowWing = Part("crow_wing"), rat = Part("rat_body"), ratTail = Part("rat_tail"), feathers = cloth, fur = cloth,
+                crowSitting = Part("crow_sit"), crowFlying = Part("crow_fly"), crowWing = Part("crow_wing"), rat = Part("rat_body"), ratTail = Part("rat_tail"),
+                deer = Part("deer_body"), deerHead = Part("deer_head"), deerLeg = Part("deer_leg"), frog = Part("frog"), material = cloth,
             });
         }
 

@@ -23,7 +23,7 @@ namespace LongNight.Rules
 
         private Stage _stage;
         private CreatureKind _beast;
-        private double _nextStep, _omensBegan, _wait;
+        private double _nextStep, _omensBegan, _wait, _heldSince;
         private int _omens, _returns;
         /// <summary>Whether this night will have a hunt, and whether it is settled.</summary>
         private bool _tonight, _isDone = true;
@@ -36,7 +36,7 @@ namespace LongNight.Rules
 
         public Director(GameServer world, Rng random) { _world = world; _random = random; }
 
-        /// <summary>Somebody has burnt or felled on the Warden's ground since dusk.</summary>
+        /// <summary>Somebody has burnt or felled on the Warden's ground since the last dawn.</summary>
         public bool WasOffended { get; set; }
         public IReadOnlyCollection<CreatureKind> Slain => _slain;
 
@@ -69,7 +69,7 @@ namespace LongNight.Rules
             }
             // A game that begins at night has had no dusk to decide in.
             if (phase == DayPhase.Night && (!_isDone || _hasHunted || _wasOutside)) return;
-            _isDone = false; _hasHunted = false; _wasOutside = false; WasOffended = false;
+            _isDone = false; _hasHunted = false; _wasOutside = false;
             _tonight = _random.Next() < Hunting.Odds[Math.Min(_silentNights, 2)];
             _wait = _world.Now + _random.Range(_world.Pace.HuntWaitLeast, _world.Pace.HuntWaitMost);
         }
@@ -79,7 +79,7 @@ namespace LongNight.Rules
             if (_stage != Stage.None && !_slain.Contains(_beast)) RememberWounds(_world.BeastOf(_beast));
             // Only nights that somebody spent on the road count.
             if (_hasHunted) _silentNights = 0; else if (_wasOutside) _silentNights = Math.Min(2, _silentNights + 1);
-            _hasHunted = _wasOutside = false;
+            _hasHunted = _wasOutside = WasOffended = false;
             FallSilent();
         }
 
@@ -100,7 +100,7 @@ namespace LongNight.Rules
         public void Force(Beast b)
         {
             _isDone = false; _tonight = _hasHunted = true; _stage = Stage.Hunt; _beast = b.Kind; _omens = Hunting.OmenCount; _returns = 0;
-            b.FullHealth = b.Species.Health * Hunting.HealthFor(_world.Players.Count);
+            b.FullHealth = b.Species.HealthAgainst(_world.Players.Count);
         }
 
         public void Step()
@@ -124,7 +124,7 @@ namespace LongNight.Rules
         private void ChooseBeast()
         {
             if (!_tonight || _world.Now < _wait || UntilDawn < _world.Pace.HuntNeeds || !(LairOfOutside() is CreatureKind beast)) return;
-            _stage = Stage.Omens; _beast = beast; _nextStep = _omensBegan = _world.Now; _omens = _returns = 0;
+            _stage = Stage.Omens; _beast = beast; _nextStep = _omensBegan = _world.Now; _omens = _returns = 0; _heldSince = 0;
         }
 
         private void GiveOmens()
@@ -181,7 +181,9 @@ namespace LongNight.Rules
             if (_world.Now < _nextStep || _world.Clock.Phase != DayPhase.Night) return;
             Beast b = _world.BeastOf(_beast);
             bool mindsFire = _beast != CreatureKind.Marrow && _beast != CreatureKind.Warden;
-            if (mindsFire && _outside.TrueForAll(p => _world.FireNear(p.Body.X, p.Body.Z, 10) != null))
+            if (_omens >= Hunting.OmenCount && _heldSince == 0) _heldSince = _world.Now;
+            // A company that never leaves its fire is not let off for ever: it comes to the edge of the light, and waits there.
+            if (mindsFire && _world.Now - _heldSince < _world.Pace.FireHolds && _outside.TrueForAll(p => _world.FireNear(p.Body.X, p.Body.Z, 10) != null))
             {
                 // It waits for somebody to leave the fire.
                 _nextStep = _world.Now + 6;
@@ -196,7 +198,7 @@ namespace LongNight.Rules
                 return;
             }
             double kept = _stage == Stage.Away ? Math.Min(1, b.Health / b.FullHealth + Hunting.Breath) : _wounds.TryGetValue(_beast, out double w) ? w : 1;
-            if (TryPlace(b, kept)) { _stage = Stage.Hunt; _hasHunted = true; } else _nextStep = _world.Now + 4;
+            if (TryPlace(b, kept)) { _stage = Stage.Hunt; _hasHunted = true; _heldSince = 0; } else _nextStep = _world.Now + 4;
         }
 
         /// <summary>Finds open ground out of sight, ahead of the company when possible, and never near anybody.</summary>
@@ -213,7 +215,7 @@ namespace LongNight.Rules
                 double x = q.X + StableMath.Sin(a) * d, z = q.Z + StableMath.Cos(a) * d;
                 if (_world.IsAnyoneWithin(x, z, Hunting.Clear + 1) || !b.CanStand(x, z)) continue;
                 if (b.Kind == CreatureKind.Warden && !b.Home.Contains(x, z)) continue;
-                b.FullHealth = b.Species.Health * Hunting.HealthFor(_world.CountNear(q.X, q.Z, GameServer.CompanyRadius));
+                b.FullHealth = b.Species.HealthAgainst(_world.CountNear(q.X, q.Z, GameServer.CompanyRadius));
                 b.Wake(x, z, health);
                 return true;
             }

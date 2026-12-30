@@ -8,7 +8,7 @@ using UnityEngine.Rendering.HighDefinition;
 namespace LongNight.Detail
 {
     /// <summary>
-    /// The part of the detail that moves or shines: small life, crows and rats, marks on walls, windows, and rooms behind open
+    /// The part of the detail that moves or shines: small life, animals, marks on walls, windows, and rooms behind open
     /// doors. Everything that stands still comes with the placements of the world. Lives beside <see cref="NightWorld"/>, and
     /// runs after it in every frame.
     /// </summary>
@@ -32,9 +32,6 @@ namespace LongNight.Detail
         private Light[] _rooms = Array.Empty<Light>();
         private float[] _roomLight = Array.Empty<float>();
 
-        /// <summary>A crow has flown up. The sound of wings belongs here.</summary>
-        public event Action<Vector3>? CrowsRose;
-
         /// <summary>For the builder of the scene.</summary>
         public void Assign(TextAsset detail, Material life, Material marks, int across, CritterLook look)
         {
@@ -47,10 +44,11 @@ namespace LongNight.Detail
             if (_world.Library == null || file == null) { enabled = false; return; }
             DetailFile detail = JsonUtility.FromJson<DetailFile>(file.text);
             _life = new SmallLife(detail, smallLife);
-            _animals = new Critters(detail, critters);
-            _animals.CrowsRose += at => CrowsRose?.Invoke(at);
+            _animals = new Critters(critters);
             _windows = new TownWindows(detail, _world.Curve);
             _world.HouseTold += Told;
+            _world.LampTold += _life.TellLamp;
+            _world.TellAgain();
             MakeRooms(detail);
             StartCoroutine(WallMarks.Place(detail, wallMarks, wallMarksAcross, transform));
         }
@@ -94,7 +92,7 @@ namespace LongNight.Detail
             float dt = Time.deltaTime;
             _windows.Show(_world.Cycle, dt);
             _life.Draw(ground, camera);
-            _animals.Draw(ground, _world.Night, _world.Silence, Time.time, dt, camera);
+            if (_world.Wild != null) _animals.Draw(_world.Wild, ground, dt, camera);
             for (int i = 0; i < _rooms.Length; i++)
             {
                 Light l = _rooms[i];
@@ -108,7 +106,7 @@ namespace LongNight.Detail
 
         private void OnDestroy()
         {
-            if (_world != null) _world.HouseTold -= Told;
+            if (_world != null) { _world.HouseTold -= Told; if (_life != null) _world.LampTold -= _life.TellLamp; }
             _life?.Dispose();
             _windows?.Dispose();
         }

@@ -40,7 +40,7 @@ namespace LongNight.Rules
         private void Digest(ServerPlayer p, Food food)
         {
             p.Food = Math.Min(Hunger.Max, p.Food + food.Filling);
-            Heal(p, food.Heal);
+            Mend(p, food.Heal);
             p.Sated = Math.Max(p.Sated, _pace.SatedFor(food));
             if (food.Breath) p.Body.Stamina = Stamina.Max;
             if (food.Days > 0) _charms.Bless(p);
@@ -58,6 +58,22 @@ namespace LongNight.Rules
                 Toast(q, $"{p.Name} shares {Items.Get(item).Name.ToLowerInvariant()} with you.");
             }
         }
+
+        /// <summary>
+        /// Heals with food or linen. In a fight a wound closes slowly, and only if they are left alone long enough: the
+        /// next blow that lands undoes what is still to come.
+        /// </summary>
+        private void Mend(ServerPlayer p, double health) { if (IsInAFight(p)) p.Mending = Math.Min(100, p.Mending + health); else Heal(p, health); }
+
+        private void StepMending(ServerPlayer p)
+        {
+            if (p.Mending <= 0) return;
+            double now = Math.Min(p.Mending, Survival.MendRate * Dt);
+            p.Mending = p.Health >= 100 ? 0 : p.Mending - now;
+            Heal(p, now);
+        }
+
+        private bool IsInAFight(ServerPlayer p) => Director.Awake is Beast b && b.HasMet && p.DistanceTo(b.X, b.Z) < Hunting.LoseAt;
 
         internal void Heal(ServerPlayer p, double health) => p.Health = Math.Max(p.Health, Math.Min(100, p.Health + health));
 

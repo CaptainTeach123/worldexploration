@@ -81,6 +81,19 @@ namespace LongNight.Rules.Tests
         }
 
         [Test]
+        public void GivesLessTimeToWhoeverFallsAgainInTheSameNight()
+        {
+            GameServer s = World.Server();
+            Bot a = Bot.Join(s, "A"), b = Bot.Join(s, "B");
+            double Fall() { b.Dev("fall"); s.Run(0.1); return b.Self.TimeLeft!.Value; }
+            double RaisedIn() { a.Send(new InteractMessage(b.Id)); int ticks = 0; while (!s.Player(b).IsUp && ticks < 600) { s.Tick(); ticks++; } return ticks * Simulation.Step; }
+            Assert.That((Fall(), RaisedIn()), Is.EqualTo((59.9, Survival.ReviveTime)).Within(0.2));
+            Assert.That((Fall(), RaisedIn()), Is.EqualTo((44.9, Survival.ReviveTime + Dying.LongerRaise)).Within(0.2));
+            for (int i = 0; i < 4; i++) { Fall(); s.StandUp(s.Player(b), 50, s.Player(a)); }
+            Assert.That(Fall(), Is.EqualTo(Dying.LeastTime).Within(0.2));
+        }
+
+        [Test]
         public void LetsANewcomerInBehindTheCompanyAndNeverIntoAFight()
         {
             GameServer s = World.Server(Hunt.EndlessNight);

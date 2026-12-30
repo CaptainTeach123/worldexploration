@@ -1,7 +1,7 @@
 import type { MeshBuilder, V3 } from '@nocturne/engine/renderer/meshBuilder';
 
 /**
- * The parts of a crow and of a rat. Game/Detail/Critters.cs moves them as rigid pieces, so each is of one material and has its origin where it turns:
+ * The parts of the small animals. Game/Detail/Critters.cs moves them as rigid pieces, so each is of one material and has its origin where it turns:
  * a sitting crow between its feet, a wing at the shoulder with the tip towards +X, a tail at its root.
  */
 const feather = (b: MeshBuilder, k = 1): MeshBuilder => b.mat('cloth').tint(0.030 * k, 0.033 * k, 0.042 * k);
@@ -26,5 +26,13 @@ export const ANIMALS: Record<string, (b: MeshBuilder) => void> = {
   rat_body: (b) => {
     const n = b.close ? 9 : 5, fur = (k = 1): MeshBuilder => b.mat('cloth').tint(0.075 * k, 0.062 * k, 0.05 * k); fur().tube([[0, 0.03, -0.095], [0, 0.043, -0.055], [0, 0.043, 0.005], [0, 0.038, 0.055], [0, 0.032, 0.09], [0, 0.022, 0.125]], [0.012, 0.036, 0.034, 0.026, 0.02, 0.005], n); b.mat('cloth').tint(0.22, 0.14, 0.12); for (const s of [-1, 1]) { b.push().move(s * 0.016, 0.047, 0.07).rotZ(-s * 0.4).lathe(0, 0, [[0.004, 0], [0.013, 0.009], [0.009, 0.02], [0, 0.022]], 6).pop(); for (const z of [-0.055, 0.05]) b.beam([s * 0.024, 0.003, z + 0.012], [s * 0.02, 0.03, z], 0.008); }
   },
+  /** Deer face +Z. The head turns at the root of the neck, and legs hang from the shoulder and the hip. */
+  deer_body: (b) => { const n = b.close ? 12 : 7, k = (t: number): MeshBuilder => b.mat('cloth').tint(0.17 * t, 0.125 * t, 0.085 * t); k(1).tube([[0, 0.9, -0.56], [0, 0.94, -0.44], [0, 0.92, -0.18], [0, 0.9, 0.12], [0, 0.94, 0.36], [0, 1.0, 0.52]], [0.05, 0.17, 0.185, 0.2, 0.17, 0.07], n); b.mat('cloth').tint(0.42, 0.38, 0.31).tube([[0, 0.95, -0.55], [0, 0.9, -0.62], [0, 0.82, -0.63]], [0.05, 0.045, 0.012], 6); for (const s of [-1, 1]) { k(0.92).tube([[s * 0.09, 0.93, -0.38], [s * 0.12, 0.78, -0.38], [s * 0.115, 0.6, -0.36]], [0.1, 0.1, 0.05], n - 3); k(0.95).tube([[s * 0.09, 0.95, 0.36], [s * 0.115, 0.8, 0.36], [s * 0.11, 0.64, 0.35]], [0.09, 0.085, 0.045], n - 3); } },
+  deer_head: (b) => {
+    const n = b.close ? 10 : 6, k = (t: number): MeshBuilder => b.mat('cloth').tint(0.16 * t, 0.118 * t, 0.08 * t); k(1).tube([[0, -0.06, -0.06], [0, 0.14, 0.05], [0, 0.34, 0.14], [0, 0.46, 0.2]], [0.13, 0.1, 0.075, 0.066], n); k(0.95).tube([[0, 0.5, 0.13], [0, 0.5, 0.21], [0, 0.44, 0.33], [0, 0.385, 0.44], [0, 0.375, 0.47]], [0.03, 0.076, 0.06, 0.037, 0.012], n); b.mat('cloth').tint(0.03, 0.028, 0.026).lathe(0, 0.462, [[0.02, 0.37], [0.024, 0.385], [0, 0.4]], 6);
+    for (const s of [-1, 1]) { k(0.85).tube([[s * 0.05, 0.54, 0.16], [s * 0.12, 0.6, 0.13], [s * 0.18, 0.62, 0.1]], [0.012, 0.032, 0.004], 5, { flat: 0.5 }); const horn = b.mat('cloth').tint(0.2, 0.17, 0.13); horn.tube([[s * 0.03, 0.56, 0.18], [s * 0.09, 0.72, 0.1], [s * 0.17, 0.88, 0.1], [s * 0.15, 1.02, 0.2]], [0.018, 0.015, 0.011, 0.003], 5).tube([[s * 0.09, 0.72, 0.1], [s * 0.1, 0.8, 0.22]], [0.012, 0.002], 4).tube([[s * 0.16, 0.86, 0.1], [s * 0.25, 0.97, 0.08]], [0.01, 0.002], 4); }
+  },
+  deer_leg: (b) => { b.mat('cloth').tint(0.13, 0.095, 0.066).tube([[0, 0.02, 0], [0, -0.2, 0.012], [0, -0.4, -0.022], [0, -0.62, 0.004], [0, -0.74, 0.012]], [0.05, 0.036, 0.027, 0.018, 0.02], b.close ? 8 : 5); b.mat('cloth').tint(0.03, 0.028, 0.025).lathe(0, 0.018, [[0.028, -0.8], [0.02, -0.735], [0, -0.735]], 6); },
+  frog: (b) => { const n = b.close ? 9 : 5, k = (t: number): MeshBuilder => b.mat('cloth').tint(0.075 * t, 0.095 * t, 0.045 * t); k(1).tube([[0, 0.018, -0.045], [0, 0.028, -0.02], [0, 0.034, 0.012], [0, 0.03, 0.036], [0, 0.024, 0.05]], [0.012, 0.03, 0.028, 0.022, 0.006], n); for (const s of [-1, 1]) { b.mat('cloth').tint(0.22, 0.2, 0.08).lathe(s * 0.016, 0.026, [[0.004, 0.048], [0.009, 0.054], [0, 0.062]], 6); k(0.8).tube([[s * 0.02, 0.02, -0.03], [s * 0.045, 0.028, -0.005], [s * 0.04, 0.006, -0.035], [s * 0.05, 0.004, 0.0]], [0.014, 0.012, 0.006, 0.004], 5).tube([[s * 0.02, 0.02, 0.026], [s * 0.034, 0.012, 0.034], [s * 0.034, 0.003, 0.046]], [0.008, 0.006, 0.004], 5); } },
   rat_tail: (b) => { b.mat('cloth').tint(0.2, 0.13, 0.115).tube([[0, 0, 0], [0.008, -0.012, -0.05], [-0.004, -0.018, -0.1], [0.006, -0.02, -0.16]], [0.007, 0.006, 0.004, 0.0015], 5); },
 };

@@ -21,9 +21,10 @@ namespace LongNight.Rules
             ("voice_sister", "Please. I can’t find my sister. She was just here."),
         };
 
-        public BorrowedVoice() : base(CreatureKind.Voice, "The Borrowed Voice", 1250, 0.45, 2.3, new Senses(60, 6.2, 2.2, 0.6))
+        public BorrowedVoice() : base(CreatureKind.Voice, "The Borrowed Voice", 1500, 0.45, 2.3, new Senses(60, 6.2, 2.2, 0.6))
         {
-            Walk = 2.6; Run = 5; Keep = 4; Spin = 6; Pace = new[] { 1.5, 1.2, 0.9 }; Footing = 10;
+            Company = new[] { 1.65, 2.45, 3.2 };
+            Patience = 35; Walk = 2.6; Run = 5; Keep = 4; Spin = 6; Pace = new[] { 1.5, 1.2, 0.9 }; Footing = 10;
             Cry = Voice("voice_cry", "shriek", 0.8); HurtCry = Voice("voice_hurt", "shriek", 1.1);
         }
 
@@ -39,7 +40,8 @@ namespace LongNight.Rules
             return w == null ? (Barrier?)null : new Barrier(w.Value.X, w.Value.Z, Survival.WardRadius + 0.3);
         }
 
-        internal override bool Refuses(Beast b, Move m) => m.Appears && b.FindPrey() is Prey p && b.World.WardNear(p.X, p.Z) != null;
+        /// <summary>Over a ring of salt it can only cry.</summary>
+        internal override bool Refuses(Beast b, Move m) => m.Shape.Kind != ShapeKind.Cone && b.FindPrey() is Prey p && b.World.WardNear(p.X, p.Z) != null;
 
         internal override string? Answer(Beast b, ItemId item)
         {

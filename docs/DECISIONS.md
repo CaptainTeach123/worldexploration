@@ -17,3 +17,6 @@
 15. **A day lasts 12 minutes in the Unity version.** Asked for by the owner, together with much more detail. The journey now spans about three nights. The browser version keeps its 45 minutes.
 16. **Unity's world is dressed, not edited.** The mourning city is a layer of placements over the frozen browser world, so that recordings of the browser game still test the rules. The server knows every solid of it.
 17. **HDRP shaders are copies of Lit with a few calls added.** A script makes them from the installed package. Shader Graph files written by hand would break silently, and Lit alone cannot read vertex colours, weather or the cutaway.
+18. **The C# rules lead.** Beasts, trophies, death and the exchange of blows are finished only there. The browser version stays the reference for movement, trade, cooking, the town and the world, and recordings still compare those bit for bit.
+19. **A dead character leaves a tombstone, not nothing.** Deleting the save would let its token begin again unnoticed, and the client could not be told how it ended.
+20. **Length-prefixed JSON over TCP for up to four PCs.** One reliable stream is simple, and a snapshot that still waits is replaced by the next. Unreliable UDP would hide lost packets better, at the cost of a second protocol.

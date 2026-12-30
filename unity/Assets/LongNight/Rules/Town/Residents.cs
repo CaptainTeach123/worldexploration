@@ -127,7 +127,7 @@ namespace LongNight.Rules
         private void StallKeepers()
         {
             string[] who = { "folk1", "folk3", "folk6", "folk8", "folk11", "folk13", "folk16", "folk18" };
-            (double X, double Z)[] homes = { (-22.7, -26.85), (-45.7, -5.85), (-51.6, -0.15), (45, -0.15), (4.25, -45.8), (31.7, -32.85), (-30.4, -32.85), (4.25, -54.6) };
+            (double X, double Z)[] homes = { (-22.7, -26.85), (-45.7, -5.85), (-51.6, -0.15), (45, -0.15), (4.25, -45.8), (-30.4, -32.85), (31.7, -32.85), (4.25, -54.6) };
             for (int i = 0; i < _plan.Stalls.Count; i++)
             {
                 MarketStall s = _plan.Stalls[i];
@@ -135,7 +135,7 @@ namespace LongNight.Rules
                 double yaw = s.Stall.Yaw, late = i * 0.012;
                 GroundPoint noon = Spot(s.Behind.X * 0.8 + 1, s.Behind.Z * 0.8 + 2);
                 Add(Known(who[i]), home,
-                    new Duty(Dawn(0.3 + i * 0.06), new[]
+                    new Duty(Dawn(0.25 + i * 0.05), new[]
                     {
                         new Stop(home.Step, home.Yaw + Math.PI, Pastime.Shutter, 2.5, Chore.OpenShutters, home.Number) { Prop = TownProp.Basket },
                         new Stop(s.Behind, yaw, Pastime.Unpack, 9, Chore.SetUpStall, i) { Prop = TownProp.Basket },

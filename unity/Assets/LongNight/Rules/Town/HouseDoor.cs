@@ -18,8 +18,11 @@ namespace LongNight.Rules
             Hall = GroundPoint.FromLocal(house.X, house.Z, house.Yaw, Along, front - Inside);
         }
 
-        /// <summary>Whoever comes out stands this far before the wall, and whoever goes in is gone this far behind it.</summary>
-        public const double Outside = 1.15, Inside = 0.95;
+        /// <summary>
+        /// Whoever comes out stands this far before the wall, and whoever goes in is gone this far behind it. The camera
+        /// looks down so steeply that the lintel hides them there, even when the door stands open on a lit room.
+        /// </summary>
+        public const double Outside = 1.15, Inside = 2.4;
 
         public int Number { get; }
         public Placement House { get; }
@@ -32,7 +35,7 @@ namespace LongNight.Rules
         public GroundPoint Step { get; }
         public GroundPoint Hall { get; }
         /// <summary>Somebody can walk up to it. Every other house keeps its door shut.</summary>
-        public bool IsUsable { get; internal set; }
+        internal bool IsUsable { get; set; }
 
         /// <summary>
         /// Where the door is, from the same random numbers as the mesh: see buildHouse in apps/client/src/kit/house.ts.

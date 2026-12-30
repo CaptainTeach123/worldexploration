@@ -20,7 +20,7 @@ namespace LongNight.Motion
         private float Travel(in ActorFrame f, string act, Vector2 own, float dt)
         {
             float speed = own.Length(), v = _speed, big = (float)Math.Sqrt(_h / 0.98f); bool guard = act == "block", crouch = (f.Crouching || act == "crouch") && !guard;
-            bool busy = _single is { Free: true } || _hop >= 0;
+            bool strikes = Arsenal.IsBlow(f.Weapon, act), busy = _single is { Free: true } || _hop >= 0 || strikes; // The drive of a blow is a step, and never a run.
             bool goes = v > (_walking ? 0.16f : 0.26f) && !_style.Glide && !busy && !(speed < 1.1f && _slowing < -4);
             float w = 0; _leftOn = _rightOn = true; float heading = 0, stride = 1;
             if (v <= 0.02f) { _aside = _back = false; _mode = ""; }
@@ -59,7 +59,7 @@ namespace LongNight.Motion
                 w = goes || (_slowing > -4 && !busy) ? Turn.Smooth(0.08f, 0.75f, v) : 0;
             }
             // A start or a stop takes a moment, even when the speed changes at once.
-            _going = Turn.Clamp(w, _going - dt * 6.5f, _going + dt * 6.5f); w = _going; _walking = goes;
+            _going = Turn.Clamp(w, _going - dt * (strikes ? 12 : 6.5f), _going + dt * 6.5f); w = _going; _walking = goes;
             _guard = Turn.Damp(_guard, guard ? 1 : 0, 14, dt); _low01 = Turn.Damp(_low01, crouch ? 1 : 0, 9, dt);
 
             string still = Still(f, act, crouch); if (w < 0.6f) _still = still;
@@ -88,7 +88,7 @@ namespace LongNight.Motion
                 Quaternion chest = _s.R[_chest], mid = _s.R[_mid]; _s.Rotate(_hips, Turn.Yaw(_hipsTurned));
                 _s.Orient(_low, Turn.Blend(_s.R[_low], Turn.Yaw(-_hipsTurned * 0.35f) * _s.R[_low], 1)); _s.Orient(_mid, Turn.Blend(_s.R[_mid], mid, 0.8f)); _s.Orient(_chest, chest);
             }
-            _legsBusy = Turn.Damp(_legsBusy, Turn.Smooth(0.7f, 1.9f, v), 12, dt);
+            _legsBusy = Turn.Damp(_legsBusy, strikes ? 0 : Turn.Smooth(0.7f, 1.9f, v), strikes ? 24 : 12, dt);
             return w;
         }
         private float _lastWay; private string _mode = "";

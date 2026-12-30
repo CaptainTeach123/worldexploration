@@ -12,7 +12,7 @@ namespace LongNight.World
     /// and light are brought to wherever the focus is.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class NightWorld : MonoBehaviour, IWorldView, IDecalView, ITownView
+    public sealed class NightWorld : MonoBehaviour, IWorldView, IDecalView
     {
         [SerializeField] private WorldLibrary? library;
         [SerializeField] private Transform? gate;
@@ -117,11 +117,29 @@ namespace LongNight.World
             if (_started && !_curve.Phases.Equals(phases)) _curve.Phases = phases;
         }
 
-        public void ShowHouse(Vector3 at, bool windowsLit, bool shuttersOpen, bool doorOpen, bool hearthLit) => HouseTold?.Invoke(at, windowsLit, shuttersOpen, doorOpen, hearthLit);
-        public void Hush(float k) => Silence = k;
-        /// <summary>1 before a beast arrives.</summary>
-        public float Silence { get; private set; }
-        public void ShowLamp(Vector3 at, bool burns) { if (_started) _lamps.Tell(at, burns); }
+        /// <summary>
+        /// What the server tells about the town: which lamps burn, which windows are lit, where a hearth smokes. Called
+        /// whenever something in it has changed. Until then the town keeps the hours of World/day.json.
+        /// </summary>
+        public void SetTown(TownState state, TownPlan plan)
+        {
+            if (!_started) return;
+            for (int i = 0; i < plan.Lamps.Count; i++) { Vector3 at = Point(plan.Lamps[i].Lamp); _lamps.Tell(at, state.Lamps[i]); LampTold?.Invoke(at, state.Lamps[i]); }
+            for (int i = 0; i < plan.Houses.Count; i++) HouseTold?.Invoke(Point(plan.Houses[i].House), state.Windows[i], state.Shutters[i], state.Doors[i], state.Smoke[i]);
+            _town = (state, plan);
+        }
+
+        /// <summary>The same for a street lamp and whether it burns.</summary>
+        public event Action<Vector3, bool>? LampTold;
+        private (TownState State, TownPlan Plan)? _town;
+        /// <summary>The last that was told, for whoever comes later.</summary>
+        public void TellAgain() { if (_town is var (state, plan)) SetTown(state, plan); }
+
+        /// <summary>The small animals round the player, or null while there is no session.</summary>
+        public WildLife? Wild { get; private set; }
+        public void SetWild(WildLife? life) => Wild = life;
+
+        private static Vector3 Point(Placement p) => new Vector3((float)UnitySpace.X(p.X), (float)p.Y, (float)p.Z);
 
         public void SetFocus(Vector3 p)
         {

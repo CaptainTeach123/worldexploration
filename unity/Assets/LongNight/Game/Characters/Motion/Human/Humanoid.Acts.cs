@@ -49,7 +49,7 @@ namespace LongNight.Motion
         }
 
         /// <summary>Lays the act over the walking body. Returns a name that changes whenever the motion does.</summary>
-        private string Perform(in ActorFrame f, string act, float walk, float dt)
+        private MotionKey Perform(in ActorFrame f, string act, float walk, float dt)
         {
             Blow = null; _grips = 0; float stance = 0; _raiseLeft = _raiseRight = 0;
             if (_hop >= 0) { _hop += dt / 0.5f; if (_hop >= 1) _hop = -1; }
@@ -58,10 +58,10 @@ namespace LongNight.Motion
             if (Arsenal.IsBlow(f.Weapon, act))
             {
                 Track t = Arsenal.Of(f.Weapon!, act, _count); Blow = t; _after = t; _afterTime = f.ActTime; _single = null; Play(t, f.ActTime, 1, f.Lantern);
-                stance = 1; Footing(t, f.ActTime); _stance = Turn.Damp(_stance, stance, 30, dt); _ease = _key.StartsWith(act) ? 0.1f : t.Blow.Ease; return act + _count + Way(walk);
+                stance = 1; Footing(t, f.ActTime); _stance = Turn.Damp(_stance, stance, 30, dt); _ease = _key.Name == act ? 0.1f : t.Blow.Ease; return new MotionKey(act, _count, Way(walk));
             }
             // The body finishes a blow that the server has already ended, unless it has something else to do.
-            if (_after != null && act == "move" && _afterTime < _after.Length + 0.28f && _speed < 2.2f) { _afterTime += dt; Track t = _after; float fade = 1 - Turn.Smooth(t.Length - 0.05f, t.Length + 0.28f, _afterTime); Ready(f, walk); Vector2 l = _leftFoot, r = _rightFoot; float lt = _leftFootTurn, rt = _rightFootTurn; Play(t, _afterTime, fade, f.Lantern); if (fade > 0.5f) Footing(t, t.Length); else { _leftFoot = l; _rightFoot = r; _leftFootTurn = lt; _rightFootTurn = rt; } _stance = Turn.Damp(_stance, 1 - walk, 20, dt); _ease = 0.2f; return "after" + _count; }
+            if (_after != null && act == "move" && _afterTime < _after.Length + 0.28f && _speed < 2.2f) { _afterTime += dt; Track t = _after; float fade = 1 - Turn.Smooth(t.Length - 0.05f, t.Length + 0.28f, _afterTime); Ready(f, walk); Vector2 l = _leftFoot, r = _rightFoot; float lt = _leftFootTurn, rt = _rightFootTurn; Play(t, _afterTime, fade, f.Lantern); if (fade > 0.5f) Footing(t, t.Length); else { _leftFoot = l; _rightFoot = r; _leftFootTurn = lt; _rightFootTurn = rt; } _stance = Turn.Damp(_stance, 1 - walk, 20, dt); _ease = 0.2f; return new MotionKey("after", _count); }
             _after = null;
 
             if (_single != null)
@@ -72,7 +72,7 @@ namespace LongNight.Motion
                 {
                     _clips[o.Clip].Sample(Turn.Mix(o.From, o.To, Turn.Clamp(_singleTime / o.Seconds)), _b); _b.Q[_tool] = _toolTurn;
                     if (!o.Free && _legsBusy > 0.01f) { Overlay(_b, 1 - 0.4f * _legsBusy, _legsBusy); } else { _s.Load(_b); }
-                    _stance = Turn.Damp(_stance, 0, 14, dt); _ease = o.Ease; return o.Clip + _count;
+                    _stance = Turn.Damp(_stance, 0, 14, dt); _ease = o.Ease; return new MotionKey(o.Clip, _count);
                 }
             }
             if (act == "block") Guard(f, walk);
@@ -81,13 +81,14 @@ namespace LongNight.Motion
             if (_hop >= 0) Spring();
             else if (_style.Paces.Length > 0 && _armed < 0.2f && f.Weapon == null && walk < 1 && f.Act != "talk" && !f.Talking) Pastime(f, walk);
             _stance = Turn.Damp(_stance, (act == "block" ? 1 : _armed) * (1 - walk) * (1 - _low01), 9, dt);
-            _ease = act == "block" ? 0.14f : _key.StartsWith("after") || _key.StartsWith("light") || _key.StartsWith("heavy") ? 0.3f : _key.StartsWith("roll") ? 0.2f : 0.34f;
-            string gait = walk >= 0.6f ? _walkKey : "still" + _still + _pastime; if (walk < 0.6f) _walkKey = gait;
-            return (_hop >= 0 ? "spring" : "") + _mode + gait + Way(walk);
+            _ease = act == "block" ? 0.14f : _key.Name == "after" || _key.Name == "light1" || _key.Name == "light2" || _key.Name == "heavy" ? 0.3f : _key.Name == "roll" ? 0.2f : 0.34f;
+            // While walking the stance below does not show, so its changes do not count.
+            if (walk < 0.6f) { _keyStill = _still; _keyHands = _pastime; }
+            return new MotionKey(_hop >= 0 ? "spring" : _mode, 0, Way(walk), _keyStill, _keyHands);
         }
-        private string _walkKey = "still";
+        private string _keyStill = "", _keyHands = "";
         /// <summary>Which of the clips for legs plays below. It changes with the direction of travel.</summary>
-        private string Way(float walk) => _aside && walk > 0.02f ? _back ? "b" : "a" : "";
+        private int Way(float walk) => _aside && walk > 0.02f ? _back ? 2 : 1 : 0;
 
         /// <summary>Mixes a pose into the bones as they stand, less in the legs when those are walking.</summary>
         private void Overlay(Pose p, float upper, float legs)
@@ -133,7 +134,7 @@ namespace LongNight.Motion
 
         // --- Beasts --------------------------------------------------------------------------------------------------
 
-        private string Beast(in ActorFrame f, string act, float walk, float dt, ref float stance)
+        private MotionKey Beast(in ActorFrame f, string act, float walk, float dt, ref float stance)
         {
             string kind = _style.Beast!;
             Track idle = BeastActs.Of(kind, act == "rooted" ? "rooted" : "idle")!; Track? t = act == "idle" || act == "rooted" ? null : BeastActs.Of(kind, act);
@@ -143,9 +144,9 @@ namespace LongNight.Motion
                 Track l = t ?? idle; float period = l.Warn * (1 - 0.35f * Turn.Clamp(1 - f.Health)); l.Sample(Turn.Repeat(_clock / period) * l.Warn, _v);
                 float run = Turn.Smooth(2.2f, 4.5f, _speed);
                 Prowl(kind, walk, run); Strike(_v, 1 - 0.25f * walk, 1 - walk, 1 - 0.45f * walk * (kind == "warden" ? 1 : 0), _style.Holds != null);
-                Footing(l, 0); _stance = Turn.Damp(_stance, (1 - walk) * (_style.Glide ? 0 : 1), 6, dt); _ease = _key.StartsWith("loop") ? 0.6f : 0.55f; return "loop" + (t == null ? act == "rooted" ? "rooted" : "idle" : act);
+                Footing(l, 0); _stance = Turn.Damp(_stance, (1 - walk) * (_style.Glide ? 0 : 1), 6, dt); _ease = 0.55f; return new MotionKey(t == null ? act == "rooted" ? "rooted" : "idle" : act);
             }
-            Blow = t; Play(t!, f.ActTime, 1, false); Footing(t!, f.ActTime); _stance = Turn.Damp(_stance, 1, 9, dt); _ease = Math.Min(t!.Blow.Ease, t.Warn * 0.4f); return act + _count;
+            Blow = t; Play(t!, f.ActTime, 1, false); Footing(t!, f.ActTime); _stance = Turn.Damp(_stance, 1, 9, dt); _ease = Math.Min(t!.Blow.Ease, t.Warn * 0.4f); return new MotionKey(act, _count);
         }
 
         /// <summary>How a beast carries itself while it moves: lower and further forward the faster it comes.</summary>

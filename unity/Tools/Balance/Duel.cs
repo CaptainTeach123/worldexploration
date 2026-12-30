@@ -7,7 +7,7 @@ namespace LongNight.Balance
 {
     internal sealed class Outcome
     {
-        public bool Won, Escaped;
+        public bool Won, Escaped, Ran;
         /// <summary>From the meeting to the end.</summary>
         public double Seconds;
         /// <summary>Health that the beast had left, as a share.</summary>
@@ -58,6 +58,7 @@ namespace LongNight.Balance
             }
             outcome.Seconds = s.Now - Math.Max(0, met);
             outcome.Left = outcome.Won ? 0 : b.Health / b.FullHealth;
+            outcome.Ran = bots.Exists(f => f.HasFled);
             outcome.Dead = bots.Count(f => f.IsDead || f.Self!.Health <= 0);
             return outcome;
         }

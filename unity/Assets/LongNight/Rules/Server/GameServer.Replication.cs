@@ -108,7 +108,7 @@ namespace LongNight.Rules
             {
                 Health = p.Health, Oil = p.Oil, LanternLit = p.LanternLit, Food = GameMath.RoundTo(p.Food), Sated = (int)Math.Ceiling(p.Sated),
                 Cooking = p.Cooking == null ? (double?)null : GameMath.RoundTo(p.CookingTime / Hunger.CookTime),
-                Owed = GameMath.RoundTo(p.Owed.Amount, 10), TimeLeft = p.IsUp ? (double?)null : GameMath.RoundTo(Math.Max(0, TimeLeft(p)), 10),
+                Owed = GameMath.RoundTo(p.Owed.Amount, 10), Mending = GameMath.RoundTo(p.Mending, 10), TimeLeft = p.IsUp ? (double?)null : GameMath.RoundTo(Math.Max(0, TimeLeft(p)), 10),
                 Trophies = c.Owned, Worn = c.Worn, Rites = _charms.RitesOf(p), Tracks = _charms.TracksFor(p),
                 IsSpared = c.Grace > 0 || c.CrownUntil > Now, IsOverlooked = c.IsOverlooked, IsUnderPact = c.PactUntil > Now,
             };

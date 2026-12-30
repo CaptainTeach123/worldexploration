@@ -17,13 +17,15 @@ namespace LongNight.Rules
 
     public sealed class WelcomeMessage : ServerMessage
     {
-        internal WelcomeMessage(int id, string token, DayCycle cycle, Journal journal, long tick) { Id = id; Token = token; Cycle = cycle; Journal = journal; Tick = tick; }
+        internal WelcomeMessage(int id, string token, DayCycle cycle, Journal journal, long tick, uint wild = 0) { Id = id; Token = token; Cycle = cycle; Journal = journal; Tick = tick; Wild = wild; }
         public int Id { get; }
         /// <summary>Keep this secret and send it at the next visit.</summary>
         public string Token { get; }
         public DayCycle Cycle { get; }
         public Journal Journal { get; }
         public long Tick { get; }
+        /// <summary>Seed of the small animals. Everybody who has it finds the same flock in the same field. See <see cref="WildLife"/>.</summary>
+        public uint Wild { get; }
     }
 
     public sealed class RefusedMessage : ServerMessage

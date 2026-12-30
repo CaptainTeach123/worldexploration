@@ -219,7 +219,7 @@ What people left behind in the Unity version, place by place. Made by `tools/uni
 
 Behind every door in the city lives one household: a trade, a family, mourners, the sick, people who fled, the poor, or the careful. What stands before the house, what is painted on it and how it is kept all follow from that. Streets, roofs and the road add the rest. In all:
 
-- **Placed:** 298 candles, 276 offerings, 271 cobwebs, 211 bones, 175 shoes, 170 something dropped, 121 nests, 87 rubble, 78 dead vermin, 66 toys, 56 brackets, 45 abandoned household goods, 36 drains, 33 tools, 28 trade signs, 28 hanging lanterns, cages, herbs and hams, 27 rain pipes, 20 trade table, 20 hitching posts, 19 crutches and wax limbs, 18 washing lines, 15 baskets, 8 barrow, 6 an interrupted meal, 6 notice boards, 5 cold camp, 2 mask and bag, 2 unfinished coffin, 2 hook and oil can, 2 ring of salt, 2 ladders, 1 scaffold, 1 mason's corner.
-- **On walls:** 311 run, 112 rise, 96 lichen, 57 splash, 47 moss, 35 crack, 25 tally, 23 bill, 21 lime, 12 cross, 12 hands, 7 wax.
-- **Moving by themselves:** 256 eddy, 185 crow, 172 moth, 92 drip, 92 fly, 58 smoke, 43 rat, 27 runnel, 11 candle.
+- **Placed:** 301 candles, 273 cobwebs, 267 offerings, 189 something dropped, 174 bones, 165 shoes, 114 nests, 99 dead vermin, 80 rubble, 73 toys, 57 abandoned household goods, 55 brackets, 42 tools, 29 hanging lanterns, cages, herbs and hams, 27 drains, 26 trade signs, 25 crutches and wax limbs, 25 rain pipes, 18 trade table, 18 baskets, 17 hitching posts, 11 washing lines, 10 an interrupted meal, 9 barrow, 6 notice boards, 5 cold camp, 2 mask and bag, 2 unfinished coffin, 2 hook and oil can, 2 ring of salt, 1 scaffold, 1 mason's corner, 1 ladders.
+- **On walls:** 285 run, 120 rise, 108 lichen, 48 moss, 46 splash, 43 crack, 23 bill, 22 tally, 19 lime, 14 cross, 14 hands, 5 wax.
+- **Moving by themselves:** 240 eddy, 177 moth, 94 drip, 92 fly, 58 smoke, 25 runnel, 11 candle.
 - **Rooms to look into:** 18 doors stand open, and every lit window shows a shallow room behind its glass.

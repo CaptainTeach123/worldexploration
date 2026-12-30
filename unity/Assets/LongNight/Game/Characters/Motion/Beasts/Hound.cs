@@ -13,12 +13,12 @@ namespace LongNight.Motion
         private sealed class Leg
         {
             public bool Fore; public int Side, Up, Mid, Foot, Paw; public float HomeX, HomeZ; public Vector3 Shin;
-            public Vector2 At, From; public float Lift, Step = 1; public bool Down = true;
+            public Vector2 At, From; public float Lift, Step = 1, Start; public bool Down = true;
         }
 
         /// <summary>The moment in the stride at which each paw lands: fore left, fore right, hind left, hind right. A walk has four beats, a trot pairs diagonals, and a gallop throws the hind legs under together.</summary>
         private static readonly float[] Walk = { 0.25f, 0.75f, 0, 0.5f }, Trot = { 0, 0.5f, 0.5f, 0 }, Gallop = { 0.52f, 0.66f, 0, 0.12f };
-        private readonly Solver _s; private readonly Leg[] _legs; private readonly Pose _pose; private readonly Inertia _inertia; private readonly float[] _v = new float[Key.Channels];
+        private readonly Solver _s; private readonly Leg[] _legs; private readonly Hinge[] _hinges; private readonly Pose _pose; private readonly Inertia _inertia; private readonly float[] _v = new float[Key.Channels];
         private readonly int _pelvis, _spine, _chest, _neck, _head, _tail1, _tail2; private readonly float _height; private readonly Vector3[] _rest;
         private bool _born; private Vector3 _place, _flinch, _flinchSpeed; private float _yaw, _speed, _phase, _t, _low, _slope, _lean, _drop, _dropSpeed, _gazeTurn, _gazeBend, _healthBefore = 1; private string _key = ""; private readonly float _seed; 
 
@@ -31,10 +31,10 @@ namespace LongNight.Motion
             _pelvis = rig.Of("Pelvis"); _spine = rig.Of("Spine"); _chest = rig.Of("Chest"); _neck = rig.Of("Neck"); _head = rig.Of("Head"); _tail1 = rig.Of("Tail1"); _tail2 = rig.Of("Tail2"); _height = rig.Joints[_pelvis].Position.Y; _rest = new Vector3[rig.Joints.Length]; for (int i = 0; i < _rest.Length; i++) _rest[i] = rig.Joints[i].Position;
             Leg Fore(string s, int side) { int paw = rig.Of("ForePaw" + s); return new Leg { Fore = true, Side = side, Up = rig.Of("ForeUpper" + s), Mid = rig.Of("ForeLower" + s), Foot = paw, Paw = paw, HomeX = side * 0.12f, HomeZ = 0.3f }; }
             Leg Hind(string s, int side) { int foot = rig.Of("HindFoot" + s), paw = rig.Of("HindPaw" + s); return new Leg { Side = side, Up = rig.Of("HindThigh" + s), Mid = rig.Of("HindShin" + s), Foot = foot, Paw = paw, HomeX = side * 0.15f, HomeZ = -0.5f, Shin = rig.Joints[foot].Position - rig.Joints[paw].Position }; }
-            _legs = new[] { Fore("L", -1), Fore("R", 1), Hind("L", -1), Hind("R", 1) };
+            _legs = new[] { Fore("L", -1), Fore("R", 1), Hind("L", -1), Hind("R", 1) }; _hinges = new Hinge[4]; for (int i = 0; i < 4; i++) _hinges[i] = new Hinge(_legs[i].Fore ? _chest : _pelvis, _legs[i].Up, _legs[i].Mid, _legs[i].Foot);
         }
 
-        public void Forget() { _born = false; _inertia.Forget(); _key = ""; }
+        public void Forget() { _born = false; _inertia.Forget(); _key = ""; foreach (Hinge h in _hinges) h.Forget(); }
         public void Hurt(Vector3 from, float strength) { Vector3 o = from == Vector3.Zero ? Vector3.UnitZ : Turn.Unit(Vector3.Transform(from, Turn.Yaw(-_yaw)), Vector3.UnitZ); _flinchSpeed += new Vector3(-o.Z * 0.6f, -o.X, o.X * 0.7f) * (1.5f + 5 * strength); }
 
         public void Update(in ActorFrame f, float dt, IGround? ground)
@@ -50,7 +50,7 @@ namespace LongNight.Motion
             // Gait: how long each paw stays down, and how far the body goes in one stride.
             float gallop = Turn.Smooth(4.4f, 6.2f, v), trot = Turn.Smooth(1.3f, 2.2f, v), go = Turn.Smooth(0.1f, 0.7f, v), stride = Math.Min(2.9f, 0.72f + 0.32f * v) + Math.Max(0, v - 9) * 0.12f, duty = Turn.Mix(Turn.Mix(0.66f, 0.5f, trot), 0.265f, gallop), half = Math.Min(duty * stride / 2, 0.42f); bool goes = v > 0.14f, leaps = track != null && act == "hound_pounce" && f.ActTime > track.Warn && f.ActTime < track.Warn + track.Active;
             _phase = Turn.Repeat(_phase + Math.Min(0.4f, Turn.Length(move.X, move.Z) / stride)); float ph = _phase * Turn.Tau, right = way.X * c - way.Z * s, ahead = way.X * s + way.Z * c, n = Math.Max(1e-3f, Turn.Length(right, ahead)), tx = goes ? right / n : 0, tz = goes ? ahead / n : 1;
-            float stalk = act == "stare" ? 0.55f : act == "walk" ? 0.4f * (1 - trot * 0.6f) : 0; _low = Turn.Damp(_low, track == null ? stalk : 0, 4, dt); Vector3 place = f.Place; float faceYaw = f.Yaw;
+            float stalk = act == "stare" ? 0.55f : act == "walk" || act == "idle" || act == "move" ? 0.4f * (1 - trot * 0.6f) : 0; _low = Turn.Damp(_low, track == null ? stalk : 0, 4, dt); Vector3 place = f.Place; float faceYaw = f.Yaw;
             float Ground(float x, float z) => ground == null ? 0 : Turn.Clamp(ground.Height(place.X + x * Turn.Cos(faceYaw) + z * Turn.Sin(faceYaw), place.Z - x * Turn.Sin(faceYaw) + z * Turn.Cos(faceYaw), place.Y) - place.Y, -0.7f, 0.7f);
             float gf = Ground(0, 0.4f), gb = Ground(0, -0.4f); _slope = Turn.Damp(_slope, (float)Math.Atan2(gb - gf, 0.8f) * 0.85f, 10, dt); _lean = Turn.Damp(_lean, Turn.Clamp(-turned / dt * v * 0.014f, -0.24f, 0.24f), 6, dt); Flinch(f, dt);
 
@@ -102,12 +102,12 @@ namespace LongNight.Motion
                 }
                 else if (goes)
                 {
-                    if (l.Step < 1) { l.Step = 1; l.Down = false; l.From = l.At; }
-                    if (u < duty) { if (!l.Down) l.Down = true; if (stray.Length() > half + 0.28f) { l.Down = false; l.From = l.At; } }
+                    if (l.Step < 1) { l.Step = 1; l.Down = true; }
+                    if (u < duty || l.Down && u > 0.88f) { if (!l.Down) l.Down = true; if (stray.Length() > half + 0.28f) { l.Down = false; l.From = l.At; l.Start = duty; } }
                     else
                     {
-                        if (l.Down) { l.Down = false; l.From = l.At; }
-                        float k = (u - duty) / (1 - duty), e = k * k * (3 - 2 * k); var next = new Vector2(l.HomeX * (1 - gallop * 0.25f) + tx * half, l.HomeZ + tz * half * (1 + 0.1f * gallop)); l.At = Vector2.Lerp(l.From, next, e); lift = Turn.Sin(Turn.Pi * Math.Min(1, k * 1.04f)) * (0.09f + 0.05f * trot + 0.13f * gallop) * Math.Min(1, 0.35f + v * 0.4f);
+                        if (l.Down) { l.Down = false; l.From = l.At; l.Start = u; } // It may leave the ground late, and then has less time for its way. When it is too late, it waits for the next stride.
+                        float k = Turn.Clamp((u - l.Start) / (1 - l.Start)), e = k * k * (3 - 2 * k); var next = new Vector2(l.HomeX * (1 - gallop * 0.25f) + tx * half, l.HomeZ + tz * half * (1 + 0.1f * gallop)); l.At = Vector2.Lerp(l.From, next, e); lift = Turn.Sin(Turn.Pi * Math.Min(1, k * 1.04f)) * (0.09f + 0.05f * trot + 0.13f * gallop) * Math.Min(1, 0.35f + v * 0.4f);
                     }
                 }
                 else
@@ -128,6 +128,7 @@ namespace LongNight.Motion
                 float lean = Turn.Clamp((to.Z - root.Z - 0.06f) / 0.55f, -1), high = Turn.Clamp(l.Lift / 0.22f), a = (0.1f - lean * 0.5f + high * 0.75f + _low * 0.3f) * (1 - limp); Quaternion hock = Turn.Euler(a, 0, 0); if (limp > 0) hock = Turn.Blend(hock, _s.R[_pelvis], limp);
                 _s.Orient(l.Foot, hock); _s.Reach(l.Up, l.Mid, l.Foot, to + Vector3.Transform(l.Shin, hock), new Vector3(0, 0, 1)); _s.Orient(l.Foot, hock);
             }
+            foreach (Hinge h in _hinges) h.Calm(_s, dt);
             if (limp > 0) { float low = 9; foreach (int j in new[] { _pelvis, _chest, _head }) low = Math.Min(low, _s.P[j].Y - 0.13f); _s.Shift(new Vector3(0, -low * limp, 0)); }
         }
         /// <summary>Where a paw hangs when nothing holds the leg: as at rest against the trunk, a little drawn in, and never below the ground.</summary>

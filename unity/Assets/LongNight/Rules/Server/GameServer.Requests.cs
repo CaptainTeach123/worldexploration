@@ -161,7 +161,7 @@ namespace LongNight.Rules
             {
                 case ItemId.Bandage:
                     if (p.Health >= 100) Toast(p, "You have no wound to bind.");
-                    else { SpendOne(p, item); Heal(p, 45); HasHelped(p); }
+                    else { SpendOne(p, item); Mend(p, 45); HasHelped(p); }
                     break;
                 case ItemId.Oil:
                     if (p.Oil >= 95) Toast(p, "The lantern is full.");
