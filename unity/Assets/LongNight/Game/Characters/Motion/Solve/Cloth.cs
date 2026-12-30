@@ -133,7 +133,9 @@ namespace LongNight.Motion
                     int i = c.First + k; Vector3 now = _at[i], cut = from + Vector3.Transform(_rest[i], bent);
                     Vector3 next = now + (now - _was[i]) * keep + ((cut - now) * f.Stiff * 4 + pull) * (Step * Step);
                     // Cloth is cut to hang. It never folds further than this from the way it was made.
-                    Vector3 way = Turn.Unit(next - from, cut - from), made = Vector3.Transform(_rest[i], bent) / _length[i]; float most = f.Loop >= 0 ? k == 0 ? 0.75f : 0.6f : 1.3f, apart = (float)Math.Acos(Turn.Clamp(Vector3.Dot(way, made), -1));
+                    Vector3 way = Turn.Unit(next - from, cut - from), made = Vector3.Transform(_rest[i], bent) / _length[i];
+                    // A hat nods by a few degrees and stays on its head.
+                    float most = f.Heavy <= 0 ? 0.09f : f.Loop >= 0 ? k == 0 ? 0.75f : 0.6f : 1.3f, apart = (float)Math.Acos(Turn.Clamp(Vector3.Dot(way, made), -1));
                     if (apart > most) { way = Vector3.Transform(made, Turn.Part(Turn.Arc(made, way), most / apart)); next = from + way * _length[i]; now = Vector3.Lerp(now, next, 0.5f); }
                     _was[i] = now; _at[i] = next = from + way * _length[i];
                     bent = Quaternion.Normalize(Turn.Arc(Vector3.Transform(_rest[i], bent), next - from) * bent); from = next;

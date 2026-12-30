@@ -59,16 +59,21 @@ namespace LongNight.Motion
         /// <summary>Whether an act is a blow with this weapon.</summary>
         public static bool IsBlow(string? weapon, string act) => weapon != null && Blows.TryGetValue(weapon, out Dictionary<string, Blow[]>? b) && b.ContainsKey(act);
 
-        private static readonly Dictionary<(string, string, int), Track> Tracks = new Dictionary<(string, string, int), Track>();
+        /// <summary>Every blow is laid out once, before the first one falls, so that none of them costs a hitch in a fight.</summary>
+        private static readonly Dictionary<string, Dictionary<string, Track[]>> Tracks = LayOut();
+        private static Dictionary<string, Dictionary<string, Track[]>> LayOut()
+        {
+            var all = new Dictionary<string, Dictionary<string, Track[]>>();
+            foreach (KeyValuePair<string, Dictionary<string, Blow[]>> w in Blows)
+            {
+                Dictionary<string, Track[]> own = all[w.Key] = new Dictionary<string, Track[]>();
+                foreach (KeyValuePair<string, Blow[]> act in w.Value) { Attack a = AttackOf(w.Key, act.Key); own[act.Key] = System.Array.ConvertAll(act.Value, b => new Track(b, (float)a.Windup, (float)a.Active, (float)a.Recover)); }
+            }
+            return all;
+        }
 
         /// <summary>A blow laid out in the times that the rules give it. <paramref name="variation"/> may be any number.</summary>
-        public static Track Of(string weapon, string act, int variation)
-        {
-            Blow[] all = Blows[weapon][act]; int n = (variation & 0x7fffffff) % all.Length;
-            if (Tracks.TryGetValue((weapon, act, n), out Track? t)) return t;
-            Attack a = AttackOf(weapon, act);
-            return Tracks[(weapon, act, n)] = new Track(all[n], (float)a.Windup, (float)a.Active, (float)a.Recover);
-        }
+        public static Track Of(string weapon, string act, int variation) { Track[] all = Tracks[weapon][act]; return all[(variation & 0x7fffffff) % all.Length]; }
 
         public static int Variations(string weapon, string act) => Blows[weapon][act].Length;
 

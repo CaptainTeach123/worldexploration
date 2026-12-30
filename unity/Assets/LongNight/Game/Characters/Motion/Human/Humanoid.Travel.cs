@@ -116,7 +116,7 @@ namespace LongNight.Motion
         /// <summary>Feet on the ground, or the body on it when it rolls or lies.</summary>
         private void Stand(in ActorFrame f, IGround? ground, Vector2 own, float walk, float dt)
         {
-            bool lies = _single is { Free: true }, free = lies || _hop is > 0.12f and < 0.8f || _air > 0.5f;
+            bool lies = _single is { Free: true }, free = lies || _hop is > 0.05f and < 0.56f || _air > 0.5f;
             _sure = Turn.Clamp(_sure + (lies ? -dt / 0.1f : dt / 0.18f)); bool strikes = Blow != null && _style.Beast == null;
             if (!_style.Glide && !f.Far && (_sure > 0 || !lies))
             {

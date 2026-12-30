@@ -9,7 +9,9 @@ namespace LongNight.Motion
         private Single? _single; private float _singleTime, _dodge, _hop = -1, _ease = 0.3f;
         private float _stance, _leftFootTurn, _rightFootTurn, _raiseLeft, _raiseRight; private Vector2 _leftFoot, _rightFoot;
         private float _hot, _armed; private Track? _after; private float _afterTime;
-        private Vector3 _flinch, _flinchSpeed, _hurtFrom = -Vector3.UnitZ; private float _healthBefore = 1;
+        private Vector3 _flinch, _flinchSpeed, _hurtFrom = Vector3.UnitZ; private float _healthBefore = 1, _hurtHard = 0.6f, _hurtAgo = 9; private Reel _reel;
+        /// <summary>How hard something beat upon the guard, and what is left of it.</summary>
+        private float _brunt, _bruntSpeed;
         private float _pitch, _roll; private Vector3 _pull;
 
         /// <summary>Whether danger is near enough to stand on guard, and what a wound does to the body.</summary>
@@ -18,12 +20,12 @@ namespace LongNight.Motion
             bool fights = Arsenal.IsBlow(f.Weapon, act) || act == "block" || act == "stagger" || act == "dodge";
             _hot = fights ? 6 : Math.Max(_hot - dt, f.Alert ? 1.5f : 0);
             _armed = Turn.Damp(_armed, _hot > 0 && f.Weapon != null && _style.Beast == null ? 1 : 0, 7, dt);
-            _toldOfBlow = Math.Max(0, _toldOfBlow - dt);
+            _toldOfBlow = Math.Max(0, _toldOfBlow - dt); _hurtAgo += dt; _reel.Time += dt; if (_hurtAgo > 1.5f) { _hurtFrom = Vector3.UnitZ; _hurtHard = 0.6f; }
             if (f.Health < _healthBefore - 0.004f && act != "dead" && _toldOfBlow <= 0) Hurt(Vector3.Zero, Turn.Clamp((_healthBefore - f.Health) * (_style.Beast == null ? 2.2f : 7)));
             _healthBefore = f.Health;
             // The body gives way like a stiff spring, and swings back once.
             int n = Math.Max(1, (int)Math.Ceiling(dt / 0.01f)); float q = dt / n, stiff = 190 / _style.Weight, drag = 15 / (float)Math.Sqrt(_style.Weight);
-            for (int i = 0; i < n; i++) { _flinchSpeed += (-_flinch * stiff - _flinchSpeed * drag) * q; _flinch += _flinchSpeed * q; }
+            for (int i = 0; i < n; i++) { _flinchSpeed += (-_flinch * stiff - _flinchSpeed * drag) * q; _flinch += _flinchSpeed * q; _bruntSpeed += (-_brunt * 260 - _bruntSpeed * 17) * q; _brunt += _bruntSpeed * q; }
             _flinch = Turn.Limit(_flinch, 0.7f);
         }
 
@@ -32,10 +34,22 @@ namespace LongNight.Motion
 
         public void Hurt(Vector3 from, float strength)
         {
-            if (from != Vector3.Zero) _toldOfBlow = 0.35f;
-            if (from == Vector3.Zero) from = Vector3.Transform(new Vector3((Chance() - 0.5f) * 1.4f, 0, 1), Turn.Yaw(_yaw)); else _hurtFrom = Vector3.Transform(from, Turn.Yaw(-_yaw));
-            _flinchSpeed += Away(Vector3.Transform(from, Turn.Yaw(-_yaw))) * (1.6f + 5.5f * strength) / _style.Weight;
+            bool told = from != Vector3.Zero; if (told) _toldOfBlow = 0.35f;
+            Vector3 own = told ? Turn.Unit(Vector3.Transform(new Vector3(from.X, 0, from.Z), Turn.Yaw(-_yaw)), Vector3.UnitZ) : Vector3.Normalize(new Vector3((Chance() - 0.5f) * 1.4f, 0, 1));
+            if (told) { _hurtFrom = own; _hurtHard = strength; _hurtAgo = 0; }
+            if (_act == "block" && own.Z > 0) { _bruntSpeed += 5 + 9 * strength; return; }
+            _flinchSpeed += Away(own) * (1.6f + 5.5f * strength) / _style.Weight;
+            // The news of the blow and that of its effect may come in either order.
+            if (_act == "stagger" && _actTime < 0.15f && told) Stagger();
+            else if (Single.IsFall(_act) && _actTime < 0.15f && told && _style.Beast == null) { _single = Fallen(); _onBack = _single.OnBack; _count++; }
         }
+
+        private void Stagger()
+        {
+            _flinchSpeed += Away(_hurtFrom) * 5; if (_style.Beast != null) { _flinchSpeed += Away(_hurtFrom) * 4; return; }
+            _reel = new Reel { Time = _actTime, Strength = Turn.Clamp(0.65f + 0.45f * _hurtHard), Away = -_hurtFrom, Side = _count % 2 == 0 ? 1 : -1 };
+        }
+
         /// <summary>The bend of a body that is struck from a direction in its own space: away from the blow, with a twist.</summary>
         private Vector3 Away(Vector3 from) { from = Turn.Unit(new Vector3(from.X, 0, from.Z), Vector3.UnitZ); return new Vector3(-from.Z, -from.X * 0.8f + (_count % 2 == 0 ? 0.25f : -0.25f), from.X); }
 
@@ -46,6 +60,7 @@ namespace LongNight.Motion
             float bank = Turn.Clamp(_turned / dt, -5, 5) * _speed * 0.011f;
             _pitch = Turn.Damp(_pitch, free ? 0 : Turn.Clamp(push.Z * 0.014f + _slowing * 0.006f, -0.16f, 0.15f), 8, dt); _roll = Turn.Damp(_roll, free ? 0 : Turn.Clamp(-push.X * 0.012f - bank, -0.17f, 0.17f), 7, dt);
             if (_single is { Free: true }) return;
+            Recoil();
             // Weight goes into a turn, a start and a stop with the whole trunk, and the head stays level.
             Vector3 give = new Vector3(_pitch, 0, _roll) + new Vector3(_flinch.X, _flinch.Y, _flinch.Z);
             if (give.LengthSquared() < 1e-7f) return;
@@ -53,29 +68,42 @@ namespace LongNight.Motion
             _s.Rotate(_low, Turn.Vector(give * 0.3f)); _s.Rotate(_mid, Turn.Vector(give * 0.25f)); _s.Rotate(_chest, Turn.Vector(give * 0.3f)); _s.Rotate(_head, Turn.Vector(new Vector3(-give.X * 0.45f, give.Y * 0.3f, -give.Z * 0.6f)));
         }
 
+        private void Recoil()
+        {
+            Vector3 a0 = _reel.Away; float k = Reel.Curve(_reel.Time) * _reel.Strength; if (_reel.Strength <= 0 || _reel.Time >= Reel.Length) return;
+            float late = Reel.Curve(_reel.Time - 0.05f) * _reel.Strength, head = Turn.Mix(-0.5f * k, (a0.Z > 0.5f ? -0.8f : 0.8f) * late, Turn.Smooth(0.03f, 0.14f, _reel.Time)), side = _reel.Side; Vector3 a = _reel.Away; var axis = new Vector3(a.Z, 0, -a.X);
+            // Struck from behind, the hips are driven ahead and the back arches over them.
+            float fold = a.Z > 0.5f ? -0.35f : a.Z < -0.3f ? 0.75f : 1; _s.Shift((a * 0.095f * k + new Vector3(0, -0.055f * Math.Abs(k), 0)) * _tall);
+            _s.Rotate(_hips, Turn.Vector(axis * (0.20f * k) + new Vector3(0, side * 0.18f * k, 0))); _s.Rotate(_low, Turn.Vector(axis * (0.22f * k * fold) + new Vector3(0, side * 0.16f * k, 0))); _s.Rotate(_mid, Turn.Vector(axis * (0.20f * k * fold))); _s.Rotate(_chest, Turn.Vector(axis * (0.18f * k) + new Vector3(0, side * 0.22f * k, 0)));
+            _s.Rotate(_neck, Turn.Vector(axis * (0.35f * head))); _s.Rotate(_head, Turn.Vector(axis * (0.45f * head) + new Vector3(0, -side * 0.3f * late, 0)));
+            _s.Rotate(_la, Turn.Vector(new Vector3(-0.35f * late, 0, -0.75f * late * (side > 0 ? 1 : 0.55f)))); _s.Rotate(_ra, Turn.Vector(new Vector3(-0.25f * late, 0, 0.55f * late * (side > 0 ? 0.6f : 1)))); _s.Rotate(_lf, Turn.Vector(new Vector3(-0.3f * late, 0, 0)));
+            // One foot goes out behind the weight.
+            if (_reel.Time > 0.04f && _reel.Time < 0.5f) { var step = new Vector2(a.X, a.Z) * (0.17f * _reel.Strength); if (a.X * side >= 0 && Math.Abs(a.X) > 0.4f ? a.X < 0 : side > 0) _leftFoot += step; else _rightFoot += step; _stance = Math.Max(_stance, 0.9f * (1 - _legsBusy)); }
+        }
+
         /// <summary>Lays the act over the walking body. Returns a name that changes whenever the motion does.</summary>
         private MotionKey Perform(in ActorFrame f, string act, float walk, float dt)
         {
             Blow = null; _grips = 0; float stance = 0; _raiseLeft = _raiseRight = 0;
-            if (_hop >= 0) { _hop += dt / 0.5f; if (_hop >= 1) _hop = -1; }
+            if (_hop >= 0) { _hop += dt / 0.72f; if (_hop >= 1) _hop = -1; }
             if (_style.Beast != null) return Beast(f, act, walk, dt, ref stance);
 
             if (Arsenal.IsBlow(f.Weapon, act))
             {
-                Track t = Arsenal.Of(f.Weapon!, act, _count); Blow = t; _after = t; _afterTime = f.ActTime; _single = null; Play(t, f.ActTime, 1, f.Lantern);
+                Track t = Arsenal.Of(f.Weapon!, act, _count); Blow = t; _after = t; _afterTime = f.ActTime; _single = null; _reel.Strength = 0; Play(t, f.ActTime, 1, f.Lantern);
                 stance = 1; Footing(t, f.ActTime); _stance = Turn.Damp(_stance, stance, 30, dt); _ease = _key.Name == act ? 0.1f : t.Blow.Ease; return new MotionKey(act, _count, Way(walk));
             }
             // The body finishes a blow that the server has already ended, unless it has something else to do.
-            if (_after != null && act == "move" && _afterTime < _after.Length + 0.28f && _speed < 2.2f) { _afterTime += dt; Track t = _after; float fade = 1 - Turn.Smooth(t.Length - 0.05f, t.Length + 0.28f, _afterTime); Ready(f, walk); Vector2 l = _leftFoot, r = _rightFoot; float lt = _leftFootTurn, rt = _rightFootTurn; Play(t, _afterTime, fade, f.Lantern); if (fade > 0.5f) Footing(t, t.Length); else { _leftFoot = l; _rightFoot = r; _leftFootTurn = lt; _rightFootTurn = rt; } _stance = Turn.Damp(_stance, 1 - walk, 20, dt); _ease = 0.2f; return new MotionKey("after", _count); }
+            if (_after != null && act == "move" && _afterTime < _after.Length + 0.42f && _speed < 2.2f) { _afterTime += dt; Track t = _after; float fade = 1 - Turn.Smooth(t.Length + 0.04f, t.Length + 0.42f, _afterTime); Ready(f, walk); Vector2 l = _leftFoot, r = _rightFoot; float lt = _leftFootTurn, rt = _rightFootTurn; Play(t, _afterTime, fade, f.Lantern); if (fade > 0.5f) Footing(t, t.Length); else { _leftFoot = l; _rightFoot = r; _leftFootTurn = lt; _rightFootTurn = rt; } _stance = Turn.Damp(_stance, 1 - walk, 20, dt); _ease = 0.2f; return new MotionKey("after", _count); }
             _after = null;
 
             if (_single != null)
             {
-                Single o = _single; _singleTime = Single.Of(act) == o || (act == "dodge" && o == Single.Roll) ? Math.Max(_singleTime + dt * 0.5f, f.ActTime) : _singleTime + dt;
+                Single o = _single; _singleTime = o.Hold || act == "gather" || (act == "dodge" && o == Single.Roll) ? Math.Max(_singleTime + dt * 0.5f, f.ActTime) : _singleTime + dt;
                 if (!o.Hold && _singleTime >= o.Seconds) { _single = null; }
                 else
                 {
-                    _clips[o.Clip].Sample(Turn.Mix(o.From, o.To, Turn.Clamp(_singleTime / o.Seconds)), _b); _b.Q[_tool] = _toolTurn;
+                    _clips[o.Clip].Sample(o.At(_singleTime), _b); _b.Q[_tool] = _toolTurn;
                     if (!o.Free && _legsBusy > 0.01f) { Overlay(_b, 1 - 0.4f * _legsBusy, _legsBusy); } else { _s.Load(_b); }
                     _stance = Turn.Damp(_stance, 0, 14, dt); _ease = o.Ease; return new MotionKey(o.Clip, _count);
                 }
@@ -104,10 +132,21 @@ namespace LongNight.Motion
 
         private void Play(Track t, float time, float k, bool lantern)
         {
-            t.Sample(time, _v); Tremble(t, time);
+            Overlap(t, time); Tremble(t, time);
             float hips = k * (1 - _legsBusy * 0.7f), swing = 0.02f; _edge = Swing(t, time, swing);
             Strike(_v, k, hips, k, true);
             _raiseLeft = _v[Key.RaiseAt] * k; _raiseRight = _v[Key.RaiseAt + 1] * k;
+        }
+
+        /// <summary>
+        /// The parts of a body do not move as one. Hips begin and the rest follows, and the head and an empty hand come
+        /// last. The hand on the weapon stays on time, because the server counts it.
+        /// </summary>
+        private void Overlap(Track t, float time)
+        {
+            float lag = 0.026f * (float)Math.Sqrt(_tall / 1.8f) * Math.Min(1, t.Warn / 0.2f);
+            t.Sample(time + lag * 1.2f, _w); t.Sample(time, _v); Array.Copy(_w, Key.HipsAt, _v, Key.HipsAt, 6);
+            t.Sample(time - lag, _w); Array.Copy(_w, Key.HeadTurn, _v, Key.HeadTurn, 3); if (_v[Key.LeftHold] < 0.01f && _w[Key.LeftHold] < 0.01f) Array.Copy(_w, Key.LeftAt, _v, Key.LeftAt, 3);
         }
 
         /// <summary>Where the edge is going, or where it is about to go while the blow is still being raised.</summary>
@@ -127,14 +166,15 @@ namespace LongNight.Motion
 
         private void Footing(Track t, float time) { Vector3 l = t.Foot(time, true), r = t.Foot(time, false); _leftFoot = new Vector2(l.X, l.Y); _rightFoot = new Vector2(r.X, r.Y); _leftFootTurn = l.Z; _rightFootTurn = r.Z; }
 
-        /// <summary>A leap away from the danger, with both arms thrown forward.</summary>
+        /// <summary>A leap away from the danger: off both feet, folded round the blow that misses, and down into a deep crouch.</summary>
         private void Spring()
         {
-            float u = _hop, air = Turn.Sin(Turn.Clamp(u / 0.85f) * Turn.Pi), low = Turn.Smooth(0.72f, 0.88f, u) * (1 - Turn.Smooth(0.9f, 1, u));
-            _s.Shift(new Vector3(0, (0.075f * air - 0.07f * low - 0.03f) * _tall, -0.03f * _tall));
-            _s.Rotate(_low, Turn.Vector(new Vector3(0.22f * air + 0.25f * low, 0, 0))); _s.Rotate(_chest, Turn.Vector(new Vector3(0.12f * air + 0.1f * low, 0, 0))); _s.Rotate(_head, Turn.Vector(new Vector3(-0.25f * air, 0, 0)));
-            _s.Rotate(_lu, Turn.Vector(new Vector3(-0.35f * air, 0, 0))); _s.Rotate(_ru, Turn.Vector(new Vector3(-0.15f * air, 0, 0))); _s.Rotate(_ll, Turn.Vector(new Vector3(0.45f * air, 0, 0))); _s.Rotate(_rl, Turn.Vector(new Vector3(0.5f * air, 0, 0)));
-            Vector2 way = Vector2.Zero; _leftFoot = way; _rightFoot = way;
+            float u = _hop, push = Turn.Smooth(0, 0.06f, u) * Turn.Smooth(0.16f, 0.07f, u), air = Turn.Sin(Turn.Clamp((u - 0.05f) / 0.60f) * Turn.Pi), low = Turn.Smooth(0.52f, 0.68f, u) * (1 - Turn.Smooth(0.74f, 1, u));
+            _s.Shift(new Vector3(0, 0.085f * air - 0.05f * push - 0.15f * low, -0.05f * air - 0.03f * low) * _tall);
+            _s.Rotate(_hips, Turn.Vector(new Vector3(0.10f * air + 0.30f * low, 0, 0))); _s.Rotate(_low, Turn.Vector(new Vector3(0.24f * air + 0.24f * low, 0, 0))); _s.Rotate(_chest, Turn.Vector(new Vector3(0.24f * air + 0.16f * low, 0, 0))); _s.Rotate(_head, Turn.Vector(new Vector3(-0.42f * air - 0.5f * low, 0, 0)));
+            _s.Rotate(_lu, Turn.Vector(new Vector3(-0.85f * air, 0, 0))); _s.Rotate(_ru, Turn.Vector(new Vector3(-0.50f * air, 0, 0))); _s.Rotate(_ll, Turn.Vector(new Vector3(0.40f * air, 0, 0))); _s.Rotate(_rl, Turn.Vector(new Vector3(0.75f * air, 0, 0)));
+            _s.Rotate(_la, Turn.Vector(new Vector3(-0.35f * air, 0, -0.75f * air - 0.35f * low))); _s.Rotate(_ra, Turn.Vector(new Vector3(-0.15f * air, 0, 0.40f * air + 0.2f * low)));
+            _leftFoot = new Vector2(-0.10f, 0.17f) * low; _rightFoot = new Vector2(0.11f, -0.17f) * low; _stance = Math.Max(_stance, low);
         }
 
         // --- Beasts --------------------------------------------------------------------------------------------------

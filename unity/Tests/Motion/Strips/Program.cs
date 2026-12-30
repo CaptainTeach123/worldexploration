@@ -14,6 +14,10 @@ using LongNight.Motion.Tests;
 // With --frames <file> before everything else it writes the frames of the first row for tools/unity/strip.py instead.
 // With --clip <motion.bytes> before everything else a row is a recorded clip as it lies in the file: <kind> <clip> | | <first:last:count> | <view> <turn>
 ClipSet[]? raw = null; if (args[0] == "--clip") { raw = ClipSet.ReadAll(File.ReadAllBytes(args[1])); args = args[2..]; }
+// With --read <motion.bytes> <kind> <clip> <frames a second> it prints a clip in the numbers of a Key, so that a blow can be written after it.
+if (args[0] == "--read") { Read(args[1], args[2], args[3], float.Parse(args[4], CultureInfo.InvariantCulture)); return; }
+// With --bend <joint> it prints how far a joint leans forward in every frame of the rows.
+string? bend = null; if (args[0] == "--bend") { bend = args[1]; args = args[2..]; }
 string? frames = null; if (args[0] == "--frames") { frames = args[1]; args = args[2..]; }
 float N(string s) => float.Parse(s, CultureInfo.InvariantCulture); string folder = args[0]; int size = args.Length > 2 ? int.Parse(args[2]) : 230; var soups = new Dictionary<string, Soup>(); Soup Get(string n) => soups.TryGetValue(n, out Soup? s) ? s : soups[n] = new Soup(Path.Combine(folder, n + ".mesh"));
 int row = 0;
@@ -28,6 +32,7 @@ for (string? line; (line = Console.ReadLine()) != null;)
         for (float t = 0; t <= c.Seconds; t += 1 / fps) { c.Sample(t, pose); b.Load(pose); for (int j = b.Core; j < b.P.Length; j++) b.Follow(j); shots.Add((Vector3.Zero, 0, (Vector3[])b.P.Clone(), (Quaternion[])b.R.Clone(), default, default, "", t)); }
     }
     else stage.Run(part[1], 1 / fps, s => { var h = s.Figure as Humanoid; shots.Add((s.Now.Place, s.Figure.Facing, (Vector3[])s.Figure.Bones.P.Clone(), (Quaternion[])s.Figure.Bones.R.Clone(), h?.Weapon ?? default, h?.Lantern ?? default, s.Now.Act, s.Now.ActTime)); });
+    if (bend != null) { int j = rig.Of(bend); foreach (var q in shots) { Quaternion by = q.R[j] * Quaternion.Conjugate(rig.Joints[j].Rotation); Vector3 up = Vector3.Transform(Vector3.UnitY, by), ahead = Vector3.Transform(Vector3.UnitZ, by); Console.WriteLine($"{q.Act} {q.T:0.000}: up {up.X:0.00} {up.Y:0.00} {up.Z:0.00}, ahead {ahead.X:0.00} {ahead.Y:0.00} {ahead.Z:0.00}, at {q.P[j].X:0.00} {q.P[j].Y:0.00} {q.P[j].Z:0.00}"); } continue; }
     if (frames != null) { Write(frames, weapon ?? (who[0] == "saint" ? "crook" : ""), fps, shots); return; }
     Soup body = Get(who[0]);
     float[] when; if (part[2].Contains(':')) { float[] q = part[2].Split(':').Select(N).ToArray(); when = Enumerable.Range(0, (int)q[2]).Select(i => q[0] + (Math.Min(q[1], shots.Count / fps) - q[0]) * i / Math.Max(1, q[2] - 1)).ToArray(); } else when = part[2].Split(',').Select(N).ToArray();
@@ -49,4 +54,16 @@ static void Write(string file, string weapon, float fps, List<(Vector3 Place, fl
     using var w = new BinaryWriter(File.Create(file)); w.Write(shots[0].P.Length); w.Write(weapon); w.Write(fps);
     void V(Vector3 v) { w.Write(v.X); w.Write(v.Y); w.Write(v.Z); } void Q(Quaternion q) { w.Write(q.X); w.Write(q.Y); w.Write(q.Z); w.Write(q.W); }
     foreach (var s in shots) { V(s.Place); w.Write(s.Face); w.Write(s.T); w.Write(s.Act); for (int j = 0; j < s.P.Length; j++) { V(s.P[j]); Q(s.R[j]); } foreach (Held h in new[] { s.Weapon, s.Lamp }) { w.Write(h.Shown); V(h.Place); Q(h.Turn); } }
+}
+
+static void Read(string file, string kind, string name, float fps)
+{
+    ClipSet set = ClipSet.ReadAll(File.ReadAllBytes(file))[0]; Clip c = set[name]; var h = (Humanoid)Library.Make(kind); Solver b = h.Bones; Skeleton rig = b.Rig; float tall = h.Stature; var pose = new Pose(set.Joints.Length + 1); Vector3 stand = rig.Joints[0].Position / tall, left0 = default;
+    string E(string joint) { int j = rig.Of(joint); Quaternion q = Quaternion.Normalize(b.R[j] * Quaternion.Conjugate(rig.Joints[j].Rotation)); Vector3 up = Vector3.Transform(Vector3.UnitY, q), ahead = Vector3.Transform(Vector3.UnitZ, q); float turn = MathF.Atan2(ahead.X, ahead.Z); Vector3 u = Vector3.Transform(up, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -turn)); return $"{MathF.Atan2(u.Z, u.Y),5:0.00} {turn,5:0.00} {MathF.Asin(Math.Clamp(-u.X, -1, 1)),5:0.00}"; }
+    string V(Vector3 v) => $"{v.X,5:0.00} {v.Y,5:0.00} {v.Z,5:0.00}"; Console.WriteLine($"{name}, {c.Seconds:0.00} s: time | hips | hip bend turn tilt | chest | head | right palm | left palm | left foot x z height turn | right foot");
+    for (float t = 0; t <= c.Seconds + 1e-3f; t += 1 / fps)
+    {
+        c.Sample(t, pose); b.Load(pose); Vector3 hips = b.P[0] / tall - stand; Vector3 palm = new Vector3(0, 0.047f, 0.016f) * tall; string Foot(string side) { Vector3 f = b.P[rig.Of(side + "Foot")] / tall, d = b.P[rig.Of(side + "ToeBase")] / tall - f; return $"{f.X,5:0.00} {f.Z,5:0.00} {f.Y,5:0.00} {MathF.Atan2(d.X, d.Z),5:0.00}"; }
+        Console.WriteLine($"{t,5:0.00} | {V(hips)} | {E("Hips")} | {E("Spine")} | {E("Head")} | {V(b.At(rig.Of("RightHand"), palm) / tall)} | {V(b.At(rig.Of("LeftHand"), palm) / tall)} | {Foot("Left")} | {Foot("Right")}");
+    }
 }

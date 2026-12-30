@@ -59,7 +59,7 @@ namespace LongNight.Motion
             Vector3 aim = Turn.Unit(Vector3.Lerp(g.CarryAim + new Vector3(0, 0.10f * beat.Z * (0.4f + run), 0), g.ReadyAim + new Vector3(sway * 0.05f, breath * 0.03f, 0), still), g.ReadyAim); _edge = Turn.Unit(Vector3.Lerp(_edge, g.Edge, 0.2f), g.Edge);
             Wield(Vector3.Lerp(carry, ready, still), aim, 0.25f, k);
             if (g.TwoHanded) { _grips = g.Stock ? 1 : Turn.Smooth(0.1f, 0.6f, still); _along = g.Fore; _leftElbow = 0.15f; } // One hand carries a spear on the road.
-            else if (still > 0.01f && _light < 1) Hand(false, _s.P[_la] + new Vector3(-0.015f, -0.13f + breath * 0.004f, 0.17f) * _tall, 0.2f, ks * 0.85f * (1 - _light));
+            else if (still > 0.01f && _light < 1) Hand(false, _s.P[_la] + new Vector3(-0.085f, -0.135f + breath * 0.004f, 0.165f + sway * 0.006f) * _tall, 0.35f, ks * 0.85f * (1 - _light)); // Held away from the body, for balance and to be in the way.
         }
 
         /// <summary>A long weapon that nobody expects to need: a staff while standing, and leaning ahead on the road.</summary>
@@ -72,12 +72,14 @@ namespace LongNight.Motion
         private void Guard(in ActorFrame f, float walk)
         {
             Grip g = Arsenal.GripOf(f.Weapon) ?? Arsenal.GripOf("sword")!; Stance st = Stances.TryGetValue(g.Name, out Stance found) ? found : Stances["sword"]; float k = Math.Max(_guard, 0.3f), still = 1 - walk, breath = Turn.Sin(_clock * 2.4f);
-            _leftFoot = st.Left; _rightFoot = st.Right; _leftFootTurn = 0; _rightFootTurn = st.RightTurn;
-            Array.Clear(_v, 0, _v.Length); _v[Key.HipsAt + 1] = -0.065f; _v[Key.HipTurn + 1] = 0.2f; _v[Key.ChestTurn] = 0.16f + breath * 0.01f; _v[Key.ChestTurn + 1] = 0.12f; _v[Key.HeadTurn] = 0.05f; Strike(_v, k, k * still, 0, false);
-            // A fresh guard meets the blow: it starts a little ahead and settles.
-            float give = (float)Math.Exp(-f.ActTime * 9) * 0.05f; Vector3 shoulder = _s.P[_ra]; _edge = Turn.Unit(new Vector3(0, 0.2f, 1), Vector3.UnitZ);
-            Wield(shoulder + (g.GuardHand + new Vector3(0, breath * 0.003f, give)) * _tall, Turn.Unit(g.GuardAim, Vector3.UnitY), 0.55f, k);
-            if (g.TwoHanded || g.Name == "axe") { _grips = 1; _along = g.Name == "axe" ? 0.38f : g.Stock ? 0.4f : 0.5f; _leftElbow = 0.5f; } // Both hands take the weight of a long haft.
+            _leftFoot = st.Left + new Vector2(-0.015f, 0.075f); _rightFoot = st.Right + new Vector2(0.02f, -0.085f - 0.06f * _brunt); _leftFootTurn = 0; _rightFootTurn = st.RightTurn;
+            Array.Clear(_v, 0, _v.Length); float give = _brunt, fresh = Turn.Smooth(0.30f, 0.08f, f.ActTime); _v[Key.HipsAt + 1] = -0.105f - 0.045f * give - 0.02f * fresh; _v[Key.HipsAt + 2] = -0.015f - 0.075f * give + 0.05f * fresh; _v[Key.HipTurn + 1] = 0.3f; _v[Key.ChestTurn] = 0.27f + breath * 0.01f - 0.16f * give + 0.08f * fresh; _v[Key.ChestTurn + 1] = 0.16f - 0.25f * fresh + 0.15f * give; _v[Key.HeadTurn] = 0.05f; Strike(_v, k, k * still, 0, false);
+            // The first moments are the parry: the weapon is thrown out to meet the blow, and then drawn in behind which the body waits.
+            float t = f.ActTime, meet = Turn.Smooth(0, 0.07f, t) * Turn.Smooth(0.34f, 0.10f, t), beat = _brunt; Vector3 shoulder = _s.P[_ra]; _edge = Turn.Unit(new Vector3(0, 0.2f, 1), Vector3.UnitZ);
+            Vector3 hand = g.GuardHand + new Vector3(-0.02f * meet, 0.035f * meet + breath * 0.003f + 0.015f * beat, 0.075f * meet - 0.085f * beat), aim = Turn.Unit(g.GuardAim + new Vector3(0.10f * meet, 0.28f * meet + 0.22f * beat, 0.16f * meet - 0.3f * beat), Vector3.UnitY);
+            Wield(shoulder + hand * _tall, aim, 0.55f, k);
+            // The other hand takes its share of the weight: on the haft, or flat against the blade. A knife leaves it free.
+            if (g.TwoHanded || g.Name != "knife" && _light < 0.3f) { _grips = 1; _along = g.Name == "axe" ? 0.38f : g.Name == "sword" ? 0.52f : g.Stock ? 0.4f : 0.5f; _leftElbow = 0.5f; }
             else Hand(false, _s.P[_la] + new Vector3(0.02f, -0.10f, 0.17f) * _tall, 0.3f, k * (1 - _light));
         }
 

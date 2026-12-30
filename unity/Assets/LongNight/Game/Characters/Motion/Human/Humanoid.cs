@@ -117,13 +117,16 @@ namespace LongNight.Motion
                 single = Math.Abs(_dodge) > 2.1f ? "spring" : "roll"; if (single == "spring") _hop = 0;
             }
             bool wasFlat = was == "down" || was == "drag" || was == "dead";
-            if (wasFlat && act == "move") single = "getup";
-            Single? next = _style.Beast == null ? Single.Of(single) : null;
-            if (next != null) { _single = next; _singleTime = single == "getup" ? 0 : f.ActTime; }
+            bool rises = wasFlat && act == "move"; Single? next = _style.Beast != null ? null : rises ? _onBack ? Single.SitUp : Single.GetUp : Single.IsFall(act) ? wasFlat ? _single : Fallen() : act == "drag" ? Single.DragFrom(_onBack) : Single.Of(single, _count);
+            if (next != null && next.Free && next != Single.Roll) _onBack = next.OnBack;
+            if (next != null) { if (next != _single) _singleTime = rises ? 0 : f.ActTime; _single = next; }
             else if (_single != null && !(_single.Tail && act == "move")) _single = null;
-            if (act == "stagger") { _flinchSpeed += Away(_hurtFrom) * 9; _hurtFrom = -Vector3.UnitZ; }
+            if (act == "stagger") Stagger();
             if (act != "down" && act != "dead") _dropped = false;
         }
+
+        private bool _onBack;
+        private Single Fallen() => Single.FallFrom(_hurtFrom, _hurtHard, _count);
 
         private float _air;
         private void Airborne(in ActorFrame f, IGround? ground, float dt)
