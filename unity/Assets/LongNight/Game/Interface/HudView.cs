@@ -1,0 +1,275 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using LongNight.Rules;
+using LongNight.Session;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace LongNight.Interface
+{
+    /// <summary>Everything that the interface shows while playing, for one frame.</summary>
+    public struct HudFrame
+    {
+        public SnapshotMessage snapshot;
+        public DayCycle cycle;
+        /// <summary>Predicted, so that it answers at once.</summary>
+        public double stamina;
+        public string? prompt;
+        /// <summary>The place on <see cref="Belt.Order"/> that a gamepad would use.</summary>
+        public int belt;
+        public bool gamepad;
+        /// <summary>Null when no beast is fighting the company.</summary>
+        public string? boss;
+        public float bossHealth;
+        /// <summary>What the player should know about the beast now, such as that it is laid bare.</summary>
+        public string bossWord;
+        public float dt;
+    }
+
+    /// <summary>What is on the screen while playing. It shows what is needed at the moment and otherwise keeps out of the way.</summary>
+    public sealed class HudView
+    {
+        private readonly VisualElement _root;
+        private readonly Gauge _health = new Gauge(new Color32(176, 66, 50, 255), 17, 4), _breath = new Gauge(new Color32(167, 162, 127, 255), 9), _bossHealth = new Gauge(new Color32(176, 66, 50, 255), 13, 3);
+        private readonly Ring _food = new Ring("belly", new Color32(143, 138, 76, 255), 58), _oil = new Ring("lamp", new Color32(230, 162, 87, 255), 58);
+        private readonly MoonDial _dial = new MoonDial();
+        private readonly Icon _arm = new Icon("sword", 46);
+        private readonly Label _armName = Ui.Text("", "arms-name"), _purse = Ui.Text("", "purse"), _dialText = Ui.Text("", "dial-text dim"), _promptText = Ui.Text(""), _promptKey = Ui.Text("E", "key"),
+            _sayName = Ui.Text("", "say-name fell-italic"), _sayText = Ui.Text("", "say-text"), _questTitle = Ui.Text("", "quest-title fell"), _questText = Ui.Text("", "quest-text"),
+            _bossName = Ui.Text("", "boss-name fell"), _bossWord = Ui.Text("", "boss-word italic"), _middle = Ui.Text("", "fell"), _omenText = Ui.Text("", "fell-italic"), _measure = Ui.Text("", "measure"), _state = Ui.Text("", "ember italic");
+        private readonly VisualElement _prompt, _say, _quest, _boss, _toasts, _party, _rites, _belt, _omen, _pot;
+        private readonly Gauge _potGauge = new Gauge(Ui.Ember, 8);
+        private readonly List<Slot> _slots = new List<Slot>();
+        private readonly List<(Label Label, float Until)> _notes = new List<(Label, float)>();
+        private readonly List<Mate> _mates = new List<Mate>();
+        private readonly List<Label> _riteLabels = new List<Label>();
+        private float _now, _sayUntil, _questUntil, _omenUntil;
+        private int _stage = -1, _purseShown = -1, _armShown = -1, _ritesShown = -1;
+        private Inventory? _pack;
+        private bool _gamepad;
+        private int _chosen = -1;
+
+        private sealed class Slot
+        {
+            public VisualElement Root = null!;
+            public Icon Icon = null!;
+            public Label Count = null!, Key = null!;
+        }
+
+        private sealed class Mate
+        {
+            public VisualElement Root = null!;
+            public Label Text = null!;
+            public Gauge Health = null!;
+        }
+
+        public HudView(VisualElement parent, Func<PlayAction, string> keyName)
+        {
+            KeyName = keyName;
+            _rites = Ui.Box("rites");
+            VisualElement vitals = Ui.Box("vitals", _rites, Ui.Box("arms", _arm, _armName, _purse, _state), _health, Spacer(7), _breath, Ui.Box("small-gauges", _food, _oil));
+            _state.style.marginLeft = 22;
+            _belt = Ui.Box("belt");
+            for (int i = 0; i < Belt.Keys; i++) AddSlot(i);
+            _prompt = Ui.Box("prompt hidden", _promptKey, _promptText);
+            _say = Ui.Box("say fades gone", _sayName, _sayText);
+            _quest = Ui.Box("quest fades gone", _questTitle, Narrow(new Rule(true), 620), _questText);
+            _bossHealth.style.width = 1080; _bossHealth.style.alignSelf = Align.Center;
+            _boss = Ui.Box("boss fades gone", _bossName, _bossHealth, _bossWord);
+            _toasts = Ui.Box("toasts");
+            _party = Ui.Box("party");
+            _omen = Ui.Box("omen fades gone", _omenText);
+            _omen.style.transitionDuration = new List<TimeValue> { new TimeValue(1.6f) };
+            _pot = Ui.Box("pot hidden", new Icon("stew", 54), _potGauge);
+            _measure.Show(false);
+            _root = Ui.Box("layer hidden", vitals, _belt, Ui.Box("dial", _dial, _dialText), _toasts, _party, _quest, _omen, _boss, _say, _prompt, Ui.Box("middle", _middle), _pot, _measure);
+            parent.Add(_root);
+        }
+
+        internal Func<PlayAction, string> KeyName { get; }
+        /// <summary>The last words spoken or noted. An open panel shows them, because it covers the ordinary place.</summary>
+        public string LastWord { get; private set; } = "";
+        public bool IsSpeaking => _now < _sayUntil;
+
+        public void Show(bool visible) => _root.Show(visible);
+
+        private static VisualElement Spacer(float height) { VisualElement e = Ui.Box(""); e.style.height = height; return e; }
+        private static VisualElement Narrow(VisualElement e, float width) { e.style.alignSelf = Align.Center; e.style.width = width; return e; }
+
+        private void AddSlot(int i)
+        {
+            var slot = new Slot { Icon = new Icon(Belt.Order[i].Name(), 52), Count = Ui.Text("", "slot-count strong"), Key = Ui.Text(((i + 1) % 10).ToString(), "slot-key strong") };
+            slot.Root = Ui.Box("slot slot-empty", slot.Icon, slot.Key, slot.Count);
+            _slots.Add(slot); _belt.Add(slot.Root);
+        }
+
+        // --- News ---
+
+        public void Say(string name, string text)
+        {
+            _sayName.Say(name); _sayText.Say(text);
+            _sayUntil = _now + Words.ReadingTime(text);
+            _say.Fade(true);
+            LastWord = text;
+        }
+
+        public void Note(string text)
+        {
+            LastWord = text;
+            for (int i = _notes.Count - 1; i >= 0; i--) if (_notes[i].Label.text == text) { _notes[i].Label.RemoveFromHierarchy(); _notes.RemoveAt(i); }
+            Label l = Ui.Text(text, "toast");
+            _toasts.Add(l);
+            _notes.Add((l, _now + 6.5f));
+            while (_notes.Count > 5) { _notes[0].Label.RemoveFromHierarchy(); _notes.RemoveAt(0); }
+        }
+
+        /// <summary>A quiet line in the middle of the dark. Something is coming.</summary>
+        public void Omen(string words)
+        {
+            LastWord = words;
+            _omenText.Say(words); _omen.Fade(true);
+            _omenUntil = _now + 5.5f;
+        }
+
+        public void Measure(string? text) { _measure.Show(text != null); if (text != null) _measure.Say(text); }
+
+        /// <summary>Forgets the last world.</summary>
+        public void Reset()
+        {
+            _stage = _purseShown = _armShown = _ritesShown = -1; _pack = null; _sayUntil = _questUntil = _omenUntil = 0;
+            foreach ((Label l, _) in _notes) l.RemoveFromHierarchy();
+            _notes.Clear();
+            _say.Fade(false); _quest.Fade(false); _omen.Fade(false); _boss.Fade(false); _middle.Say("");
+        }
+
+        // --- Every frame ---
+
+        public void Step(in HudFrame f)
+        {
+            _now += f.dt;
+            SelfState self = f.snapshot.Self;
+            _health.Set((float)Math.Min(1, self.Health / 100), (float)(self.Owed / 100), f.dt);
+            _breath.Set((float)(f.stamina / Stamina.Max), 0, f.dt * 3);
+            _food.Set((float)(self.Food / Hunger.Max), true, self.Food < Hunger.Weak, self.Sated > 0);
+            _oil.Set((float)(self.Oil / Survival.LanternOilMax), self.LanternLit, self.LanternLit && self.Oil < 12);
+            StepArms(self);
+            StepBelt(self, f);
+            StepDial(f);
+            StepQuest(f.snapshot.Quest);
+            StepParty(f.snapshot, self);
+            StepRites(self);
+
+            _prompt.Show(f.prompt != null && !IsSpeaking);
+            if (f.prompt != null) { _promptText.Say(f.prompt); _promptKey.Say(KeyName(PlayAction.Interact)); }
+            if (_now > _sayUntil) _say.Fade(false);
+            if (_now > _questUntil) _quest.Fade(false);
+            if (_now > _omenUntil) _omen.Fade(false);
+            for (int i = _notes.Count - 1; i >= 0; i--)
+            {
+                float left = _notes[i].Until - _now;
+                if (left < 0.8f) _notes[i].Label.style.opacity = 0;
+                if (left < 0) { _notes[i].Label.RemoveFromHierarchy(); _notes.RemoveAt(i); }
+            }
+
+            _boss.Fade(f.boss != null);
+            if (f.boss != null) { _bossName.Say(f.boss); _bossWord.Say(f.bossWord); _bossHealth.Set(f.bossHealth, 0, f.dt * 0.6f); }
+            _pot.Show(self.Cooking != null);
+            if (self.Cooking is double cooking) _potGauge.Set((float)cooking, 0, f.dt);
+        }
+
+        private void StepArms(SelfState self)
+        {
+            // Words are only made again when they would say something else.
+            int arm = (int)self.Body.Weapon * 1000 + self.Pack[ItemId.Bolt], purse = self.Pack[ItemId.Coin] * 1000 + self.Pack[ItemId.Wood];
+            if (arm != _armShown) { _armShown = arm; _arm.Name = self.Body.Weapon.Name(); _armName.Say(Words.Arms(self.Body.Weapon, self.Pack)); }
+            if (purse != _purseShown)
+            {
+                _purseShown = purse;
+                _purse.Say($"{self.Pack[ItemId.Coin]} coin   {self.Pack[ItemId.Wood]} wood");
+            }
+            _state.Say(self.IsUnderPact ? "Do not be touched" : self.IsSpared ? "Spared, once" : self.IsOverlooked ? "Overlooked" : "");
+        }
+
+        private void StepBelt(SelfState self, in HudFrame f)
+        {
+            if (ReferenceEquals(self.Pack, _pack) && f.belt == _chosen && f.gamepad == _gamepad) return;
+            _pack = self.Pack; _chosen = f.belt; _gamepad = f.gamepad;
+            for (int i = 0; i < _slots.Count; i++)
+            {
+                Slot s = _slots[i];
+                // The last place shows what a gamepad has chosen from beyond the ten.
+                int at = i == Belt.Keys - 1 && f.gamepad && f.belt >= Belt.Keys ? f.belt : i;
+                ItemId item = Belt.Order[at];
+                int count = self.Pack[item];
+                s.Icon.Name = item.Name();
+                s.Count.Say(count > 1 ? count.ToString() : "");
+                s.Key.Show(!f.gamepad);
+                s.Root.EnableInClassList("slot-empty", count == 0);
+                s.Root.EnableInClassList("slot-chosen", f.gamepad && at == f.belt);
+            }
+        }
+
+        private void StepDial(in HudFrame f)
+        {
+            double length = f.cycle.Length;
+            _dial.Set((float)f.snapshot.World.Time, (float)(f.cycle.Daylight / length), (float)((f.cycle.Daylight + f.cycle.Twilight) / length));
+            // Written anew only every so often, since it speaks of minutes.
+            if (Time.frameCount % 15 == 0 || _dialText.text.Length == 0) _dialText.Say(Words.Dial(f.snapshot.World.Time, f.cycle));
+        }
+
+        private void StepQuest(in QuestState quest)
+        {
+            if (quest.Stage == _stage) return;
+            if (_stage >= 0) Ui.Sound("quest");
+            _stage = quest.Stage;
+            _questTitle.Say(quest.Title); _questText.Say(quest.Text);
+            _quest.Fade(true);
+            _questUntil = _now + 9;
+        }
+
+        private void StepParty(SnapshotMessage s, SelfState self)
+        {
+            int n = 0;
+            bool hasHelp = false;
+            for (int i = 0; i < s.Party.Count; i++)
+            {
+                PartyMember m = s.Party[i];
+                if (m.Id == self.Id) continue;
+                hasHelp |= !m.Down;
+                if (n == _mates.Count)
+                {
+                    var mate = new Mate { Text = Ui.Text(""), Health = new Gauge(new Color32(176, 66, 50, 255), 7) };
+                    mate.Health.style.width = 230; mate.Health.style.alignSelf = Align.FlexEnd;
+                    mate.Root = Ui.Box("mate", mate.Text, mate.Health);
+                    _mates.Add(mate); _party.Add(mate.Root);
+                }
+                Mate q = _mates[n++];
+                q.Root.Show(true);
+                q.Health.Set((float)m.Health, 0, 0.1f);
+                if (Time.frameCount % 12 == 0 || q.Text.text.Length == 0) q.Text.Say(Words.Mate(m, (int)Math.Round(GameMath.Distance(m.X, m.Z, self.Body.X, self.Body.Z) / 5) * 5));
+            }
+            for (; n < _mates.Count; n++) _mates[n].Root.Show(false);
+            _middle.Say(self.Health > 0 ? "" : Words.Fallen(self, hasHelp));
+        }
+
+        private void StepRites(SelfState self)
+        {
+            int key = self.Rites.Count;
+            for (int i = 0; i < self.Rites.Count; i++) key = unchecked(key * 397 + (int)self.Rites[i].Id * 1000 + self.Rites[i].Left);
+            if (key == _ritesShown) return;
+            _ritesShown = key;
+            for (int i = 0; i < self.Rites.Count; i++)
+            {
+                if (i == _riteLabels.Count) { Label l = Ui.Text(""); _riteLabels.Add(l); _rites.Add(Ui.Box("rite", l)); }
+                RiteState r = self.Rites[i];
+                Trophy t = Trophies.Get(r.Id);
+                Label label = _riteLabels[i];
+                label.parent.Show(true);
+                label.EnableInClassList("dim", r.Left > 0);
+                label.Say(r.Left > 0 ? $"{t.Name}, {r.Left}" : i == 0 || self.Rites[0].Left > 0 ? $"{KeyName(PlayAction.Rite)}   {t.Call}" : t.Call ?? t.Name);
+            }
+            for (int i = self.Rites.Count; i < _riteLabels.Count; i++) _riteLabels[i].parent.Show(false);
+        }
+    }
+}

@@ -1,0 +1,154 @@
+/* The interface is laid out for 2560 x 1440 and grows with the height of the screen. */
+.root {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    color: rgb(230, 220, 198); font-size: 27px;
+    -unity-font-definition: url("CormorantGaramond-Medium.ttf");
+    text-shadow: 0 2px 5px rgba(0, 0, 0, 0.8);
+}
+.layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.fell { -unity-font-definition: url("FellEnglish-Regular.ttf"); }
+.fell-italic { -unity-font-definition: url("FellEnglish-Italic.ttf"); }
+.italic { -unity-font-definition: url("CormorantGaramond-MediumItalic.ttf"); }
+.strong { -unity-font-definition: url("CormorantGaramond-SemiBold.ttf"); }
+.dim { color: rgb(168, 156, 132); }
+.ember { color: rgb(224, 144, 74); }
+.blood { color: rgb(198, 84, 66); }
+.wrap { white-space: normal; }
+.row { flex-direction: row; }
+.grow { flex-grow: 1; flex-shrink: 1; }
+.hidden { display: none; }
+.centre { align-items: center; -unity-text-align: middle-center; }
+.gone { opacity: 0; }
+.fades { transition-property: opacity; transition-duration: 0.7s; transition-timing-function: ease-out; }
+
+Label { margin: 0; padding: 0; }
+
+/* Buttons are words, with a thin line beneath that warms when chosen. */
+.word {
+    background-color: rgba(0, 0, 0, 0); border-width: 0; border-bottom-width: 2px; border-color: rgba(168, 156, 132, 0);
+    margin: 4px 0; padding: 8px 4px; color: rgb(230, 220, 198); font-size: 36px;
+    -unity-font-definition: url("FellEnglish-Regular.ttf"); -unity-text-align: middle-left;
+    transition-property: color, border-color, translate; transition-duration: 0.16s;
+}
+.word:hover { color: rgb(240, 168, 98); }
+.word:focus { border-color: rgb(224, 144, 74); color: rgb(240, 168, 98); translate: 6px 0; }
+.word:active { color: rgb(255, 205, 150); }
+.word:disabled { color: rgb(119, 109, 91); opacity: 1; }
+.word-small { font-size: 29px; padding: 5px 4px; }
+.word-chosen { border-color: rgb(224, 144, 74); color: rgb(240, 230, 208); }
+
+.line {
+    flex-direction: row; align-items: center; background-color: rgba(0, 0, 0, 0); border-width: 0; border-bottom-width: 1px;
+    border-color: rgba(168, 156, 132, 0.2); margin: 0; padding: 11px 14px; min-height: 76px; border-radius: 0;
+    color: rgb(230, 220, 198); font-size: 27px; -unity-text-align: middle-left; white-space: normal;
+    transition-property: background-color; transition-duration: 0.14s;
+}
+.line:hover { background-color: rgba(224, 144, 74, 0.08); }
+.line:focus { background-color: rgba(224, 144, 74, 0.16); border-color: rgba(224, 144, 74, 0.8); }
+.line:active { background-color: rgba(224, 144, 74, 0.28); }
+.line:disabled { opacity: 1; color: rgb(119, 109, 91); background-color: rgba(0, 0, 0, 0); }
+.line-text { flex-grow: 1; flex-shrink: 1; margin-left: 16px; }
+.line-name { font-size: 29px; }
+.line-blurb { font-size: 23px; color: rgb(168, 156, 132); white-space: normal; }
+.line-price { margin-left: 20px; min-width: 110px; -unity-text-align: middle-right; }
+.line-rare .line-name { color: rgb(224, 144, 74); }
+
+/* --- Title --- */
+.title { padding: 0 0 0 7%; justify-content: center; }
+.title-shade { position: absolute; left: 0; top: 0; bottom: 0; width: 62%; }
+.title-name { font-size: 138px; margin-bottom: 12px; letter-spacing: -2px; }
+.callings { flex-direction: row; margin: 18px 0 18px 0; }
+.calling { font-size: 42px; margin-right: 40px; }
+.tale { width: 980px; min-height: 420px; }
+.tale-text { font-size: 27px; color: rgb(207, 196, 171); margin-bottom: 14px; white-space: normal; }
+.perk { font-size: 26px; white-space: normal; margin-bottom: 3px; }
+.start { flex-direction: row; margin-top: 26px; align-items: flex-end; }
+.start > .word { margin-right: 52px; font-size: 44px; }
+.note { min-height: 72px; width: 980px; font-size: 25px; color: rgb(168, 156, 132); white-space: normal; margin-top: 14px; }
+.note-bad { color: rgb(227, 154, 134); }
+
+/* Fields */
+.field { flex-direction: row; align-items: center; margin: 7px 0; min-height: 54px; }
+.field > .field-name { width: 380px; color: rgb(168, 156, 132); }
+TextField { margin: 0; min-width: 380px; }
+TextField > .unity-text-field__input, TextField .unity-base-text-field__input {
+    background-color: rgba(0, 0, 0, 0.45); border-width: 0; border-bottom-width: 2px; border-color: rgba(168, 156, 132, 0.5); border-radius: 0;
+    color: rgb(230, 220, 198); font-size: 29px; padding: 9px 12px; -unity-font-definition: url("CormorantGaramond-Medium.ttf");
+}
+TextField:focus .unity-base-text-field__input, TextField .unity-base-text-field__input:focus { border-color: rgb(224, 144, 74); }
+.choice { flex-direction: row; align-items: center; }
+.choice-value { width: 330px; -unity-text-align: middle-center; font-size: 29px; }
+.choice-arrow { font-size: 34px; width: 54px; -unity-text-align: middle-center; margin: 0; }
+.slide { flex-direction: row; align-items: center; }
+.slide-track { width: 330px; height: 34px; }
+.slide-value { width: 90px; -unity-text-align: middle-right; }
+
+/* --- In play --- */
+.vitals { position: absolute; left: 44px; bottom: 40px; width: 560px; }
+.arms { flex-direction: row; align-items: center; margin-bottom: 10px; }
+.arms-name { font-size: 26px; margin-left: 12px; }
+.purse { font-size: 24px; color: rgb(168, 156, 132); margin-left: 22px; }
+.small-gauges { flex-direction: row; margin-top: 12px; }
+.belt { position: absolute; right: 40px; bottom: 36px; flex-direction: row; align-items: flex-end; }
+.slot { width: 74px; height: 84px; margin-left: 7px; background-color: rgba(8, 7, 6, 0.5); border-width: 0; border-bottom-width: 2px; border-color: rgba(168, 156, 132, 0.35); align-items: center; padding-top: 7px; }
+.slot-chosen { border-color: rgb(224, 144, 74); background-color: rgba(30, 20, 12, 0.62); height: 96px; }
+.slot-empty { opacity: 0.32; }
+.slot-key { position: absolute; left: 6px; top: 1px; font-size: 19px; color: rgb(224, 144, 74); }
+.slot-count { position: absolute; right: 6px; bottom: 1px; font-size: 21px; }
+.dial { position: absolute; top: 22px; left: 50%; width: 420px; margin-left: -210px; align-items: center; }
+.dial-text { font-size: 24px; margin-top: -6px; }
+.toasts { position: absolute; left: 44px; top: 36px; width: 760px; }
+.toast { font-size: 26px; margin-bottom: 5px; white-space: normal; transition-property: opacity; transition-duration: 0.8s; }
+.quest { position: absolute; left: 0; right: 0; top: 19%; align-items: center; }
+.quest-title { font-size: 74px; }
+.quest-text { font-size: 29px; width: 1000px; -unity-text-align: upper-center; white-space: normal; color: rgb(211, 199, 173); margin-top: 6px; }
+.party { position: absolute; right: 44px; top: 34px; align-items: flex-end; }
+.mate { align-items: flex-end; margin-bottom: 10px; font-size: 24px; }
+.prompt { position: absolute; left: 0; right: 0; bottom: 24%; flex-direction: row; justify-content: center; align-items: center; font-size: 30px; }
+.key { background-color: rgb(230, 220, 198); color: rgb(11, 10, 9); font-size: 22px; padding: 2px 12px; margin-right: 14px; border-radius: 3px; text-shadow: 0 0 0 rgba(0, 0, 0, 0); -unity-font-definition: url("CormorantGaramond-SemiBold.ttf"); }
+.say { position: absolute; left: 0; right: 0; bottom: 178px; align-items: center; }
+.say-name { font-size: 27px; color: rgb(224, 144, 74); }
+.say-text { font-size: 32px; width: 1080px; -unity-text-align: upper-center; white-space: normal; }
+.boss { position: absolute; left: 0; right: 0; bottom: 118px; align-items: center; }
+.boss-name { font-size: 40px; margin-bottom: 5px; }
+.boss-word { font-size: 25px; color: rgb(168, 156, 132); margin-top: 6px; }
+.rites { flex-direction: row; margin-bottom: 14px; }
+.rite { flex-direction: row; align-items: center; margin-right: 26px; font-size: 24px; }
+.middle { position: absolute; left: 0; right: 0; top: 40%; align-items: center; font-size: 52px; }
+.omen { position: absolute; left: 0; right: 0; bottom: 33%; align-items: center; font-size: 34px; }
+.pot { position: absolute; left: 50%; bottom: 31%; width: 300px; margin-left: -150px; align-items: center; }
+.measure { position: absolute; left: 44px; top: 300px; font-size: 21px; background-color: rgba(0, 0, 0, 0.55); padding: 10px 14px; white-space: nowrap; }
+
+/* --- Panels --- */
+.panel { background-color: rgba(8, 7, 6, 0.955); padding: 62px 8% 40px 8%; }
+.panel-head { flex-direction: row; align-items: flex-end; justify-content: space-between; }
+.panel-title { font-size: 62px; }
+.panel-tabs { flex-direction: row; margin: 4px 0 4px 0; }
+.panel-tabs > .word { margin-right: 38px; }
+.panel-body { flex-grow: 1; flex-shrink: 1; margin-top: 14px; }
+.panel-foot { flex-direction: row; align-items: center; margin-top: 12px; min-height: 66px; }
+.panel-word { margin-left: 46px; flex-shrink: 1; white-space: normal; color: rgb(207, 196, 171); }
+.columns { flex-direction: row; }
+.column { flex-grow: 1; flex-basis: 0; margin-right: 54px; }
+.heading { font-size: 41px; margin-top: 18px; }
+.epithet { font-size: 26px; color: rgb(168, 156, 132); margin-bottom: 8px; white-space: normal; }
+.lore { margin: 6px 0 9px 0; white-space: normal; }
+.lore-source { font-size: 22px; color: rgb(168, 156, 132); }
+.act { font-size: 24px; margin: 0 0 0 18px; padding: 2px 4px; }
+
+ScrollView > .unity-scroll-view__content-and-vertical-scroll-container > .unity-scroll-view__content-viewport { flex-grow: 1; }
+.unity-scroller--vertical { width: 12px; border-width: 0; background-color: rgba(0, 0, 0, 0); }
+.unity-scroller--vertical > .unity-scroller__low-button, .unity-scroller--vertical > .unity-scroller__high-button { display: none; }
+.unity-scroller--vertical > .unity-scroller__slider { margin: 0; }
+.unity-scroller--vertical .unity-base-slider__tracker { background-color: rgba(168, 156, 132, 0.1); border-width: 0; }
+.unity-scroller--vertical .unity-base-slider__dragger { background-color: rgba(168, 156, 132, 0.55); border-width: 0; width: 6px; left: 3px; border-radius: 0; }
+.unity-scroller--vertical .unity-base-slider__dragger-border { display: none; }
+
+/* --- Moments --- */
+.moment { align-items: center; justify-content: center; background-color: rgba(5, 4, 4, 0.8); }
+.moment-over { font-size: 30px; color: rgb(168, 156, 132); }
+.moment-name { font-size: 82px; margin: 10px 0; }
+.moment-history { width: 1080px; font-size: 32px; -unity-text-align: upper-center; white-space: normal; margin: 12px 0; }
+.moment-effect { width: 1000px; font-size: 28px; -unity-text-align: upper-center; white-space: normal; color: rgb(224, 144, 74); }
+.death { align-items: center; justify-content: center; background-color: rgba(3, 3, 4, 0.9); }
+.epitaph { font-size: 54px; width: 1200px; -unity-text-align: upper-center; white-space: normal; }

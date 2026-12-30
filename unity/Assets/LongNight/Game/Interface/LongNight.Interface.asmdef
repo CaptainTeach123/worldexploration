@@ -1,0 +1,14 @@
+{
+    "name": "LongNight.Interface",
+    "rootNamespace": "LongNight.Interface",
+    "references": ["LongNight.Rules", "LongNight.Session", "LongNight.Interface.Logic"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
