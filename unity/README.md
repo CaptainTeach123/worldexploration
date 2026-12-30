@@ -17,7 +17,7 @@ For Windows 10 or 11 with a graphics card like the RTX 3080. You need about 30 G
 
 **3. Open it.** In the Hub, choose *Projects > Add > Add project from disk* and pick the folder **`unity`** inside the repository, not the repository itself. Click it to open.
 
-**4. Wait.** The first opening is the slow one. Nobody has measured it. Expect something like half an hour, and longer on an older disk.
+**4. Wait.** The first opening is the slow one. It took about ten minutes on a PC with an i9-12900KF and an RTX 3080. Expect longer on an older one.
 
 - Unity imports the files first. Its window may stand still and say that it does not respond. Leave it alone.
 - Then the project builds itself, with a progress bar called *Building The Long Night*. You do not have to press anything.
@@ -96,7 +96,7 @@ Saves are in `%USERPROFILE%\AppData\LocalLow\The Long Night\The Long Night` (*Lo
 
 Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera, interface, sound and characters are made at the start and nothing has to be placed. Without the built world or characters, blocks and capsules stand in and the console says so.
 
-**None of this has been opened in Unity yet.** It compiles against 6000.3.31f1. What was checked outside:
+**Opened in Unity 6000.3.31f1, and every build step runs there. Not played yet.** What was checked outside:
 
 | Part | Checked |
 |---|---|
@@ -272,7 +272,7 @@ Lines that townsfolk say are in `Rules/Town/TownTalk.cs`. Their recordings would
 
 **The build.** `Long Night > Build Everything` in the menu bar does the same again from the start, and `Long Night > Continue the Build` goes on after an error. The console names the step and what to do. Everything that is made lies in `Assets/LongNight/Built`, which is not in the repository.
 
-**None of this has been opened in Unity yet.** What was checked, and how:
+**Every build step has run in Unity 6000.3.31f1. The result has not been played yet.** What was checked outside, and how:
 
 | Part | Checked |
 |---|---|

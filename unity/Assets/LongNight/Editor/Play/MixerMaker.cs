@@ -61,7 +61,7 @@ namespace LongNight.Editor.Play
             catch (Exception e)
             {
                 Exception cause = e is TargetInvocationException { InnerException: not null } t ? t.InnerException! : e;
-                Debug.LogWarning($"[Long Night] The mixing desk could not be made in this version of Unity ({cause.Message}). The game mixes in code instead. Nothing needs to be done.");
+                Debug.LogWarning($"[Long Night] The mixing desk could not be made in this version of Unity ({cause.Message}). The game mixes in code instead.\n{cause}");
                 AssetDatabase.DeleteAsset(path);
                 return null;
             }
@@ -78,6 +78,8 @@ namespace LongNight.Editor.Play
         {
             object desk = Call(TypeOf("AudioMixerController"), null, "CreateMixerControllerAtPath", path);
             object master = Get(desk, "masterGroup");
+            FirstView(desk);
+            Call(desk.GetType(), desk, "AddGroupToCurrentView", master);
             var buses = new Dictionary<Bus, object>();
             var outer = new List<(object Group, string Slider)>();
             foreach (var g in Groups)
@@ -104,6 +106,21 @@ namespace LongNight.Editor.Play
             Set(desk, "startSnapshot", first);
             EditorUtility.SetDirty((UnityEngine.Object)desk);
             return (AudioMixer)desk;
+        }
+
+        /// <summary>A desk made by script has no view, because only the mixer window makes one, and groups can only be added to a view.</summary>
+        private static void FirstView(object desk)
+        {
+            if (((Array)Get(desk, "views")).Length > 0) return;
+            Type kind = TypeOf("MixerGroupView");
+            FieldInfo guids = kind.GetField("guids", Any) ?? throw new MissingFieldException(kind.Name, "guids"), title = kind.GetField("name", Any) ?? throw new MissingFieldException(kind.Name, "name");
+            object view = Activator.CreateInstance(kind)!;
+            guids.SetValue(view, Array.CreateInstance(guids.FieldType.GetElementType()!, 0));
+            title.SetValue(view, "View");
+            Array views = Array.CreateInstance(kind, 1);
+            views.SetValue(view, 0);
+            Set(desk, "views", views);
+            Set(desk, "currentViewIndex", 0);
         }
 
         private static object Group(object desk, object parent, string name)

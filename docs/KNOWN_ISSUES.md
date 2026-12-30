@@ -23,7 +23,7 @@
 
 ## Unity version
 
-- **Nobody has opened the project in Unity yet.** `unity/README.md` says what was checked outside.
+- **Nobody has played it in Unity yet.** The project opens in 6000.3.31f1 and every build step runs. `unity/README.md` says what was checked outside.
 - **Light, fog and exposure are guesses.** Begin with `tools/unity/detail/day.ts`.
 - **The lantern and camp fires still draw their shadows in every frame,** six pictures each, because they move or stand among people who do. The street lamps no longer do.
 - **The new lines of townsfolk have no recordings,** so they are read and not heard.
