@@ -73,7 +73,7 @@ export function wetGloss(film: N, normal: N = normalWorld as N): ReturnType<type
 }
 
 /** Weight `k` of a layer, decided by which of the two stands higher: stones poke out of mud, and mud lies in the joints. */
-const byHeight = (k: N, over: N, under: N): N => smoothstep(0.34, 0.66, k.add(over.sub(under).mul(k.mul(float(1).sub(k))).mul(2.6)));
+const byHeight = (k: N, over: N, under: N): N => smoothstep(0.4, 0.6, k.add(over.sub(under).mul(k.mul(float(1).sub(k))).mul(2.6)));
 /** Slow drift of hue between cold and warm, which no texture of a few metres can hold. */
 const drift = (k: N, amount = 1): N => mix(vec3(1), mix(vec3(0.91, 0.97, 1.05), vec3(1.1, 1.01, 0.88), k), amount);
 
@@ -111,6 +111,8 @@ export function surfaceMaterial(def: SurfaceDef, tex: TextureSource): THREE.Mesh
     const k: N = smoothstep(0.44, 0.56, mix(texture(nz, vec2(side, p.y).mul(0.19)).r, texture(nz, p.xz.mul(0.19)).r, floor).add(c.g.sub(0.3).mul(0.2))), at: N = uv().mul(0.79).add(vec2(0.37, 0.61));
     c = mix(c, texture(t.c, at), k); n = mix(n, texture(t.n!, at), k);
   }
+  // Take out the tone that a whole repeat of the texture carries, or its light and dark courses band a tall wall every few metres.
+  if (!def.doubleSided && !def.metal) { const t0: N = texture(t.c, uv()), whole: N = t0.level(14).rgb, here: N = t0.level(6.5).rgb; c = vec4(c.rgb.mul(mix(vec3(1), whole.div(here.max(0.02)), 0.6).clamp(0.6, 1.6)), 1); }
   const hue: N = mix(texture(nz, vec2(side.mul(0.013), p.y.mul(0.021).add(0.4))).r, texture(nz, p.xz.mul(0.013)).r, floor);
   let col: N = c.rgb.mul(vertexColor().rgb).mul(macro.mul(0.62).add(0.7)).mul(drift(smoothstep(0.3, 0.7, hue), def.metal ? 0.3 : 0.8));
   if (def.tint) col = col.mul(color(def.tint));
@@ -125,8 +127,8 @@ export function surfaceMaterial(def: SurfaceDef, tex: TextureSource): THREE.Mesh
   }
   if (!def.doubleSided && !def.metal) {
     // Decades of rain leave dark tongues under ledges and paler runs where lime has washed out.
-    const run: N = texture(nz, vec2(side.mul(0.21), p.y.mul(0.026).add(macro.mul(0.1)))).r.mul(0.65).add(texture(nz, vec2(side.mul(0.77), p.y.mul(0.05))).b.mul(0.4)).toVar(), dark: N = smoothstep(0.55, 0.78, run).mul(steep);
-    col = col.mul(float(1).sub(dark.mul(0.36))).mul(smoothstep(0.42, 0.26, run).mul(steep).mul(0.22).add(1)); rough = rough.sub(dark.mul(0.1));
+    const run: N = texture(nz, vec2(side.mul(0.21), p.y.mul(0.026).add(macro.mul(0.1)))).r.mul(0.65).add(texture(nz, vec2(side.mul(0.77), p.y.mul(0.05))).b.mul(0.4)).toVar(), dark: N = smoothstep(0.47, 0.7, run).mul(steep);
+    col = col.mul(float(1).sub(dark.mul(0.46))).mul(smoothstep(0.42, 0.26, run).mul(steep).mul(0.22).add(1)); rough = rough.sub(dark.mul(0.1));
   }
   if (def.moss) {
     const patch: N = texture(nz, p.xz.mul(0.09).add(p.y.mul(0.13))).r, fuzz: N = texture(nz, vec2(side, p.y).add(p.xz).mul(0.9)).b;
@@ -186,7 +188,7 @@ export function terrainMaterial(tex: TextureSource): THREE.MeshStandardNodeMater
   const kr: N = smoothstep(0.86, 0.7, up.add(fine.sub(0.5).mul(0.18)));
   // Dirt settles between the setts, and wheels have polished their crowns.
   const joint: N = smoothstep(0.62, 0.15, stone), grime: N = joint.mul(0.75).max(smoothstep(0.5, 0.72, texture(nz, u.mul(0.17).add(0.7)).g.add(stone.mul(-0.22))).mul(0.6)).toVar();
-  cob.c = mix(cob.c.mul(0.9), vec4(mud.c.rgb.mul(0.8), 1), grime);
+  cob.c = mix(cob.c.mul(vec4(0.7, 0.72, 0.76, 1)), vec4(mud.c.rgb.mul(0.8), 1), grime);
   const blend = (f: 'c' | 'n'): N => mix(mix(mix(mix(grass[f], litter[f], kl), mud[f], km), cob[f], kc), rock[f], kr);
   const c: N = blend('c').toVar(), n: N = blend('n').toVar();
   const low: N = texture(nz, u.mul(0.027)).g.add(fine.mul(0.22)), hard: N = km.max(kc);
@@ -196,10 +198,10 @@ export function terrainMaterial(tex: TextureSource): THREE.MeshStandardNodeMater
   // Sunlight is cut off between the stones, and so is the sky.
   const sunny: N = mix(float(1), shade, kc.mul(float(1).sub(pud))); m.receivedShadowNode = Fn(([lit]: N[]) => (lit as N).mul(sunny)) as unknown as typeof m.receivedShadowNode;
   m.aoNode = mix(float(1), smoothstep(-0.25, 0.75, stone), kc.mul(float(1).sub(pud)));
-  const ground: N = c.rgb.mul(mix(0.8, 1, open)).mul(texture(nz, u.mul(0.011)).g.mul(0.7).add(0.62)).mul(drift(smoothstep(0.3, 0.7, texture(nz, u.mul(0.019).add(0.6)).r), 0.8)).mul(float(1).sub(damp.mul(0.45))).mul(float(1).sub(pud.mul(0.45)));
+  const ground: N = c.rgb.mul(mix(0.8, 1, open)).mul(texture(nz, u.mul(0.011)).g.mul(0.7).add(0.62)).mul(drift(smoothstep(0.3, 0.7, texture(nz, u.mul(0.019).add(0.6)).r), 0.8)).mul(float(1).sub(damp.mul(mix(0.45, 0.62, hard)))).mul(float(1).sub(pud.mul(0.45)));
   m.colorNode = mix(ground, SNOW.mul(mix(0.7, 1, open)), sn);
   const polish: N = kc.mul(float(1).sub(grime)).mul(smoothstep(0.6, 0.95, stone)).mul(0.16);
-  m.roughnessNode = mix(mix(n.b, float(0.97), mix(0.62, 0.2, kc)).sub(polish).add(fine.sub(0.5).mul(0.2)).mul(float(1).sub(damp.mul(mix(0.24, 0.5, hard)))), float(0.07), pud).max(sn.mul(0.8)).clamp(0.05, 1);
+  m.roughnessNode = mix(mix(n.b, float(0.97), mix(0.62, 0.2, kc)).sub(polish).add(fine.sub(0.5).mul(0.2)).mul(float(1).sub(damp.mul(mix(0.24, 0.95, hard)))), float(0.07), pud).max(sn.mul(0.8)).clamp(0.05, 1);
   if (features.reflect) m.mrtNode = wetGloss(pud.max(hard.mul(smoothstep(0.45, 1, env.wet as N)).mul(mix(0.12, 0.42, kc.mul(float(1).sub(grime))))).mul(float(1).sub(sn)));
   const near2: N = smoothstep(6, 1.5, positionView.z.abs()), micro: N = features.detail ? (texture(tex('mud').n!, u.mul(1.9)) as N).rg.mul(2).sub(1).mul(near2).mul(0.4).mul(float(1).sub(pud)) : vec2(0);
   m.normalNode = decodeNormal(n, float(1.15).mul(float(1).sub(pud.mul(0.92))).mul(float(1).sub(sn.mul(0.65))), ripples(u).mul(pud.add(hard.mul(0.1))).mul(0.42).add(micro));

@@ -34,7 +34,7 @@ interface Key { top: number; hor: number; sun: number; sunI: number; amb: number
 /** `ground` is the reflectance of the ground, which throws light back up at walls and under eaves. */
 const DAY: Key = { top: 0x66798a, hor: 0x99a2a4, sun: 0xffd49a, sunI: 6.6, amb: 0xadafa8, ground: 0x70685a, ambI: 2.35, fog: 0.0034 };
 const DUSK: Key = { top: 0x363f5a, hor: 0x7a7480, sun: 0xffac70, sunI: 2.7, amb: 0x7c7e92, ground: 0x5a4a3e, ambI: 2.0, fog: 0.0052 };
-const NIGHT: Key = { top: 0x06080d, hor: 0x151b20, sun: 0xa6bccf, sunI: 0.6, amb: 0x465463, ground: 0x23221f, ambI: 2.05, fog: 0.007 };
+const NIGHT: Key = { top: 0x090c13, hor: 0x1b2228, sun: 0xa6bccf, sunI: 1.05, amb: 0x4a5664, ground: 0x2a2824, ambI: 2.55, fog: 0.007 };
 
 /** Sky dome, sun or moon, ambient light and analytic height fog, all driven by one description of the weather. */
 export class Atmosphere {
@@ -173,7 +173,7 @@ export class Atmosphere {
     const ce = Math.sqrt(1 - Math.min(0.95, e * 0.88) ** 2);
     u.sunDir.value.set(Math.cos(az) * ce, Math.min(0.95, e * 0.88), Math.sin(az) * ce).normalize();
     // Cloud and rain filter the warmth out of the light.
-    col('sun', this.key.color).lerp(this.a.setHex(n > 0.5 ? 0x8d9aa8 : 0xb9c0c4), clamp(Math.max(gloom * 1.15 - 0.22, overcast * 0.72)) * (1 - d * 0.88) * (1 - low * 0.75)).lerp(this.a.setHex(0xffa45e), low * 0.55);
+    col('sun', this.key.color).lerp(this.a.setHex(n > 0.5 ? 0x8d9aa8 : 0xb9c0c4), clamp(Math.max(gloom * 1.15 - 0.22, overcast * 1.05)) * (1 - d * 0.88) * (1 - low * 0.75)).lerp(this.a.setHex(0xffa45e), low * 0.55);
     const swap = moon ? sstep(0.0, 0.16, -i.sun + 0.02) : sstep(0.0, 0.1, i.sun);
     this.key.intensity = (mixKey('sunI') * (1 - gloom * 0.4) * (1 - overcast * 0.45) * (0.12 + 0.88 * swap) + this.flash * 2.2) * (1 - i.indoor * 0.35);
     u.key.value.copy(this.key.color).multiplyScalar(this.key.intensity);
@@ -185,7 +185,7 @@ export class Atmosphere {
     tinted(u.ambSun.value.copy(u.ambUp.value), this.key.color, 0.55 * (0.4 + 0.6 * clear)).multiplyScalar(1 + 0.5 * clear * (1 - n));
     tinted(u.ambAway.value.copy(u.ambUp.value), u.skyTop.value, 0.35).multiplyScalar(0.62);
     col('ground', u.ambGround.value).multiply(this.c.copy(this.key.color).multiplyScalar((this.key.intensity * u.sunDir.value.y * 0.75) / Math.PI).add(u.ambUp.value));
-    u.penumbra.value = lerp(0.018, 0.075, overcast);
+    u.penumbra.value = lerp(0.016, 0.042, overcast);
 
     u.fogDensity.value = mixKey('fog') * i.regional * (1 + i.mist * 0.95 + i.rain * 0.7) * (1 - i.indoor * 0.8);
     u.fogBase.value = lerp(u.fogBase.value, i.baseY, 1 - Math.exp(-dt * 1.5));

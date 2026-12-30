@@ -33,7 +33,8 @@ export class NocturneRenderer {
   buildPipeline(pool: LightPool): void {
     const q = this.quality, p = pass(this.scene, this.camera, { samples: q.samples });
     // Wet ground also writes how strongly it mirrors, and which way it faces, so that the street can be reflected in it.
-    if (q.reflect) { const m = mrt({ output, gloss: vec4(0) }); m.setBlendMode('gloss', new THREE.BlendMode(THREE.NormalBlending)); p.setMRT(m); p.getTexture('gloss').type = THREE.UnsignedByteType; }
+    // Solid things clear that again where they stand in front, while mist and glows let it through.
+    if (q.reflect) { const m = mrt({ output, gloss: Fn((_: unknown, b: N) => vec4(0, 0, 0, b.material.transparent ? 0 : 1))() }); m.setBlendMode('gloss', new THREE.BlendMode(THREE.NormalBlending)); p.setMRT(m); p.getTexture('gloss').type = THREE.UnsignedByteType; }
     // One non-finite pixel becomes a glowing ball once bloom has blurred it, so nothing outside a sane range gets past here.
     const raw: N = min(max((p.getTextureNode() as N).rgb, vec3(0)), vec3(60000)); let c: N = vec4(raw.mul(min(1, float(120).div(max(max(raw.r, raw.g), max(raw.b, 0.001))))), 1);
     const depth: N = p.getTextureNode('depth');
@@ -47,10 +48,10 @@ export class NocturneRenderer {
     const toned: N = renderOutput(c, THREE.AgXToneMapping, THREE.SRGBColorSpace);
     const graded: N = Fn(() => {
       const v: N = toned.toVar(), g: N = dot(v.rgb, vec3(0.3, 0.59, 0.11)).toVar();
-      // Restrained grade: contrast curve, cool shadows and warm highlights.
+      // Restrained grade: contrast curve, gentler at night so that shapes stay readable, cool shadows and warm highlights.
       let r: N = mix(vec3(g), v.rgb, 1.12);
-      r = mix(r, r.mul(r).mul(float(3).sub(r.mul(2))), 0.46);
-      r = r.mul(mix(vec3(0.95, 0.99, 1.05), vec3(1.035, 1.0, 0.95), smoothstep(0.08, 0.6, g)));
+      r = mix(r, r.mul(r).mul(float(3).sub(r.mul(2))), mix(0.54, 0.47, env.night as N));
+      r = r.mul(mix(vec3(0.95, 0.99, 1.05), vec3(1.015, 1.0, 0.975), smoothstep(0.08, 0.6, g)));
       return vec4(r.clamp(0, 1), 1);
     })();
     const clean: N = q.smaa ? smaa(graded) : fxaa(graded), smooth: N = q.smaa ? (clean as { getTextureNode(): N }).getTextureNode() : rtt(clean, null, null, { depthBuffer: false });
@@ -89,7 +90,7 @@ export class NocturneRenderer {
     const project: N = uniform(this.camera.projectionMatrix), unproject: N = uniform(this.camera.projectionMatrixInverse), px: N = vec2(1).div(screenSize);
     const touch: N = q.contact ? rtt(Fn(() => {
       const at = (uv: N): N => getViewPosition(uv, depth.sample(uv).r, unproject), P: N = at(screenUV).toVar(), far: N = P.z.negate().toVar(), STEPS = 10, reach: N = far.mul(0.022).add(0.1).min(0.7), step_: N = (this.keyDir as N).mul(reach.div(STEPS)).toVar(), hit: N = float(0).toVar(), jit: N = interleavedGradientNoise(screenCoordinate.xy).add(0.35);
-      const flat: N = cross(dFdx(P) as N, dFdy(P) as N).toVar(), facing: N = dot(flat.mul(flat.z.sign()).normalize(), this.keyDir as N).toVar();
+      const flat: N = cross(dFdx(P) as N, dFdy(P) as N).toVar(), facing: N = dot(flat.mul(mix(float(-1), float(1), step(0, flat.z))).div(flat.length().max(1e-7)), this.keyDir as N).toVar();
       If(far.lessThan(60).and(facing.greaterThan(0.04)), () => {
         Loop(STEPS, ({ i }: { i: N }) => {
           const p: N = P.add(step_.mul(float(i).add(jit))).toVar(), gap: N = at(getScreenPosition(p, project)).z.sub(p.z);
@@ -148,7 +149,7 @@ export class NocturneRenderer {
         for (const [x, y, w] of [[0, 0, 1.4], [1.7, 0.6, 1], [-1.7, -0.6, 1], [0.5, 2.6, 1], [-0.5, -2.6, 1], [1.6, 4.4, 0.6], [-1.6, -4.4, 0.6], [-1.9, 3.4, 0.6], [1.9, -3.4, 0.6]]) { const uv: N = screenUV.add(px.mul(vec2(x, y))), on: N = smoothstep(0.004, 0.012, gloss.sample(uv).r).mul(w); sum.addAssign(traced.sample(uv).mul(on)); all.addAssign(on); }
         sum.divAssign(all.max(0.001));
         // The surface already reflects open sky. That part is taken out again where something stands in front of it.
-        const lum = (x: N): N => dot(x, vec3(0.3, 0.6, 0.1)), sky: N = lum(mix(env.ambSun as N, env.ambUp as N, 0.4)).mul(k).div(lum(base).max(0.0001)).min(0.6);
+        const lum = (x: N): N => dot(x, vec3(0.3, 0.6, 0.1)), sky: N = lum(mix(env.ambSun as N, env.ambUp as N, 0.4)).mul(k).mul(0.8).div(lum(base).max(0.0001)).min(0.78);
         base.assign(base.mul(float(1).sub(sky.mul(sum.a))).add(sum.rgb.mul(k)));
       });
       return vec4(base, 1);

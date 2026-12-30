@@ -39,7 +39,7 @@ function livingMaterial(src: THREE.MeshStandardMaterial, kind: 'cloth' | 'hide' 
   const iron: N = (materialMetalness as N).mul(smoothstep(0.25, 0.1, sat)).toVar(); if (kind === 'cloth') m.metalnessNode = iron;
   m.roughnessNode = mix(materialRoughness as N, (materialRoughness as N).mul(0.62), skin).sub(iron.mul(0.55)).add(weave.mul(0.35)).clamp(0.2, 1);
   const nap: N = float(1).sub(skin).mul(float(1).sub(iron.mul(1.6)).max(0));
-  m.sheen = 1; m.sheenNode = (kind === 'bark' ? vec3(0.05, 0.06, 0.03) : mix(vec3(top), raw, 0.6).mul(0.55).add(0.02)).mul(nap); m.sheenRoughnessNode = float(kind === 'hide' ? 0.4 : 0.55);
+  m.sheen = 1; m.sheenNode = (kind === 'bark' ? vec3(0.05, 0.06, 0.03) : mix(vec3(top), raw, 0.4).mul(0.3).add(0.015)).mul(nap); m.sheenRoughnessNode = float(kind === 'hide' ? 0.4 : 0.55);
   // Blood under the skin reddens the line where light gives out.
   const lit: N = dot(normalView, positionViewDirection as N).clamp(0, 1);
   m.emissiveNode = raw.mul(vec3(1, 0.32, 0.2)).mul((env.ambUp as N).mul(0.35)).mul(skin).mul(float(1).sub(lit).pow(2));

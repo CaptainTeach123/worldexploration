@@ -36,7 +36,7 @@ export class Library {
     const flat = (o: THREE.MeshStandardMaterialParameters): THREE.Material => new THREE.MeshStandardNodeMaterial(o);
     if (key === 'wax') return flat({ color: 0xc9b891, roughness: 0.6, emissive: 0x3a1c08, emissiveIntensity: 0.6 });
     if (key === 'dark') return flat({ color: 0x050506, roughness: 0.9 });
-    if (key === 'flame') { const m = new THREE.MeshBasicNodeMaterial(); m.colorNode = vec3(1, 0.55, 0.2).mul(sin((env.time as N).mul(11).add(positionWorld.x.mul(7)).add(positionWorld.z.mul(5))).mul(0.18).add(4.2)).mul(vertexColor() as N).mul(mix(0.4, 1, env.windows.div(2) as N)); return m; }
+    if (key === 'flame') { const m = new THREE.MeshBasicNodeMaterial(); m.colorNode = vec3(1, 0.55, 0.2).mul(sin((env.time as N).mul(11).add(positionWorld.x.mul(7)).add(positionWorld.z.mul(5))).mul(0.18).add(2.6)).mul(vertexColor() as N).mul(mix(0.4, 1, env.windows.div(2) as N)); return m; }
     if (key === 'ember') { const m = new THREE.MeshStandardNodeMaterial({ color: 0x120a07, roughness: 1 }); const n: N = texture(noiseTexture(), positionWorld.xz.mul(1.7).add((env.time as N).mul(0.05))).r; m.emissiveNode = vec3(1, 0.22, 0.04).mul(n.pow(3).mul(14)); return m; }
     if (key === 'beam') {
       const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }), s: N = uv().y, d: N = env.sunDir, out: N = (vertexColor() as N).rgb.mul(2).sub(1), at: N = positionLocal.sub(d.mul(s.mul(17)));
@@ -56,7 +56,7 @@ export class Library {
     m.colorNode = mix(mix(vec3(0.008, 0.017, 0.016), vec3(0.03, 0.036, 0.024), edge), vec3(0.42, 0.45, 0.44), foam); m.roughnessNode = mix(0.09, 0.8, foam); m.metalnessNode = float(0);
     const n: N = vec3(dx.mul(1.5).add(rain.x), 1, dz.mul(1.5).add(rain.y)).normalize();
     m.normalNode = n.transformDirection(cameraViewMatrix); m.emissiveNode = vec3(0.004, 0.008, 0.007).mul(mix(1, 0.1, env.night as N));
-    if (features.reflect) m.mrtNode = wetGloss(float(1).sub(foam), n);
+    if (features.reflect) m.mrtNode = wetGloss(float(1).sub(foam), vec3(n.x.mul(0.4), n.y, n.z.mul(0.4)).normalize());
     m.opacityNode = smoothstep(1, 0.86, edge).mul(0.2).add(0.78);
     return m;
   }
