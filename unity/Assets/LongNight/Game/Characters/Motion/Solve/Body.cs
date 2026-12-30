@@ -49,7 +49,7 @@ namespace LongNight.Motion
             _lu = k.Of("LeftUpLeg"); _ll = k.Of("LeftLeg"); _lf = k.Of("LeftFoot"); _ru = k.Of("RightUpLeg"); _rl = k.Of("RightLeg"); _rf = k.Of("RightFoot");
             _la = k.Of("LeftArm"); _lfa = k.Of("LeftForeArm"); _ra = k.Of("RightArm"); _rfa = k.Of("RightForeArm");
             Slice hip = At(k, k.Joints[_hips].Position.Y), chest = At(k, k.Joints[_chest].Position.Y - 0.03f * h);
-            _belly = Depth(hip, h); _trunk = Depth(chest, h); _skull = 0.062f * h; _thigh = 0.05f * h; _shin = 0.034f * h; _arm = 0.032f * h;
+            _belly = Depth(hip, h); _trunk = Depth(chest, h); _skull = 0.062f * h; _thigh = k.Limbs.X; _shin = k.Limbs.Y; _arm = k.Limbs.Z;
         }
 
         private static float Depth(Slice s, float h) => Turn.Clamp((s.Front - s.Back) / 2, 0.055f * h, 0.085f * h);
@@ -69,7 +69,7 @@ namespace LongNight.Motion
             Parts[LeftThigh] = new Capsule(P[_lu], P[_ll], _thigh); Parts[RightThigh] = new Capsule(P[_ru], P[_rl], _thigh);
             Parts[LeftShin] = new Capsule(P[_ll], P[_lf], _shin); Parts[RightShin] = new Capsule(P[_rl], P[_rf], _shin);
             Parts[LeftArm] = new Capsule(P[_la], P[_lfa], _arm); Parts[RightArm] = new Capsule(P[_ra], P[_rfa], _arm);
-            Parts[Shoulders] = new Capsule(P[_la], P[_ra], _arm * 1.2f);
+            Parts[Shoulders] = new Capsule(P[_la], P[_ra], _arm);
         }
     }
 }

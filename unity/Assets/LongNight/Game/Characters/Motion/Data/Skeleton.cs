@@ -25,6 +25,8 @@ namespace LongNight.Motion
         /// <summary>From the last bone to the free end.</summary>
         public Vector3 Tip;
         public float Stiff, Drag, Heavy, Radius;
+        /// <summary>How far the cloth hangs below its last bone.</summary>
+        public float Below;
         /// <summary>Place within a ring of chains, or -1.</summary>
         public int Loop = -1;
     }
@@ -46,11 +48,13 @@ namespace LongNight.Motion
         public readonly Slice[] Shape;
         /// <summary>Length of the sole behind the ankle and ahead of the ball, and half of its width.</summary>
         public readonly Vector3 Sole;
+        /// <summary>Radius of the thigh, the shin, the upper arm and the forearm, with the clothes on them.</summary>
+        public readonly Vector4 Limbs;
         private readonly Dictionary<string, int> _index = new Dictionary<string, int>();
 
-        private Skeleton(string name, float height, Joint[] joints, ChainInfo[] chains, Slice[] shape, Vector3 sole)
+        private Skeleton(string name, float height, Joint[] joints, ChainInfo[] chains, Slice[] shape, Vector3 sole, Vector4 limbs)
         {
-            Name = name; Height = height; Joints = joints; Chains = chains; Shape = shape; Sole = sole;
+            Name = name; Height = height; Joints = joints; Chains = chains; Shape = shape; Sole = sole; Limbs = limbs;
             for (int i = 0; i < joints.Length; i++) _index[joints[i].Name] = i;
         }
 
@@ -81,15 +85,16 @@ namespace LongNight.Motion
             for (int i = 0; i < chains.Length; i++)
             {
                 JsonValue c = hang[i]; IReadOnlyList<JsonValue> ids = Need(c, "joints").Items, tip = Need(c, "tip").Items;
-                var info = new ChainInfo { Group = Need(c, "group").AsText!, Joints = new int[ids.Count], Tip = new Vector3(F(tip[0]), F(tip[1]), F(tip[2])), Stiff = F(Need(c, "stiff")), Drag = F(Need(c, "drag")), Heavy = F(Need(c, "heavy")), Radius = F(Need(c, "radius")), Loop = c["loop"]?.AsNumber is double l ? (int)l : -1 };
+                var info = new ChainInfo { Group = Need(c, "group").AsText!, Joints = new int[ids.Count], Tip = new Vector3(F(tip[0]), F(tip[1]), F(tip[2])), Stiff = F(Need(c, "stiff")), Drag = F(Need(c, "drag")), Heavy = F(Need(c, "heavy")), Radius = F(Need(c, "radius")), Below = c["below"]?.AsNumber is double under ? (float)under : 0, Loop = c["loop"]?.AsNumber is double l ? (int)l : -1 };
                 for (int k = 0; k < ids.Count; k++) info.Joints[k] = (int)F(ids[k]);
                 chains[i] = info;
             }
             IReadOnlyList<JsonValue> outline = v["shape"]?.Items ?? Array.Empty<JsonValue>();
             var shape = new Slice[outline.Count];
             for (int i = 0; i < shape.Length; i++) { IReadOnlyList<JsonValue> s = outline[i].Items; shape[i] = new Slice(F(s[0]), F(s[1]), F(s[2]), F(s[3])); }
-            IReadOnlyList<JsonValue>? foot = v["foot"]?.Items;
-            return new Skeleton(name, F(Need(v, "height")), joints, chains, shape, foot == null ? Vector3.Zero : new Vector3(F(foot[0]), F(foot[1]), F(foot[2])));
+            IReadOnlyList<JsonValue>? foot = v["foot"]?.Items, limbs = v["limbs"]?.Items; float height = F(Need(v, "height"));
+            return new Skeleton(name, height, joints, chains, shape, foot == null ? Vector3.Zero : new Vector3(F(foot[0]), F(foot[1]), F(foot[2])),
+                limbs == null ? new Vector4(0.055f, 0.045f, 0.045f, 0.034f) * height : new Vector4(F(limbs[0]), F(limbs[1]), F(limbs[2]), F(limbs[3])));
         }
 
         private static float F(JsonValue v) => (float)(v.AsNumber ?? throw new InvalidDataException("rigs.json holds text where a number belongs."));

@@ -136,6 +136,8 @@ namespace LongNight.Motion
             // A body that rolls or falls lies on the ground with whatever is lowest.
             float low = Math.Min(_feet.Sole(_feet.Left), _feet.Sole(_feet.Right));
             if (lies) foreach ((int j, float r) in Lowest()) low = Math.Min(low, _s.P[j].Y - r * _tall);
+            // A tall hat or a high forehead touches the ground before the neck does.
+            if (lies) { Joint head = _rig.Joints[_head]; low = Math.Min(low, _s.At(_head, _s.RestLocal(_head, new Vector3(head.Position.X, _rig.Height, head.Position.Z))).Y - 0.01f * _tall); }
             _s.Shift(new Vector3(0, -low * (1 - _sure), 0));
         }
         private float _sure = 1;

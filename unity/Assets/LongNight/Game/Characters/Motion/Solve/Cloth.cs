@@ -65,8 +65,8 @@ namespace LongNight.Motion
         public void Forget() => _fresh = true;
 
         /// <param name="place">Where the character stands in the world.</param>
-        /// <param name="ground">Height of the ground above the origin of the character.</param>
-        public void Update(Vector3 place, Quaternion face, float dt, float ground = 0)
+        /// <param name="ground">Height of the ground above the origin of the character, or nothing where it is flat.</param>
+        public void Update(Vector3 place, Quaternion face, float dt, IGround? ground = null)
         {
             if (_chains.Length == 0) return;
             // Weights live in the space of the character. When it moves, they lag behind by most of the way.
@@ -79,8 +79,14 @@ namespace LongNight.Motion
             for (int i = 0; i < _at.Length; i++) { _at[i] = Vector3.Transform(_at[i], half) + slip; _was[i] = Vector3.Transform(_was[i], half) + slip; }
             _left += dt; int steps = Math.Min(MostSteps, (int)(_left / Step));
             if (steps == MostSteps) _left = 0; else _left -= steps * Step;
-            Vector3 wind = Vector3.Transform(Wind, back);
-            for (int i = 0; i < steps; i++) Advance(wind * (0.75f + 0.25f * Turn.Wander(_time * 2.3f, 1)), ground);
+            Vector3 wind = Vector3.Transform(Wind, back); Vector3 plane = Vector3.Zero;
+            if (ground != null)
+            {
+                // The ground under a coat is taken as a plane.
+                const float Far = 0.35f; Vector3 ahead = Vector3.Transform(new Vector3(0, 0, Far), face), side = Vector3.Transform(new Vector3(Far, 0, 0), face); float H(Vector3 o) => ground.Height(place.X + o.X, place.Z + o.Z, place.Y) - place.Y;
+                float a = H(ahead), b = H(-ahead), c = H(side), d = H(-side); plane = new Vector3((c - d) / (2 * Far), (a + b + c + d) / 4, (a - b) / (2 * Far));
+            }
+            for (int i = 0; i < steps; i++) Advance(wind * (0.75f + 0.25f * Turn.Wander(_time * 2.3f, 1)), plane);
             Write();
         }
 
@@ -95,7 +101,7 @@ namespace LongNight.Motion
             }
         }
 
-        private void Advance(Vector3 wind, float ground)
+        private void Advance(Vector3 wind, Vector3 plane)
         {
             for (int n = 0; n < _chains.Length; n++)
             {
@@ -121,29 +127,64 @@ namespace LongNight.Motion
                 Vector3 d = _at[b] - _at[i]; float l = d.Length(), want = Turn.Clamp(l, _besideLength[i] * 0.45f, _besideLength[i] * 1.18f);
                 if (l > 1e-4f && l != want) { d *= (l - want) / l * 0.35f; _at[i] += d; _at[b] -= d; }
             }
+            // Twice, since what one weight gives way moves the cloth beside it.
+            if (_body != null) for (int again = 0; again < 2; again++) for (int n = 0; n < _chains.Length; n++) if (_chains[n].Info.Heavy > 0) Rest(n);
             for (int n = 0; n < _chains.Length; n++)
             {
-                Chain c = _chains[n]; ChainInfo f = c.Info; Vector3 from = _root[n]; Quaternion q = Hang(c);
-                if (f.Heavy <= 0) continue;
-                Vector3 outward = Vector3.Transform(_s.Offset(f.Joints[0]), _s.R[c.Root]); outward = Turn.Unit(new Vector3(outward.X, 0, outward.Z), Vector3.UnitZ);
-                for (int k = 0; k < f.Joints.Length; k++)
+                Chain c = _chains[n]; if (c.Info.Heavy <= 0) continue; Vector3 from = _root[n];
+                for (int k = 0; k < c.Info.Joints.Length; k++)
                 {
                     int i = c.First + k; Vector3 p = _at[i];
-                    if (_body != null) for (int s = 0; s < _solids.Length; s++)
-                    {
-                        // Sleeves do not mind the arm they hang on.
-                        if (f.Loop < 0 && _solids[s] >= Body.LeftArm) continue;
-                        if (f.Loop >= 0 && _solids[s] >= Body.LeftArm && c.Root == 0) continue;
-                        Vector3 push = _body.Parts[_solids[s]].Push(p, f.Radius, outward);
-                        if (push == Vector3.Zero) continue;
-                        // Cloth leaves a leg on the side on which it hangs, and never through it.
-                        if (f.Loop >= 0 && Vector3.Dot(push, outward) < 0) push -= outward * (Vector3.Dot(push, outward) * 2);
-                        p += push; _was[i] += push * 0.85f;
-                    }
-                    if (p.Y < ground + floor) { p.Y = ground + floor; _was[i] += (p - _was[i]) * 0.3f; }
+                    float low = plane.Y + p.X * plane.X + p.Z * plane.Z + floor + (k == c.Info.Joints.Length - 1 ? c.Info.Below * Turn.Clamp((from.Y - p.Y) / _length[i]) : 0);
+                    if (p.Y < low) { p.Y = low; _was[i] += (p - _was[i]) * 0.3f; }
                     _at[i] = from + Turn.Unit(p - from, -Vector3.UnitY) * _length[i]; from = _at[i];
                 }
             }
+        }
+
+        /// <summary>Lays one chain over the body: its ends, the middle of each bone, and the cloth half way to the next chain.</summary>
+        private void Rest(int n)
+        {
+            Chain c = _chains[n]; ChainInfo f = c.Info; Vector3 from = _root[n], outward = Outward(c);
+            for (int k = 0; k < f.Joints.Length; k++)
+            {
+                int i = c.First + k; Vector3 p = _at[i];
+                for (int s = 0; s < _solids.Length; s++)
+                {
+                    int solid = _solids[s]; bool arm = solid >= Body.LeftArm;
+                    // Sleeves do not mind the arm they hang on, and a coat does not mind arms at all.
+                    if (arm && (f.Loop < 0 || c.Root == 0)) continue;
+                    ref Capsule part = ref _body!.Parts[solid];
+                    if (f.Loop < 0 || arm)
+                    {
+                        // A cape gives way to an arm on whichever side the arm comes, but is never drawn under it.
+                        Vector3 push = part.Push(p, f.Radius, outward); if (f.Loop >= 0 && Vector3.Dot(push, outward) < 0) push -= outward * (Vector3.Dot(push, outward) * 2);
+                        Move(i, push); p = _at[i]; continue;
+                    }
+                    Move(i, Over(part, p, f.Radius, outward)); p = _at[i];
+                    Move(i, Over(part, (from + p) / 2, f.Radius, outward) * 1.4f); p = _at[i];
+                    int b = _beside[i]; if (b < 0) continue;
+                    Vector3 half = Over(part, (p + _at[b]) / 2, f.Radius, outward + Outward(Next(n))); if (half == Vector3.Zero) continue;
+                    Move(i, half); Move(b, half); p = _at[i];
+                }
+                _at[i] = from + Turn.Unit(p - from, -Vector3.UnitY) * _length[i]; from = _at[i];
+            }
+        }
+        private void Move(int i, Vector3 push) { _at[i] += push; _was[i] += push * 0.85f; }
+        private Chain Next(int n) { Chain c = _chains[n]; for (int i = n + 1; i < _chains.Length; i++) if (_chains[i].Info.Group == c.Info.Group) { if (_chains[i].Info.Loop == c.Info.Loop + 1) return _chains[i]; } else break; return _chains[n - c.Info.Loop]; }
+        private Vector3 Outward(Chain c) { Vector3 o = Vector3.Transform(_s.Offset(c.Info.Joints[0]), _s.R[c.Root]); return Turn.Unit(new Vector3(o.X, 0, o.Z), Vector3.UnitZ); }
+
+        /// <summary>
+        /// The way for cloth onto the outer side of a limb. Cloth that the limb has passed through altogether is
+        /// brought back as well: it belongs outside, however far inside it is. Over a raised limb outside means above.
+        /// </summary>
+        private static Vector3 Over(in Capsule c, Vector3 p, float radius, Vector3 outward)
+        {
+            Vector3 ab = c.B - c.A; float long2 = Math.Max(1e-6f, ab.LengthSquared()), t = Vector3.Dot(p - c.A, ab) / long2, need = c.Radius + radius;
+            if (t <= 0 || t >= 1) return c.Push(p, radius, outward);
+            Vector3 axis = ab / (float)Math.Sqrt(long2), off = p - c.A - ab * t, up = outward + new Vector3(0, 0.7f, 0); up -= axis * Vector3.Dot(up, axis); float l = up.Length(); if (l < 0.15f) return c.Push(p, radius, outward);
+            up /= l; float high = Vector3.Dot(off, up), aside = Vector3.Dot(off, Vector3.Cross(axis, up)); if (Math.Abs(aside) >= need) return Vector3.Zero;
+            float want = (float)Math.Sqrt(need * need - aside * aside); return high >= want || high < -need * 2.2f ? Vector3.Zero : up * (want - high);
         }
 
         private void Write()

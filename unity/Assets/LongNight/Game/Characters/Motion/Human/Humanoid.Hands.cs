@@ -58,7 +58,7 @@ namespace LongNight.Motion
             carry = Vector3.Lerp(carry, _s.At(_rh, _palm), g.TwoHanded ? 0.1f : 0.25f);
             Vector3 aim = Turn.Unit(Vector3.Lerp(g.CarryAim + new Vector3(0, 0.10f * beat.Z * (0.4f + run), 0), g.ReadyAim + new Vector3(sway * 0.05f, breath * 0.03f, 0), still), g.ReadyAim); _edge = Turn.Unit(Vector3.Lerp(_edge, g.Edge, 0.2f), g.Edge);
             Wield(Vector3.Lerp(carry, ready, still), aim, 0.25f, k);
-            if (g.TwoHanded) { _grips = 1; _along = g.Fore; _leftElbow = 0.15f; }
+            if (g.TwoHanded) { _grips = g.Stock ? 1 : Turn.Smooth(0.1f, 0.6f, still); _along = g.Fore; _leftElbow = 0.15f; } // One hand carries a spear on the road.
             else if (still > 0.01f && _light < 1) Hand(false, _s.P[_la] + new Vector3(-0.015f, -0.13f + breath * 0.004f, 0.17f) * _tall, 0.2f, ks * 0.85f * (1 - _light));
         }
 
@@ -112,6 +112,8 @@ namespace LongNight.Motion
                 float reach = Turn.Sin(_drawn * Turn.Pi); if (reach > 0.02f && !limp && !strikes) Hand(true, _s.P[_ra] + g.StowReach * _tall, 0.5f, reach);
             }
             if (!f.Far && !limp && !rolls) Clear(strikes, walk, dt);
+            // In a roll the lamp is held out to the side, along the axis that the body goes round.
+            _out = rolls && f.Lantern ? Turn.Smooth(0, 0.08f, _singleTime) * (1 - Turn.Smooth(0.44f, 0.56f, _singleTime)) : 0; if (_out > 0) Hand(false, _s.P[_la] + new Vector3(-0.30f, 0, 0) * _tall, 0.2f, _out);
 
             if (g != null)
             {
@@ -130,7 +132,35 @@ namespace LongNight.Motion
                 if (_shownBoth > 0.02f) { _shownAlong = _shownBoth < 0.05f ? _along : Turn.Damp(_shownAlong, _along, strikes ? 40 : 14, dt); LeftOn(at, turn, _shownAlong, _shownBoth, g.Stock); }
             }
             else Weapon.Shown = false;
+            if (!f.Far && !limp && !rolls) { Elbow(true, g, ref _elbowRight, dt); Elbow(false, g, ref _elbowLeft, dt); }
             Lamp(f, dt, limp);
+        }
+
+        private float _elbowLeft, _elbowRight;
+        private static float Deep(in Capsule c, Vector3 a, Vector3 b) => Math.Max(0, c.Depth(a, b, 0.015f, out _));
+        /// <summary>
+        /// Swings an elbow about the line from the shoulder to the wrist until neither it nor the forearm lies in the body.
+        /// The hand, and whatever it holds, stays where it is.
+        /// </summary>
+        private void Elbow(bool right, Grip? g, ref float shown, float dt)
+        {
+            int up = right ? _ra : _la, mid = right ? _rf : _lf, end = right ? _rh : _lh; float sign = right ? 1 : -1, best = float.MaxValue, want = 0, size = _tall / 1.86f; Vector3 tip = Vector3.Zero, butt = tip, aim = tip; bool minds = g != null && Weapon.Shown && !Weapon.Loose && _drawn > 0.6f;
+            if (minds) { aim = Vector3.Transform(Vector3.UnitY, Weapon.Turn); tip = Weapon.Place + aim * (g!.Tip * size); butt = Weapon.Place - aim * (g.Butt * size); }
+            Vector3 at = _s.P[up], wrist = _s.P[end], line = Turn.Unit(wrist - at, -Vector3.UnitY), bone = _s.P[mid] - at;
+            for (int i = -7; i <= 7; i++)
+            {
+                float turn = i * 0.2f; Vector3 elbow = at + Vector3.Transform(bone, Turn.Vector(line * turn)), fore = Vector3.Lerp(elbow, wrist, 0.5f);
+                float cost = Coat(elbow, sign, 1).Length() + Coat(fore, sign, 1).Length() + Coat(Vector3.Lerp(at, elbow, 0.75f), sign, 1).Length() * 0.5f + Math.Abs(turn) * 0.02f * _tall + Math.Abs(turn - shown) * 0.008f * _tall;
+                if (minds)
+                {
+                    // Past the fist the shaft goes by the arm and not through it.
+                    float near = 0.13f * size; Capsule high = new Capsule(at, elbow, _rig.Limbs.Z), low = new Capsule(elbow, Vector3.Lerp(elbow, wrist, 0.7f), _rig.Limbs.W);
+                    if (g!.Butt * size > near) cost += Deep(high, Weapon.Place - aim * near, butt) + Deep(low, Weapon.Place - aim * near, butt); if (!right) cost += Deep(high, Weapon.Place + aim * near, tip) + Deep(low, Weapon.Place + aim * near, tip) * 0.5f;
+                }
+                if (cost < best) { best = cost; want = turn; }
+            }
+            shown = Turn.Damp(shown, want, 14, dt); if (Math.Abs(shown) < 1e-3f) return;
+            Quaternion keep = _s.R[end]; _s.Rotate(up, Turn.Vector(line * shown)); _s.Orient(end, keep);
         }
 
         /// <summary>A left hand that cannot reach its place slides along the haft to the nearest one that it can.</summary>
@@ -156,9 +186,22 @@ namespace LongNight.Motion
             if (_stowedFor != g.Name)
             {
                 _stowedFor = g.Name; float y = g.StowAt.Y * _tall; Slice s = Outline(y); Vector3 at = g.StowJoint == "Hips" ? new Vector3(-(s.Side + g.StowAt.X * -_tall * 0.5f), y, g.StowAt.Z * _tall) : new Vector3(g.StowAt.X * _tall, y, s.Back + g.StowAt.Z * _tall);
-                Vector3 aim = Turn.Unit(g.StowAim, Vector3.UnitY); _stowAt = _s.RestLocal(j, at); _stowTurn = _s.RestLocal(j, Turn.Frame(aim, g.Stock ? -Vector3.UnitZ : Vector3.Cross(-g.StowEdge, aim)));
+                Vector3 aim = Turn.Unit(g.StowAim, Vector3.UnitY); at += Room(g, at, aim); _stowAt = _s.RestLocal(j, at); _stowTurn = _s.RestLocal(j, Turn.Frame(aim, g.Stock ? -Vector3.UnitZ : Vector3.Cross(-g.StowEdge, aim)));
             }
             return (_s.At(j, _stowAt), Quaternion.Normalize(_s.R[j] * _stowTurn));
+        }
+
+        /// <summary>How far a weapon must stand off from the clothes at rest, so that no part of it lies inside them.</summary>
+        private Vector3 Room(Grip g, Vector3 at, Vector3 aim)
+        {
+            float size = _tall / 1.86f, most = 0, thick = 0.028f * size; bool side = g.StowJoint == "Hips"; if (side) thick += Skirt;
+            for (int i = 0; i <= 12; i++)
+            {
+                Vector3 p = at + aim * (Turn.Mix(-g.Butt, Math.Min(g.Tip, side ? 0.55f : g.Tip), i / 12f) * size); if (p.Y < _rig.Shape[0].Y) continue; Slice s = Outline(p.Y);
+                if (!side) { if (Math.Abs(p.X) < s.Side) most = Math.Max(most, p.Z - (s.Back - thick)); continue; }
+                float deep = p.Z > 0 ? s.Front : -s.Back, z = p.Z / Math.Max(0.05f, deep + thick); if (Math.Abs(z) < 1) most = Math.Max(most, p.X + (s.Side + thick) * (float)Math.Sqrt(1 - z * z));
+            }
+            return side ? new Vector3(-Math.Min(most, 0.12f * _tall), 0, 0) : new Vector3(0, 0, -Math.Min(most, 0.12f * _tall));
         }
 
         private Slice Outline(float y)
@@ -181,21 +224,28 @@ namespace LongNight.Motion
                 {
                     Vector3 p = (i == 0 ? wrist : palm) + push;
                     push += Coat(p, sign, strikes ? 0.75f : 1);
-                    foreach (int part in HandSolids) { Vector3 q = _body.Parts[part].Push(p, own, outward); if (part != Body.Head && q.X * sign < 0 && Math.Abs(p.X) < 0.09f * _tall && !strikes) q.X = -q.X; push += q; p += q; }
+                    foreach (int part in HandSolids) { Vector3 q = _body.Parts[part].Push(p, own + (part >= Body.LeftThigh ? Skirt : 0), outward); if (part != Body.Head && q.X * sign < 0 && Math.Abs(p.X) < 0.09f * _tall && !strikes) q.X = -q.X; push += q; p += q; }
+                }
+                if (!right && _light > 0.05f) for (int i = 1; i <= 2; i++)
+                {
+                    // The lamp hangs below the fist and needs more room than the fist itself.
+                    Vector3 p = palm + push - new Vector3(0, i * 0.19f, 0); push += (Coat(p, sign, 1, LampWide) + _body.Parts[Body.LeftThigh].Push(p, LampWide, outward) + _body.Parts[Body.LeftShin].Push(p, LampWide, outward)) * _light;
                 }
                 if (palm.Y + push.Y < own) push.Y = own - palm.Y;
                 ref Vector3 shown = ref (right ? ref _pushRight : ref _pushLeft); shown = Turn.Damp(shown, push, 26, dt); if (shown.LengthSquared() < 1e-7f) continue;
                 Quaternion keep = _s.R[hand]; _s.Reach(up, mid, hand, wrist + shown, Pole(right, 0.3f, wrist + shown), 0.97f); _s.Orient(hand, keep);
             }
         }
+        /// <summary>Room that the coat takes where it lies over a raised thigh.</summary>
+        private float Skirt => _rig.Chains.Length > 0 && _rig.Chains[0].Loop >= 0 ? _rig.Chains[0].Radius + 0.012f * _tall : 0;
         private static readonly int[] HandSolids = { Body.Belly, Body.Trunk, Body.Head, Body.LeftThigh, Body.RightThigh };
 
         /// <summary>The way out of the outline of the clothes, which is wider than the body below the belt.</summary>
-        private Vector3 Coat(Vector3 p, float sign, float size)
+        private Vector3 Coat(Vector3 p, float sign, float size, float more = 0)
         {
             float rise = _s.P[_hips].Y - _h, y = p.Y - rise; if (y > _s.P[_neck].Y - rise || y < _rig.Shape[0].Y - 0.05f * _tall) return Vector3.Zero;
             Slice s = Outline(y); Vector3 mid = Vector3.Lerp(_s.P[_hips], _s.P[_neck], Turn.Clamp((p.Y - _s.P[_hips].Y) / Math.Max(0.1f, _s.P[_neck].Y - _s.P[_hips].Y)));
-            float rx = (s.Side * 0.92f + 0.014f * _tall) * size, front = (s.Front * 0.95f + 0.014f * _tall) * size, back = (-s.Back * 0.95f + 0.014f * _tall) * size, x = (p.X - mid.X) / rx, dz = p.Z - mid.Z, z = dz / (dz > 0 ? front : back), e = (float)Math.Sqrt(x * x + z * z); if (e >= 1) return Vector3.Zero;
+            float rx = (s.Side * 0.92f + 0.014f * _tall) * size + more, front = (s.Front * 0.95f + 0.014f * _tall) * size + more, back = (-s.Back * 0.95f + 0.014f * _tall) * size + more, x = (p.X - mid.X) / rx, dz = p.Z - mid.Z, z = dz / (dz > 0 ? front : back), e = (float)Math.Sqrt(x * x + z * z); if (e >= 1) return Vector3.Zero;
             // A hand that is inside comes out on its own side, or to the front when it was there already.
             float ux = x, uz = z; if (z > 0.35f) uz = Math.Max(uz, 0.7f); else if (x * sign < 0.2f) ux = 0.4f * sign; float l = Math.Max(0.05f, (float)Math.Sqrt(ux * ux + uz * uz));
             return new Vector3(ux / l * rx + mid.X - p.X, 0, uz / l * (uz > 0 ? front : back) + mid.Z - p.Z) * Turn.Smooth(1, 0.85f, e);
@@ -214,9 +264,15 @@ namespace LongNight.Motion
                     for (int end = 0; end < 2; end++)
                     {
                         float length = (end == 0 ? g.Tip : g.Butt) * size, near = 0.12f * size; if (length < near + 0.02f) continue; Vector3 d = end == 0 ? aim : -aim, a = at + d * near, b = at + d * length;
-                        float deep = _body.Parts[i].Depth(a, b, 0.012f * size, out float along); if (deep <= worst) continue;
-                        Vector3 p = a + (b - a) * along, away = _body.Parts[i].Push(p, 0.012f * size, Vector3.UnitZ); float arm = near + (length - near) * along; Vector3 q = Vector3.Cross(d, away); worst = deep; axis = Turn.Limit(Turn.Unit(q, Vector3.UnitX) * (deep / arm * 1.1f), 0.6f);
+                        float thick = 0.012f * size + (i == Body.LeftThigh || i == Body.RightThigh ? Skirt : 0), deep = _body.Parts[i].Depth(a, b, thick, out float along); if (deep <= worst) continue;
+                        Vector3 p = a + (b - a) * along, away = _body.Parts[i].Push(p, thick, Vector3.UnitZ); float arm = near + (length - near) * along; Vector3 q = Vector3.Cross(d, away); worst = deep; axis = Turn.Limit(Turn.Unit(q, Vector3.UnitX) * (deep / arm * 1.1f), 0.6f);
                     }
+                }
+                // The outline of the clothes is wider than the trunk behind it.
+                if (hold > 0.5f) for (int end = 0; end < 2; end++) for (int i = 1; i <= 4; i++)
+                {
+                    float length = (end == 0 ? g.Tip : g.Butt) * size, arm = Turn.Mix(0.12f * size, Math.Min(length, 0.9f * size), i / 4f); if (length < 0.2f * size) continue; Vector3 d = end == 0 ? aim : -aim, p = at + d * arm; if (p.Y < _s.P[_hips].Y - 0.05f * _tall) continue;
+                    Vector3 away = Coat(p, p.X < 0 ? -1 : 1, 1); float deep = away.Length(); if (deep <= worst) continue; worst = deep; axis = Turn.Limit(Turn.Unit(Vector3.Cross(d, away), Vector3.UnitX) * (deep / arm * 1.1f), 0.6f);
                 }
                 if (axis == Vector3.Zero) break; aim = Vector3.Transform(aim, Turn.Vector(axis));
             }
@@ -250,22 +306,41 @@ namespace LongNight.Motion
             _dropTime += dt; _dropSpeed.Y -= 9.8f * dt; _dropPlace += _dropSpeed * dt; float rest = f.Place.Y + 0.025f;
             if (_dropPlace.Y < rest) { _dropPlace.Y = rest; _dropSpeed = new Vector3(_dropSpeed.X * 0.5f, _dropSpeed.Y < -1 ? -_dropSpeed.Y * 0.25f : 0, _dropSpeed.Z * 0.5f); }
             Vector3 aim = Vector3.Transform(Vector3.UnitY, _dropTurn), flat = Turn.Unit(new Vector3(aim.X, 0, aim.Z), Vector3.UnitZ); _dropTurn = Turn.Blend(_dropTurn, Quaternion.Normalize(Turn.Arc(aim, flat) * _dropTurn), Turn.Pull(_dropPlace.Y <= rest + 0.05f ? 22 : 5, dt));
+            // It comes to lie on its broad side, or the head of an axe would stand in the earth.
+            Vector3 broad = Vector3.Transform(g.Name == "crook" ? Vector3.UnitX : Vector3.UnitZ, _dropTurn), lies = Vector3.UnitY * (broad.Y < 0 ? -1 : 1); _dropTurn = Turn.Blend(_dropTurn, Quaternion.Normalize(Turn.Arc(broad, lies) * _dropTurn), Turn.Pull(_dropPlace.Y <= rest + 0.05f ? 22 : 3, dt));
             Weapon = new Held { Place = Vector3.Transform(_dropPlace - f.Place, Quaternion.Conjugate(face)), Turn = Quaternion.Normalize(Quaternion.Conjugate(face) * _dropTurn), Shown = true, Loose = true };
         }
 
         // --- The lamp ------------------------------------------------------------------------------------------------
 
+        /// <summary>Half the width of the lamp and its length below the ring, in metres.</summary>
+        private const float LampWide = 0.09f, LampLong = 0.42f;
+        private float _out;
         private Vector3 _lampAt, _lampSpeed; private Vector2 _swing, _swingSpeed; private bool _lampBorn;
+        private Vector3 _lampAim;
+        private static readonly int[] LampSolids = { Body.Belly, Body.Trunk, Body.Head, Body.LeftThigh, Body.RightThigh, Body.LeftShin, Body.RightShin, Body.RightArm };
         private void Lamp(in ActorFrame f, float dt, bool limp)
         {
-            _lightShown = _light; Lantern.Shown = f.Lantern; if (!f.Lantern) { _lampBorn = false; return; }
+            _lightShown = _light; Lantern.Shown = f.Lantern; if (!f.Lantern) { _lampBorn = false; _lampAim = Vector3.Zero; return; }
             Vector3 ring = _s.At(_lh, _palm); Quaternion face = Turn.Yaw(f.Yaw); Vector3 world = f.Place + Vector3.Transform(ring, face);
             if (!_lampBorn) { _lampBorn = true; _lampAt = world; _lampSpeed = Vector3.Zero; }
             // The hand in the world, so that stopping and turning move the lamp as well as each step.
             Vector3 speed = Turn.Limit((world - _lampAt) / dt, 12), push = Turn.Limit((speed - _lampSpeed) / Math.Max(dt, 0.004f), 26); _lampSpeed = Vector3.Lerp(_lampSpeed, speed, Turn.Pull(40, dt)); _lampAt = world; push = Vector3.Transform(push, Quaternion.Conjugate(face));
             int n = Math.Max(1, (int)Math.Ceiling(dt / 0.012f)); float q = dt / n; var pull = new Vector2(push.X, push.Z);
             for (int i = 0; i < n; i++) { _swingSpeed += (-_swing * 27 - _swingSpeed * 1.9f - pull * 0.95f) * q; _swing += _swingSpeed * q; float l = _swing.Length(); if (l > 0.75f) { _swing *= 0.75f / l; _swingSpeed *= 0.6f; } }
-            Lantern.Place = ring; Lantern.Turn = Turn.Vector(new Vector3(-_swing.Y, 0, _swing.X));
+            Quaternion turn = Turn.Vector(new Vector3(-_swing.Y, 0, _swing.X)); Vector3 hang = Vector3.Transform(-Vector3.UnitY, turn), aim = Vector3.Lerp(hang, -Vector3.UnitX, _out), aside = Turn.Unit(new Vector3(ring.X - _s.P[_hips].X, 0, ring.Z - _s.P[_hips].Z), -Vector3.UnitX);
+            // It leans away from whatever it would swing into, and lies down on the ground when the hand is low.
+            if (_out < 0.5f && !f.Far) for (int pass = 0; pass < 2; pass++) for (int i = 1; i <= 2; i++)
+            {
+                float along = i * 0.17f; Vector3 p = ring + aim * along, clear = limp ? Vector3.Zero : Coat(p, -1, 1, LampWide * 0.8f); foreach (int part in LampSolids) clear += _body.Parts[part].Push(p + clear, LampWide, aside); aim = Turn.Unit(aim + clear / along, aim);
+            }
+            float room = Math.Max(0, ring.Y - 0.03f), reach = LampLong + 0.02f, sink = -aim.Y * reach;
+            if (sink > room)
+            {
+                Vector3 flat = Turn.Unit(new Vector3(aim.X, 0, aim.Z) + aside * 0.5f, aside); float down = Math.Max(0, (room - LampWide) / LampLong); aim = flat * (float)Math.Sqrt(1 - down * down) - Vector3.UnitY * down;
+            }
+            _lampAim = _lampAim == Vector3.Zero ? aim : Turn.Unit(Vector3.Lerp(_lampAim, aim, Turn.Pull(35, dt)), aim);
+            if (ring.Y < LampWide) ring.Y = LampWide; Lantern.Place = ring; Lantern.Turn = Quaternion.Normalize(Turn.Arc(hang, _lampAim) * turn);
         }
 
         // --- Passing the time ----------------------------------------------------------------------------------------

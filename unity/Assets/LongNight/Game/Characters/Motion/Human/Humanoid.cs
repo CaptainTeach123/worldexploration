@@ -98,7 +98,7 @@ namespace LongNight.Motion
             _body.Update();
             Hold(f, act, walk, dt); foreach (Hinge h in _hinges) h.Calm(_s, dt);
             Turnabout(f, act, dt);
-            if (!f.Far) { _body.Update(); Cloth.Update(f.Place, Turn.Yaw(Facing), dt); } else for (int j = _s.Core; j < _s.P.Length; j++) _s.Follow(j);
+            if (!f.Far) { _body.Update(); Cloth.Update(f.Place, Turn.Yaw(Facing), dt, _air < 0.5f ? ground : null); } else for (int j = _s.Core; j < _s.P.Length; j++) _s.Follow(j);
             bool limp = act == "dead" || act == "down"; float claws = _style.Beast != null ? 0.12f : 0.3f; if (_style.Beast != null && Blow != null && f.ActTime < Blow.Warn) claws = 0;
             _rightFingers?.Update(_s, Weapon.Shown && !Weapon.Loose && _drawn > 0.5f || Tool.Shown ? 1 : limp ? 0.35f : claws, dt); _leftFingers?.Update(_s, _light > 0.3f || _shownBoth > 0.5f ? 1 : limp ? 0.35f : _guard > 0.5f || Blow != null && _style.Beast == null ? 0.65f : claws, dt);
         }
