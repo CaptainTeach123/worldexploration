@@ -121,6 +121,7 @@ namespace LongNight.Rules
             if (!by.Means.MayHeal || !to.IsUp) return 0;
             double before = to.Health;
             Heal(to, health);
+            if (by != to && to.Health > before) by.HealedAt = Now;
             return to.Health - before;
         }
     }

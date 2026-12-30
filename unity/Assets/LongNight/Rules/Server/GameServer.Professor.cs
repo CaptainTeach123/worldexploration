@@ -144,7 +144,7 @@ namespace LongNight.Rules
             foreach (ServerPlayer p in _players)
             {
                 if (!p.Casts(AuraKind.Mending) || (p.DistanceTo(q.Body.X, q.Body.Z) > p.Means.MendReach && !_charms.IsOnLeash(p, q))) continue;
-                double rate = IsBeastWithin(p.Body.X, p.Body.Z, Healing.Danger) ? p.Means.MendInDanger : p.Means.MendRate;
+                double rate = IsBeastWithin(p.Body.X, p.Body.Z, Healing.Danger) || IsPackPressing(p.Body.X, p.Body.Z, Healing.Danger) ? p.Means.MendInDanger : p.Means.MendRate;
                 if (rate > best) { best = rate; by = p; }
             }
             if (by == null) return;

@@ -30,7 +30,7 @@ namespace LongNight.Rules.Tests
         private static Move Everywhere(Move m)
         {
             var copy = new Move(m.Beast, m.Id.Split('_')[1], m.Title, m.Pose, MoveShape.Circle(1), m.Veil).Times(m.Windup, m.Active, m.Recover, m.Commit, m.Turn).Hurts(m.Damage, m.CanBlock, m.CanParry);
-            return copy.With(c => { c.CanDodge = m.CanDodge; c.SparesKneeling = m.SparesKneeling; c.Snuffs = m.Snuffs; c.Drags = m.Drags; });
+            return copy.With(c => { c.CanDodge = m.CanDodge; c.SparesKneeling = m.SparesKneeling; c.Snuffs = m.Snuffs; c.Drags = m.Drags; c.Winds = m.Winds; c.Dims = m.Dims; c.Parts = m.Parts; });
         }
 
         public static void FaceUp(ServerPlayer p, Beast b, ActionId action = ActionId.Move, double time = 1)

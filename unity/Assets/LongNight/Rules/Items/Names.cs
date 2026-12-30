@@ -68,6 +68,10 @@ namespace LongNight.Rules
 
         public static readonly Names<TrophyId> Trophies = new Names<TrophyId>();
         public static readonly Names<BeastDeed> Deeds = new Names<BeastDeed>();
+        public static readonly Names<PackDeed> PackDeeds = new Names<PackDeed>();
+        public static readonly Names<TauntMoment> Taunts = new Names<TauntMoment>();
+        public static readonly Names<FiendKind> Fiends = new Names<FiendKind>();
+        public static readonly Names<HarmKind> Harms = new Names<HarmKind>();
 
         public static string Name(this ItemId v) => Items[(int)v];
         public static string Name(this WeaponId v) => Weapons[(int)v];
@@ -85,5 +89,9 @@ namespace LongNight.Rules
         public static string Name(this CreatureKind v) => Creatures[(int)v];
         public static string Name(this TrophyId v) => Trophies[(int)v];
         public static string Name(this BeastDeed v) => Deeds[(int)v];
+        public static string Name(this PackDeed v) => PackDeeds[(int)v];
+        public static string Name(this TauntMoment v) => Taunts[(int)v];
+        public static string Name(this FiendKind v) => Fiends[(int)v];
+        public static string Name(this HarmKind v) => Harms[(int)v];
     }
 }

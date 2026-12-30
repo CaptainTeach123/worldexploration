@@ -66,7 +66,7 @@ namespace LongNight.Rules
             {
                 X = Number(v, "x"), Y = Number(v, "y"), Z = Number(v, "z"), VelocityX = Number(v, "vx"), VelocityY = Number(v, "vy"), VelocityZ = Number(v, "vz"),
                 Stamina = Number(v, "st"), StaminaDelay = Number(v, "stDelay"), Action = action, ActionTime = Number(v, "actT"), DodgeX = Number(v, "dirX"), DodgeZ = Number(v, "dirZ"),
-                Yaw = Number(v, "yaw"), Grounded = Flag(v, "grounded"), Held = (Buttons)Whole(v, "prevBtn"), Weapon = weapon, Calling = calling, Hungry = Flag(v, "hungry"), Boons = (Boons)Whole(v, "boon"), Aura = aura, Tempo = v["tempo"]?.AsNumber ?? 1,
+                Yaw = Number(v, "yaw"), Grounded = Flag(v, "grounded"), Held = (Buttons)Whole(v, "prevBtn"), Weapon = weapon, Calling = calling, Hungry = Flag(v, "hungry"), Boons = (Boons)Whole(v, "boon"), Aura = aura, Tempo = v["tempo"]?.AsNumber ?? 1, Hemmed = Number(v, "hemmed"),
             };
             SelfState self = ReadBelongings(v, Whole(v, "id"), Long(v, "ack"), body);
             self.Health = Number(v, "hp"); self.Oil = Number(v, "oil"); self.LanternLit = Flag(v, "lantern"); self.Food = Number(v, "food"); self.Cooking = v["cooking"]?.AsNumber;
@@ -156,6 +156,9 @@ namespace LongNight.Rules
                 case "counsel": return new CounselEvent(Text(v, "title"), Text(v, "text"), Whole(v, "to"));
                 case "cure": return Names.Cures.TryParse(Text(v, "k"), out CureKind cure) ? new CureEvent(cure, Whole(v, "by"), Whole(v, "id")) : null;
                 case "trophy": return Names.Trophies.TryParse(Text(v, "id"), out TrophyId trophy) ? new TrophyEvent(trophy, Whole(v, "degree"), Whole(v, "to")) : null;
+                case "pack": return Names.PackDeeds.TryParse(Text(v, "what"), out PackDeed what) ? new PackEvent(what, Whole(v, "id"), Whole(v, "to"), Whole(v, "n"), Number(v, "x"), Number(v, "z")) : null;
+                case "fell": return Names.Fiends.TryParse(Text(v, "k"), out FiendKind fiend) && Names.Harms.TryParse(Text(v, "how"), out HarmKind how) ? new FellEvent(Whole(v, "id"), Whole(v, "by"), fiend, Flag(v, "heavy"), how) : null;
+                case "taunt": return Names.Taunts.TryParse(Text(v, "what"), out TauntMoment moment) ? new TauntEvent(moment, Whole(v, "by"), Whole(v, "to"), Number(v, "x"), Number(v, "y"), Number(v, "z")) : null;
                 default: return null;
             }
         }

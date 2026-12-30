@@ -46,6 +46,7 @@ namespace LongNight.Rules
         {
             Body b = p.Body;
             AnswerAsked(p);
+            Crowd? crowd = p.Commands.Count > 0 ? CrowdAround(p) : null;
             for (int n = 0; p.Commands.Count > 0 && n < Simulation.MaxInputsPerTick && p.InputBudget >= 1; n++)
             {
                 InputCommand c = p.Commands.Dequeue();
@@ -53,7 +54,9 @@ namespace LongNight.Rules
                 ActionId action = b.Action;
                 double time = b.ActionTime;
                 AuraKind aura = b.Aura;
-                PlayerStep.Run(b, c, Physics);
+                PlayerStep.Run(b, c, Physics, crowd);
+                // Nobody looks over their shoulder while they run.
+                p.Aim = (c.Buttons & Buttons.Sprint) != 0 && b.Speed > Moving.Travel ? b.Yaw : c.Yaw;
                 if (b.Action != action || b.ActionTime < time)
                 {
                     p.Struck.Clear(); p.HasFired = false; p.StrokeX = b.X; p.StrokeZ = b.Z;
@@ -77,7 +80,7 @@ namespace LongNight.Rules
             if (!p.LanternLit) return;
             p.Oil = Math.Max(0, p.Oil - _pace.LanternBurn * _dayDt);
             if (p.Oil > 0) return;
-            p.LanternLit = false;
+            p.LanternLit = false; p.DarkAt = Now;
             Toast(p, "The lantern burns dry.");
         }
 

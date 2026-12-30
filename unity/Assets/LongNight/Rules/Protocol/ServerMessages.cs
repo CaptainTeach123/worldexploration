@@ -6,7 +6,7 @@ namespace LongNight.Rules
     public static class Protocol
     {
         /// <summary>Raise this on any incompatible change.</summary>
-        public const int Version = 8;
+        public const int Version = 9;
     }
 
     /// <summary>

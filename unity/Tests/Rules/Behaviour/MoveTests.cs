@@ -58,6 +58,9 @@ namespace LongNight.Rules.Tests
             }
         }
 
+        /// <summary>Health, or breath from a blow that takes no health.</summary>
+        private static double Lost(ServerPlayer p, Move m) => m.Damage > 0 ? 100 - p.Health : Stamina.Max - p.Body.Stamina;
+
         [Test]
         public void LandOnTimeAndNowhereElseInTheGame()
         {
@@ -70,7 +73,7 @@ namespace LongNight.Rules.Tests
                 foreach ((double x, double z, bool struck) in new[] { (x0, z0, true), (x0 + m.Shape.Extent + 0.6, z0, false) })
                 {
                     // One that has the player in its middle, seen from the origin.
-                    double ahead = m.Shape.Kind == ShapeKind.Circle ? m.Shape.Ahead : m.Shape.Kind == ShapeKind.Ring ? (m.Shape.Inner + m.Shape.Radius) / 2 : m.Shape.Kind == ShapeKind.Falls ? 0 : 2;
+                    double ahead = m.Shape.Kind == ShapeKind.Circle ? m.Shape.Ahead : m.Shape.Kind == ShapeKind.Ring ? (m.Shape.Inner + m.Shape.Radius) / 2 : m.Shape.Kind == ShapeKind.Falls ? 0 : Math.Min(2, m.Shape.Extent * 0.6);
                     s.Telegraphs.ToList().ForEach(t => ((ICreatureWorld)s).Hush(b));
                     Telegraph blow = ((ICreatureWorld)s).Announce(b, m, x0, z0 - ahead, 0, m.Shape.Kind == ShapeKind.Falls ? new[] { new GroundPoint(x0, z0), new GroundPoint(x0 + 1, z0) } : null);
                     double began = s.Now, hurt = -1;
@@ -78,7 +81,7 @@ namespace LongNight.Rules.Tests
                     {
                         Hunt.FaceUp(p, b); p.Body.X = x; p.Body.Z = z; p.LanternLit = true;
                         s.Tick();
-                        if (hurt < 0 && p.Health < 100) hurt = s.Now - began;
+                        if (hurt < 0 && Lost(p, m) > 0) hurt = s.Now - began;
                     }
                     Assert.That(hurt >= 0, Is.EqualTo(struck), $"{m.Id} at {x - x0}");
                     if (struck) Assert.That(hurt, Is.GreaterThanOrEqualTo(m.Windup - 1e-6), m.Id);
@@ -93,7 +96,7 @@ namespace LongNight.Rules.Tests
             (GameServer s, Bot a, Beast b) = Hunt.Meet(CreatureKind.Hound, 3);
             b.Freeze();
             ServerPlayer p = s.Player(a);
-            double Taken(Move m, ActionId action, double time) { Hunt.FaceUp(p, b, action, time); s.Hit(b, p, m); return 100 - p.Health; }
+            double Taken(Move m, ActionId action, double time) { Hunt.FaceUp(p, b, action, time); s.Hit(b, p, m); return Lost(p, m); }
             foreach (Move m in Moves.All)
             {
                 double bare = Taken(m, ActionId.Move, 1);

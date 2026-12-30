@@ -78,7 +78,8 @@ namespace LongNight.Rules
         /// <summary>Something was used that a beast may care about. True when one did.</summary>
         internal bool Offer(ServerPlayer p, ItemId item, double reach)
         {
-            bool answered = false;
+            bool answered = item == ItemId.Bell && HasPacks && RingAt(p);
+            if (answered) Toast(p, "Every head comes up, and none of them remembers why it came.");
             foreach (Beast b in _beasts)
             {
                 if (b.Asleep || (b.Hidden && b.Kind != CreatureKind.Voice) || p.DistanceTo(b.X, b.Z) > reach) continue;
@@ -126,6 +127,7 @@ namespace LongNight.Rules
                 q.Crouched = (p.Held & Buttons.Crouch) != 0;
                 q.Apart = DistanceToCompanion(p); q.Party = party;
                 q.IsOverlooked = p.Charm.IsOverlooked; q.IsDecoy = false;
+                if (_packs.Count > 0) Regard(p, q);
             }
             for (int i = 0; i < _things.Count; i++)
             {
@@ -134,6 +136,33 @@ namespace LongNight.Rules
                 Prey q = NextPrey();
                 q.Id = t.Id; q.Name = "Somebody"; q.X = t.X; q.Z = t.Z; q.Yaw = t.Yaw; q.Speed = 1; q.Health = 1; q.Down = q.Safe = q.HasLamp = q.Crouched = q.IsOverlooked = false; q.Light = 0;
                 q.Apart = double.PositiveInfinity; q.Party = 1; q.IsDecoy = true;
+            }
+        }
+
+        /// <summary>What only packs ask. The dear part is looked up a few times a second, for one after another.</summary>
+        private void Regard(ServerPlayer p, Prey q)
+        {
+            Body b = p.Body;
+            if ((TickCount + p.Id) % 5 == 0 || p.LookedUpAt < Now - 1)
+            {
+                p.LookedUpAt = Now;
+                p.FireGap = FireNear(b.X, b.Z, 10)?.Distance ?? double.PositiveInfinity;
+                p.IsWarded = ThingNear(EntityKind.Ward, b.X, b.Z, Survival.WardRadius) != null;
+                p.IsMired = ((ICreatureWorld)this).IsMired(b.X, b.Z);
+            }
+            q.Gaze = p.Aim; q.Breath = b.Stamina;
+            q.IsRaising = p.Reviving != 0; q.IsBusy = p.Reviving != 0 || p.Cooking != null || p.Mending > 0 || b.Action == ActionId.Cast;
+            q.IsLit = (p.LanternLit && p.DimUntil < Now) || p.FireGap < 8;
+            foreach (ServerPlayer o in _players) if (o != p && o.LanternLit && o.DimUntil < Now && o.DistanceTo(b.X, b.Z) < 6) q.IsLit = true;
+            q.WentDark = Now - p.DarkAt < 5; q.HasHealed = Now - p.HealedAt < 6;
+            q.IsShadow = p.Casts(AuraKind.Shadow); q.IsHealer = Now - p.HealedAt < 20 || (p.Casts(AuraKind.Mending) && p.Means.MayHeal);
+            q.IsSlow = b.Hungry || p.IsMired; q.Frail = Weakness.FrailtyOf(p.FullHealth, p.Calling.Hide);
+            q.FireGap = p.FireGap; q.IsWarded = p.IsWarded; q.StaggeredAt = p.StaggeredAt; q.Parting = 0;
+            foreach (ServerPlayer o in _players)
+            {
+                if (o == p || !o.IsHere || !o.IsUp || o.DistanceTo(b.X, b.Z) > q.Apart + 0.01) continue;
+                double dx = b.X - o.Body.X, dz = b.Z - o.Body.Z, d = Math.Max(0.1, StableMath.Hypot(dx, dz));
+                q.Parting = ((b.VelocityX - o.Body.VelocityX) * dx + (b.VelocityZ - o.Body.VelocityZ) * dz) / d;
             }
         }
 
@@ -167,7 +196,8 @@ namespace LongNight.Rules
                 b.States.Tick(Dt);
                 if (b.Asleep) continue;
                 KeepApart(b);
-                SpringTripwires(b);
+                b.Settle(Dt);
+                SpringTripwires(b, b.X, b.Y, b.Z);
                 if (b.Kind == CreatureKind.Hound && b.Speed > 1 && near < 40 && _huntRandom.Next() < Dt * 0.06) PlaySound("branch", b.X, b.Y, b.Z, 0.7);
             }
         }
@@ -192,20 +222,21 @@ namespace LongNight.Rules
         /// <summary>Bodies do not share a place, so jaws and blades meet in front of a person and not inside them.</summary>
         private void KeepApart(Beast b)
         {
-            if (b.Move != null && b.Move.Lunge > 0) return;
+            // With solid bodies a leap ends against somebody, and the lighter of the two gives way: see PlayerStep.
+            if (b.Move != null && b.Move.Lunge > 0 && !HasBodies) return;
             foreach (Prey p in _prey)
             {
-                double gap = b.Species.Radius + Moving.Radius - b.DistanceTo(p);
+                double gap = (b.Species.Radius + Moving.Radius - b.DistanceTo(p)) * (HasBodies ? Bodies.Standing / (Bodies.Standing + Bodies.Great) : 1);
                 if (gap > 0 && !p.Down && !p.IsDecoy) b.Shove(b.X - p.X, b.Z - p.Z, Math.Min(gap, 4 * Dt));
             }
         }
 
-        private void SpringTripwires(Beast b)
+        private void SpringTripwires(IFoe b, double x, double y, double z)
         {
             for (int i = 0; i < _things.Count; i++)
             {
                 Thing t = _things[i];
-                if (t.Kind != EntityKind.Tripwire || t.Sprung || GameMath.Distance(t.X, t.Z, b.X, b.Z) >= 1.7) continue;
+                if (t.Kind != EntityKind.Tripwire || t.Sprung || GameMath.Distance(t.X, t.Z, x, z) >= (b.Rank == FoeRank.Small ? 0.9 : 1.7)) continue;
                 t.Sprung = true; t.Since = Now; t.Until = Now + 4;
                 PlaySound("branch", t.X, t.Y, t.Z, 1);
                 PlaySound("bell", t.X, t.Y, t.Z, 0.25);

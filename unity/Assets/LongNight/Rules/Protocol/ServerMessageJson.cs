@@ -107,7 +107,7 @@ namespace LongNight.Rules
             w.Field("dirX", b.DodgeX); w.Field("dirZ", b.DodgeZ); w.Field("yaw", b.Yaw); w.Field("grounded", b.Grounded); w.Field("prevBtn", (int)b.Held);
             w.Field("oil", s.Oil); w.Field("lantern", s.LanternLit); w.Field("cls", b.Calling.Name()); w.Field("food", s.Food); w.Field("hungry", b.Hungry);
             w.Optional("cooking", s.Cooking); w.Field("weapon", b.Weapon.Name());
-            w.Field("tempo", b.Tempo); w.Field("full", s.MaxHealth); w.Field("xp", s.Experience);
+            w.Field("tempo", b.Tempo); w.Field("hemmed", b.Hemmed); w.Field("dim", s.IsDim); w.Field("full", s.MaxHealth); w.Field("xp", s.Experience);
             w.Field("boon", (int)b.Boons); w.Field("owed", s.Owed); w.Field("mend", s.Mending); w.Optional("ebb", s.TimeLeft);
             if (s.Aura != null) { w.Field("aura", s.Aura.Value.Name()); w.Field("mana", s.Mana); w.Field("spellWait", s.SpellWait); w.Field("auraWait", s.AuraWait); }
             if (s.Answered > 0) w.Field("answered", s.Answered);
@@ -169,6 +169,9 @@ namespace LongNight.Rules
                 case CounselEvent e: w.Field("e", "counsel"); w.Field("title", e.Title); w.Field("text", e.Text); w.Field("to", e.To); break;
                 case CureEvent e: w.Field("e", "cure"); w.Field("k", e.Kind.Name()); w.Field("by", e.By); w.Field("id", e.Target); break;
                 case TrophyEvent e: w.Field("e", "trophy"); w.Field("id", e.Id.Name()); w.Field("degree", e.Degree); w.Field("to", e.To); break;
+                case PackEvent e: w.Field("e", "pack"); w.Field("what", e.Deed.Name()); w.Field("id", e.Pack); w.Field("to", e.Player); w.Field("n", e.Size); w.Field("x", e.X); w.Field("z", e.Z); break;
+                case FellEvent e: w.Field("e", "fell"); w.Field("id", e.Id); w.Field("by", e.By); w.Field("k", e.Kind.Name()); w.Field("heavy", e.IsHeavy); w.Field("how", e.How.Name()); break;
+                case TauntEvent e: w.Field("e", "taunt"); w.Field("what", e.Moment.Name()); w.Field("by", e.Speaker); w.Field("to", e.To); w.Field("x", e.X); w.Field("y", e.Y); w.Field("z", e.Z); break;
                 default: throw new ArgumentException($"Unknown event: {message.GetType().Name}.", nameof(message));
             }
             w.EndObject();

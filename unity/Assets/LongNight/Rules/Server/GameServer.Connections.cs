@@ -119,12 +119,13 @@ namespace LongNight.Rules
                 Calling = calling, Stamina = c.Breath,
                 Weapon = save != null && Array.IndexOf(weapons, save.Weapon) >= 0 ? save.Weapon : c.Weapons[0],
             };
-            var p = new ServerPlayer(id, token, name, calling, body) { Weapons = weapons, Pack = new Inventory(save?.Pack ?? c.Kit) };
+            var p = new ServerPlayer(id, token, name, calling, body) { Weapons = weapons, Pack = new Inventory(save?.Pack ?? c.Kit), NextWaveAt = Now + 20 };
             if (save == null) return p;
             p.Health = Math.Min(save.Health, p.FullHealth); p.Mana = Math.Min(save.Mana, p.Means.Mana); p.HasRoamed = save.HasRoamed; p.Oil = save.Oil; p.Food = save.Food; p.Sated = Math.Min(save.Sated, _pace.LongestMeal);
             p.Journal = new Journal(save.Journal); p.Deals = CopyDeals(save.Deals);
             p.Charm = _charms.Load(save.Charm, calling); p.Dawns = save.Dawns;
             p.Encounters = save.Encounters; p.WasSheltered = save.WasSheltered;
+            p.PacksMet = save.PacksMet; p.PackLessons = (PackLesson)save.PackLessons; p.Waves = save.Waves; p.NextWaveAt = Now + save.WaveWait;
             if (save.DownFor == null) return p;
             // Whoever left while dying is still dying.
             p.Health = 0; p.DownSince = Now - save.DownFor.Value; p.Foe = save.Foe; p.FoeBlow = save.FoeBlow;
@@ -203,6 +204,7 @@ namespace LongNight.Rules
             _lastPhase = Clock.Phase;
             SetGate(_lastPhase != DayPhase.Night);
             if (save.Hunt != null) Director.Load(save.Hunt); else if (_lastPhase != DayPhase.Day) Director.BeginPhase(_lastPhase);
+            PackDirector.Resume();
             foreach (Grave g in save.Graves) Bury(g);
             // Without these, loading a world again would refill every purse and every patch of herbs.
             foreach (Townsperson n in _people) if (save.Purses.TryGetValue(n.Info.Id, out int left)) { n.Purse = left; n.PurseDay = Clock.Day; }
@@ -245,7 +247,7 @@ namespace LongNight.Rules
             {
                 Name = p.Name, Health = p.IsUp ? GameMath.Clamp(p.Health, 1, p.FullHealth) : 0, Weapon = p.Body.Weapon, Weapons = new List<WeaponId>(p.Weapons), Pack = new Inventory(p.Pack),
                 Journal = new Journal(p.Journal), X = p.Body.X, Y = p.Body.Y, Z = p.Body.Z, Oil = p.Oil, Calling = p.CallingId, Food = p.Food, Sated = p.Sated, Mana = p.Mana, HasRoamed = p.HasRoamed, Deals = CopyDeals(p.Deals),
-                Charm = _charms.Save(p.Charm), Dawns = p.Dawns, Encounters = p.Encounters, WasSheltered = p.WasSheltered, DownFor = p.IsUp ? (double?)null : Now - p.DownSince, Foe = p.IsUp ? null : p.Foe, FoeBlow = p.IsUp ? null : p.FoeBlow,
+                Charm = _charms.Save(p.Charm), Dawns = p.Dawns, Encounters = p.Encounters, WasSheltered = p.WasSheltered, PacksMet = p.PacksMet, PackLessons = (int)p.PackLessons, Waves = PackDirector.WavesToKeep(p), WaveWait = PackDirector.WaitToKeep(p), DownFor = p.IsUp ? (double?)null : Now - p.DownSince, Foe = p.IsUp ? null : p.Foe, FoeBlow = p.IsUp ? null : p.FoeBlow,
             });
         }
 

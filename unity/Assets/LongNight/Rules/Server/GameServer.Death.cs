@@ -51,7 +51,7 @@ namespace LongNight.Rules
             _players.Remove(p);
             _persistence?.SaveCharacter(p.Token, new CharacterSave { Name = p.Name, Health = 0, Calling = p.CallingId, Death = report });
             SaveWorld();
-            ToastAll($"{p.Name} is dead.{(p.Foe == null ? "" : $" {Species.Of(p.Foe.Value).Name} took them.")}");
+            ToastAll($"{p.Name} is dead.{(report.KillerName == null ? "" : $" {report.KillerName} took them.")}");
             ClientConnection? from = p.Connection;
             if (from == null) return;
             // The same connection may join again, as somebody new.
@@ -105,16 +105,27 @@ namespace LongNight.Rules
         /// <summary>Nobody walks into the middle of a fight. True when a newcomer has to wait for the end of one.</summary>
         private bool MustWait(ClientConnection from, PendingJoin join)
         {
-            if (Director.Awake == null || !Director.Awake.HasMet) return false;
+            if (!IsCompanyFighting()) return false;
             from.Joining = join;
             _newcomers.Add(from);
             from.Link.Send(new WaitMessage("Your company is fighting for its life. You will reach them when it is over."));
             return true;
         }
 
+        private double _keptSince;
+
+        private bool IsCompanyFighting()
+        {
+            if (Director.Awake != null && Director.Awake.HasMet) return true;
+            foreach (ServerPlayer p in _players) if (p.IsHere && IsPackPressing(p.Body.X, p.Body.Z, 60)) return true;
+            return false;
+        }
+
         private void LetNewcomersIn()
         {
-            if (_newcomers.Count == 0 || (Director.Awake != null && Director.Awake.HasMet)) return;
+            // Packs come again and again, so nobody waits for the end of them for longer than this.
+            if (_newcomers.Count == 0) { _keptSince = Now; return; }
+            if (IsCompanyFighting() && (Director.Awake != null || Now - _keptSince < 40)) return;
             ClientConnection[] waiting = _newcomers.ToArray();
             _newcomers.Clear();
             foreach (ClientConnection from in waiting)
@@ -130,7 +141,7 @@ namespace LongNight.Rules
         private bool IsAtRest(ServerPlayer p)
         {
             Body b = p.Body;
-            return p.IsUp && (Map.IsSanctuary(b.X, b.Z) || (FireNear(b.X, b.Z, 5) != null && !IsBeastWithin(b.X, b.Z, 80)));
+            return p.IsUp && (Map.IsSanctuary(b.X, b.Z) || (FireNear(b.X, b.Z, 5) != null && !IsBeastWithin(b.X, b.Z, 80) && !IsPackWithin(b.X, b.Z, 40)));
         }
     }
 }

@@ -90,7 +90,7 @@ namespace LongNight.Rules
         public static long RunsTo(long time, long passed, long tempo) => time == 0 ? 0 : time + (tempo == 0 ? passed : passed * Back(tempo - 1) / 100);
 
         /// <summary>The player's own numbers, in the order in which they are sent. What is not there is not a number.</summary>
-        public const int NumberCount = 27;
+        public const int NumberCount = 28;
 
         public static void Read(SnapshotMessage m, double[] n)
         {
@@ -98,21 +98,21 @@ namespace LongNight.Rules
             n[0] = b.X; n[1] = b.Z; n[2] = b.Y; n[3] = b.VelocityX; n[4] = b.VelocityZ; n[5] = b.Yaw; n[6] = b.ActionTime; n[7] = b.VelocityY; n[8] = b.Stamina; n[9] = b.StaminaDelay;
             n[10] = b.DodgeX; n[11] = b.DodgeZ; n[12] = s.Health; n[13] = s.Oil; n[14] = s.Food; n[15] = s.Owed; n[16] = s.Mending; n[17] = s.Cooking ?? double.NaN; n[18] = s.TimeLeft ?? double.NaN; n[19] = m.World.Time;
             n[20] = s.Mana; n[21] = s.SpellWait; n[22] = s.AuraWait; n[23] = s.Answered;
-            n[24] = b.Tempo; n[25] = s.MaxHealth; n[26] = s.Experience;
+            n[24] = b.Tempo; n[25] = s.MaxHealth; n[26] = s.Experience; n[27] = b.Hemmed;
         }
 
         public static Body BodyOf(double[] n, ulong traits, int held) => new Body
         {
             X = n[0], Z = n[1], Y = n[2], VelocityX = n[3], VelocityZ = n[4], Yaw = n[5], ActionTime = n[6], VelocityY = n[7], Stamina = n[8], StaminaDelay = n[9], DodgeX = n[10], DodgeZ = n[11],
             Action = (ActionId)(traits & 15), Weapon = (WeaponId)(traits >> 4 & 7), Calling = (CallingId)(traits >> 7 & 15), Boons = (Boons)(traits >> 22 & 255), Grounded = (traits >> 13 & 1) != 0, Hungry = (traits >> 14 & 1) != 0,
-            Aura = (AuraKind)(traits >> 20 & 3), Tempo = n[24], Held = (Buttons)held,
+            Aura = (AuraKind)(traits >> 20 & 3), Tempo = n[24], Hemmed = n[27], Held = (Buttons)held,
         };
 
-        /// <summary>Bits 11 and 12 are free.</summary>
+        /// <summary>Bit 12 is free.</summary>
         public static ulong TraitsOf(SelfState s)
         {
             Body b = s.Body;
-            return (ulong)b.Action | (ulong)b.Weapon << 4 | (ulong)b.Calling << 7 | Bit(b.Grounded, 13) | Bit(b.Hungry, 14) | Bit(s.LanternLit, 15) | Bit(s.IsSpared, 16) | Bit(s.IsOverlooked, 17) | Bit(s.IsUnderPact, 18) | Bit(s.IsResting, 19) | (ulong)b.Aura << 20 | (ulong)b.Boons << 22;
+            return (ulong)b.Action | (ulong)b.Weapon << 4 | (ulong)b.Calling << 7 | Bit(s.IsDim, 11) | Bit(b.Grounded, 13) | Bit(b.Hungry, 14) | Bit(s.LanternLit, 15) | Bit(s.IsSpared, 16) | Bit(s.IsOverlooked, 17) | Bit(s.IsUnderPact, 18) | Bit(s.IsResting, 19) | (ulong)b.Aura << 20 | (ulong)b.Boons << 22;
         }
 
         private static ulong Bit(bool b, int at) => b ? 1ul << at : 0;
@@ -425,7 +425,7 @@ namespace LongNight.Rules
         {
             Health = _numbers[12], Oil = _numbers[13], Food = _numbers[14], Owed = _numbers[15], Mending = _numbers[16], Cooking = Maybe(_numbers[17]), TimeLeft = Maybe(_numbers[18]),
             Mana = _numbers[20], SpellWait = _numbers[21], AuraWait = _numbers[22], Answered = (int)_numbers[23], MaxHealth = _numbers[25], Experience = (int)_numbers[26],
-            LanternLit = Has(15), IsSpared = Has(16), IsOverlooked = Has(17), IsUnderPact = Has(18), IsResting = Has(19), Sated = kept.Sated, Trophies = kept.Trophies, Worn = kept.Worn, Rites = kept.Rites, Tracks = kept.Tracks,
+            LanternLit = Has(15), IsDim = Has(11), IsSpared = Has(16), IsOverlooked = Has(17), IsUnderPact = Has(18), IsResting = Has(19), Sated = kept.Sated, Trophies = kept.Trophies, Worn = kept.Worn, Rites = kept.Rites, Tracks = kept.Tracks,
         };
 
         private bool Has(int bit) => (_traits >> bit & 1) != 0;

@@ -22,17 +22,20 @@ namespace LongNight.Rules
         public int Coin { get; internal set; }
         public IReadOnlyList<OwnedTrophy> Trophies { get; internal set; } = System.Array.Empty<OwnedTrophy>();
 
+        /// <summary>Who did it, in words. The blow tells of a demon, because only beasts are written down by name.</summary>
+        internal string? KillerName => Killer != null ? Species.Of(Killer.Value).Name : Moves.TryGet(Blow, out Move move) && move.Fiend is FiendKind fiend ? FiendNature.Of(fiend).Name : null;
+
         private string Seen => Dawns == 0 ? "who did not see a dawn" : Dawns == 1 ? "who saw one dawn" : $"who saw {Dawns} dawns";
 
         /// <summary>What is carved on the grave.</summary>
-        public string Inscription => $"Here lies {Name}, {Callings.Get(Calling).Name.ToLowerInvariant()}, {Seen}. " + (Killer == null ? "The road took them." : $"Killed by {Species.Of(Killer.Value).Name}.");
+        public string Inscription => $"Here lies {Name}, {Callings.Get(Calling).Name.ToLowerInvariant()}, {Seen}. " + (KillerName == null ? "The road took them." : $"Killed by {KillerName}.");
 
         /// <summary>How it ended, for the one whom it happened to.</summary>
         public string Account
         {
             get
             {
-                string by = Killer == null ? "The road took you" : $"{Species.Of(Killer.Value).Name} took you" + (Moves.TryGet(Blow, out Move move) ? $", with {move.Title}" : "");
+                string by = KillerName == null ? "The road took you" : $"{KillerName} took you" + (Moves.TryGet(Blow, out Move move) ? $", with {move.Title}" : "");
                 return $"{by}{(Place.Length > 0 ? $", near {Place}" : "")}, on day {Day}.";
             }
         }

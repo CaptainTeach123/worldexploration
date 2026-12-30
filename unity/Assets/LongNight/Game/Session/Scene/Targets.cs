@@ -11,6 +11,23 @@ namespace LongNight.Session
 
         public static bool IsBeast(EntityKind kind) => kind == EntityKind.Hound || kind == EntityKind.Marrow || kind == EntityKind.Warden || kind == EntityKind.Voice || kind == EntityKind.Saint;
 
+        /// <summary>A demon of a pack. It is no beast: it has no manner, no bar at the top of the screen and no music of its own.</summary>
+        public static bool IsFiend(EntityKind kind) => FiendNature.KindOf(kind) != null;
+        /// <summary>Whatever hunts and can be struck.</summary>
+        public static bool IsFoe(EntityKind kind) => IsBeast(kind) || IsFiend(kind);
+
+        public static CreatureKind CreatureOf(EntityKind beast)
+        {
+            switch (beast)
+            {
+                case EntityKind.Marrow: return CreatureKind.Marrow;
+                case EntityKind.Warden: return CreatureKind.Warden;
+                case EntityKind.Voice: return CreatureKind.Voice;
+                case EntityKind.Saint: return CreatureKind.Saint;
+                default: return CreatureKind.Hound;
+            }
+        }
+
         private static bool CanUse(in EntityState e)
         {
             switch (e.Kind)

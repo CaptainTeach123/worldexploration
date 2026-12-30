@@ -64,22 +64,32 @@ namespace LongNight.Rules
             new Move(Saint, "kneel", "a saint, kneeling", Pose.Heave, Circle(5.4), Veil.Frost).Times(1.35, 0.2, 2, 0.3, 0).Hurts(68).Used(0, 30, 2, 0, 0).Sounds(("bell", 0.7, 1.05), ("stomp", 1.4, 1.1)),
         };
 
+        /// <summary>Those of the beasts, and after them those of the demons.</summary>
+        private static readonly Move[] Every = Join();
         private static readonly Dictionary<string, Move> ById = Index();
         private static readonly Move[][] ByBeast = Sort();
 
-        public static IReadOnlyList<Move> All => Table;
+        public static IReadOnlyList<Move> All => Every;
         /// <summary>The moves of one beast, in the order in which it learns them.</summary>
         public static IReadOnlyList<Move> Of(CreatureKind beast) => ByBeast[(int)beast];
 
-        /// <summary>Also answers whether an animation of a beast is a move.</summary>
+        /// <summary>Also answers whether an animation of a beast or a demon is a move.</summary>
         public static bool TryGet(string? id, out Move move) => ById.TryGetValue(id ?? "", out move!);
 
         public static Move Get(string id) => ById[id];
 
+        private static Move[] Join()
+        {
+            var all = new Move[Table.Length + FiendMoves.All.Count];
+            Table.CopyTo(all, 0);
+            for (int i = 0; i < FiendMoves.All.Count; i++) all[Table.Length + i] = FiendMoves.All[i];
+            return all;
+        }
+
         private static Dictionary<string, Move> Index()
         {
             var index = new Dictionary<string, Move>();
-            for (int i = 0; i < Table.Length; i++) { Table[i].Number = i; index.Add(Table[i].Id, Table[i]); }
+            for (int i = 0; i < Every.Length; i++) { Every[i].Number = i; index.Add(Every[i].Id, Every[i]); }
             return index;
         }
 

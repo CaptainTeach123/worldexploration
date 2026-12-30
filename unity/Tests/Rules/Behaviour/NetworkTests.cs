@@ -163,6 +163,9 @@ namespace LongNight.Rules.Tests
             Say(new UseMessage(ItemId.Bandage)); Dev("road", 1500); s.Run(3);
             s.Tell(new OmenEvent(CreatureKind.Hound, 1, "Words.", new GroundPoint(1, 2), link.Id), s.Players[0]);
             s.Tell(new CureEvent(CureKind.Herb, link.Id, 7), s.Players[0]);
+            s.Tell(new PackEvent(PackDeed.Rush, 3, link.Id, 7, 1.5, -2), s.Players[0]);
+            s.Tell(new FellEvent(9, link.Id, FiendKind.Murmur, true, HarmKind.Bolt), s.Players[0]);
+            s.Tell(new TauntEvent(TauntMoment.Alone, 9, link.Id, 1, 2, 3), s.Players[0]);
             Dev("summon saint", 0, 5); s.BeastOf(CreatureKind.Saint).Manner = 2; s.Run(20, () => { if (s.Players.Count > 0 && s.Now < 20) s.Players[0].Health = 100; });
             Dev("fall"); s.Run(6);
             Say(new JoinMessage(1, "Old")); s.Run(0.1);

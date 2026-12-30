@@ -18,6 +18,7 @@ namespace LongNight.Rules
         {
             var blow = new Telegraph(++_lastTelegraph, foe.Id, move, x, z, yaw, Now + move.Windup, points) { IsLocal = foe.Rank != FoeRank.Great };
             _telegraphs.Add(blow);
+            if (blow.IsLocal) Taunts.HasWarned();
             return blow;
         }
 
@@ -102,7 +103,8 @@ namespace LongNight.Rules
         {
             Body b = p.Body;
             Beast? beast = foe as Beast;
-            bool isGentle = beast != null && beast.IsGentle;
+            Fiend? fiend = foe as Fiend;
+            bool isGentle = beast != null ? beast.IsGentle : fiend != null && fiend.Pack.IsGentle;
             bool rooted = _charms.IsRooted(p);
             bool faces = _charms.GuardsAllRound(p) || Math.Abs(GameMath.WrapAngle(GameMath.Heading(foe.X - b.X, foe.Z - b.Z) - b.Yaw)) < 1.1;
             bool guarded = b.Action == ActionId.Block && faces && (move.CanBlock || rooted);
@@ -114,13 +116,25 @@ namespace LongNight.Rules
                 if (beast != null) { Fight.Parried(beast, p.Id); _charms.HasParried(p, beast); } else foe.Break(p);
                 return false;
             }
-            // In daylight it is a shadow of what it was in the dark.
-            double blow = move.Damage * (beast != null && beast.IsInSun ? Hunting.SunBlow : 1) * (isGentle ? Gentle.Harm : 1);
-            double damage = guarded ? TakeOnGuard(p, blow, rooted) : blow;
-            if (!guarded)
+            TakeBreath(p, move, guarded);
+            // A whisper hurts nobody, and stops nobody in what they do.
+            if (move.Damage <= 0)
             {
+                ReportHit(p.Id, foe.Id, 0, b.X, b.Y + 1.4, b.Z, HitResult.Winded);
+                return true;
+            }
+            // In daylight it is a shadow of what it was in the dark.
+            double blow = move.Damage * (beast != null && beast.IsInSun ? Hunting.SunBlow : 1) * (isGentle ? Gentle.Harm : 1) * (fiend != null ? fiend.Pack.Numbers.Harm : 1);
+            // Small ones have little weight behind a blow.
+            double damage = guarded ? TakeOnGuard(p, blow, rooted, foe.Rank == FoeRank.Small ? Stamina.BlockHit * 0.4 : Stamina.BlockHit) : blow;
+            // Two of them cannot keep somebody off balance for ever. The second blow still hurts.
+            bool staggers = !guarded && (fiend == null || Now - p.StaggeredAt > Turns.NoSecondStagger);
+            if (fiend != null) Turns.HasStruck(p.Id);
+            if (staggers)
+            {
+                p.StaggeredAt = Now;
                 b.Begin(ActionId.Stagger);
-                if (move.Snuffs && p.LanternLit) { p.LanternLit = false; Toast(p, "Your lantern gutters out."); }
+                if (move.Snuffs && p.LanternLit) { p.LanternLit = false; p.DarkAt = Now; Toast(p, "Your lantern gutters out."); }
             }
             damage = _charms.Taken(p, damage * p.Calling.Hide);
             if (isGentle) damage = Math.Min(damage, Math.Max(0, p.Health - Gentle.Leaves));
@@ -129,20 +143,56 @@ namespace LongNight.Rules
             if (beast != null) RemindToRun(beast, p);
             if (p.IsUp) p.Owed.Owe(damage, guarded, Now); else p.Owed.Forfeit();
             if (move.Drags && !guarded && p.IsUp) Drag(b, foe);
+            if (move.Parts > 0 && p.IsUp) ThrowAside(p, foe, move.Parts * (guarded ? 0.33 : 1));
             ReportHit(p.Id, foe.Id, damage, b.X, b.Y + 1.1, b.Z, guarded ? HitResult.Block : HitResult.Hit);
             PlaySound(guarded ? "parry" : "flesh", b.X, b.Y + 1.1, b.Z, 0.8);
             return true;
         }
 
         /// <summary>Returns what comes through a raised guard. A guard without stamina behind it breaks, unless it is rooted.</summary>
-        private static double TakeOnGuard(ServerPlayer p, double damage, bool rooted)
+        private static double TakeOnGuard(ServerPlayer p, double damage, bool rooted, double breath)
         {
             Body b = p.Body;
-            b.Stamina = Math.Max(0, b.Stamina - Stamina.BlockHit);
+            b.Stamina = Math.Max(0, b.Stamina - breath);
             b.StaminaDelay = 0.8;
             if (b.Stamina > 0 || rooted) return damage * (Weapons.Get(b.Weapon).BlockThrough * p.Calling.Guard);
             b.Begin(ActionId.Stagger);
             return damage * 0.7;
+        }
+
+        /// <summary>What some blows of demons take besides health: breath, and for a while the light of a lantern.</summary>
+        private void TakeBreath(ServerPlayer p, Move move, bool guarded)
+        {
+            if (move.Winds > 0 && !guarded) { p.Body.Stamina = Math.Max(0, p.Body.Stamina - move.Winds); p.Body.StaminaDelay = Math.Max(p.Body.StaminaDelay, Stamina.RegenDelay); }
+            if (move.Dims > 0 && p.LanternLit) { p.DimUntil = Now + move.Dims; p.DarkAt = Now; }
+        }
+
+        /// <summary>Throws somebody out of the line of a blow, to the side on which they stand, and never into a wall, the river or over an edge.</summary>
+        private void ThrowAside(ServerPlayer p, IFoe foe, double metres)
+        {
+            Body b = p.Body;
+            double yaw = GameMath.Heading(b.X - foe.X, b.Z - foe.Z), side = Moves.TryGet(p.FoeBlow, out _) && foe is Fiend f && GameMath.WrapAngle(yaw - f.Yaw) < 0 ? -1 : 1;
+            for (int i = 0; i < 2; i++, side = -side)
+            {
+                double a = yaw + side * Math.PI / 2, dx = StableMath.Sin(a), dz = StableMath.Cos(a);
+                if (!IsRoom(b, dx, dz, metres)) continue;
+                double speed = metres / PlayerStep.DragTime * 1.12;
+                b.Begin(ActionId.Drag);
+                b.DodgeX = dx * speed; b.DodgeZ = dz * speed;
+                return;
+            }
+        }
+
+        private bool IsRoom(Body b, double dx, double dz, double metres)
+        {
+            double y = b.Y;
+            for (double d = 0.8; d <= metres + 0.6; d += 0.8)
+            {
+                double x = b.X + dx * d, z = b.Z + dz * d, h = Physics.GroundHeight(x, z);
+                if (Physics.IsBlocked(x, z, 0.3) || h < y - 1.1) return false;
+                y = h;
+            }
+            return true;
         }
 
         /// <summary>Pulls somebody to within reach of its hands.</summary>

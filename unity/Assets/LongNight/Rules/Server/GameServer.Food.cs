@@ -73,7 +73,7 @@ namespace LongNight.Rules
             Heal(p, now);
         }
 
-        private bool IsInAFight(ServerPlayer p) => Director.Awake is Beast b && b.HasMet && p.DistanceTo(b.X, b.Z) < Hunting.LoseAt;
+        private bool IsInAFight(ServerPlayer p) => Director.Awake is Beast b && b.HasMet && p.DistanceTo(b.X, b.Z) < Hunting.LoseAt || IsPackPressing(p.Body.X, p.Body.Z, PackFight);
 
         internal void Heal(ServerPlayer p, double health) => p.Health = Math.Max(p.Health, Math.Min(p.FullHealth, p.Health + health));
 

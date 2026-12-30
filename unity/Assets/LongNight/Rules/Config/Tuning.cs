@@ -123,8 +123,8 @@ namespace LongNight.Rules
         /// <summary>Nothing wakes nearer than this to anybody, and nothing much further than the second.</summary>
         public const double Clear = 55, Far = 78;
         /// <summary>Chance of a hunt on a night on the road after a night with one, after a silent one, and after two silent ones.</summary>
-        internal static readonly double[] Odds = { 0.6, 0.9, 1 };
-        /// <summary>The odds of a night without packs, which the measured fights and journeys were made with. The same until the packs come.</summary>
+        internal static readonly double[] Odds = { 0.12, 0.25, 0.4 };
+        /// <summary>The odds of a night without packs, which the measured fights and journeys were made with. Great beasts are rare now, because the packs are not.</summary>
         internal static readonly double[] OldOdds = { 0.6, 0.9, 1 };
         /// <summary>Signs before the beast itself. How long they take is in <see cref="Pace"/>.</summary>
         public const int OmenCount = 4;

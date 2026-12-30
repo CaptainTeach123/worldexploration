@@ -5,7 +5,7 @@ namespace LongNight.Rules
 {
     /// <summary>
     /// One fixed step of a player. It runs both on the server and in the client's prediction, so it may read only
-    /// the body, the command and static physics. Anything else would make the two disagree.
+    /// the body, the command, static physics, and the crowd that it is given. Anything else would make the two disagree.
     /// </summary>
     public static class PlayerStep
     {
@@ -13,7 +13,8 @@ namespace LongNight.Rules
         internal const double DragTime = 0.5;
         private const double Dt = Simulation.Step, StaggerTime = 0.45;
 
-        public static void Run(Body b, in InputCommand command, IPhysics physics)
+        /// <param name="crowd">The foes around, fixed for this step. None is the same as an empty one.</param>
+        public static void Run(Body b, in InputCommand command, IPhysics physics, Crowd? crowd = null)
         {
             Buttons pressed = command.Buttons & ~b.Held;
             b.Held = command.Buttons;
@@ -29,17 +30,52 @@ namespace LongNight.Rules
             if (b.Action == ActionId.Move || b.Action == ActionId.Block) BeginAction(b, weapon, command, pressed, mx, mz, length, moving);
 
             double speed = TurnAndPace(b, command, mx, mz, moving);
+            Crowd.Pressure pressure = default;
+            if (crowd != null && crowd.Count > 0 && b.Action != ActionId.Down && b.Action != ActionId.Dead)
+            {
+                double way = StableMath.Hypot(mx, mz);
+                pressure = moving ? crowd.On(b, mx / way, mz / way, speed * way) : crowd.On(b, 0, 0, 0);
+                if (pressure.InTheWay > 0) speed = Shoulder(b, speed, pressure.InTheWay);
+            }
             Accelerate(b, attack, mx * speed, mz * speed);
+            if (crowd != null && crowd.Count > 0) crowd.Halt(b);
             Fall(b, pressed);
 
-            double y0 = b.Y;
-            bool grounded = physics.MoveCapsule(ref b.X, ref b.Y, ref b.Z, b.VelocityX * Dt, b.VelocityY * Dt, b.VelocityZ * Dt);
+            double x0 = b.X, y0 = b.Y, z0 = b.Z, pushX = 0, pushZ = 0;
+            if ((pressure.MoveX != 0 || pressure.MoveZ != 0) && MayBePushed(b, pressure, physics)) { pushX = pressure.MoveX; pushZ = pressure.MoveZ; }
+            bool grounded = physics.MoveCapsule(ref b.X, ref b.Y, ref b.Z, b.VelocityX * Dt + pushX, b.VelocityY * Dt, b.VelocityZ * Dt + pushZ);
+            Hem(b, moving && b.Action != ActionId.Dodge && pressure.Touches, x0, z0);
             if (b.VelocityY > 0)
             {
                 b.Grounded = false;
                 if (b.Y - y0 < b.VelocityY * Dt * 0.3) b.VelocityY = 0;
             }
             else b.Grounded = grounded;
+        }
+
+        /// <summary>Walks into those who stand in the way. At a run it costs breath, for as long as it takes.</summary>
+        private static double Shoulder(Body b, double speed, double inTheWay)
+        {
+            if (b.Action == ActionId.Move && speed >= Moving.Sprint) { b.Stamina = Math.Max(0, b.Stamina - Bodies.ShoulderBreath * inTheWay * Dt); b.StaminaDelay = Math.Max(b.StaminaDelay, 0.25); }
+            return speed * Crowd.PaceIn(inTheWay);
+        }
+
+        /// <summary>Nobody is pushed into the river, off an edge or into anything solid. There it is the pack that gives way.</summary>
+        private static bool MayBePushed(Body b, in Crowd.Pressure p, IPhysics physics)
+        {
+            double length = StableMath.Hypot(p.MoveX, p.MoveZ);
+            // A little further than the step itself, so that they stop before it and not on it.
+            double x = b.X + p.MoveX / length * 0.45, z = b.Z + p.MoveZ / length * 0.45;
+            if (physics.IsBlocked(x, z, 0) && !physics.IsBlocked(b.X, b.Z, 0)) return false;
+            return !b.Grounded || physics.GroundHeight(x, z) > b.Y - 0.7;
+        }
+
+        /// <summary>Notes for how long somebody has got nowhere although they wanted to. See <see cref="Bodies.HemmedTime"/>.</summary>
+        private static void Hem(Body b, bool isHeld, double x, double z)
+        {
+            if (b.Action == ActionId.Dodge) return;
+            if (isHeld) b.Hemmed = GameMath.Clamp(b.Hemmed + Dt - StableMath.Hypot(b.X - x, b.Z - z) * (Bodies.HemmedTime / Bodies.HemmedMove), 0, Bodies.HemmedTime);
+            else if (b.Hemmed > 0) b.Hemmed = Math.Max(0, b.Hemmed - Dt);
         }
 
         /// <summary>
@@ -93,6 +129,9 @@ namespace LongNight.Rules
             return true;
         }
 
+        /// <summary>Whoever is hemmed in has a way out that costs nothing. See <see cref="Bodies.HemmedTime"/>.</summary>
+        private static bool SpendOnDodge(Body b) => b.Hemmed >= Bodies.HemmedTime || Spend(b, Stamina.Dodge);
+
         private static bool SpendOnStroke(Body b, Attack attack) => Spend(b, attack.Stamina * Callings.Get(b.Calling).Effort);
 
         private static void FinishAction(Body b, Attack? attack, Weapon weapon, in InputCommand command, Buttons pressed, double mx, double mz, double length, bool moving)
@@ -102,7 +141,7 @@ namespace LongNight.Rules
                 if (CutShort(b, attack, weapon, command, pressed, mx, mz, length, moving)) return;
                 if (b.ActionTime >= attack.Length) b.Begin(ActionId.Move);
             }
-            else if (b.Action == ActionId.Dodge && b.ActionTime >= Moving.DodgeTime) b.Begin(ActionId.Move);
+            else if (b.Action == ActionId.Dodge && b.ActionTime >= Moving.DodgeTime) { b.Begin(ActionId.Move); b.Hemmed = 0; }
             else if (b.Action == ActionId.Stagger && b.ActionTime >= StaggerTime) b.Begin(ActionId.Move);
             else if (b.Action == ActionId.Drag && b.ActionTime >= DragTime) b.Begin(ActionId.Stagger);
             else if (b.Action == ActionId.Cast && b.ActionTime >= Healing.CastTime) b.Begin(ActionId.Move);
@@ -117,7 +156,7 @@ namespace LongNight.Rules
         private static bool CutShort(Body b, Attack attack, Weapon weapon, in InputCommand command, Buttons pressed, double mx, double mz, double length, bool moving)
         {
             double past = (b.ActionTime - attack.Windup - attack.Active) / attack.Recover;
-            if (past > Exchange.DodgeCuts && (pressed & Buttons.Dodge) != 0 && b.Grounded && Spend(b, Stamina.Dodge)) { Leap(b, mx, mz, length, moving); return true; }
+            if (past > Exchange.DodgeCuts && (pressed & Buttons.Dodge) != 0 && b.Grounded && SpendOnDodge(b)) { Leap(b, mx, mz, length, moving); return true; }
             if (past <= Exchange.StrokeCuts || weapon.Ranged || b.Action == ActionId.Heavy) return false;
             bool isFirst = b.Action == ActionId.Light1;
             if ((pressed & Buttons.Heavy) != 0 && SpendOnStroke(b, weapon.Heavy)) b.Begin(ActionId.Heavy);
@@ -143,7 +182,7 @@ namespace LongNight.Rules
 
         private static void BeginAction(Body b, Weapon weapon, in InputCommand command, Buttons pressed, double mx, double mz, double length, bool moving)
         {
-            if ((pressed & Buttons.Dodge) != 0 && b.Grounded && Spend(b, Stamina.Dodge)) Leap(b, mx, mz, length, moving);
+            if ((pressed & Buttons.Dodge) != 0 && b.Grounded && SpendOnDodge(b)) Leap(b, mx, mz, length, moving);
             else if ((pressed & Buttons.Heavy) != 0 && b.Grounded && SpendOnStroke(b, weapon.Heavy)) { b.Begin(ActionId.Heavy); b.Yaw = command.Yaw; }
             else if ((pressed & Buttons.Light) != 0 && b.Grounded && SpendOnStroke(b, weapon.Light)) { b.Begin(ActionId.Light1); b.Yaw = command.Yaw; }
             else if ((command.Buttons & Buttons.Block) != 0) { if (b.Action != ActionId.Block) b.Begin(ActionId.Block); }

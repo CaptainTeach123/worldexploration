@@ -5,7 +5,7 @@ namespace LongNight.Rules
     internal enum FoeRank { Small, Elite, Great }
 
     /// <summary>By what a foe loses health. The first four are blows, and the rest is harm without one.</summary>
-    internal enum HarmKind
+    public enum HarmKind
     {
         Stroke, Echo, Leap, Bolt,
         Fire, Barb, Shadow, Spell, Thorn,
@@ -24,6 +24,14 @@ namespace LongNight.Rules
         double Z { get; }
         double Radius { get; }
         double Height { get; }
+        /// <summary>Metres per second over the ground, whatever moves it.</summary>
+        double VelocityX { get; }
+        double VelocityZ { get; }
+        /// <summary>See <see cref="Bodies"/>. Whoever is not solid is walked through: a shade that has gone out, or what burns.</summary>
+        double Weight { get; }
+        bool IsSolid { get; }
+        /// <summary>It leans on whoever it touches. That moves them, and never harms.</summary>
+        bool Presses { get; }
         double Health { get; }
         double FullHealth { get; }
         /// <summary>Awake, in sight, and not burning in the sun.</summary>

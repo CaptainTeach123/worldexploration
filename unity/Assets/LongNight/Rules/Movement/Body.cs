@@ -54,6 +54,8 @@ namespace LongNight.Rules
         public AuraKind Aura;
         /// <summary>How fast strokes run. Set by the server alone. The step does not ask for it yet, and 1 is the usual pace.</summary>
         public double Tempo = 1;
+        /// <summary>Seconds for which a crowd has held them although they wanted to go. See <see cref="Bodies.HemmedTime"/>.</summary>
+        public double Hemmed;
 
         public Body() { }
 

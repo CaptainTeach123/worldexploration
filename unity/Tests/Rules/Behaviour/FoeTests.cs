@@ -22,6 +22,11 @@ namespace LongNight.Rules.Tests
             public double Z { get; set; }
             public double Radius { get; set; } = 0.4;
             public double Height => 1.6;
+            public double VelocityX => 0;
+            public double VelocityZ => 0;
+            public double Weight => 1;
+            public bool IsSolid => false;
+            public bool Presses => false;
             public double Health { get; set; } = 1000;
             public double FullHealth => 1000;
             public bool CanBeStruck { get; set; } = true;
@@ -181,6 +186,8 @@ namespace LongNight.Rules.Tests
             var old = new GameServer(World.Map, new GameServerOptions().OldNight());
             Assert.That((old.HasPacks, old.HasSpoils, old.Grows), Is.EqualTo((false, false, false)));
             Assert.That(Hunting.OldOdds, Is.EqualTo(new[] { 0.6, 0.9, 1 }));
+            Assert.That(Hunting.Odds, Is.EqualTo(new[] { 0.12, 0.25, 0.4 }));
+            Assert.That((new GameServer(World.Map, new GameServerOptions()).HasBodies, old.HasBodies), Is.EqualTo((true, false)));
             Assert.That(new GameServer(World.Map, new GameServerOptions { Hunts = false }).HasPacks, Is.False);
             // Neither the ids nor the chances of the old world move.
             var now = new GameServer(World.Map, new GameServerOptions());

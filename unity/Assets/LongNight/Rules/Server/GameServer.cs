@@ -52,6 +52,7 @@ namespace LongNight.Rules
             HasPacks = options.Packs && options.Hunts; HasSpoils = options.Spoils; Grows = options.Grows;
             _charms = new Charms(this);
             Director = new Director(this, _huntRandom);
+            PackDirector = new PackDirector(this, _packRandom); Turns = new Turns(this); Taunts = new Taunts(this);
             _hunts = options.Hunts;
             _wildSeed = unchecked(options.Seed * 747796405u + 2891336453u);
 
@@ -124,6 +125,7 @@ namespace LongNight.Rules
             if (_hunts && TickCount % DirectorEvery == 0) Director.Step();
             LookAtPrey();
             StepBeasts();
+            StepPacks();
             StepTelegraphs();
             LetNewcomersIn();
             StepTown();
@@ -166,6 +168,7 @@ namespace LongNight.Rules
         {
             Tell(new PhaseEvent(phase));
             Director.BeginPhase(phase);
+            if (HasPacks) { PackDirector.BeginPhase(phase); if (phase == DayPhase.Day) BurnPacks(); }
             switch (phase)
             {
                 case DayPhase.Dusk: _bellAt = Now + 4; ClearMusters(); _charms.BeginDusk(); break;

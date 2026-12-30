@@ -11,8 +11,10 @@ namespace LongNight.Rules
         Grave,
         /// <summary>What three of the trophies put into the world.</summary>
         Reeds, Grove, Echo,
-        /// <summary>The demons of the night, and what they leave on the ground. Not built yet.</summary>
+        /// <summary>The demons of the night, and what they leave on the ground. Snuffer, Gleaner, Sexton and Find are not built yet.</summary>
         Ribling, Snuffer, Gleaner, Reeve, Sexton, Find,
+        /// <summary>A shade that walks and speaks like a person. See <see cref="FiendNature.KindOf"/>.</summary>
+        Murmur,
     }
 
     /// <summary>What everyone nearby is told about one thing. Fields that do not apply are null.</summary>
@@ -90,6 +92,8 @@ namespace LongNight.Rules
         public int Experience { get; internal set; }
         public double Oil { get; internal set; }
         public bool LanternLit { get; internal set; }
+        /// <summary>Something has whispered to them, and their lantern burns low for a while.</summary>
+        public bool IsDim { get; internal set; }
         /// <summary>Belly, from 0 to 100.</summary>
         public double Food { get; internal set; }
         /// <summary>Seconds for which a good meal still holds hunger off.</summary>

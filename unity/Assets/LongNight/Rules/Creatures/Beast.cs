@@ -108,6 +108,11 @@ namespace LongNight.Rules
         FoeRank IFoe.Rank => FoeRank.Great;
         double IFoe.Radius => Species.Radius;
         double IFoe.Height => Species.Height;
+        double IFoe.VelocityX => _velocityX;
+        double IFoe.VelocityZ => _velocityZ;
+        double IFoe.Weight => Bodies.Great;
+        bool IFoe.IsSolid => !Asleep && !Hidden;
+        bool IFoe.Presses => false;
         bool IFoe.CanBeStruck => !Asleep && !Hidden;
         int IFoe.Quarry => Target;
         double IFoe.Openness => Openness;
@@ -256,9 +261,21 @@ namespace LongNight.Rules
 
         internal void PutAt(double x, double z) { X = x; Z = z; Y = World.Physics.GroundHeight(x, z); }
 
-        /// <summary>Carried straight ahead by its own weight. Stops at whatever stands in the way.</summary>
+        private double _wasX, _wasZ, _velocityX, _velocityZ;
+
+        /// <summary>After everything that has moved it in a tick: how fast it really went. A leap from one place to another is no speed.</summary>
+        internal void Settle(double dt)
+        {
+            _velocityX = (X - _wasX) / dt; _velocityZ = (Z - _wasZ) / dt;
+            if (_velocityX * _velocityX + _velocityZ * _velocityZ > 1600) _velocityX = _velocityZ = 0;
+            _wasX = X; _wasZ = Z;
+        }
+
+        /// <summary>Carried straight ahead by its own weight. Stops at whatever stands in the way, and against whoever.</summary>
         internal void Surge(double metres, double dt)
         {
+            metres = World.UntilBody(X, Z, Yaw, Species.Radius, metres);
+            if (metres <= 0) { Speed = 0; return; }
             double x = X + StableMath.Sin(Yaw) * metres, z = Z + StableMath.Cos(Yaw) * metres;
             if (!CanStand(x, z)) return;
             Speed = metres / dt;

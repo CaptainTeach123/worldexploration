@@ -21,6 +21,10 @@ namespace LongNight.Session
         public double VelocityZ { get; internal set; }
         /// <summary>Local time in seconds at which the present act began.</summary>
         public double ActBegan { get; internal set; }
+        /// <summary>How far it is drawn at the time of the player and not in the past, from 0 to 1. See <see cref="ClientSession"/>.</summary>
+        public double Nearness { get; internal set; }
+        /// <summary>What the last snapshot moved it by at that time, and still has to fade.</summary>
+        internal double OffX, OffZ;
         public bool IsNew { get; internal set; } = true;
     }
 }

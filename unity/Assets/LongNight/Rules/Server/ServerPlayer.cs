@@ -60,6 +60,30 @@ namespace LongNight.Rules
         public double SilverUntil { get; set; }
         public double LastHurt { get; set; } = -99;
         public double DownSince { get; set; }
+
+        // What packs know of them.
+        /// <summary>Where they look, as a yaw. The body follows the feet, and this follows the hand.</summary>
+        public double Aim { get; set; }
+        public double StaggeredAt { get; set; } = -99;
+        /// <summary>When they last healed somebody else, and when their light went out against their will.</summary>
+        public double HealedAt { get; set; } = -99;
+        public double DarkAt { get; set; } = -99;
+        /// <summary>Until then their lantern burns low.</summary>
+        public double DimUntil { get; set; }
+        public bool IsDim(double now) => now < DimUntil;
+        /// <summary>Looked up now and then, because it is dear to ask.</summary>
+        public double LookedUpAt { get; set; } = -99;
+        public double FireGap { get; set; } = double.PositiveInfinity;
+        public bool IsWarded { get; set; }
+        public bool IsMired { get; set; }
+        /// <summary>Waves of this night that have come for them, and when the next one may.</summary>
+        public int Waves { get; set; }
+        public double NextWaveAt { get; set; }
+        /// <summary>Packs that have come at them so far. The first is a gentle one.</summary>
+        public int PacksMet { get; set; }
+        public GameServer.PackLesson PackLessons { get; set; }
+        public double NextLesson { get; set; }
+
         /// <summary>Since the last dawn.</summary>
         public int TimesFallen { get; set; }
         /// <summary>Health that a bandage or a meal will still give, if nothing strikes them.</summary>

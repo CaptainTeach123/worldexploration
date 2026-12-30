@@ -32,6 +32,35 @@ namespace LongNight.Rules
         /// <summary>Only sounds like a traveller, and is hunted before all others.</summary>
         public bool IsDecoy { get; internal set; }
 
+        // For packs alone, and only looked up while there are any.
+
+        /// <summary>Where they look. While they run it is where they run, and otherwise where they aim.</summary>
+        public double Gaze { get; internal set; }
+        public double Breath { get; internal set; }
+        public bool IsBusy { get; internal set; }
+        public bool IsRaising { get; internal set; }
+        /// <summary>Has a light of their own, or stands in that of somebody else.</summary>
+        public bool IsLit { get; internal set; }
+        /// <summary>Their light went out a moment ago, and not because they wanted it.</summary>
+        public bool WentDark { get; internal set; }
+        /// <summary>A Professor who heals, or anybody who has just healed another. The second alone is <see cref="HasHealed"/>.</summary>
+        public bool IsHealer { get; internal set; }
+        public bool HasHealed { get; internal set; }
+        public bool IsShadow { get; internal set; }
+        public bool IsSlow { get; internal set; }
+        /// <summary>How little their body can bear, from 0 to 1.</summary>
+        public double Frail { get; internal set; }
+        /// <summary>Metres to the nearest burning fire, or infinity when there is none within ten.</summary>
+        public double FireGap { get; internal set; } = double.PositiveInfinity;
+        /// <summary>Inside a ring of salt.</summary>
+        public bool IsWarded { get; internal set; }
+        /// <summary>Metres per second at which they and their nearest friend move apart.</summary>
+        public double Parting { get; internal set; }
+        public double StaggeredAt { get; internal set; } = -99;
+
+        /// <summary>Whether a place lies within an angle of where they look.</summary>
+        internal bool Sees(double x, double z, double angle = 1.2) => System.Math.Abs(GameMath.WrapAngle(GameMath.Heading(x - X, z - Z) - Gaze)) < angle;
+
         /// <summary>True when a creature may go after them.</summary>
         internal bool IsOpen => !Safe && !Down;
     }
@@ -87,6 +116,8 @@ namespace LongNight.Rules
         bool IsMired(double x, double z);
         bool IsRiver(double x, double z);
         bool IsSanctuary(double x, double z);
+        /// <summary>How far something as wide as this can go before it runs into a player, up to so many metres.</summary>
+        double UntilBody(double x, double z, double yaw, double radius, double metres);
         /// <summary>Announces a blow. The world lands it by itself when its time comes.</summary>
         Telegraph Announce(IFoe foe, Move move, double x, double z, double yaw, GroundPoint[]? points);
         /// <summary>Takes back every blow of theirs that has not landed yet.</summary>

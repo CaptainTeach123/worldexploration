@@ -31,6 +31,11 @@ namespace LongNight.Rules
         /// <summary>Beasts met, and whether a fire has held one off for a night already.</summary>
         public int Encounters { get; set; }
         public bool WasSheltered { get; set; }
+        /// <summary>Packs that have come at them, what they have been told of packs, the waves of this night that they have had, and seconds until the next one.</summary>
+        public int PacksMet { get; set; }
+        public int PackLessons { get; set; }
+        public int Waves { get; set; }
+        public double WaveWait { get; set; }
         /// <summary>Dawns seen.</summary>
         public int Dawns { get; set; }
         /// <summary>Seconds that they have already lain dying, and what brought them down. Null for anybody on their feet.</summary>

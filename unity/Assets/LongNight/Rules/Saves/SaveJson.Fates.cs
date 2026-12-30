@@ -10,6 +10,9 @@ namespace LongNight.Rules
         private static void WriteFate(CharacterSave c, JsonWriter w)
         {
             w.Field("dawns", c.Dawns); w.Field("met", c.Encounters); w.Field("sheltered", c.WasSheltered);
+            w.Name("packs").BeginObject();
+            w.Field("met", c.PacksMet); w.Field("told", c.PackLessons); w.Field("waves", c.Waves); w.Field("wait", c.WaveWait);
+            w.EndObject();
             w.Name("trophies").BeginObject();
             foreach (KeyValuePair<TrophyId, int> t in c.Charm.Owned) w.Field(t.Key.Name(), t.Value);
             w.EndObject();
@@ -33,6 +36,7 @@ namespace LongNight.Rules
         {
             c.Dawns = Math.Max(0, Whole(v["dawns"], 0));
             c.WasSheltered = v["sheltered"]?.AsBool ?? false;
+            if (v["packs"] is JsonValue packs && packs.Kind == JsonKind.Object) { c.PacksMet = Math.Max(0, Whole(packs["met"], 0)); c.PackLessons = Whole(packs["told"], 0); c.Waves = Math.Max(0, Whole(packs["waves"], 0)); c.WaveWait = Math.Max(0, Number(packs, "wait", 0)); }
             foreach (OwnedTrophy t in ReadTrophies(v["trophies"])) c.Charm.Owned[t.Id] = t.Degree;
             // Whoever holds a trophy has met something, also in a save from before this was counted.
             c.Encounters = Math.Max(c.Charm.Owned.Count, Whole(v["met"], 0));

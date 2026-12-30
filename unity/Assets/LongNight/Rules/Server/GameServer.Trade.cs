@@ -18,7 +18,7 @@ namespace LongNight.Rules
         private Townsperson? TraderFor(ServerPlayer p, int id)
         {
             if (!p.IsUp || !_peopleById.TryGetValue(id, out Townsperson? n) || n.Info.Shop == null) return null;
-            bool isFar = p.FarTrader == id && p.DistanceTo(p.FarFrom.X, p.FarFrom.Z) < 4 && Director.Awake == null;
+            bool isFar = p.FarTrader == id && p.DistanceTo(p.FarFrom.X, p.FarFrom.Z) < 4 && Director.Awake == null && !IsPackPressing(p.Body.X, p.Body.Z, 60);
             // Some traders wander. A stall that has stopped answering must say so.
             if (!isFar && (n.Indoors || p.DistanceTo(n.X, n.Z) > 5)) { Toast(p, $"{n.Info.Name} is too far away."); return null; }
             FillPurse(n);

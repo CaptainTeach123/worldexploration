@@ -307,7 +307,7 @@ namespace LongNight.Rules
             {
                 case TrophyId.MarrowSoldier: return CastNet(p, n);
                 case TrophyId.MarrowMerchant:
-                    if (_world.IsBeastWithin(b.X, b.Z, 80)) return "Not with that thing so close.";
+                    if (_world.IsBeastWithin(b.X, b.Z, 80) || _world.IsPackWithin(b.X, b.Z, 40)) return "Not with that thing so close.";
                     if (n < 2 && _world.FireNear(b.X, b.Z, 5) == null) return "The ink only moves by firelight.";
                     return _world.OpenShopFromAfar(p) ? null : "You have not dealt with anybody yet.";
                 case TrophyId.MarrowFarmer:

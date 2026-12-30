@@ -71,10 +71,10 @@ namespace LongNight.Rules.Tests
             for (int n = 0; n < 200; n++)
             {
                 Body b = last.Self.Body.Copy();
-                b.Boons = (Boons)random.Next(256); b.Aura = (AuraKind)random.Next(3); b.Tempo = 1 + random.Next(46) / 100.0; b.Grounded = random.Next(2) == 0; b.Hungry = random.Next(2) == 0;
-                var self = new SelfState(last.Self.Id, n, b, last.Self.Weapons, last.Self.Pack) { MaxHealth = 80 + random.Next(23), Experience = random.Next(4000), IsResting = random.Next(2) == 0 };
+                b.Boons = (Boons)random.Next(256); b.Aura = (AuraKind)random.Next(3); b.Tempo = 1 + random.Next(46) / 100.0; b.Hemmed = random.NextDouble(); b.Grounded = random.Next(2) == 0; b.Hungry = random.Next(2) == 0;
+                var self = new SelfState(last.Self.Id, n, b, last.Self.Weapons, last.Self.Pack) { MaxHealth = 80 + random.Next(23), Experience = random.Next(4000), IsResting = random.Next(2) == 0, IsDim = random.Next(2) == 0 };
                 var things = new List<EntityState>();
-                foreach (EntityKind k in new[] { EntityKind.Ribling, EntityKind.Snuffer, EntityKind.Gleaner, EntityKind.Reeve, EntityKind.Sexton, EntityKind.Find, EntityKind.Player })
+                foreach (EntityKind k in new[] { EntityKind.Ribling, EntityKind.Snuffer, EntityKind.Gleaner, EntityKind.Reeve, EntityKind.Sexton, EntityKind.Find, EntityKind.Murmur, EntityKind.Player })
                     if (random.Next(6) > 0) things.Add(new EntityState { Id = 100 + (int)k, Kind = k, Animation = "light1", AnimationTime = 0.4, Ails = (Ail)random.Next(256), Gleam = random.Next(1 << 14), Tempo = random.Next(2) == 0 ? (double?)null : 1.25, Reach = random.Next(2) == 0 ? (double?)null : 7 });
                 PartyMember[] party = { new PartyMember(1, "A", CallingId.Professor, 1, 0, 0, random.Next(2) == 0, random.Next(2) == 0, random.Next(2) == 0) };
                 line.Carry(new SnapshotMessage(n, n * 66, self, things, last.World, last.Quest, party, Array.Empty<TelegraphState>()));

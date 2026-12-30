@@ -8,8 +8,9 @@ namespace LongNight.Rules
     {
         /// <summary>How much faster the hours go by while the whole company rests, and how long somebody has to kneel before they do.</summary>
         internal const double RestHaste = 6;
-        /// <summary>The same without packs. Equal until they come.</summary>
+        /// <summary>The same without packs.</summary>
         private const double OldRestHaste = 6;
+        // Between two waves nothing is about, and the hours go by as they always did. Waves are what makes the night long.
         private const double KneelsFor = 1.2, RestReach = 4.5;
         /// <summary>Somebody who sits still grows hungry half as fast.</summary>
         private const double RestHunger = 0.5;
@@ -24,7 +25,7 @@ namespace LongNight.Rules
         /// </summary>
         private void StepRest()
         {
-            bool isDark = Clock.Phase != DayPhase.Day, isCalm = Director.IsCalm;
+            bool isDark = Clock.Phase != DayPhase.Day, isCalm = Director.IsCalm && AreAllCalm();
             int here = 0, resting = 0;
             foreach (ServerPlayer p in _players)
             {
@@ -45,7 +46,15 @@ namespace LongNight.Rules
                 if (p.IsResting) resting++;
             }
             _dayDt = here > 0 && resting == here ? Dt * (HasPacks ? RestHaste : OldRestHaste) : Dt;
-            if (_dayDt > Dt) Director.Hurry(_dayDt - Dt);
+            if (_dayDt > Dt) { Director.Hurry(_dayDt - Dt); if (HasPacks) PackDirector.Hurry(_dayDt - Dt); }
+        }
+
+        /// <summary>No pack is near anybody.</summary>
+        private bool AreAllCalm()
+        {
+            if (_packs.Count == 0) return true;
+            foreach (ServerPlayer p in _players) if (p.IsHere && !PackDirector.IsCalmFor(p)) return false;
+            return true;
         }
     }
 }

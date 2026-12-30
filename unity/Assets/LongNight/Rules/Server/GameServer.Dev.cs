@@ -22,9 +22,47 @@ namespace LongNight.Rules
                 case "summon": if (Names.Creatures.TryParse(subject, out CreatureKind kind)) Summon(p, BeastOf(kind), a, b == 0 ? 12 : b); break;
                 case "meet": if (Names.Creatures.TryParse(subject, out CreatureKind first)) { Summon(p, BeastOf(first), a, b == 0 ? 12 : b, true); } break;
                 case "hush": Director.FallSilent(); foreach (Beast q in _beasts) if (!q.Asleep) q.Sleep(); break;
+                // A wave at once, 1 to 3. The night has to have begun, or first light would burn it: "night" sees to that.
+                case "wave": if (Clock.Phase != DayPhase.Night) Clock.Time = DuskOf(1); p.PacksMet = System.Math.Max(p.PacksMet, 2); PackDirector.Call(p, a == 0 ? 1 : (int)a - 1); break;
+                case "gentle": if (Clock.Phase != DayPhase.Night) Clock.Time = DuskOf(1); p.PacksMet = 0; PackDirector.Call(p, 0); break;
+                case "demons": Summon(p, subject, (int)(a == 0 ? 1 : a), b == 0 ? 10 : b); break;
+                case "peace": foreach (Fiend f in _fiends) f.Vanish(); break;
+                // The hour: a little after nightfall, half a minute before first light, noon.
+                case "night": Clock.Time = DuskOf(1); break;
+                case "dawn": Clock.Time = 1 - 30 / Clock.Cycle.Length; break;
+                case "noon": Clock.Time = Clock.Cycle.Daylight * 0.5 / Clock.Cycle.Length; break;
+                case "dusk": Clock.Time = DuskOf(0); break;
                 case "trophy": if (Names.Creatures.TryParse(subject, out CreatureKind giver)) GiveTrophy(p, giver); break;
                 case "fall": Fall(p); break;
             }
+        }
+
+        /// <summary>The hour a moment after dusk has begun, or after night has.</summary>
+        private double DuskOf(int part) => (Clock.Cycle.Daylight + Clock.Cycle.Twilight * part + 1) / Clock.Cycle.Length;
+
+        /// <summary>So many demons of one kind in a ring round a player, already upon them.</summary>
+        private void Summon(ServerPlayer p, string kind, int count, double distance)
+        {
+            if (!Names.Fiends.TryParse(kind, out FiendKind k)) return;
+            Pack pack = MakePack(p, PackTemper.Hunters);
+            for (int i = 0; i < count && FiendCount < PackDirector.MostAlive; i++)
+            {
+                double a = p.Aim + i * GameMath.Tau / count;
+                var f = new Fiend(NextId(), k, i % 3, pack, this);
+                f.PutAt(p.Body.X + StableMath.Sin(a) * distance, p.Body.Z + StableMath.Cos(a) * distance, a + System.Math.PI, FiendNature.Of(k).Health * (k == FiendKind.Reeve ? pack.Numbers.LeaderHealth : pack.Numbers.SmallHealth));
+                PutFiend(f);
+            }
+        }
+
+        /// <summary>An empty pack in the middle of a rush, for tools and tests.</summary>
+        internal Pack MakePack(ServerPlayer p, PackTemper temper)
+        {
+            var pack = new Pack(NextId(), System.Math.Max(1, Depth.StepAt(p.Body.X, p.Body.Z)), 1, temper, this) { Chosen = p.Id, ChosenAt = Now, Nerve = 1 };
+            pack.Group.Add(p.Id);
+            _packs.Add(pack);
+            LookAtPrey();
+            pack.Mind.Restart(PackMind.Press);
+            return pack;
         }
 
         private void Teleport(ServerPlayer p, double x, double z)

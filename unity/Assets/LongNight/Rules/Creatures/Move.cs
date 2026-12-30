@@ -57,10 +57,12 @@ namespace LongNight.Rules
         internal SoundCue(string name, string like, double volume, double pitch) { Name = name; Like = like; Volume = volume; Pitch = pitch; }
     }
 
-    /// <summary>One attack of a beast. Never changes, so messages refer to it by <see cref="Id"/>.</summary>
+    /// <summary>One attack of a beast or a demon. Never changes, so messages refer to it by <see cref="Id"/>.</summary>
     public sealed class Move
     {
-        internal Move(CreatureKind beast, string name, string title, Pose pose, MoveShape shape, Veil veil) { Beast = beast; Id = beast.Name() + "_" + name; Title = title; Pose = pose; Shape = shape; Veil = veil; }
+        internal Move(CreatureKind beast, string name, string title, Pose pose, MoveShape shape, Veil veil) : this(beast.Name(), name, title, pose, shape, veil) => Beast = beast;
+        internal Move(FiendKind fiend, string name, string title, Pose pose, MoveShape shape, Veil veil) : this(FiendNature.Of(fiend).Id, name, title, pose, shape, veil) => Fiend = fiend;
+        private Move(string of, string name, string title, Pose pose, MoveShape shape, Veil veil) { Of = of; Id = of + "_" + name; Title = title; Pose = pose; Shape = shape; Veil = veil; }
 
         /// <summary>Its place in <see cref="Moves.All"/>, by which snapshots call it.</summary>
         internal int Number { get; set; }
@@ -68,7 +70,12 @@ namespace LongNight.Rules
         public string Id { get; }
         /// <summary>For the death report: what the blow was.</summary>
         public string Title { get; }
+        /// <summary>The name of whoever strikes it, with which <see cref="Id"/> begins.</summary>
+        public string Of { get; }
+        /// <summary>Means nothing for the blow of a demon. See <see cref="Fiend"/>.</summary>
         public CreatureKind Beast { get; }
+        /// <summary>The demon that strikes it, or null when it belongs to a great beast.</summary>
+        public FiendKind? Fiend { get; }
         public Pose Pose { get; }
         public MoveShape Shape { get; }
         public Veil Veil { get; }
@@ -102,11 +109,16 @@ namespace LongNight.Rules
         public bool Snuffs { get; internal set; }
         public bool Douses { get; internal set; }
         public bool Drags { get; internal set; }
+        /// <summary>Breath that it takes, and seconds for which a lantern burns low after it. Of demons only.</summary>
+        public double Winds { get; internal set; }
+        public double Dims { get; internal set; }
+        /// <summary>Metres by which it throws whoever it strikes aside, away from the middle of its line. A guard stops all but a third of that.</summary>
+        public double Parts { get; internal set; }
 
         /// <summary>Distances to the target at which it is chosen.</summary>
         public double Near { get; internal set; }
         public double Far { get; internal set; }
-        /// <summary>First manner in which it is used, how often, and seconds until it can come again. Weight 0 only ever follows another move.</summary>
+        /// <summary>First manner in which it is used, or for a demon the first step of the <see cref="Depth"/>, how often, and seconds until it can come again. Weight 0 only ever follows another move.</summary>
         public int Manner { get; internal set; }
         public double Weight { get; internal set; }
         public double Cooldown { get; internal set; }
@@ -129,7 +141,7 @@ namespace LongNight.Rules
         internal Move Times(double windup, double active, double recover, double commit, double turn) { Windup = windup; Active = active; Recover = recover; Commit = commit; Turn = turn; return this; }
         internal Move Hurts(double damage, bool block = false, bool parry = false) { Damage = damage; CanBlock = block; CanParry = parry; return this; }
         internal Move Used(double near, double far, int manner, double weight, double cooldown) { Near = near; Far = far; Manner = manner; Weight = weight; Cooldown = cooldown; return this; }
-        internal Move Then(string next, int from) { Next = Beast.Name() + "_" + next; NextFrom = from; return this; }
+        internal Move Then(string next, int from) { Next = Of + "_" + next; NextFrom = from; return this; }
         internal Move With(Action<Move> more) { more(this); return this; }
         internal Move Sounds((string Like, double Volume, double Pitch) cue, (string Like, double Volume, double Pitch) land)
         {

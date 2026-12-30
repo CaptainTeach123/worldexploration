@@ -21,6 +21,12 @@ namespace LongNight.Session
         private const double Dt = Simulation.Step;
         /// <summary>Corrections beyond this are shown at once, such as when somebody is carried elsewhere.</summary>
         private const double Teleport = 3;
+        /// <summary>
+        /// Foes nearer than the first distance are drawn where they are when the player's next command is used, and beyond
+        /// the second in the past like everybody else. Otherwise one would be pushed by something that seems to stand half
+        /// a metre away.
+        /// </summary>
+        private const double DrawnNow = 3.6, DrawnThen = 5.6;
 
         private IServerLink _link;
         private readonly IPhysics _physics;
@@ -32,6 +38,7 @@ namespace LongNight.Session
         /// <summary>The body one step ago, and where it was a step before that.</summary>
         private Body _before = new Body();
         private DrawnPose _earlier;
+        private readonly Crowd _foretold = new Crowd();
         /// <summary>Time that still has to be stepped. Below zero after a step that was taken early.</summary>
         private double _accumulated;
         private double _offX, _offY, _offZ, _now, _snapshotAt, _drawnYaw, _actTime;
@@ -230,18 +237,19 @@ namespace LongNight.Session
 
         private void Take(SnapshotMessage m)
         {
+            double passed = Snapshot == null ? 0 : (m.TimeMs - Snapshot.TimeMs) / 1000.0;
             Snapshot = m;
             _snapshotAt = _now;
             _playback.Arrived(m.TimeMs, _now * 1000);
             if (m.World.GateOpen != _gateOpen) { _gateOpen = m.World.GateOpen; _physics.SetGate(_gateOpen); }
-            TakeSelf(m);
+            TakeSelf(m, passed);
             for (int i = 0; i < m.Entities.Count; i++) TakeOther(m.Entities[i], m);
             _gone.Clear();
             foreach (KeyValuePair<int, Remote> r in _remotes) if (r.Value.SeenAt != m.Tick) _gone.Add(r.Key);
             foreach (int id in _gone) { Remote r = _remotes[id]; _remotes.Remove(id); Left?.Invoke(r); }
         }
 
-        private void TakeSelf(SnapshotMessage m)
+        private void TakeSelf(SnapshotMessage m, double passed)
         {
             // The message may be kept by others, so its body is never stepped.
             Body truth = m.Self.Body.Copy();
@@ -250,6 +258,7 @@ namespace LongNight.Session
                 _focus[0] = new GroundPoint(truth.X, truth.Z);
                 _physics.Focus(_focus);
                 _prediction = new Prediction(_physics, truth);
+                _prediction.Throng.Begin(m, _remotes, 0);
                 Stand(truth);
                 _offX = _offY = _offZ = 0;
                 View = new DrawnPose(truth.X, truth.Y, truth.Z, truth.Yaw);
@@ -259,7 +268,13 @@ namespace LongNight.Session
             if (m.Self.Health <= 0) { _prediction.Accept(truth); Stand(truth); return; }
             Body had = _prediction.Body;
             if (GameMath.Distance(truth.X, truth.Z, had.X, had.Z) > 12) { _focus[0] = new GroundPoint(truth.X, truth.Z); _physics.Focus(_focus); }
+            Crowd ahead = _prediction.Throng.Ahead;
+            _foretold.CopyFrom(ahead);
+            _prediction.Throng.Begin(m, _remotes, passed);
             _prediction.Reconcile(truth, m.Self.Acknowledged, m.Self.Answered);
+            for (int i = 0; i < ahead.Count; i++)
+                for (int k = 0; k < _foretold.Count; k++)
+                    if (_foretold[k].Id == ahead[i].Id && _remotes.TryGetValue(ahead[i].Id, out Remote? r)) { r.OffX += _foretold[k].X - ahead[i].X; r.OffZ += _foretold[k].Z - ahead[i].Z; }
             Body now = _prediction.Body;
             if (_prediction.Error < Teleport) { _offX += had.X - now.X; _offY += had.Y - now.Y; _offZ += had.Z - now.Z; }
             else { _offX = _offY = _offZ = 0; Stand(now); }
@@ -316,12 +331,31 @@ namespace LongNight.Session
             {
                 Remote r = pair.Value;
                 DrawnPose was = r.Pose, now = r.Track.At(DrawnTime);
+                now = Nearer(r, now, real);
                 r.Pose = now;
                 if (real <= 0) continue;
                 double vx = (now.X - was.X) / real, vz = (now.Z - was.Z) / real;
                 if (vx * vx + vz * vz > 900 || r.IsNew) { r.VelocityX = r.VelocityZ = 0; r.IsNew = false; continue; }
                 r.VelocityX += (vx - r.VelocityX) * k; r.VelocityZ += (vz - r.VelocityZ) * k;
             }
+        }
+
+        /// <summary>A foe beside the player, drawn at the time of the player.</summary>
+        private DrawnPose Nearer(Remote r, DrawnPose then, double dt)
+        {
+            double fade = Math.Exp(-dt * 12);
+            r.OffX *= fade; r.OffZ *= fade;
+            if (_prediction == null || (r.Nearness == 0 && !Throng.IsSolid(r.State))) return then;
+            Crowd ahead = _prediction.Throng.Ahead;
+            int at = -1;
+            for (int i = 0; i < ahead.Count && at < 0; i++) if (ahead[i].Id == r.Id) at = i;
+            double wanted = at < 0 ? 0 : 1 - GameMath.SmoothStep(DrawnNow, DrawnThen, GameMath.Distance(ahead[at].X, ahead[at].Z, _prediction.Body.X, _prediction.Body.Z));
+            r.Nearness += GameMath.Clamp(wanted - r.Nearness, -5 * dt, 5 * dt);
+            if (at < 0 || r.Nearness <= 0) return then;
+            // The crowd stands at the end of the last step, and the picture is on its way to the next.
+            double t = _accumulated - Dt, x = ahead[at].X + ahead[at].VelocityX * t + r.OffX, z = ahead[at].Z + ahead[at].VelocityZ * t + r.OffZ, k = r.Nearness;
+            if (GameMath.Distance(x, z, then.X, then.Z) > 3) return then;
+            return new DrawnPose(GameMath.Lerp(then.X, x, k), then.Y, GameMath.Lerp(then.Z, z, k), then.Yaw);
         }
 
         public void Dispose() => _link.Dispose();

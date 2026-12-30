@@ -15,7 +15,7 @@ namespace LongNight.Rules
         public bool AllowDevCommands { get; set; }
         /// <summary>False keeps every beast asleep, for tests of everything else.</summary>
         public bool Hunts { get; set; } = true;
-        /// <summary>Packs of small demons rise at night. Counts only with <see cref="Hunts"/>. They are not built yet.</summary>
+        /// <summary>Packs of small demons rise at night. Counts only with <see cref="Hunts"/>. With them bodies are solid: see <see cref="Bodies"/>.</summary>
         public bool Packs { get; set; } = true;
         /// <summary>The slain leave something behind, and the forge works. Not built yet.</summary>
         public bool Spoils { get; set; } = true;

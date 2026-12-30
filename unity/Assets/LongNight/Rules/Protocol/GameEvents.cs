@@ -12,6 +12,8 @@ namespace LongNight.Rules
         Riposte,
         /// <summary>A blow that follows another by itself. It stops nobody and shakes nothing.</summary>
         Echo,
+        /// <summary>It took no health but breath: the whisper of a Murmur.</summary>
+        Winded,
     }
 
     /// <summary>Something that happened once.</summary>
@@ -132,6 +134,64 @@ namespace LongNight.Rules
         /// <summary>The manner that it has now.</summary>
         public int Manner { get; }
         public double X { get; }
+        public double Z { get; }
+    }
+
+    /// <summary>What everybody near is told of a pack. The names are part of the protocol.</summary>
+    public enum PackDeed
+    {
+        /// <summary>It has found somebody and goes round them.</summary>
+        Stalk,
+        /// <summary>It has made up its mind whom it wants.</summary>
+        Chosen,
+        /// <summary>The silence before the rush.</summary>
+        Hush,
+        Rush,
+        /// <summary>It draws back, all at once.</summary>
+        Break,
+        /// <summary>It goes and does not come back.</summary>
+        Gone,
+        /// <summary>The sun has risen on it.</summary>
+        Burn,
+    }
+
+    public sealed class PackEvent : GameEvent
+    {
+        internal PackEvent(PackDeed deed, int pack, int player, int size, double x, double z) { Deed = deed; Pack = pack; Player = player; Size = size; X = x; Z = z; }
+        public PackDeed Deed { get; }
+        /// <summary>Its number, so that two of them can be told apart.</summary>
+        public int Pack { get; }
+        /// <summary>The one whom it is about, or 0.</summary>
+        public int Player { get; }
+        /// <summary>How many there are.</summary>
+        public int Size { get; }
+        /// <summary>The middle of them.</summary>
+        public double X { get; }
+        public double Z { get; }
+    }
+
+    /// <summary>A demon has been slain. Whoever burns in the sun is only gone.</summary>
+    public sealed class FellEvent : GameEvent
+    {
+        internal FellEvent(int id, int by, FiendKind kind, bool isHeavy, HarmKind how) { Id = id; By = by; Kind = kind; IsHeavy = isHeavy; How = how; }
+        public int Id { get; }
+        /// <summary>The player who did it, for the side from which it came.</summary>
+        public int By { get; }
+        public FiendKind Kind { get; }
+        public bool IsHeavy { get; }
+        public HarmKind How { get; }
+    }
+
+    /// <summary>A Murmur speaks. No words are sent: <see cref="Moment"/> says what it is about, and each client finds a line for whom it is meant.</summary>
+    public sealed class TauntEvent : GameEvent
+    {
+        internal TauntEvent(TauntMoment moment, int speaker, int to, double x, double y, double z) { Moment = moment; Speaker = speaker; To = to; X = x; Y = y; Z = z; }
+        public TauntMoment Moment { get; }
+        public int Speaker { get; }
+        /// <summary>The player who hears it close and clear. For everybody else it is a murmur.</summary>
+        public int To { get; }
+        public double X { get; }
+        public double Y { get; }
         public double Z { get; }
     }
 
