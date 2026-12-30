@@ -11,7 +11,7 @@ namespace LongNight.Motion
         private bool _leftOn = true, _rightOn = true;
         private float _guard, _low01;
 
-        private static readonly Pace GuardAhead = new Pace("guardf", 1.3f), GuardBack = new Pace("guardb", 1.3f), Crouched = new Pace("crouch", 1.3f), Backwards = new Pace("walk_back_sword", 1.5f);
+        private static readonly Pace GuardAhead = new Pace("guardf", 1.3f), GuardBack = new Pace("guardb", 1.3f), Crouched = new Pace("crouch", 1.3f), Backwards = new Pace("guardb", 1.4f);
 
         /// <summary>
         /// Legs. The phase of a stride follows the ground that was covered and not the clock, so that a slow or
@@ -99,6 +99,7 @@ namespace LongNight.Motion
             if (crouch) return "crouch";
             if (_armed > 0.5f || act == "block" || _hop >= 0 || Arsenal.IsBlow(f.Weapon, act)) return "ready";
             if (f.Talking || f.Act == "talk") return (int)(_clock / 8.5f + _seed * 2) % 2 == 0 ? "talk" : "talk2";
+            if (Trade.Length > 0) return _style.Stands[0]; // Whoever works stands squarely.
             return _style.Stands[(int)(_clock / (12 + _seed * 9) + _seed * 3) % _style.Stands.Length];
         }
 
