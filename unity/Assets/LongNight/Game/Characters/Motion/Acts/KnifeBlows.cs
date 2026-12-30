@@ -43,10 +43,10 @@ namespace LongNight.Motion
         /// <summary>Both hands on the hilt, down from above, and the whole body after it.</summary>
         public static Blow Plunge()
         {
-            var b = new Blow("knife plunge").Stance(-0.08f, 0.11f, 0, 0.10f, -0.13f, 0.5f).Foot(0.10f, false, 0.10f, -0.18f, 0.6f).Foot(0.68f, false, 0.08f, 0.24f, 0.05f).Foot(0.85f, true, -0.09f, -0.15f, -0.5f); b.Ease = 0.14f; b.Strain = 0.5f;
+            var b = new Blow("knife plunge").Stance(-0.08f, 0.11f, 0, 0.10f, -0.13f, 0.5f).Foot(0.10f, false, 0.10f, -0.18f, 0.6f).Foot(0.5f, false, 0.08f, 0.24f, 0.05f).Foot(0.92f, true, -0.09f, -0.15f, -0.5f); b.Ease = 0.14f; b.Strain = 0.5f;
             b.At(0).Hips(0, -0.05f, 0).Hip(0.02f, 0.2f).Chest(0.08f, 0.25f).Right(0.09f, 0.72f, 0.17f).Aim(0, 0.6f, 0.8f).Both(-0.05f).Elbows(0.3f, 0.3f);
             b.At(0.7f).Still().Hips(0.01f, 0.005f, -0.08f).Hip(-0.10f, 0.35f).Chest(-0.28f, 0.45f, -0.05f).Right(0.09f, 1.05f, 0.07f).Aim(0, 0.12f, 0.99f).Elbows(1, 1);
-            b.At(1.0f).Hips(0, -0.04f, 0.02f).Hip(0.02f, 0.1f).Chest(0.10f, 0.15f).Right(0.06f, 0.98f, 0.22f).Aim(0, -0.35f, 0.94f).Elbows(0.8f, 0.8f);
+            b.At(0.94f).Hips(0, -0.04f, 0.02f).Hip(0.02f, 0.1f).Chest(0.10f, 0.15f).Right(0.06f, 0.98f, 0.22f).Aim(0, -0.35f, 0.94f).Elbows(0.8f, 0.8f);
             b.At(1.4f).Hips(0, -0.12f, 0.09f).Hip(0.20f, -0.05f).Chest(0.56f, -0.08f).Right(0.03f, 0.68f, 0.36f).Aim(0, -0.55f, 0.84f).Elbows(0.4f, 0.4f);
             b.At(2.0f).Still().Hips(0, -0.15f, 0.09f).Hip(0.26f, -0.08f).Chest(0.72f, -0.10f).Right(0.02f, 0.52f, 0.35f).Aim(0, -0.66f, 0.75f);
             b.At(3.0f).Hips(0, -0.06f, 0.03f).Hip(0.06f, 0).Chest(0.20f, 0.1f).Right(0.07f, 0.64f, 0.23f).Aim(0, 0.2f, 0.98f).Elbows(0.3f, 0.3f);

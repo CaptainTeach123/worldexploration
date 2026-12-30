@@ -20,6 +20,8 @@ namespace LongNight.Motion
         public float StepTime, Stray;
         /// <summary>How much a skirt holds back a foot that swings, 0 to 1.</summary>
         public float Hem;
+        /// <summary>How low a foot stays on its way in the middle of a blow, 0 to 1.</summary>
+        public float Drag;
         /// <summary>The body rolls, jumps or lies, and no foot is held.</summary>
         public bool Free;
         /// <summary>Places that a fighting stance asks for, in body heights from the middle, and how firmly.</summary>
@@ -52,9 +54,11 @@ namespace LongNight.Motion
             internal Vector2 From;
             /// <summary>Progress of a step from 0 to 1. At 1 there is none.</summary>
             public float Step { get; internal set; } = 1;
+            /// <summary>The leg could reach no further, so the foot has left the ground early.</summary>
+            internal bool Spent;
             /// <summary>1 while the foot carries weight.</summary>
             public float Contact { get; internal set; }
-            internal Vector2 Gap; internal float GapYaw;
+            internal Vector2 Gap, StoodAt, Seen; internal float GapYaw, SeenYaw;
             internal float Rise, Level, Tilt;
             internal Vector3 Target; internal float Yaw;
         }
@@ -64,8 +68,8 @@ namespace LongNight.Motion
         public float Sink = 0.2f;
         private readonly Solver _s;
         private readonly float _h;
-        private float _drop;
-        private bool _fresh = true;
+        private float _drop, _dropSpeed;
+        private bool _fresh = true, _moved, _flew; private float _stood;
 
         public Feet(Solver s) { _s = s; _h = s.Rig.HipHeight; Left = Make("Left", -1); Right = Make("Right", 1); }
 
@@ -79,7 +83,7 @@ namespace LongNight.Motion
             };
         }
 
-        public void Forget() { _fresh = true; _drop = 0; }
+        public void Forget() { _fresh = true; _drop = _dropSpeed = 0; }
 
         /// <summary>Lowest point of the sole of a foot above the origin, as posed now.</summary>
         public float Sole(Foot f) => Math.Min(_s.At(f.Ankle, f.Heel).Y, Math.Min(_s.At(f.Toe, f.Ball).Y, _s.At(f.Toe, f.Tip).Y));
@@ -95,15 +99,20 @@ namespace LongNight.Motion
             Vector2 World(Vector2 v) => place + new Vector2(v.X * c + v.Y * s, -v.X * s + v.Y * c);
             Vector2 Own(Vector2 w) { w -= place; return new Vector2(w.X * c - w.Y * s, w.X * s + w.Y * c); }
 
+            bool replanned = !_fresh && (f.Moving != _moved || f.Free != _flew || Math.Abs(f.Stance - _stood) > 0.12f); _moved = f.Moving; _flew = f.Free; _stood = f.Stance;
             for (int i = 0; i < 2; i++)
             {
                 Foot o = i == 0 ? Left : Right, other = i == 0 ? Right : Left; Vector3 ankle = _s.P[o.Ankle], ball = _s.At(o.Toe, o.Ball);
                 float lifted = Turn.Clamp(ball.Y / (0.3f * _h)), hem = lifted * f.Hem;
                 // Where the motion wants the ball of the foot, with the stride scaled along the way ahead and turned about its own hip.
-                float wx = ball.X - o.RestX, wz = ball.Z * (1 - hem * 0.5f) * f.Stride; var want = new Vector2(o.RestX + wx * ch + wz * sh, -wx * sh + wz * ch); float wantYaw = 0;
-                if (f.Stance > 0) { Vector2 st = (i == 0 ? f.LeftStance : f.RightStance) * tall; want = Vector2.Lerp(want, st, f.Stance); wantYaw = (i == 0 ? f.LeftTurn : f.RightTurn) * f.Stance; }
+                float wx = ball.X - o.RestX, wz = ball.Z * (1 - hem * 0.5f) * f.Stride; var want = new Vector2(o.RestX + wx * ch + wz * sh, -wx * sh + wz * ch); float wantYaw = 0; bool turned = false;
+                if (f.Stance > 0) { Vector2 st = (i == 0 ? f.LeftStance : f.RightStance) * tall; want = Vector2.Lerp(want, st, f.Stance); wantYaw = (i == 0 ? f.LeftTurn : f.RightTurn) * f.Stance;
+                    // A foot in the air is led to a new place, and does not leap there.
+                    if (!_fresh && !o.Planted) { Vector2 d = (o.StoodAt - st) * f.Stance; o.Gap += World(d) - place; } else if (!_fresh && o.Step < 1 && Vector2.DistanceSquared(o.StoodAt, st) > 0.0004f * tall * tall) turned = true; o.StoodAt = st; }
                 Vector2 goal = World(want); float face = f.Yaw + wantYaw;
                 if (_fresh) { o.Planted = !f.Moving || (i == 0 ? f.LeftOn : f.RightOn); o.Lock = goal; o.LockYaw = face; o.Gap = Vector2.Zero; o.GapYaw = 0; o.Step = 1; o.Rise = 0; o.Contact = o.Planted ? 1 : 0; o.Level = o.Tilt = 0; }
+                // When the plan for the legs changes, a foot sets out from where it was seen last.
+                if (replanned) { o.Gap = o.Seen - goal; o.GapYaw = Turn.Wrap(o.SeenYaw - face); }
                 float stray = Vector2.Distance(o.Lock, goal), twist = Turn.Wrap(o.LockYaw - face); bool on = i == 0 ? f.LeftOn : f.RightOn;
 
                 float raise = (i == 0 ? f.LeftRaise : f.RightRaise) * tall;
@@ -112,9 +121,10 @@ namespace LongNight.Motion
                 else if (f.Moving)
                 {
                     if (o.Step < 1) { o.Step = 1; o.Planted = false; }
-                    if (on && !o.Planted) { o.Planted = true; o.Lock = goal + o.Gap; o.LockYaw = face + o.GapYaw; }
-                    else if (!on || stray > 0.34f * _h) o.Planted = false;
+                    if (!on) o.Spent = false; if (on && !o.Planted && !o.Spent) { o.Planted = true; o.Lock = goal + o.Gap; o.LockYaw = face + o.GapYaw; }
+                    else if (!on || o.Spent || stray > 0.34f * _h) o.Planted = false;
                 }
+                else if (turned) Begin(o, o.Lock, o.LockYaw); // Halfway through one step it is sent somewhere else.
                 else if (o.Step >= 1)
                 {
                     float otherStray = Vector2.Distance(other.Lock, World(WantOf(other, f, tall, ch, sh))), reach = f.Stray * _h;
@@ -130,14 +140,14 @@ namespace LongNight.Motion
                     // The foot comes down where the body will be, not where it is.
                     Vector2 land = goal + speed * Math.Min(left, 0.3f) * 0.85f; float k = u * u * (3 - 2 * u);
                     o.Lock = Vector2.Lerp(o.From, land, k); o.LockYaw = o.FromYaw + Turn.Wrap(face - o.FromYaw) * k;
-                    lift = Turn.Sin(Turn.Pi * (float)Math.Pow(u, 0.8f)) * _h * Math.Min(0.11f, 0.028f + far / _h * 0.11f); o.Rise = lift; lift += raise;
+                    lift = Turn.Sin(Turn.Pi * Turn.Mix(u, k, 0.45f)) * _h * Math.Min(0.11f, 0.028f + far / _h * 0.11f) * (1 - f.Drag); lift = o.Rise = Math.Max(lift, o.Rise); lift += raise;
                 }
                 if (o.Planted) { o.Gap = o.Lock - goal; o.GapYaw = Turn.Wrap(o.LockYaw - face); }
                 else { float k = (float)Math.Exp(-f.Dt * 11); o.Gap *= k; o.GapYaw *= k; }
                 o.GapYaw = Turn.Clamp(o.GapYaw, -1.2f, 1.2f);
                 bool holds = o.Planted && o.Step >= 1; o.Contact = Turn.Damp(o.Contact, holds ? 1 : 0, holds ? 26 : 16, f.Dt);
 
-                float yaw = wantYaw + o.GapYaw, cy = Turn.Cos(yaw), sy = Turn.Sin(yaw); Vector2 at = goal + o.Gap, own = Own(at), arm = new Vector2(ankle.X - ball.X, ankle.Z - ball.Z);
+                float yaw = wantYaw + o.GapYaw, cy = Turn.Cos(yaw), sy = Turn.Sin(yaw); Vector2 at = goal + o.Gap; o.Seen = at; o.SeenYaw = face + o.GapYaw; Vector2 own = Own(at), arm = new Vector2(ankle.X - ball.X, ankle.Z - ball.Z);
                 float level = 0, tilt = 0;
                 if (f.Ground != null && !f.Free)
                 {
@@ -159,6 +169,13 @@ namespace LongNight.Motion
 
         private static void Begin(Foot o, Vector2 from, float yaw) { o.Step = 0; o.From = o.Lock = from; o.FromYaw = o.LockYaw = yaw; o.Planted = true; }
 
+        /// <summary>The hips sink and rise like a weight on a spring, and never start or stop at once.</summary>
+        private void Settle(float need, float dt)
+        {
+            int n = Math.Max(1, (int)Math.Ceiling(dt / 0.006f)); float q = dt / n, w = need > _drop ? 52 : 17;
+            for (int i = 0; i < n; i++) { _dropSpeed += ((need - _drop) * w * w - _dropSpeed * 2 * w) * q; _drop += _dropSpeed * q; }
+        }
+
         /// <summary>Lowers the hips as far as the legs need and puts the feet in place.</summary>
         /// <param name="k">Fades that in and out, for a body that leaves the ground.</param>
         public void Put(float dt, float k)
@@ -170,13 +187,13 @@ namespace LongNight.Motion
                 need = Math.Max(need, P[o.Up].Y - (o.Target.Y + (float)Math.Sqrt(Math.Max(0.05f * l * l, l * l - dx * dx - dz * dz))));
             }
             // Beyond this a foot lifts, because nobody sinks to the ground to keep it down.
-            need = Math.Min(need, Sink * _h + Math.Abs(Left.Level - Right.Level)) * k; _drop = Turn.Damp(_drop, need, need > _drop ? 34 : 11, dt);
-            if (_drop > 1e-4f) _s.Shift(new Vector3(0, -_drop, 0));
+            need = Math.Min(need, Sink * _h + Math.Abs(Left.Level - Right.Level)) * k; Settle(need, dt);
+            if (Math.Abs(_drop) > 1e-4f) _s.Shift(new Vector3(0, -_drop, 0));
             for (int i = 0; i < 2; i++)
             {
                 Foot o = i == 0 ? Left : Right; Vector3 to = Vector3.Lerp(P[o.Ankle], o.Target, k);
                 float turn = o.Yaw * k; Vector3 pole = new Vector3(o.Side * 0.12f + Turn.Sin(turn * 0.6f), 0, 1);
-                _s.Reach(o.Up, o.Mid, o.Ankle, to, pole);
+                if (_s.Reach(o.Up, o.Mid, o.Ankle, to, pole, 0.7f) > 0.012f * _h && _moved) o.Spent = true;
                 Quaternion lean = Turn.Yaw(turn); if (Math.Abs(o.Tilt) > 1e-3f) lean = Turn.Vector(Vector3.Transform(Vector3.UnitX, lean) * ((float)Math.Atan(o.Tilt) * o.Contact * k)) * lean;
                 if (Math.Abs(turn) + Math.Abs(o.Tilt) > 0.002f) _s.Rotate(o.Ankle, lean);
             }

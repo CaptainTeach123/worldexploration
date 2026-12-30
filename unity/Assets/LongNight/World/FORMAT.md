@@ -160,19 +160,24 @@ Tall plants reach 40 m from the road or the edge of a place, and litter reaches 
 
 ## Characters
 
-`Art/Characters/*.fbx`: one skinned mesh under a node named `Armature`, at true size in metres. FBX is right-handed and the characters face +Z in the file, so Unity turns them over on import, as with any FBX. Import with scale factor 1 and "Convert Units" on, and do not bake axis conversion. Every node has scale 1 and the root has no rotation. Normals are in the file.
+`Art/Characters/*.fbx`: one skinned mesh under a node named `Armature`, at true size in metres. FBX is right-handed and the characters face +Z in the file, so Unity turns them over on import, as with any FBX. Import with scale factor 1 and "Convert Units" on, and do not bake axis conversion. Every node has scale 1 and the root has no rotation. Normals are in the file. `Editor/Characters/CharacterRules.cs` sets all of this.
+
+Players are `soldier`, `merchant`, `farmer` and `cook`. Townsfolk are `townsman`, `townswoman` and `guard`. Beasts are `hound`, `marrow`, `warden`, `voice` and `saint`. `hunter` is the body on which the clips were recorded.
 
 Material names match `Art/materials.json`. The files carry no texture paths. All characters need double-sided materials.
 
-`avatars.json`: `human` maps bone names to Unity's human bones. The bones are named by their source, where `Spine02` is the lowest: Spine02, Spine01, Spine are Spine, Chest, UpperChest. Automatic mapping may get this wrong, so use the table. The mesh is bound in an A-pose. `tPose` lists, for each character, local positions and rotations (x, y, z, w) in Unity space with arms level and legs straight, for `HumanDescription.skeleton`. Its root is `Armature`, without rotation. `height` is measured to the top of the skull. Hood, helmet and antlers rise above it.
+| File | Read by | Content |
+|---|---|---|
+| `rigs.json` | The motion system | For each character its height, every joint at rest in Unity space (name, parent, position, rotation x y z w), the outline of the body, the length of its soles, and the chains of its clothes |
+| `motion.bytes` | The motion system | All clips: rotations as 16-bit numbers, and hips in heights of the hips at rest. `Motion/Data/Clip.cs` describes the bytes |
+| `avatars.json` | The editor | Bone names of a humanoid avatar and a T-pose, for clips from elsewhere |
+| `Motion/*.fbx`, `motion.json` | Nobody in the game | The same clips for an animation program, and what was measured in them |
 
-`Motion/*.fbx`: skeleton only, 30 frames a second, already cut. The skeleton of all human clips is that of the hunter, so give them the avatar made from `hunter.fbx`. All clips play on the spot. The hips keep their sway, bob and any lunge. `hound_*` clips belong to the generic rig of `hound.fbx`.
+The first 22 joints of every person are the same, in the same order, and the clips drive those. Behind them come joints that `tools/unity/cloth.py` adds: `…HandFingers`, `…HandTips` and `…HandThumb` close a hand, and the chains of coats, capes, hair, sleeves and hats swing by themselves. Bones of cloth stand upright at rest. `loop` is the place of a chain in its ring. `stiff`, `drag` and `heavy` are the character of the cloth.
 
-`motion.json`:
+Bones are named by their source, where `Spine02` is the lowest: Spine02, Spine01, Spine are Spine, Chest, UpperChest.
 
-- `clips`: `file`, `seconds`, `loop`, `usedByBrowser`, and for walks and runs `gait`. `gait.speed` is the ground speed at which a planted foot stands still, in **hip heights per second**: multiply by the y of `Hips` in `tPose` of the character. `heading` is the direction of travel in radians from straight ahead, positive to the right. The left foot lands at 0 and lifts at `leftOff`, and the right foot lands at `rightOn` and lifts at `rightOff`, as shares of the cycle. A value above 1 has passed into the next cycle. `travel` is the speed that the hips had in the source, where it had any, in the same unit.
-- `hound`: the same, with `speed` in metres per second.
-- `styles`, `once`, `grips`, `staff`, `lantern`, `strikes`, `heave`: tables with which the browser game chooses gaits and holds weapons, with x turned to Unity. `grips` are fractions of body height from the right shoulder. Rows of `strikes` are hand x y z, weapon direction x y z, bend and turn of the back in radians, and sink of the hips.
+`motion.json` holds for walks and runs a `gait`. `speed` is the ground speed at which a planted foot stands still, in **hip heights per second**: multiply by the y of `Hips`. `heading` is the direction of travel in radians from straight ahead, positive to the right. The left foot lands at 0 and lifts at `leftOff`, and the right foot lands at `rightOn` and lifts at `rightOff`, as shares of the cycle. A value above 1 has passed into the next cycle. Its tables of grips and strikes are those of the browser game, and Unity uses its own.
 
 ## Making the files again
 

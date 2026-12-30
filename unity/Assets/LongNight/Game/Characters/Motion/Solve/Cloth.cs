@@ -113,6 +113,7 @@ namespace LongNight.Motion
                     bent = Quaternion.Normalize(Turn.Arc(Vector3.Transform(_rest[i], bent), next - from) * bent); from = next;
                 }
             }
+            float floor = 0.012f * _s.Rig.Height;
             // Neighbours of a ring neither drift apart nor pass through each other.
             for (int i = 0; i < _at.Length; i++)
             {
@@ -139,7 +140,7 @@ namespace LongNight.Motion
                         if (f.Loop >= 0 && Vector3.Dot(push, outward) < 0) push -= outward * (Vector3.Dot(push, outward) * 2);
                         p += push; _was[i] += push * 0.85f;
                     }
-                    if (p.Y < ground + 0.015f) { p.Y = ground + 0.015f; _was[i] += (p - _was[i]) * 0.3f; }
+                    if (p.Y < ground + floor) { p.Y = ground + floor; _was[i] += (p - _was[i]) * 0.3f; }
                     _at[i] = from + Turn.Unit(p - from, -Vector3.UnitY) * _length[i]; from = _at[i];
                 }
             }
