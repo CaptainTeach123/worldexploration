@@ -5,7 +5,8 @@
     <LangVersion>9.0</LangVersion>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
-    <AssemblyName>LongNight.Play.Tests</AssemblyName>
+    <!-- The name of the tests of the rules, to which the rules show their insides. -->
+    <AssemblyName>LongNight.Rules.Tests</AssemblyName>
     <RootNamespace>LongNight.Play.Tests</RootNamespace>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <DefaultItemExcludes>$(DefaultItemExcludes);Library/**</DefaultItemExcludes>

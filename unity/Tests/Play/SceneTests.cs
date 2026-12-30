@@ -61,18 +61,17 @@ namespace LongNight.Play.Tests
             var map = new WorldMap();
             var session = new ClientSession(link, map, new PlainPhysics(map));
             var danger = new Danger();
-            // It never closes on somebody who looks at it.
-            session.Controls = () => new Intent { Yaw = Math.PI, MoveZ = -1 };
             session.Happened += e => { if (e is BeastEvent b) danger.Tell(b); };
             session.Join("Mara", null, CallingId.Soldier);
             double now = 1;
-            void Run(double seconds) { for (double end = now + seconds; now < end; now += Simulation.Step) { link.Tick(); session.Update(now, Simulation.Step); if (session.Snapshot == null) continue; Remote? r = Targets.NearestBeast(session.Remotes, session.View, 60, out double d); danger.Step(d, r == null ? (CreatureKind?)null : CreatureKind.Hound, r?.State.Manner ?? 0, session.Snapshot.Telegraphs.Count > 0, session.Snapshot.World.Hush, Simulation.Step); } }
+            void Run(double seconds) { for (double end = now + seconds; now < end; now += Simulation.Step) { link.Tick(); session.Update(now, Simulation.Step); if (session.Snapshot == null) continue; Remote? r = Targets.NearestBeast(session.Remotes, session.View, 60, out double d); danger.Step(d, r == null ? (CreatureKind?)null : CreatureKind.Marrow, r?.State.Manner ?? 0, session.Snapshot.Telegraphs.Count > 0, session.Snapshot.World.Hush, Simulation.Step); } }
             Run(1);
-            session.Send(new DevMessage("god")); session.Send(new DevMessage("time", 0.8)); session.Send(new DevMessage("road", 900));
+            session.Send(new DevMessage("time", 0.8)); session.Send(new DevMessage("road", 900));
             Run(4);
             Assert.That(danger.Phase, Is.Zero);
-            session.Send(new DevMessage("summon hound", 0, 14));
-            Run(25);
+            session.Send(new DevMessage("summon marrow", 0, 14));
+            for (int i = 0; i < 60 && danger.Phase == 0; i++) Run(0.5);
+            Run(3);
             Assert.That(danger.Phase, Is.GreaterThan(0));
             Assert.That(danger.Level, Is.GreaterThan(0.8));
             Assert.That(danger.Hush, Is.LessThan(0.2));

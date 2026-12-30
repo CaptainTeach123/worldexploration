@@ -20,7 +20,7 @@ namespace LongNight.Sound
     /// What to play for each thing that happens. A blow is never one file: it is the weapon in the air, the cloth of whoever
     /// swings it, what it meets and what is left ringing.
     /// </summary>
-    public static class Recipes
+    public static class LayerTable
     {
         private static readonly Dictionary<string, Layer[]> Named = new Dictionary<string, Layer[]>(StringComparer.Ordinal)
         {
