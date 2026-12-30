@@ -90,6 +90,8 @@ namespace LongNight.World
         private void ChangeQuality()
         {
             _atmosphere.SetRays(NightQuality.TracesRays);
+            _atmosphere.SetFog(NightQuality.FogGrain);
+            _lamps.Again();
             if (_camera != null) NightQuality.Prepare(_camera);
         }
 

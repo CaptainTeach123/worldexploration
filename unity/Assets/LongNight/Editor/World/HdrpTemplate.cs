@@ -32,6 +32,7 @@ namespace LongNight.Editor.World
 
         private const string GroundProperties = @"
         _GroundTile(""Ground weights"", 2D) = ""black"" {}
+        _GroundWay(""Metres from the middle of the road, from -8 to 8"", 2D) = ""white"" {}
         _GroundRect(""Corner x and z, size"", Vector) = (0, 0, 512, 0)
         _LayerTiles(""Metres in one repeat: grass, litter, mud, cobble"", Vector) = (2.6, 2.8, 3.1, 2.7)
         _RockTile(""Metres in one repeat of rock"", Float) = 5

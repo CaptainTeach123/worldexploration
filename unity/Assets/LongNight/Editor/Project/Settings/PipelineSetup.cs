@@ -18,7 +18,7 @@ namespace LongNight.Editor.Project
     {
         private const string Folder = "Assets/LongNight/Built/Settings";
 
-        [BuildStep(10, "HDRP and quality levels", Version = 3)]
+        [BuildStep(10, "HDRP and quality levels", Version = 4)]
         public static void Run()
         {
             KeepTheWizardAway();
@@ -59,6 +59,8 @@ namespace LongNight.Editor.Project
 
             s.supportedLitShaderMode = RenderPipelineSettings.SupportedLitShaderMode.DeferredOnly;
             s.colorBufferFormat = RenderPipelineSettings.ColorBufferFormat.R11G11B10;
+            // The shadows of plants stand on a layer that only sun and moon ask for. See Game/World/PlantField.cs.
+            s.supportLightLayers = true;
             s.supportSSR = !low;
             s.supportSSAO = true;
             s.supportSSGI = traced;
@@ -82,7 +84,8 @@ namespace LongNight.Editor.Project
             s.hdShadowInitParams.maxShadowRequests = 96;
             s.hdShadowInitParams.punctualLightShadowAtlas.shadowAtlasResolution = high ? 4096 : 2048;
             s.hdShadowInitParams.areaLightShadowAtlas.shadowAtlasResolution = 512;
-            s.hdShadowInitParams.cachedPunctualLightShadowAtlas = 1024;
+            // What stands still under the street lamps is kept here: seven lamps with six faces of 512 texels fill 42 of 64 squares.
+            s.hdShadowInitParams.cachedPunctualLightShadowAtlas = high ? 4096 : 2048;
             s.hdShadowInitParams.cachedAreaLightShadowAtlas = 512;
             s.hdShadowInitParams.maxDirectionalShadowMapResolution = 4096;
             s.hdShadowInitParams.shadowResolutionDirectional = new IntScalableSetting(new[] { 1024, 2048, 2048, low ? 1024 : high ? 4096 : 2048 }, ScalableSettingSchemaId.With4Levels);

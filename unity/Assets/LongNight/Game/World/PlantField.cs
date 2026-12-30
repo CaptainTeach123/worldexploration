@@ -11,13 +11,18 @@ namespace LongNight.World
     /// <summary>
     /// Draws grass, flowers, ivy, stones and leaves as instances. Tiles are read on a worker. Unity culls such a list
     /// only as a whole, in every pass and for every face of every shadow. So the list of each frame holds only the cells
-    /// that the camera can see: a quarter to a half of those that are near.
+    /// that the camera can see: a quarter to a half of those that are near. Their shadows are drawn by calls of their own,
+    /// with the lighter mesh and on a layer that only sun and moon ask for. Otherwise every lamp would draw them six times.
     /// </summary>
     public sealed class PlantField
     {
         private const float Cell = 8, Reach = 46;
         /// <summary>Metres outside the picture from which a plant may still throw its shadow into it.</summary>
         private const float Margin = 3;
+        /// <summary>Beyond this a tuft throws no shadow. The picture ends at about 45 m, and its upper edge is in haze.</summary>
+        private const float ShadeReach = 30;
+        /// <summary>Rendering layer of the shadows of plants. See Atmosphere, which gives it to sun and moon.</summary>
+        internal const uint ShadeLayer = 1u << 5;
         /// <summary>The most that one call of RenderMeshInstanced takes.</summary>
         private const int Batch = 1023;
 
@@ -35,6 +40,10 @@ namespace LongNight.World
         {
             public Mesh Mesh = null!;
             public RenderParams[] Parts = Array.Empty<RenderParams>();
+            /// <summary>The same for the shadow alone, or empty. The cells that need it come first in the list.</summary>
+            public RenderParams[] Shade = Array.Empty<RenderParams>();
+            public Mesh ShadeMesh = null!;
+            public int Shaded;
             public Matrix4x4[] Matrices = new Matrix4x4[64];
             public int Count;
         }
@@ -64,8 +73,13 @@ namespace LongNight.World
                     {
                         Material[] materials = k.tints[tint].parts;
                         var look = new Look { Mesh = far == 1 && k.far != null ? k.far : k.near, Parts = new RenderParams[materials.Length] };
+                        look.ShadeMesh = k.far != null ? k.far : k.near;
+                        if (k.castShadows) look.Shade = new RenderParams[materials.Length];
                         for (int p = 0; p < materials.Length; p++)
-                            look.Parts[p] = new RenderParams(materials[p]) { layer = layer, receiveShadows = true, shadowCastingMode = k.castShadows ? ShadowCastingMode.On : ShadowCastingMode.Off, renderingLayerMask = RenderingLayerMask.defaultRenderingLayerMask };
+                        {
+                            look.Parts[p] = new RenderParams(materials[p]) { layer = layer, receiveShadows = true, shadowCastingMode = ShadowCastingMode.Off, renderingLayerMask = RenderingLayerMask.defaultRenderingLayerMask };
+                            if (k.castShadows) look.Shade[p] = new RenderParams(materials[p]) { layer = layer, shadowCastingMode = ShadowCastingMode.ShadowsOnly, renderingLayerMask = ShadeLayer };
+                        }
                         _looks[_firstLook[kind] + tint + far * _count] = look;
                     }
                 }
@@ -88,6 +102,15 @@ namespace LongNight.World
                     {
                         look.Parts[p].worldBounds = _drawn;
                         Graphics.RenderMeshInstanced(look.Parts[p], look.Mesh, Mathf.Min(p, look.Mesh.subMeshCount - 1), look.Matrices, count, first);
+                    }
+                }
+                for (int first = 0; first < look.Shaded; first += Batch)
+                {
+                    int count = Mathf.Min(Batch, look.Shaded - first);
+                    for (int p = 0; p < look.Shade.Length; p++)
+                    {
+                        look.Shade[p].worldBounds = _drawn;
+                        Graphics.RenderMeshInstanced(look.Shade[p], look.ShadeMesh, Mathf.Min(p, look.ShadeMesh.subMeshCount - 1), look.Matrices, count, first);
                     }
                 }
             }
@@ -181,35 +204,43 @@ namespace LongNight.World
 
         private void Gather(Vector3 focus, Camera? camera)
         {
-            foreach (Look look in _looks) look.Count = 0;
+            foreach (Look look in _looks) { look.Count = 0; look.Shaded = 0; }
             _drawn = new Bounds(focus, Vector3.zero);
             if (camera != null)
             {
                 GeometryUtility.CalculateFrustumPlanes(camera, _view);
                 for (int i = 0; i < _view.Length; i++) _view[i].distance += Margin;
             }
+            // First the cells that are near enough to throw a shadow, so that they stand together in the list.
+            Collect(focus, camera != null, -Cell, ShadeReach);
+            foreach (Look look in _looks) look.Shaded = look.Shade.Length > 0 ? look.Count : 0;
+            Collect(focus, camera != null, ShadeReach, Reach);
+        }
+
+        /// <summary>Adds the plants of all cells between two distances.</summary>
+        private void Collect(Vector3 focus, bool culls, float from, float to)
+        {
             TileGrid grid = _library.grid;
-            int reach = Mathf.CeilToInt(Reach / Cell);
-            int mx = Mathf.FloorToInt(focus.x / Cell), mz = Mathf.FloorToInt(focus.z / Cell);
+            int reach = Mathf.CeilToInt(to / Cell), mx = Mathf.FloorToInt(focus.x / Cell), mz = Mathf.FloorToInt(focus.z / Cell);
             for (int i = -reach; i <= reach; i++)
             {
                 for (int j = -reach; j <= reach; j++)
                 {
                     var key = new Vector2Int(mx + i, mz + j);
                     float x = (key.x + 0.5f) * Cell, z = (key.y + 0.5f) * Cell, distance = Mathf.Sqrt((x - focus.x) * (x - focus.x) + (z - focus.z) * (z - focus.z)) - Cell * 0.71f;
-                    if (distance > Reach || !grid.Contains(x, z)) continue;
+                    if (distance <= from || distance > to || !grid.Contains(x, z)) continue;
                     if (!_tiles.TryGetValue(grid.Index(grid.Column(x), grid.Row(z)), out Task<Tile>? task) || !task.IsCompleted || task.IsFaulted || !task.Result.Runs.TryGetValue(key, out Run[]? runs)) continue;
                     Bounds box = task.Result.Boxes[key];
-                    if (camera != null && !GeometryUtility.TestPlanesAABB(_view, box)) continue;
+                    if (culls && !GeometryUtility.TestPlanesAABB(_view, box)) continue;
                     _drawn.Encapsulate(box);
-                    Matrix4x4[] from = task.Result.Matrices[key];
+                    Matrix4x4[] matrices = task.Result.Matrices[key];
                     foreach (Run run in runs)
                     {
                         PlantKind kind = KindOf(run.Look);
                         if (distance > kind.until) continue;
                         Look look = _looks[run.Look + (distance > kind.nearUntil ? _count : 0)];
                         if (look.Count + run.Count > look.Matrices.Length) Array.Resize(ref look.Matrices, Mathf.NextPowerOfTwo(look.Count + run.Count));
-                        Array.Copy(from, run.First, look.Matrices, look.Count, run.Count);
+                        Array.Copy(matrices, run.First, look.Matrices, look.Count, run.Count);
                         look.Count += run.Count;
                     }
                 }

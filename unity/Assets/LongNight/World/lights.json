@@ -103,6 +103,7 @@
   {"kind":"candle","position":[-9.1,24.7,67],"color":[1,0.55,0.2],"intensity":6,"radius":7,"flicker":0.2,"always":true},
   {"kind":"candle","position":[98.75,24.62,-0.9],"color":[1,0.55,0.2],"intensity":6,"radius":7,"flicker":0.2,"always":true},
   {"kind":"candle","position":[-98.75,24.62,-0.9],"color":[1,0.55,0.2],"intensity":6,"radius":7,"flicker":0.2,"always":true},
+  {"kind":"candle","position":[-27.9358,24.5,34.6442],"color":[1,0.55,0.2],"intensity":6,"radius":7,"flicker":0.2,"always":true},
   {"kind":"candle","position":[-37.0917,24.5,64.2833],"color":[1,0.55,0.2],"intensity":6,"radius":7,"flicker":0.2,"always":true},
   {"kind":"candle","position":[-39.3618,24.5,60.6067],"color":[1,0.55,0.2],"intensity":6,"radius":7,"flicker":0.2,"always":true},
   {"kind":"candle","position":[-45.0571,26,64.6236],"color":[1,0.55,0.2],"intensity":7.8,"radius":7,"flicker":0.2,"always":true},
@@ -273,17 +274,17 @@
   {"kind":"candle","position":[-35.6,118.6705,-4777.35],"color":[1,0.55,0.2],"intensity":6,"radius":7,"flicker":0.2,"always":true},
   {"kind":"candle","position":[-47.6,118.6461,-4777.35],"color":[1,0.55,0.2],"intensity":6,"radius":7,"flicker":0.2,"always":true},
   {"kind":"candle","position":[-54.7026,118.7086,-4767.9697],"color":[1,0.55,0.2],"intensity":6,"radius":7,"flicker":0.2,"always":true},
-  {"kind":"candle","position":[-3.4,24.6,-56.35],"color":[1,0.55,0.2],"intensity":5,"radius":6,"flicker":0.2,"always":true},
+  {"kind":"candle","position":[-3.4,24.6,-52.75],"color":[1,0.55,0.2],"intensity":5,"radius":6,"flicker":0.2,"always":true},
   {"kind":"candle","position":[6.4,24.3,-13],"color":[1,0.55,0.2],"intensity":5,"radius":6,"flicker":0.2,"always":true},
   {"kind":"candle","position":[-2.3837,24.35,1.7263],"color":[1,0.55,0.2],"intensity":5,"radius":6,"flicker":0.2,"always":true},
   {"kind":"candle","position":[20.4,25,2],"color":[1,0.55,0.2],"intensity":5,"radius":6,"flicker":0.2,"always":true},
   {"kind":"candle","position":[-14.25,24.35,20.75],"color":[1,0.55,0.2],"intensity":5,"radius":6,"flicker":0.2,"always":true},
   {"kind":"candle","position":[-55.4,25,-6.1],"color":[1,0.55,0.2],"intensity":5,"radius":6,"flicker":0.2,"always":true},
-  {"kind":"candle","position":[-47.2,24.3,63.5],"color":[1,0.55,0.2],"intensity":5,"radius":6,"flicker":0.2,"always":true},
+  {"kind":"candle","position":[-47.65,24.3,63.5],"color":[1,0.55,0.2],"intensity":5,"radius":6,"flicker":0.2,"always":true},
   {"kind":"candle","position":[175.5338,30.3479,-416.638],"color":[1,0.55,0.2],"intensity":5,"radius":6,"flicker":0.2,"always":true},
   {"kind":"candle","position":[-315.9842,30.572,-1059.2296],"color":[1,0.55,0.2],"intensity":5,"radius":6,"flicker":0.2,"always":true},
   {"kind":"candle","position":[-380.0911,34.3225,-2554.0862],"color":[1,0.55,0.2],"intensity":5,"radius":6,"flicker":0.2,"always":true},
-  {"kind":"candle","position":[-20.9,119,-4786.2],"color":[1,0.55,0.2],"intensity":5,"radius":6,"flicker":0.2,"always":true}
+  {"kind":"candle","position":[-20.9,119,-4785.75],"color":[1,0.55,0.2],"intensity":5,"radius":6,"flicker":0.2,"always":true}
  ],
  "flames": [
   {"position":[5.5,24.95,20],"size":0.85},

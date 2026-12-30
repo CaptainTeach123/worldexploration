@@ -21,7 +21,7 @@ namespace LongNight.Editor.World
         private static readonly Dictionary<string, Vector4> Grades = new Dictionary<string, Vector4>
         {
             ["ashlar"] = new Vector4(0.62f, 0.36f, 0.34f, 0.84f), ["rubble"] = new Vector4(0.60f, 0.32f, 0.36f, 0.86f), ["flag"] = new Vector4(0.58f, 0.46f, 0.30f, 0.80f), ["cobble"] = new Vector4(0.56f, 0.46f, 0.30f, 0.78f),
-            ["dressed"] = new Vector4(0.62f, 0.30f, 0.36f, 0.84f), ["block"] = new Vector4(0.62f, 0.30f, 0.36f, 0.84f), ["marble"] = new Vector4(0.78f, 0.24f, 0.34f, 0.80f), ["slate"] = new Vector4(0.60f, 0.30f, 0.34f, 0.74f),
+            ["dressed"] = new Vector4(0.54f, 0.30f, 0.36f, 0.84f), ["block"] = new Vector4(0.56f, 0.30f, 0.36f, 0.84f), ["marble"] = new Vector4(0.56f, 0.24f, 0.34f, 0.80f), ["slate"] = new Vector4(0.60f, 0.30f, 0.34f, 0.74f),
             ["rock"] = new Vector4(0.64f, 0.30f, 0.40f, 0.84f), ["boulder"] = new Vector4(0.62f, 0.30f, 0.38f, 0.82f), ["plaster"] = new Vector4(0.50f, 0.30f, 0.46f, 0.96f), ["timber"] = new Vector4(0.58f, 0.22f, 0.55f, 0.88f),
             ["hewn"] = new Vector4(0.62f, 0.20f, 0.55f, 0.88f), ["board"] = new Vector4(0.62f, 0.20f, 0.55f, 0.88f), ["bark"] = new Vector4(0.60f, 0.26f, 0.50f, 0.90f), ["soil"] = new Vector4(0.55f, 0.24f, 0.55f, 0.88f),
             ["thatch"] = new Vector4(0.66f, 0.16f, 0.60f, 0.96f), ["cloth"] = new Vector4(0.80f, 0.10f, 0.72f, 1f), ["iron"] = new Vector4(0.80f, 0.20f, 0.70f, 0.82f), ["grille"] = new Vector4(0.74f, 0.20f, 0.60f, 0.78f),
@@ -29,7 +29,7 @@ namespace LongNight.Editor.World
 
         private static readonly Vector4 FoliageGrade = new Vector4(0.62f, 0.16f, 0.58f, 0.90f);
 
-        [BuildStep(110, "Materials", Version = 2)]
+        [BuildStep(110, "Materials", Version = 3)]
         public static IEnumerator Run()
         {
             Paths.Make(Paths.Materials);

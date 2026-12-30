@@ -87,6 +87,12 @@ namespace LongNight.World
             _fog.sliceDistributionUniformity.Override(0.55f);
             _fog.anisotropy.Override(0.35f);
             _fog.denoisingMode.Override(FogDenoisingMode.Reprojection);
+            // A size that we choose, instead of a share of a budget that HDRP divides by itself. See SetFog.
+            _fog.quality.Override(ScalableSettingLevelParameter.LevelCount);
+            _fog.fogControlMode = FogControl.Manual;
+            // The control mode is a private parameter of HDRP, and only this switches it on for the blending of volumes.
+            _fog.SetAllOverridesTo(true);
+            SetFog(NightQuality.FogGrain);
 
             _shadows = _profile.Add<HDShadowSettings>();
             _shadows.cascadeShadowSplitCount.Override(2);
@@ -137,6 +143,8 @@ namespace LongNight.World
             _key.useContactShadow.@override = true;
             _key.volumetricDimmer = 1.1f;
             _key.shadowDimmer = 1;
+            // Sun and moon also draw the shadows of plants, which stand on a rendering layer that lamps leave out.
+            _key.SetLightLayer(UnityEngine.Rendering.HighDefinition.RenderingLayerMask.LightLayerDefault, UnityEngine.Rendering.HighDefinition.RenderingLayerMask.LightLayerDefault | (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)PlantField.ShadeLayer);
             // Silver along the edges of cloaks and stones, from behind and without a shadow of its own.
             _rim = Directional("Rim");
             _rim.affectsVolumetric = false;
@@ -151,6 +159,13 @@ namespace LongNight.World
             _mirror.tracing.Override(on ? RayCastingMode.Mixed : RayCastingMode.RayMarching);
             _bounce.enable.Override(on);
             _bounce.tracing.Override(on ? RayCastingMode.Mixed : RayCastingMode.RayMarching);
+        }
+
+        /// <summary>Cells of the fog: one for so many points of the screen along each side, and slices into the depth.</summary>
+        public void SetFog((float Points, int Slices) grain)
+        {
+            _fog.screenResolutionPercentage.Override(100 / grain.Points);
+            _fog.volumeSliceCount.Override(grain.Slices);
         }
 
         private HDAdditionalLightData Directional(string name)

@@ -14,7 +14,7 @@ What people left behind in the Unity version, place by place. Made by `tools/uni
 
 | Scene | What it tells | Where | Made of |
 |---|---|---|---|
-| The joiner | His door has not closed for nine days. Coffins stand finished on the left and begun on the right, and he has started to use floorboards. | -3, -81 | unfinished coffin |
+| The joiner | His door has not closed for nine days. Coffins stand finished on the left and begun on the right, and he has started to use floorboards. | -3, -74 | unfinished coffin |
 | The door with the cross | Two beds, one made. The basin was carried out as far as the step. | 4, -81 | bones, candles |
 | A lamplighter was called away | Hook, oil can and lantern on the paving. The lamp above them is the only one in the row that is never lit. | -4, -90 | hook and oil can |
 | Something fed here | A dog died guarding the step, and whatever came through left four furrows in the kerb. | 4, -66 | bones, something dropped |
@@ -24,16 +24,16 @@ What people left behind in the Unity version, place by place. Made by `tools/uni
 
 | Scene | What it tells | Where | Made of |
 |---|---|---|---|
-| Where the watch slept | A brazier post kept through the first nights. The meal is laid for two, and one stool is on its back. | -4, -56 | an interrupted meal, something dropped |
+| Where the watch slept | A brazier post kept through the first nights. The meal is laid for two, and one stool is on its back. | -4, -53 | an interrupted meal, something dropped |
 
 ## Main street, south
 
 | Scene | What it tells | Where | Made of |
 |---|---|---|---|
 | Supper is kept warm | The only door on the street that stands open for a good reason. She sets a bowl for a son who went north with the caravan. | 4, -52 | shoes, offerings |
-| Gone in the night | Cradle, chair and table by the door, and nothing in the house behind but straw. They meant to come back for the cradle. | -3, -53 | abandoned household goods, something dropped |
+| Gone in the night | Cradle, chair and table by the door, and nothing in the house behind but straw. They meant to come back for the cradle. | -3, -44 | abandoned household goods, something dropped |
 | The mason's last wall | He was closing the lower windows from outside. The mortar has set in the trough. | 4, -29 | mason's corner |
-| Bread at the usual hour | The baker still puts a tray out at dawn. By dusk it has gone, and he does not ask who took it. | -3, -35 | trade table |
+| Bread at the usual hour | The baker still puts a tray out at dawn. By dusk it has gone, and he does not ask who took it. | -4, -37 | trade table |
 
 ## The square
 
@@ -70,7 +70,7 @@ What people left behind in the Unity version, place by place. Made by `tools/uni
 |---|---|---|---|
 | A wall that is coming down | Scaffold, lime and a mended bay. The mason's mark on the new stones changes halfway up. | -65, -7 | scaffold, rubble |
 | Candles by the pound | The chandler has never sold so many, nor so short. | -55, -6 | trade table, candles |
-| The cooper makes narrow barrels | They are not for beer. His barrow is loaded with stones to weigh them down. | -55, -0 | barrow, tools |
+| The cooper makes narrow barrels | They are not for beer. His barrow is loaded with stones to weigh them down. | -51, 0 | barrow, tools |
 | Emptied by neighbours | The door was forced after the household stopped answering. They took the pans and left the books. | -82, -6 | abandoned household goods, something dropped, shoes |
 
 ## South row
@@ -78,7 +78,7 @@ What people left behind in the Unity version, place by place. Made by `tools/uni
 | Scene | What it tells | Where | Made of |
 |---|---|---|---|
 | The quiet row | The sickness has not come here, and the people keep their doors shut and their steps scrubbed as if that were why. | 4, 98 | tools, shoes, baskets |
-| Firewood for a week | Split, stacked and counted. Chalk marks on the wall say how many nights it has to last. | -10, 99 | tools, barrow |
+| Firewood for a week | Split, stacked and counted. Chalk marks on the wall say how many nights it has to last. | -12, 99 | tools, barrow |
 | Hens, once | Feathers, a broken coop and one crow that ate well. | 21, 99 | dead vermin, baskets, rubble |
 
 ## West lane
@@ -92,7 +92,7 @@ What people left behind in the Unity version, place by place. Made by `tools/uni
 
 | Scene | What it tells | Where | Made of |
 |---|---|---|---|
-| The cabinet-maker's apprentice | He is eleven, and has the shop now. | -59, 46 | unfinished coffin, toys |
+| The cabinet-maker's apprentice | He is eleven, and has the shop now. | -59, 45 | unfinished coffin, toys |
 | A window that was watched from | A stool below the shutter, thirty stumps of candle, and a clear view of the burial ground. | -59, 68 | an interrupted meal, candles |
 
 ## The burial ground
@@ -106,8 +106,8 @@ What people left behind in the Unity version, place by place. Made by `tools/uni
 
 | Scene | What it tells | Where | Made of |
 |---|---|---|---|
-| Nobody wrote the names | Skulls that the last rain washed out, set upright by somebody who minded. | -48, -62 | bones, candles, offerings |
-| The gravediggers' fire | They burned the crosses first. There was no other dry wood. | -31, -58 | cold camp, tools |
+| Nobody wrote the names | Skulls that the last rain washed out, set upright by somebody who minded. | -47, -62 | bones, candles, offerings |
+| The gravediggers' fire | They burned the crosses first. There was no other dry wood. | -29, -57 | cold camp, tools |
 
 ## The physic garden
 
@@ -219,7 +219,7 @@ What people left behind in the Unity version, place by place. Made by `tools/uni
 
 Behind every door in the city lives one household: a trade, a family, mourners, the sick, people who fled, the poor, or the careful. What stands before the house, what is painted on it and how it is kept all follow from that. Streets, roofs and the road add the rest. In all:
 
-- **Placed:** 321 candles, 278 cobwebs, 250 offerings, 210 shoes, 202 bones, 199 something dropped, 164 nests, 101 dead vermin, 97 toys, 97 rubble, 76 abandoned household goods, 57 brackets, 42 tools, 34 drains, 29 baskets, 29 trade signs, 28 hanging lanterns, cages, herbs and hams, 26 hitching posts, 25 crutches and wax limbs, 23 rain pipes, 18 trade table, 16 barrow, 15 washing lines, 7 an interrupted meal, 5 cold camp, 4 notice boards, 2 mask and bag, 2 unfinished coffin, 2 hook and oil can, 2 mason's corner, 2 ring of salt, 2 ladders, 1 scaffold.
-- **On walls:** 287 run, 124 rise, 107 lichen, 49 splash, 44 crack, 41 moss, 26 bill, 21 lime, 19 tally, 13 cross, 13 hands, 3 wax.
-- **Moving by themselves:** 276 eddy, 170 moth, 94 drip, 81 fly, 58 smoke, 23 runnel, 11 candle.
+- **Placed:** 298 offerings, 298 cobwebs, 252 candles, 190 bones, 182 shoes, 167 something dropped, 131 nests, 112 dead vermin, 107 toys, 88 rubble, 51 brackets, 40 abandoned household goods, 34 tools, 33 baskets, 33 drains, 29 trade signs, 23 rain pipes, 22 hanging lanterns, cages, herbs and hams, 20 hitching posts, 18 crutches and wax limbs, 17 trade table, 9 washing lines, 8 an interrupted meal, 7 barrow, 6 notice boards, 2 mask and bag, 2 unfinished coffin, 2 hook and oil can, 2 mason's corner, 2 ring of salt, 1 scaffold, 1 cold camp, 1 ladders.
+- **On walls:** 285 run, 119 rise, 101 lichen, 46 moss, 40 crack, 37 splash, 24 tally, 18 lime, 17 bill, 12 cross, 12 hands, 6 wax.
+- **Moving by themselves:** 283 eddy, 174 moth, 89 drip, 75 fly, 57 smoke, 23 runnel, 11 candle.
 - **Rooms to look into:** 18 doors stand open, and every lit window shows a shallow room behind its glass.

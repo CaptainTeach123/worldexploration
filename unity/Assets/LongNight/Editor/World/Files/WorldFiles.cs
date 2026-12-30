@@ -54,6 +54,8 @@ namespace LongNight.Editor.World.Files
         public float[] position = Array.Empty<float>();
         public float yaw, scale = 1;
         public string? label;
+        /// <summary>The normal of the ground under a small thing that lies on a slope, as x and z where y is 1.</summary>
+        public float[]? lean;
         public Dictionary<string, float>? shape;
     }
 
@@ -90,7 +92,8 @@ namespace LongNight.Editor.World.Files
     public sealed class Spot { public float[] centre = Array.Empty<float>(), position = Array.Empty<float>(); public float wallRadius, sanctuaryRadius, yaw, halfWidth, halfLength; }
     public sealed class GateEntry { public string mesh = ""; public float[] position = Array.Empty<float>(); public float yaw, raised, raiseSpeed, dropSpeed; }
     public sealed class RiverEntry { public float y, width; public float[][] points = Array.Empty<float[]>(); }
-    public sealed class RoadEntry { public float length, spacing; public float[][] points = Array.Empty<float[]>(); }
+    /// <summary><c>tiles</c> names the tiles that have a Terrain/way_ picture, for the ruts.</summary>
+    public sealed class RoadEntry { public float length, spacing; public float[][] points = Array.Empty<float[]>(); public string[] tiles = Array.Empty<string>(); }
 
     public static class JsonFile
     {

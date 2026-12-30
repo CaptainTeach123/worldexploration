@@ -59,7 +59,9 @@ namespace LongNight.Editor.World
             t.wrapMode = TextureWrapMode.Clamp;
             t.filterMode = FilterMode.Bilinear;
             TextureImporterPlatformSettings p = t.GetDefaultPlatformTextureSettings();
-            p.format = TextureImporterFormat.RGBA32;
+            bool way = System.IO.Path.GetFileName(t.assetPath).StartsWith("way_", StringComparison.Ordinal);
+            if (way) t.isReadable = false;
+            p.format = way ? TextureImporterFormat.R8 : TextureImporterFormat.RGBA32;
             p.textureCompression = TextureImporterCompression.Uncompressed;
             t.SetPlatformTextureSettings(p);
         }

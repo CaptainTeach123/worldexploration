@@ -7,7 +7,11 @@ PY="${PYTHON:-python3}"
 npx tsx tools/unity/meshes.ts
 rm -rf unity/Assets/LongNight/World/Terrain
 npx tsx tools/unity/world.ts
+# Solids that fit the meshes, which the rules and World/colliders.json then take over.
+"$PY" unity/Tools/ClipAudit/fit.py
 npx tsx tools/unity/dressing/rules.ts
+npx tsx tools/unity/world.ts
+"$PY" tools/unity/detail/litter.py
 npx tsx tools/unity/detail/life.ts
 npx tsx tools/unity/detail/day.ts
 "$PY" tools/unity/detail/day.py > /dev/null

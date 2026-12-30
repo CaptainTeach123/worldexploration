@@ -15,6 +15,8 @@ Nothing here has been opened in Unity. The files were checked with separate read
 
 `World/world.json`, key `terrain`: `tile` 512 m, `columns` 5, `rows` 13, `origin` [-1280, -5632]. Tile (column, row) covers x from `origin[0] + column * tile` and z from `origin[1] + row * tile`.
 
+`Terrain/way_{column}_{row}.png`: 8 bits for each metre, for the tiles in `road.tiles` of `world.json`. (value / 255 - 0.5) x 16 is the distance in metres from the middle of the road, with a sign for the side.
+
 | File | Content |
 |---|---|
 | `Terrain/height_{column}_{row:00}.bytes` | 513 x 513 unsigned 16-bit numbers. Sample (i, j) is number `j * 513 + i` and lies at x = tile start + i, z = tile start + j. Height in metres = `heightBase + value / 65535 * heightSpan`. So `terrainData.size = (512, heightSpan, 512)`, the terrain stands at y = `heightBase`, and `SetHeights(0, 0, h)` takes `h[j, i] = value / 65535`. Neighbouring tiles share their edge exactly |
@@ -116,9 +118,9 @@ UVs are in **metres** for materials with `uvInMetres`, so their tiling is `1 / t
 
 ## Placements
 
-`placements.json`: for each object `mesh` (name in the catalogue), `kind`, `position`, `yaw`, uniform `scale`, `id` (as in the browser game), `seed`, and where they exist `label` (a sign) and `shape` (the numbers it was built from).
+`placements.json`: for each object `mesh` (name in the catalogue), `kind`, `position`, `yaw`, uniform `scale`, `id` (as in the browser game), `seed`, and where they exist `lean` (x and z of the normal of the ground, where y is 1, for small things that lie on a slope: turn by `yaw` first, then tilt), `label` (a sign) and `shape` (the numbers it was built from).
 
-`colliders.json`: `colliders`, each with `placement` (index into placements) and either `type` "box" with `centre`, full `size` and `yaw`, or `type` "cylinder", upright, with `centre`, `radius` and full `height`. These are the shapes that the server uses. Upper floors lean out over them. `gate` is the closed portcullis, which is only solid while it is down. `trees` gives a cylinder for each kind of tree: `radius` times the scale of the tree, and `centreY` above its position. `heightScales` says whether height and centre scale as well. Saplings have none.
+`colliders.json`: `colliders`, each with `placement` (index into placements) and either `type` "box" with `centre`, full `size` and `yaw`, or `type` "cylinder", upright, with `centre`, `radius` and full `height`. These are the shapes that the server uses. Most props have several, made to fit the mesh by `unity/Tools/ClipAudit/fit.py`. The height of a placement can be up to half a metre below that of its solids, where a thing was seated on a slope. Upper floors lean out over them. `gate` is the closed portcullis, which is only solid while it is down. `trees` gives a cylinder for each kind of tree: `radius` times the scale of the tree, and `centreY` above its position. `heightScales` says whether height and centre scale as well. Saplings have none.
 
 `instances.json` with `trees.bytes`: 28 bytes for each tree or rock, sorted by terrain tile. `tiles` gives `first` and `count`.
 

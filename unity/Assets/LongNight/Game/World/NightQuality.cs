@@ -25,6 +25,12 @@ namespace LongNight.World
         /// </summary>
         internal static int LampsWithShadows => Current switch { Level.Low => 3, Level.Medium => 5, _ => 7 };
 
+        /// <summary>
+        /// Points of the drawn picture along each side of one cell of fog, and slices over the 58 metres that the camera sees.
+        /// At 1440p with DLSS Quality, High has 214 by 120 by 56 cells: 1.4 million. Mist is soft, and gains nothing from more.
+        /// </summary>
+        internal static (float Points, int Slices) FogGrain => Current switch { Level.Low => (12, 36), Level.Medium => (10, 44), _ => (8, 56) };
+
         /// <summary>True when the card, the driver and the running level can trace rays.</summary>
         public static bool TracesRays => Current == Level.RayTraced && SystemInfo.supportsRayTracing;
 

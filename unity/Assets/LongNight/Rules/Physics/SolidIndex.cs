@@ -42,7 +42,11 @@ namespace LongNight.Rules
         public bool IsBlocked(double x, double z, double radius)
         {
             Solid[] walls = Near(x, z).Walls;
-            for (int i = 0; i < walls.Length; i++) if (walls[i].Overlaps(x, z, radius)) return true;
+            for (int i = 0; i < walls.Length; i++)
+            {
+                // The piers of the bridge stop those who swim, not those who cross.
+                if (walls[i].Overlaps(x, z, radius) && !(walls[i].Top < _map.Terrain.Bridge.Y && _map.Terrain.Bridge.Covers(x, z))) return true;
+            }
             return _map.Terrain.IsInRiver(x, z) && !_map.Terrain.Bridge.Covers(x, z);
         }
 

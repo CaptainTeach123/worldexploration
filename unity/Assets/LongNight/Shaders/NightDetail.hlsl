@@ -12,6 +12,25 @@ TEXTURE2D(_LN_Homes);
 
 float NightHash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 
+/// 1 where a house stands or leans out over the place, 0 elsewhere. The second channel of the picture that holds the lights of the
+/// houses. `front` is the way that its door looks, from the third and fourth.
+float NightHouse(float3 p, out float2 front)
+{
+    front = 0;
+    float2 at = (p.xz - _LN_HomesRect.xy) * _LN_HomesRect.z;
+    if (_LN_HomesRect.w < 0.5 || any(at < 0) || any(at > 1)) return 0;
+    front = SAMPLE_TEXTURE2D_LOD(_LN_Homes, s_point_clamp_sampler, at, 0).ba * 2 - 1;
+    return smoothstep(0.2, 0.4, SAMPLE_TEXTURE2D_LOD(_LN_Homes, s_linear_clamp_sampler, at, 0).g);
+}
+
+/// 1 under the floor of a house.
+float NightCellar(float3 p)
+{
+    float2 at = (p.xz - _LN_HomesRect.xy) * _LN_HomesRect.z;
+    if (_LN_HomesRect.w < 0.5 || any(at < 0) || any(at > 1)) return 0;
+    return smoothstep(0.70, 0.85, SAMPLE_TEXTURE2D_LOD(_LN_Homes, s_linear_clamp_sampler, at, 0).g);
+}
+
 #ifndef LN_VALUES_ONLY
 
 // ---------------------------------------------------------------------------------------------------------------------

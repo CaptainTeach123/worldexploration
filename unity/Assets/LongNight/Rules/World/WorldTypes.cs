@@ -14,6 +14,7 @@ namespace LongNight.Rules
             X = x; Y = y; Z = z; Red = red; Green = green; Blue = blue; Intensity = intensity; Radius = radius; Kind = kind;
         }
 
+        internal LightSpot Raised(double by) => by == 0 ? this : new LightSpot(X, Y + by, Z, Red, Green, Blue, Intensity, Radius, Kind);
         internal static LightSpot Lamp(double x, double y, double z) => new LightSpot(x, y, z, 1, 0.56, 0.2, 28, 17, LightKind.Lamp);
         internal static LightSpot Torch(double x, double y, double z, double intensity, double radius) => new LightSpot(x, y, z, 1, 0.5, 0.16, intensity, radius, LightKind.Torch);
         internal static LightSpot Candle(double x, double y, double z, double intensity, double radius) => new LightSpot(x, y, z, 1, 0.62, 0.28, intensity, radius, LightKind.Candle);

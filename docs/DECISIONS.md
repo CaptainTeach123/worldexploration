@@ -26,3 +26,5 @@
 24. **Small animals are played on each client from a seed of the server.** They matter to nobody's safety, and sending them would cost more than everything else in the world together.
 25. **The exposure of the Unity version is written, not measured.** Light and exposure lie on one curve through the day. Automatic exposure would pump with every lantern, and a night would never look darker than a day.
 26. **Detail follows from people, not from chance.** Each house has one household, and each thing draws the company that suits it. Scenes made by hand come first and rules fill in around them.
+27. **Solids follow what is seen.** In the played world of the Unity version each prop has solids that were fitted to its mesh, and the land under two buildings is levelled. The bare world of the recordings keeps the old ones.
+28. **Houses open as a plan.** From above, a house on the near side of a street hides the street. A tube round the player left scraps in the air, so such houses are cut level at the hip of the player.

@@ -28,6 +28,8 @@ put(`${WORLD}detail.json`, `${json({
   walls: d.walls.map((w) => ({ picture: w.i, position: pos(w.x, w.y, w.z), yaw: yaw(w.yaw), size: [r(w.w, 2), r(w.h, 2)] })),
   living: living.map((l) => ({ kind: l.kind, position: pos(l.x, l.y, l.z), yaw: yaw(l.yaw), size: r(l.size, 2) })),
   rooms, homes,
+  // Chains, lines of washing: whatever hangs across a street, for the cutaway.
+  across: items.filter((p) => p.kind === 'garland' || p.kind === 'washing').map((p) => ({ position: pos(p.x, p.y, p.z), yaw: yaw(p.yaw), size: [r(p.p!.len, 2)] })),
 }, 2)}\n`);
 
 const by = new Map<string, typeof d.told>(); for (const s of d.told) { const l = by.get(s.story.place); if (l) l.push(s); else by.set(s.story.place, [s]); }
