@@ -51,6 +51,7 @@ Kit: `tools/unity/streets/kit.ts`. Places: `tools/unity/streets/plan.ts`, which 
 
 - Bridges leave 4.2 m or more over the middle of the street, and the lantern below each hangs at 3.35 m. Slender shafts carry their ends, so that they rest on something when the house of the near row has sunk. The shafts stand out of the wall by less than a hand and have no solid.
 - Stairs, piers and corners have solids: `DetailSolids.cs` and `detail/solids.ts` hold the same numbers.
+- An old save may hold somebody where a tower stands now. Between the tower and its house nobody could get out again, so `Rules/Physics/Wedged.cs` sets whoever wakes in a trap down beside it, at most four metres away. It works for any wall that is new, also those of the shops.
 - Eight chains went, and their lights burn in lanterns under the bridges (`relit`). `WorldMap.Bare()` is as it was.
 - `ORDER` in `plan.ts` keeps the mesh of everything that stays: `scene()` counts what the streets took away.
 
