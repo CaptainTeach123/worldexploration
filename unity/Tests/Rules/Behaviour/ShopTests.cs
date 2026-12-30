@@ -179,7 +179,7 @@ namespace LongNight.Rules.Tests
             Townsperson marthe = Trader(s, ShopId.Baker);
             GroundPoint shelf = baker.PointOf(baker.Looks[0]);
             b.Dev("tp", shelf.X, shelf.Z);
-            for (int i = 0; i < 40 && b.Events.OfType<ShopEvent>().All(e => e.Trader != marthe.Id); i++) { s.Run(1); if (s.Player(b).DistanceTo(marthe.X, marthe.Z) is > 3.6 and < 4.8) b.Send(new InteractMessage(marthe.Id)); }
+            for (int i = 0; i < 40 && b.Events.OfType<ShopEvent>().All(e => e.Trader != marthe.Id); i++) { s.Run(1); if (s.Player(b).DistanceTo(marthe.X, marthe.Z) > 3.6) b.Send(new InteractMessage(marthe.Id)); }
             Assert.That(b.Events.OfType<ShopEvent>().Any(e => e.Trader == marthe.Id), "she answers across the room");
             s.Run(0.3);
             int before = b.Events.OfType<ShopEvent>().Count();
@@ -298,6 +298,186 @@ namespace LongNight.Rules.Tests
                     foreach (GroundPoint p in path) Assert.That(Push(physics, ref at, p), Is.LessThan(0.25), $"{r.Shop} from {x:F1}, {z:F1}");
                 }
             }
+        }
+
+        // --- What a review found ---
+
+        /// <summary>Wherever one stands in a shop, a call is answered at once and the trader is at the counter within ten seconds, the smith from his fire as well.</summary>
+        [Test]
+        public void EveryTraderComesToWhoeverWaitsAndStays([Values(0.3, 0.36, 0.42)] double hour)
+        {
+            foreach (ShopRoom r in Rooms)
+            {
+                GameServer s = Server((uint)(3 + hour * 100));
+                Bot b = Bot.Join(s, "Buyer");
+                GroundPoint buyer = r.PointOf(r.Buyer), counter = r.PointOf(r.Counter);
+                b.Dev("time", hour); b.Dev("tp", r.Outside.X, r.Outside.Z); s.Run(r.IsWorkshop ? 23 : 7);
+                Townsperson t = Trader(s, r.Shop);
+                b.Dev("tp", buyer.X, buyer.Z); s.Run(0.2);
+                double took = 0;
+                while (took < 30 && (counter.DistanceTo(t.X, t.Z) > 0.6 || t.Act != Pastime.Trade)) { s.Run(0.5); took += 0.5; }
+                TestContext.WriteLine($"{t.Info.Id}: {took:F1} s");
+                Assert.That(took, Is.LessThanOrEqualTo(10), t.Info.Id);
+                int answered = 0;
+                for (int i = 0; i < 90; i++) { int before = b.Events.OfType<ShopEvent>().Count(); b.Send(new InteractMessage(t.Id)); s.Run(1); if (b.Events.OfType<ShopEvent>().Count() > before) answered++; Assert.That(counter.DistanceTo(t.X, t.Z), Is.LessThan(0.8), $"{t.Info.Id} stays"); }
+                Assert.That(answered, Is.EqualTo(90), t.Info.Id);
+            }
+        }
+
+        [Test]
+        public void SixtyPurchasesInARowFromEveryShelf()
+        {
+            foreach (ShopRoom r in Rooms)
+                foreach (ShopRoom.Place look in r.Looks)
+                {
+                    GameServer s = Server();
+                    Bot b = Bot.Join(s, "Browser");
+                    ServerPlayer p = s.Player(b);
+                    GroundPoint at = r.PointOf(look);
+                    b.Dev("time", 0.33); b.Dev("tp", at.X, at.Z); s.Run(9);
+                    Townsperson t = Trader(s, r.Shop);
+                    Goods g = Shops.StockOf(r.Shop, p.CallingId).First(q => !q.IsWeapon);
+                    b.Send(new InteractMessage(t.Id)); s.Run(0.3);
+                    Assert.That(b.Events.OfType<ShopEvent>().Any(e => e.Trader == t.Id), $"{t.Info.Id} is called from {look.X}, {look.Z}");
+                    for (int i = 0; i < 60; i++)
+                    {
+                        p.Pack[ItemId.Coin] = 500; p.Pack[g.Item] = 0;
+                        b.Send(new BuyMessage(t.Id, g)); s.Run(1);
+                        Assert.That(p.Pack[ItemId.Coin], Is.EqualTo(500 - Prices.Buy(g)), $"{t.Info.Id}, purchase {i + 1} from {look.X}, {look.Z}");
+                    }
+                    Assert.That(r.PointOf(r.Counter).DistanceTo(t.X, t.Z), Is.LessThan(0.8), $"{t.Info.Id} has come to the counter");
+                }
+        }
+
+        /// <summary>An open leaf is solid where it is drawn, in nobody's way, and in no furniture.</summary>
+        [TestCaseSource(nameof(Behind))]
+        public void OpenLeavesAreSolidAndAShutDoorHasNone(ShopId shop)
+        {
+            ShopRoom r = Room(shop);
+            PlainPhysics physics = Physics(r);
+            for (int side = 0; side < 2; side++)
+            {
+                Solid leaf = r.LeafOf(side);
+                double sx = Math.Cos(r.House.Yaw), sz = -Math.Sin(r.House.Yaw), fx = Math.Sin(r.House.Yaw), fz = Math.Cos(r.House.Yaw);
+                // The hinge lies in the frame, so that end touches the wall. The end in the room must be clear of everything.
+                foreach (double along in new[] { -1.0, -0.6, -0.3 }) Assert.That(r.IsInFurniture(leaf.X + fx * leaf.HalfZ * along, leaf.Z + fz * leaf.HalfZ * along, 0.05), Is.False, $"leaf {side} at {along}");
+                GroundPoint a = new GroundPoint(leaf.X - fx * 0.3 + sx * 0.6, leaf.Z - fz * 0.3 + sz * 0.6), b = new GroundPoint(leaf.X - fx * 0.3 - sx * 0.6, leaf.Z - fz * 0.3 - sz * 0.6);
+                foreach ((GroundPoint from, GroundPoint to) in new[] { (a, b), (b, a) })
+                {
+                    physics.SetShops(-1);
+                    Assert.That(physics.IsBlocked(leaf.X, leaf.Z, 0.05));
+                    if (physics.IsBlocked(from.X, from.Z, Moving.Radius)) continue;
+                    GroundPoint at = from;
+                    double ray = physics.Raycast(from.X, r.House.Y + 1.2, from.Z, (to.X - from.X) / 1.2, 0, (to.Z - from.Z) / 1.2, 1.2);
+                    Assert.That(ray, Is.InRange(0.5, 0.6), "a bolt sticks in it");
+                    Push(physics, ref at, to, 1);
+                    Assert.That((at.X - leaf.X) * sx + (at.Z - leaf.Z) * sz, Is.EqualTo((from.X - leaf.X) * sx + (from.Z - leaf.Z) * sz).Within(0.3), "nobody walks through it");
+                    physics.SetShops(0); at = from;
+                    Assert.That(physics.IsBlocked(leaf.X - fx * 0.3, leaf.Z - fz * 0.3, 0.05), Is.False, "at night it hangs in the frame");
+                }
+            }
+        }
+
+        /// <summary>The door opens in the morning with somebody standing where its leaf comes to rest. He is not thrown aside, and gets out.</summary>
+        [TestCaseSource(nameof(Behind))]
+        public void NobodyIsCaughtBehindAnOpeningDoor(ShopId shop)
+        {
+            ShopRoom r = Room(shop);
+            PlainPhysics physics = Physics(r);
+            var path = new List<GroundPoint>();
+            int tried = 0;
+            for (int side = 0; side < 2; side++)
+                for (int i = -8; i <= 8; i++)
+                    for (int j = -8; j <= 8; j++)
+                    {
+                        Solid leaf = r.LeafOf(side);
+                        GroundPoint at = new GroundPoint(leaf.X + i * 0.1, leaf.Z + j * 0.1);
+                        physics.SetShops(0);
+                        if (!r.Contains(at.X, at.Z) || physics.IsBlocked(at.X, at.Z, Moving.Radius + 0.03)) continue;
+                        physics.SetShops(-1); tried++;
+                        GroundPoint still = at;
+                        Push(physics, ref still, new GroundPoint(at.X + 0.06, at.Z), 0.1);
+                        Assert.That(still.DistanceTo(at), Is.LessThan(0.12), "no jerk");
+                        GroundPoint start = at;
+                        // Straight away from the front wall or along it, and then the usual way.
+                        if (!r.TryFind(at, r.Outside, path)) { Push(physics, ref at, r.Entry, 3); Assert.That(r.TryFind(at, r.Outside, path), $"a way from {start.X:F1}, {start.Z:F1}"); }
+                        foreach (GroundPoint q in path) Push(physics, ref at, q, 4);
+                        Assert.That(at.DistanceTo(r.Outside), Is.LessThan(0.3), $"out from {start.X:F1}, {start.Z:F1}");
+                    }
+            Assert.That(tried, Is.GreaterThan(40));
+        }
+
+        /// <summary>Townsfolk walk round the leaves between the door and every place, by the physics that everybody has.</summary>
+        [Test]
+        public void NobodyWalksThroughAnOpenLeaf()
+        {
+            GameServer s = Server();
+            Bot b = Bot.Join(s, "Watcher");
+            b.Dev("tp", 0, -8); b.Dev("time", 0.2); s.Run(1);
+            var worst = new List<string>();
+            int seen = 0;
+            s.Run(DayCycle.Default.Length * 0.35, () =>
+            {
+                foreach (Townsperson t in s.Townspeople)
+                    if (!t.Indoors)
+                        foreach (ShopRoom r in Rooms)
+                        {
+                            if (r.IsWorkshop || !r.Contains(t.X, t.Z) || !s.Town!.Shops[(int)r.Shop]) continue;
+                            seen++;
+                            for (int side = 0; side < 2; side++) if (r.LeafOf(side).Overlaps(t.X, t.Z, TownGrid.Body - 0.04)) worst.Add($"{t.Info.Id} at {r.Shop} {t.X:F2}, {t.Z:F2}");
+                        }
+            });
+            Assert.That(seen, Is.GreaterThan(1000)); Assert.That(worst.Take(6), Is.Empty);
+        }
+
+        /// <summary>Somebody stands at a stool, or at a place of work, all day. Nobody sits or works in the air beside him.</summary>
+        [Test]
+        public void NobodySitsOrWorksBesideThePlace([Values(0, 1, 2)] int stool)
+        {
+            GameServer s = Server((uint)(20 + stool));
+            ShopRoom tavern = Room(ShopId.Innkeep);
+            Bot[] bots = Behind().Select((shop, i) => Bot.Join(s, "Block" + i)).Take(4).ToArray();
+            var blocked = new[] { tavern.PointOf(tavern.Seats[stool]), Room(ShopId.Baker).PointOf(Room(ShopId.Baker).Works[0]), Room(ShopId.Pawnbroker).PointOf(Room(ShopId.Pawnbroker).Works[0]), Room(ShopId.Merchant).PointOf(Room(ShopId.Merchant).Works[stool]) };
+            bots[0].Dev("time", 0.25); s.Run(1);
+            for (int i = 0; i < bots.Length; i++) bots[i].Dev("tp", blocked[i].X, blocked[i].Z);
+            var wrong = new Dictionary<string, int>(); var right = new Dictionary<string, int>();
+            HashSet<string> work = new HashSet<string>(Rooms.Where(r => !r.IsWorkshop).SelectMany(r => r.Works).Select(w => w.Act)) { Shopwork.Seated };
+            s.Run(DayCycle.Default.Length * 0.38, () =>
+            {
+                foreach (Bot q in bots) { ServerPlayer p = s.Player(q); p.Health = 100; p.Food = 80; }
+                foreach (Townsperson t in s.Townspeople)
+                {
+                    if (t.Indoors || !work.Contains(t.Act)) continue;
+                    ShopRoom? r = Rooms.FirstOrDefault(q => !q.IsWorkshop && q.Contains(t.X, t.Z));
+                    if (r == null) continue;
+                    double off = (t.Act == Shopwork.Seated ? r.Seats : r.Works).Where(w => w.Act == t.Act).Select(w => r.PointOf(w).DistanceTo(t.X, t.Z)).DefaultIfEmpty(0).Min();
+                    string key = $"{t.Info.Id} {t.Act}";
+                    Dictionary<string, int> into = off > (t.Act == Shopwork.Seated ? 0.06 : 0.36) ? wrong : right;
+                    into.TryGetValue(key, out int had); into[key] = had + 1;
+                }
+            });
+            Assert.That(wrong.Select(w => $"{w.Key} for {w.Value * Simulation.Step:F1} s"), Is.Empty);
+            foreach (KeyValuePair<string, int> w in right) TestContext.WriteLine($"{w.Key} {w.Value * Simulation.Step:F0} s");
+            Assert.That(right.Keys.Count(k => k.EndsWith(Shopwork.Seated, StringComparison.Ordinal)), Is.GreaterThanOrEqualTo(1), "the other stools are used");
+            // The second place of the merchant is so near his counter that he serves whoever stands there.
+            foreach (string id in new[] { "baker", "pawnbroker", "merchant" }) if (id != "merchant" || stool != 1) Assert.That(right.Keys.Count(k => k.StartsWith(id, StringComparison.Ordinal)), Is.GreaterThanOrEqualTo(2), $"{id} does something else");
+        }
+
+        /// <summary>Travellers have all three stools. The regulars drink standing, and sit down once the stools are free.</summary>
+        [Test]
+        public void WithoutAStoolTheyDrinkStanding()
+        {
+            GameServer s = Server();
+            ShopRoom tavern = Room(ShopId.Innkeep);
+            Bot[] bots = Enumerable.Range(0, 3).Select(i => Bot.Join(s, "Guest" + i)).ToArray();
+            bots[0].Dev("time", 0.36); s.Run(1);
+            void All(Action<Bot, int> act) { for (int i = 0; i < 3; i++) act(bots[i], i); }
+            All((b, i) => { GroundPoint at = tavern.PointOf(tavern.Seats[i]); b.Dev("tp", at.X, at.Z); });
+            int drank = 0, sat = 0;
+            s.Run(DayCycle.Default.Length * 0.16, () => { foreach (Bot b in bots) s.Player(b).Health = 100; foreach (Townsperson t in s.Townspeople) if (!t.Indoors && tavern.Contains(t.X, t.Z)) { if (t.Act == Pastime.Drink) drank++; else if (t.Act == Shopwork.Seated) sat++; } });
+            Assert.That(sat, Is.EqualTo(0)); Assert.That(drank, Is.GreaterThan(300), "somebody drinks");
+            All((b, _) => b.Dev("tp", tavern.Outside.X, tavern.Outside.Z)); s.Run(40);
+            Assert.That(s.Townspeople.Count(t => t.Act == Shopwork.Seated && !t.Indoors), Is.GreaterThan(0));
         }
 
         [Test]

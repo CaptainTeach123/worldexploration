@@ -44,8 +44,10 @@ namespace LongNight.Rules
                 double mx = dx / strides, mz = dz / strides;
                 TurnAlongGround(x, y, z, ref mx, dy / strides, ref mz);
                 double nx = x + mx, nz = z + mz;
-                int door = _doors.Against(x, z);
-                if (PushOut(ref nx, ref nz, y, door)) { x = nx; z = nz; }
+                int door = _doors.Against(x, z), open = _doors.OpenNear(x, z);
+                // Whoever stands where a leaf swings to is not moved by it, and walks out of it as if it were not there.
+                bool left = open >= 0 && !_doors.StandsIn(open, 0, x, z, Radius), right = open >= 0 && !_doors.StandsIn(open, 1, x, z, Radius);
+                if (PushOut(ref nx, ref nz, y, door, left ? open : -1, right ? open : -1)) { x = nx; z = nz; }
                 support = Support(x, y, z);
                 if (support > y) y = support;
             }
@@ -76,7 +78,7 @@ namespace LongNight.Rules
         private static double RestOn(in GroundLattice.Facet f) => f.Height + (Radius + Gap) * (Math.Sqrt(1 + f.RiseX * f.RiseX + f.RiseZ * f.RiseZ) - 1);
 
         /// <summary>Moves a point out of every wall. False when there is no room, and then the capsule must stay where it was.</summary>
-        private bool PushOut(ref double x, ref double z, double feet, int door)
+        private bool PushOut(ref double x, ref double z, double feet, int door, int left, int right)
         {
             for (int attempt = 0; attempt < 6; attempt++)
             {
@@ -85,6 +87,8 @@ namespace LongNight.Rules
                 for (int i = 0; i < walls.Length; i++) moved |= PushOut(walls[i], ref x, ref z, feet);
                 if (GateShut) moved |= PushOut(_gate, ref x, ref z, feet);
                 if (door >= 0) moved |= PushOut(_doors[door], ref x, ref z, feet);
+                if (left >= 0) moved |= PushOut(_doors.Leaf(left, 0), ref x, ref z, feet);
+                if (right >= 0) moved |= PushOut(_doors.Leaf(right, 1), ref x, ref z, feet);
                 if (!moved) return true;
             }
             return false;

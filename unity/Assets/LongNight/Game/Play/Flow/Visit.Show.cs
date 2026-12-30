@@ -131,8 +131,15 @@ namespace LongNight.Play
                 {
                     if (!isOpen || !(WorldExtras.GoodsAt(_t.World, r.Shop, Space.Point(_session.View)) is Goods goods)) return null;
                     _asked = TraderIn(r);
-                    int shelf = _asked < 0 ? -2 : -3;
-                    if (!(_seenGoods is Goods old && old.Equals(goods)) || _signFor != shelf) { _seenGoods = goods; _signFor = shelf; _sign = Words.OnShelf(goods, _asked >= 0); }
+                    SelfState self = _session.Snapshot!.Self;
+                    bool isOwned = goods.IsWeapon && System.Linq.Enumerable.Contains(self.Weapons, goods.Weapon);
+                    if (isOwned) _asked = -1;
+                    int today = _session.Snapshot.World.Day;
+                    bool wasTold = _told.TryGetValue(_asked, out (ShopEvent Shop, int Day) told);
+                    int? price = Words.PriceToday(goods, self.Body.Calling, wasTold ? told.Shop : null, wasTold && told.Day == today);
+                    // Told apart from doors, which count up from 0.
+                    int shelf = -2 - (isOwned ? 1 : 0) - (_asked < 0 ? 2 : 0) - 4 * (price ?? 0);
+                    if (!(_seenGoods is Goods old && old.Equals(goods)) || _signFor != shelf) { _seenGoods = goods; _signFor = shelf; _sign = Words.OnShelf(goods, _asked >= 0, price, isOwned); }
                     _seenUntil = Time.time + 25;
                     return _sign;
                 }
@@ -147,14 +154,17 @@ namespace LongNight.Play
         /// <summary>Whom to ask about the goods that the player looks at, or -1.</summary>
         private int _asked = -1;
 
-        /// <summary>The keeper of a shop while he is in it and near enough to be called.</summary>
+        /// <summary>What each trader last offered, and on which day. A price that was argued about holds until the next.</summary>
+        private readonly System.Collections.Generic.Dictionary<int, (ShopEvent Shop, int Day)> _told = new System.Collections.Generic.Dictionary<int, (ShopEvent Shop, int Day)>();
+
+        /// <summary>The keeper of a shop while he is in it. He hears every shelf, as in the rules.</summary>
         private int TraderIn(ShopRoom room)
         {
             foreach (System.Collections.Generic.KeyValuePair<int, Remote> r in _session.Remotes)
             {
                 if (r.Value.State.Kind != EntityKind.Npc || r.Value.State.Look != ShopRoom.LookOfKeeper(room.Shop)) continue;
                 double x = r.Value.State.X, z = r.Value.State.Z;
-                if (room.Contains(x, z) && GameMath.Distance(x, z, _session.View.X, _session.View.Z) < 4.8) return r.Key;
+                if (room.Contains(x, z)) return r.Key;
             }
             return -1;
         }

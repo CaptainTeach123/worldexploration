@@ -185,7 +185,7 @@ for p in P:
 is_open = os.environ.get('SHUT') != '1'
 def moving():
     if s.get('isOpen'): return
-    y = s['yaw']; parts = [place(f"shopleaf_{s['key']}_l", s['door']['left'], y - (100 if is_open else 0)), place(f"shopleaf_{s['key']}_r", s['door']['right'], y + (100 if is_open else 0))]
+    y = s['yaw']; parts = [place(f"shopleaf_{s['key']}_l", s['door']['left'], y - (90 if is_open else 0)), place(f"shopleaf_{s['key']}_r", s['door']['right'], y + (90 if is_open else 0))]
     if s['flaps']['hasWindow']: parts += [place(f"shoplow_{s['key']}", s['flaps']['low'], y, turn=Quaternion((1, 0, 0), 0 if is_open else -math.pi / 2)), place(f"shophigh_{s['key']}", s['flaps']['high'], y, turn=Quaternion((1, 0, 0), -math.pi / 2 if is_open else math.pi / 2))]
     if boxes:
         for o in parts: cut(o, (frame, boxes))

@@ -19,8 +19,8 @@ namespace LongNight.Detail
     {
         /// <summary>Metres from the middle of a room at which it is brought to life, and at which it is put away again.</summary>
         private const float Comes = 27, Goes = 32;
-        /// <summary>Seconds that doors and flaps take, and how far the leaves swing into the room.</summary>
-        private const float Opens = 1.4f, Swing = 100;
+        /// <summary>Seconds that doors and flaps take, and how far the leaves swing into the room. The rules have a solid for each where it then stands (ShopRooms.cs).</summary>
+        private const float Opens = 1.4f, Swing = 90;
         /// <summary>From the numbers of the file to candela at the exposure of the night, as for lamps. By day the eye is closed further, and a room has to be as many times brighter to look the same.</summary>
         private const float Brightness = 3.3f, NightExposure = 1.4f, ShareOfDay = 0.85f;
 

@@ -36,6 +36,8 @@ namespace LongNight.Rules
         private readonly string _house;
         private readonly double _x0, _x1, _z0, _z1, _front;
         private readonly Block[] _blocks;
+        /// <summary>The leaves of the front door where they stand open, square to the front.</summary>
+        private readonly Block[] _leaves;
         private readonly Place _counter, _buyer, _latch, _back;
         private readonly Place[] _works, _looks, _seats;
         private Placement? _placed;
@@ -47,7 +49,12 @@ namespace LongNight.Rules
         {
             Shop = shop; _house = house; _x0 = x0; _x1 = x1; _z0 = z0; _z1 = z1; _front = front; DoorAt = doorAt; DoorWidth = doorWidth; IsWorkshop = isOpen;
             _counter = counter; _buyer = buyer; _latch = latch; _back = back; _works = works; _looks = looks; _seats = seats; _blocks = blocks;
+            double z = front - Hung - doorWidth / 4;
+            _leaves = isOpen ? Array.Empty<Block>() : new[] { Block.Box(doorAt - doorWidth / 2, z, LeafHalf, doorWidth / 4, LeafTop), Block.Box(doorAt + doorWidth / 2, z, LeafHalf, doorWidth / 4, LeafTop) };
         }
+
+        /// <summary>How far behind the face of the wall a door hangs, half the thickness of a leaf with its irons, and its height.</summary>
+        private const double Hung = 0.17, LeafHalf = 0.045, LeafTop = 2.2;
 
         public ShopId Shop { get; }
         /// <summary>Middle of the front door along the front of the house, and its width.</summary>
@@ -144,7 +151,23 @@ namespace LongNight.Rules
         /// <summary>The leaf of the door while it is shut. It stands a hand's breadth behind the face of the wall.</summary>
         internal Solid Door
         {
-            get { GroundPoint at = World(DoorAt, _front - 0.17); return Solid.Box(at.X, House.Y + 1.5, at.Z, DoorWidth / 2 + 0.05, 1.5, 0.05, House.Yaw); }
+            get { GroundPoint at = World(DoorAt, _front - Hung); return Solid.Box(at.X, House.Y + 1.5, at.Z, DoorWidth / 2 + 0.05, 1.5, 0.05, House.Yaw); }
+        }
+
+        /// <summary>A leaf of the open door, 0 or 1. It stands into the room, and whoever goes by goes round it. See <see cref="ShopDoors"/>.</summary>
+        internal Solid LeafOf(int side)
+        {
+            Block b = _leaves[side];
+            GroundPoint at = World(b.X, b.Z);
+            return Solid.Box(at.X, House.Y + b.Top / 2, at.Z, b.HalfX, b.Top / 2, b.HalfZ, House.Yaw);
+        }
+
+        /// <summary>For tests: a wall or a piece of furniture is here, whatever the doors do.</summary>
+        internal bool IsInFurniture(double x, double z, double radius)
+        {
+            ToLocal(x, z, out double lx, out double lz);
+            foreach (Block b in _blocks) if (Math.Abs(lx - b.X) < b.HalfX + radius && Math.Abs(lz - b.Z) < b.HalfZ + radius) return true;
+            return false;
         }
 
         // --- Ways through the room ---
@@ -156,16 +179,19 @@ namespace LongNight.Rules
         /// A way between two places of the room, or to and from the pavement before it. The grid of the town knows nothing of
         /// rooms, so that nobody who has no business here is ever led through one.
         /// </summary>
-        internal bool TryFind(GroundPoint from, GroundPoint to, List<GroundPoint> path)
+        /// <param name="sitting">People who will not step aside. The way goes round them, if there is one.</param>
+        internal bool TryFind(GroundPoint from, GroundPoint to, List<GroundPoint> path, IReadOnlyList<GroundPoint>? sitting = null)
         {
             path.Clear();
             ToLocal(from.X, from.Z, out double ax, out double az);
             ToLocal(to.X, to.Z, out double bx, out double bz);
-            if (Sees(ax, az, bx, bz)) { path.Add(to); return true; }
+            // Whoever was pushed against a counter first takes half a step back from it. From there the ways can be seen.
+            if (StepBack(ref ax, ref az)) { from = World(ax, az); path.Add(from); }
+            if (Sees(ax, az, bx, bz) && IsFreeOf(sitting, from, to)) { path.Add(to); return true; }
             List<GroundPoint> nodes = Nodes();
             int n = nodes.Count;
             var cost = new double[n]; var came = new int[n]; var done = new bool[n];
-            for (int i = 0; i < n; i++) { cost[i] = Reaches(ax, az, nodes[i]) ? Far(ax, az, nodes[i]) : double.PositiveInfinity; came[i] = -1; }
+            for (int i = 0; i < n; i++) { cost[i] = Reaches(ax, az, nodes[i]) && IsFreeOf(sitting, from, World(nodes[i].X, nodes[i].Z)) ? Far(ax, az, nodes[i]) : double.PositiveInfinity; came[i] = -1; }
             int last = -1;
             double best = double.PositiveInfinity;
             while (true)
@@ -174,18 +200,54 @@ namespace LongNight.Rules
                 for (int i = 0; i < n; i++) if (!done[i] && !double.IsInfinity(cost[i]) && (at < 0 || cost[i] < cost[at])) at = i;
                 if (at < 0 || cost[at] >= best) break;
                 done[at] = true;
-                if (Reaches(bx, bz, nodes[at]) && cost[at] + Far(bx, bz, nodes[at]) < best) { best = cost[at] + Far(bx, bz, nodes[at]); last = at; }
+                if (Reaches(bx, bz, nodes[at]) && IsFreeOf(sitting, World(nodes[at].X, nodes[at].Z), to) && cost[at] + Far(bx, bz, nodes[at]) < best) { best = cost[at] + Far(bx, bz, nodes[at]); last = at; }
                 for (int i = 0; i < n; i++)
                 {
                     if (done[i] || !_sees![at * n + i]) continue;
                     double c = cost[at] + nodes[at].DistanceTo(nodes[i]);
-                    if (c < cost[i]) { cost[i] = c; came[i] = at; }
+                    if (c < cost[i] && IsFreeOf(sitting, World(nodes[at].X, nodes[at].Z), World(nodes[i].X, nodes[i].Z))) { cost[i] = c; came[i] = at; }
                 }
             }
-            if (last < 0) return false;
+            if (last < 0) return sitting != null && sitting.Count > 0 && TryFind(from, to, path);
+            int first = path.Count;
             for (int i = last; i >= 0; i = came[i]) path.Add(World(nodes[i].X, nodes[i].Z));
-            path.Reverse();
+            path.Reverse(first, path.Count - first);
             path.Add(to);
+            return true;
+        }
+
+        private bool StepBack(ref double x, ref double z)
+        {
+            bool moved = false;
+            for (int turn = 0; turn < 4; turn++)
+            {
+                bool again = false;
+                foreach (Block b in _blocks) again |= Leave(b, ref x, ref z);
+                foreach (Block b in _leaves) again |= Leave(b, ref x, ref z);
+                if (!again) break;
+                moved = true;
+            }
+            return moved;
+        }
+
+        private static bool Leave(in Block b, ref double x, ref double z)
+        {
+            double dx = x - b.X, dz = z - b.Z, ox = b.HalfX + Berth - Math.Abs(dx), oz = b.HalfZ + Berth - Math.Abs(dz);
+            if (ox <= 0 || oz <= 0) return false;
+            if (ox < oz) x += dx < 0 ? -ox - 0.005 : ox + 0.005; else z += dz < 0 ? -oz - 0.005 : oz + 0.005;
+            return true;
+        }
+
+        /// <summary>A straight step that comes near nobody who sits.</summary>
+        internal static bool IsFreeOf(IReadOnlyList<GroundPoint>? sitting, GroundPoint a, GroundPoint b)
+        {
+            if (sitting == null) return true;
+            double dx = b.X - a.X, dz = b.Z - a.Z, d2 = Math.Max(1e-9, dx * dx + dz * dz);
+            foreach (GroundPoint s in sitting)
+            {
+                double k = GameMath.Clamp(((s.X - a.X) * dx + (s.Z - a.Z) * dz) / d2, 0, 1);
+                if (s.DistanceTo(a.X + dx * k, a.Z + dz * k) < TownFolk.Apart + 0.06) return false;
+            }
             return true;
         }
 
@@ -201,7 +263,7 @@ namespace LongNight.Rules
             if (_nodes != null) return _nodes;
             var nodes = new List<GroundPoint> { new GroundPoint(DoorAt, _z1 - 0.6), new GroundPoint(DoorAt, _front + 0.9) };
             const double off = Berth + 0.06;
-            foreach (Block b in _blocks)
+            foreach (Block b in _blocks.Concat(_leaves))
                 for (int i = 0; i < 4; i++)
                 {
                     double x = b.X + (i % 2 == 0 ? -1 : 1) * (b.HalfX + off), z = b.Z + (i < 2 ? -1 : 1) * (b.HalfZ + off);
@@ -217,6 +279,7 @@ namespace LongNight.Rules
         private bool Sees(double ax, double az, double bx, double bz)
         {
             foreach (Block b in _blocks) if (Crosses(b, ax, az, bx, bz)) return false;
+            foreach (Block b in _leaves) if (Crosses(b, ax, az, bx, bz)) return false;
             return true;
         }
 

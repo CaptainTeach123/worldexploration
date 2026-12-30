@@ -23,7 +23,12 @@ namespace LongNight.Rules
         {
             double best = HitGround(x, y, z, dx, dy, dz, max);
             if (GateShut) best = Math.Min(best, Hit(_gate, x, y, z, dx, dy, dz));
-            for (int i = 0; i < _doors.Count; i++) if (_doors.IsShut(i)) best = Math.Min(best, Hit(_doors[i], x, y, z, dx, dy, dz));
+            for (int i = 0; i < _doors.Count; i++)
+            {
+                if (!_doors.IsNear(i, x, z, dx, dz, best)) continue;
+                if (_doors.IsShut(i)) { best = Math.Min(best, Hit(_doors[i], x, y, z, dx, dy, dz)); continue; }
+                for (int side = 0; side < 2; side++) best = Math.Min(best, Hit(_doors.Leaf(i, side), x, y, z, dx, dy, dz));
+            }
             double flat = Math.Sqrt(dx * dx + dz * dz), stride = flat < 1e-9 ? double.PositiveInfinity : Look / flat;
             SolidIndex.Cell? last = null;
             for (double t = 0; t <= best; t += stride)

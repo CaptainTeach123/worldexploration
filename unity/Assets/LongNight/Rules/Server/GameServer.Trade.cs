@@ -14,8 +14,10 @@ namespace LongNight.Rules
             "Enough. That is my last word, and you may tell no one you had it from me.",
         };
 
-        /// <summary>Metres at which a trader still answers. In his own shop he can be called from a shelf.</summary>
-        private const double AcrossAShop = 5;
+        /// <summary>Metres at which a trader still answers in the street. In his own shop he can be called from every shelf.</summary>
+        private const double AcrossAStreet = 5;
+        /// <summary>Seconds for which a trader stays at the counter for somebody who has opened his page or bought something.</summary>
+        private const double Attends = 30;
 
         /// <summary>The trader that a player may deal with, or null when they are out of reach, indoors or not a trader.</summary>
         private Townsperson? TraderFor(ServerPlayer p, int id)
@@ -23,7 +25,7 @@ namespace LongNight.Rules
             if (!p.IsUp || !_peopleById.TryGetValue(id, out Townsperson? n) || n.Info.Shop == null) return null;
             bool isFar = p.FarTrader == id && p.DistanceTo(p.FarFrom.X, p.FarFrom.Z) < 4 && Director.Awake == null;
             // Some traders wander. A stall that has stopped answering must say so.
-            if (!isFar && (n.Indoors || p.DistanceTo(n.X, n.Z) > AcrossAShop)) { Toast(p, $"{n.Info.Name} is too far away."); return null; }
+            if (!isFar && (n.Indoors || (p.DistanceTo(n.X, n.Z) > AcrossAStreet && !AreInOneShop(p, n)))) { Toast(p, $"{n.Info.Name} is too far away."); return null; }
             if (!isFar && !AreTogether(p, n)) { Toast(p, "Go in, and speak across the counter."); return null; }
             FillPurse(n);
             return n;
@@ -67,6 +69,7 @@ namespace LongNight.Rules
             if (n == null) return;
             ShopId shop = n.Info.Shop!.Value;
             p.Charm.Trader = n.Info.Id;
+            p.Dealing = n.Id; p.DealingUntil = Now + Attends;
             Deal? deal = DealWith(p, n);
             IReadOnlyList<Goods> goods = Shops.StockOf(shop, p.CallingId);
             var stock = new StockLine[goods.Count];

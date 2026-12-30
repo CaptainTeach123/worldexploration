@@ -169,6 +169,7 @@ namespace LongNight.Rules
             double dt = _dt;
             w.Time += dt;
             ChangeDuty(w);
+            if (w.Table.Workshop != null) ComeToTheBench(w, w.Table.Workshop);
             switch (w.Phase)
             {
                 case Phase.Inside: n.Indoors = true; n.Speed = 0; if (w.Stop < w.Now.Stops.Count) ComeOut(w); break;

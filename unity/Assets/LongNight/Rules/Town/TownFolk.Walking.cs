@@ -295,9 +295,9 @@ namespace LongNight.Rules
             return false;
         }
 
-        private bool IsStoodOn(GroundPoint p)
+        private bool IsStoodOn(GroundPoint p, double within = 0.9)
         {
-            foreach (ServerPlayer o in _players) if (o.IsHere && p.DistanceTo(o.Body.X, o.Body.Z) < 0.9) return true;
+            foreach (ServerPlayer o in _players) if (o.IsHere && p.DistanceTo(o.Body.X, o.Body.Z) < within) return true;
             return false;
         }
 

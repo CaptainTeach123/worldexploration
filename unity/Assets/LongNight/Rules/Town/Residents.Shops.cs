@@ -77,7 +77,7 @@ namespace LongNight.Rules
             }) { Shop = new ShopRole(room) });
         }
 
-        /// <summary>His workshop has no fourth wall, so he walks in from the street like anybody else, and goes from the anvil to the fire and the bench.</summary>
+        /// <summary>His workshop has no fourth wall, so he walks in from the street like anybody else, and goes from the anvil to the fire and the bench. Whoever waits at the bench is served first: see TownFolk.Traders.cs.</summary>
         private void Smith()
         {
             ShopRoom forge = RoomOf(ShopId.Smith);
@@ -85,15 +85,20 @@ namespace LongNight.Rules
             GroundPoint In(double x, double z) => Spot(GroundPoint.FromLocal(forge.House.X, forge.House.Z, forge.House.Yaw, x, z).X, GroundPoint.FromLocal(forge.House.X, forge.House.Z, forge.House.Yaw, x, z).Z, 1);
             GroundPoint anvil = In(1.5, -0.9), fire = In(-1.4, -1.7), bench = In(3.9, 2.8), barrel = In(0.4, -2.4);
             double yaw = forge.House.Yaw;
-            Add(Known("smith"), home,
+            _all.Add(new Timetable(Known("smith"), home, new[]
+            {
                 new Duty(Dawn(0.1), new[]
                 {
                     new Stop(home.Step, home.Yaw + Math.PI, Pastime.Shutter, 2.5, Chore.OpenShutters, home.Number),
                     new Stop(anvil, yaw, Pastime.Hammer, 1.5, Chore.OpenShop, (int)ShopId.Smith),
+                }) { MustFinish = true },
+                new Duty(Dawn(0.12), new[]
+                {
                     new Stop(anvil, yaw, Pastime.Hammer, 32), new Stop(fire, yaw + Math.PI, Shopwork.Stoke, 14), new Stop(anvil, yaw, Pastime.Hammer, 38), new Stop(barrel, yaw - 0.4, Pastime.Draw, 6), new Stop(bench, yaw, Pastime.Trade, 26),
                 }) { Loops = true },
                 new Duty(Night(0.55), new[] { new Stop(bench, yaw, Pastime.Pack, 2, Chore.CloseShop, (int)ShopId.Smith), new Stop(home.Step, home.Yaw + Math.PI, Pastime.Shutter, 2, Chore.CloseShutters, home.Number) }) { MustFinish = true },
-                AtHome(Night(0.6)));
+                AtHome(Night(0.6)),
+            }) { Workshop = forge });
         }
 
         /// <summary>From one shop to the next, with a stop in the square between, and home before the light goes. Three of the four end the day in the tavern.</summary>

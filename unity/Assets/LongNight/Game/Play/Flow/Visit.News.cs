@@ -26,6 +26,7 @@ namespace LongNight.Play
                     if (s.Result == HitResult.Immune && s.By == _session.Id) hud.Note("The blow finds almost nothing.");
                     break;
                 case ShopEvent s:
+                    _told[s.Trader] = (s, _session.Snapshot?.World.Day ?? 0);
                     string name = _session.Remotes.TryGetValue(s.Trader, out Remote? r) ? r.State.Name ?? "Trade" : "Trade";
                     _t.Interface.Shop(name, s, Time.time < _seenUntil ? _seenGoods : null);
                     break;

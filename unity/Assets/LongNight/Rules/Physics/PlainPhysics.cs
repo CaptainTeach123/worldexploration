@@ -32,7 +32,7 @@ namespace LongNight.Rules
         public bool MoveCapsule(ref double x, ref double y, ref double z, double dx, double dy, double dz) => _mover.Move(ref x, ref y, ref z, dx, dy, dz);
         public double GroundHeight(double x, double z) => _index.GroundHeight(x, z);
         public double Raycast(double x, double y, double z, double dx, double dy, double dz, double max) => _rays.Cast(x, y, z, dx, dy, dz, max);
-        public bool IsBlocked(double x, double z, double radius) => _index.IsBlocked(x, z, radius);
+        public bool IsBlocked(double x, double z, double radius) => _index.IsBlocked(x, z, radius) || _doors.IsBlocked(x, z, radius);
         public void Focus(IReadOnlyList<GroundPoint> players, int budget = int.MaxValue) => _streamer.Update(players, budget);
         public void SetGate(bool open) { _mover.GateShut = !open; _rays.GateShut = !open; }
         public void SetShops(int open) => _doors.Open = open;

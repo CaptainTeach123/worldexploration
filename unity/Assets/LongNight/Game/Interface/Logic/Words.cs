@@ -41,8 +41,26 @@ namespace LongNight.Interface
             }
         }
 
-        /// <summary>A thing on a shelf and its price before anybody has argued about it.</summary>
-        public static string OnShelf(Goods goods, bool isHeard) => $"{(isHeard ? "Ask for " : "")}{GoodsName(goods)}, {Prices.Buy(goods)} coin{(Prices.Lot(goods) > 1 ? $" for {Prices.Lot(goods)}" : "")}{(isHeard ? "" : ". Ask at the counter")}";
+        /// <summary>A thing on a shelf and what it costs.</summary>
+        /// <param name="price">As the trader named it today, or null when nobody has asked him yet.</param>
+        /// <param name="isOwned">A weapon that the player has. Nobody sells him another.</param>
+        public static string OnShelf(Goods goods, bool isHeard, int? price, bool isOwned)
+        {
+            if (isOwned) return $"{GoodsName(goods)}. You have one";
+            string cost = $"{(price == null ? "about " : "")}{price ?? Prices.Buy(goods)} coin{(Prices.Lot(goods) > 1 ? $" for {Prices.Lot(goods)}" : "")}";
+            return $"{(isHeard ? "Ask for " : "")}{GoodsName(goods)}, {cost}{(isHeard ? "" : ". Ask at the counter")}";
+        }
+
+        /// <summary>
+        /// What a trader asks for something today, as far as the player knows. Only merchants argue, so everybody else reads the
+        /// usual price. A merchant reads the last one that he was told, and null when that was on another day.
+        /// </summary>
+        public static int? PriceToday(Goods goods, CallingId calling, ShopEvent? told, bool isToday)
+        {
+            if (calling != CallingId.Merchant) return Prices.Buy(goods);
+            if (told != null && isToday) foreach (StockLine line in told.Stock) if (line.Goods.Equals(goods)) return line.Price;
+            return null;
+        }
 
         /// <summary>How far and which way a place lies, as a traveller would say it. North is -Z.</summary>
         public static string Way(GroundPoint to, double x, double z)

@@ -129,12 +129,30 @@ float NightSnow(float3 p)
     return _LN_Weather.z + (1 - _LN_Weather.z) * saturate((p.z - _LN_Snow.x) / (_LN_Snow.y - _LN_Snow.x));
 }
 
+/// Under the roof of a building that can be entered. x: nothing falls here, y: how dry things are. People bring the rain in on
+/// their clothes, and are dry a few steps behind the door.
+float2 NightSheltered(float3 p)
+{
+    float2 roof = 0;
+    for (int i = 0; i < 2; i++)
+    {
+        float3 q = p - _LN_Dry[i].xyz;
+        float4 box = _LN_DryBox[i];
+        float2 at = float2(q.x * box.w - q.z * box.z, q.x * box.z + q.z * box.w), deep = box.xy - abs(at);
+        float under = saturate(min(deep.x, deep.y) * 12 + 1) * step(-0.5, q.y) * saturate((_LN_Dry[i].w - q.y) * 4 + 1);
+        roof = max(roof, under * float2(1, _Body > 0.5 ? saturate((box.y - at.y) * 0.4) : 1));
+    }
+    return roof;
+}
+
 /// Rain, standing water and snow, in this order. `height` is the relief of the material, 0 in the joints and 1 on top.
 /// `deeper` lowers the ground and `dry` is how much has to come together before water stands.
 void NightWeather(FragInputs input, float3 p, float height, float porous, float puddles, float wetHere, float deeper, float dry, inout SurfaceData s, inout float3 normalTS)
 {
     float3 face = input.tangentToWorld[2];
-    float up = saturate(face.y), wet = NightDrying(_LN_Weather.x + wetHere, height, up) * saturate(0.35 + up);
+    float2 roof = NightSheltered(p);
+    puddles *= 1 - roof.x;
+    float up = saturate(face.y), wet = NightDrying(_LN_Weather.x + wetHere, height, up) * saturate(0.35 + up) * (1 - roof.y);
     float soak = wet * porous;
     s.baseColor *= lerp(1, 0.46, soak);
     // Damp stone has a broad sheen. Smoother than this, the moon burns a white pool of several metres into the street.
@@ -149,15 +167,15 @@ void NightWeather(FragInputs input, float3 p, float height, float porous, float 
     s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.95, water);
     s.ambientOcclusion = lerp(s.ambientOcclusion, 1, water * 0.6);
     NightFlatten(water * 0.94, normalTS);
-    NightTilt(input, NightRipples(p.xz) * max(water, wet * 0.35 * up), normalTS);
+    NightTilt(input, NightRipples(p.xz) * max(water, wet * 0.35 * up) * (1 - roof.x), normalTS);
 
     // The grain lies in the world and not on the body, so it would slide over people as they walk. Standing water has none.
     float calm = s.perceptualSmoothness;
     if (_Body < 0.5) NightMicro(input, p, s, normalTS);
     s.perceptualSmoothness = lerp(s.perceptualSmoothness, calm, water);
     float3 n = NightNormal(input, normalTS);
-    NightRime(p, n, height, s);
-    float fall = NightSnow(p), lie = saturate((n.y * 1.25 + (hollow.g - 0.5) * 0.7 + fall * 1.5 - 1.75) * 3.2) * saturate(fall * 2.5) * (1 - water);
+    if (roof.x < 0.5) NightRime(p, n, height, s);
+    float fall = NightSnow(p), lie = saturate((n.y * 1.25 + (hollow.g - 0.5) * 0.7 + fall * 1.5 - 1.75) * 3.2) * saturate(fall * 2.5) * (1 - water) * (1 - roof.x);
     s.baseColor = lerp(s.baseColor, float3(0.60, 0.65, 0.72), lie);
     s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.34, lie);
     s.metallic *= 1 - lie;

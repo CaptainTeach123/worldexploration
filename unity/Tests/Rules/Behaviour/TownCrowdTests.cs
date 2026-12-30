@@ -24,6 +24,8 @@ namespace LongNight.Rules.Tests
 
         [TestCase(3u, 0.0)]
         [TestCase(4u, 0.45)]
+        [TestCase(22u, 0.2)]
+        [TestCase(24u, 0.2)]
         public void FourInTheWayMakeNobodyStumbleClipOrVanish(uint seed, double start)
         {
             GameServer s = Server(seed);

@@ -90,6 +90,8 @@ namespace LongNight.Rules
         public IReadOnlyList<Duty> Duties { get; }
         /// <summary>Set for those who keep a shop or go from one to the next.</summary>
         public ShopRole? Shop { get; set; }
+        /// <summary>Set for whoever serves in a workshop that is open to the street, and goes about like everybody else.</summary>
+        public ShopRoom? Workshop { get; set; }
 
         /// <summary>The duty of this moment.</summary>
         public int At(double seconds, DayCycle cycle)

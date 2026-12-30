@@ -17,6 +17,7 @@ namespace LongNight.World
         private readonly WorldLibrary _library;
         private Interior _building;
         private float _lift, _open;
+        private readonly Vector4[] _dry = new Vector4[2], _dryBox = new Vector4[2];
 
         public Cutaway(WorldLibrary library) => _library = library;
 
@@ -36,9 +37,34 @@ namespace LongNight.World
             return false;
         }
 
+        /// <summary>
+        /// Tells the shaders of the two nearest buildings that can be entered. No rain, rime or snow lies on what stands under their
+        /// roofs, whether the player is inside or looks in from the street.
+        /// </summary>
+        private void KeepDry(Vector3 focus)
+        {
+            float first = float.PositiveInfinity, second = float.PositiveInfinity;
+            _dryBox[0] = _dryBox[1] = new Vector4(-100, -100, 0, 1);
+            foreach (Interior b in _library.interiors)
+            {
+                Vector3 middle = b.position + Quaternion.Euler(0, b.yaw, 0) * new Vector3(b.middle.x, 0, b.middle.y);
+                float d = (middle - focus).sqrMagnitude, yaw = b.yaw * Mathf.Deg2Rad;
+                if (d >= second) continue;
+                int at = d < first ? 0 : 1;
+                if (at == 0) { second = first; _dry[1] = _dry[0]; _dryBox[1] = _dryBox[0]; first = d; } else second = d;
+                // The room of a shop is measured between its walls. The others are measured over them, and their outside does get wet.
+                float reach = b.IsShop ? 0.1f : -0.5f;
+                _dry[at] = new Vector4(middle.x, b.position.y, middle.z, b.ceiling);
+                _dryBox[at] = new Vector4(b.half.x + reach, b.half.y + reach, Mathf.Sin(yaw), Mathf.Cos(yaw));
+            }
+            Shader.SetGlobalVectorArray(ShaderIds.Dry, _dry);
+            Shader.SetGlobalVectorArray(ShaderIds.DryBox, _dryBox);
+        }
+
         /// <summary>Returns how much of the roof is lifted, from 0 to 1.</summary>
         public float Update(Vector3 focus, Camera? camera, float dt)
         {
+            KeepDry(focus);
             bool inside = Inside(focus, out Interior building);
             if (inside) _building = building;
             _lift = Mathf.MoveTowards(_lift, inside ? 1 : 0, dt * 2.2f);
