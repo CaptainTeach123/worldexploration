@@ -66,6 +66,7 @@ namespace LongNight.Motion.Tests
                     case "face": _face = N(1, 0) * Turn.Pi / 180; _strafes = true; break;
                     case "on": case "off": bool on = w[0] == "on"; if (w[1] == "lantern") Now.Lantern = on; else if (w[1] == "alert") Now.Alert = on; else if (w[1] == "talk") Now.Talking = on; else if (w[1] == "crouch") Now.Crouching = on; break;
                     case "look": Now.HasLookAt = true; Now.LookAt = Now.Place + Vector3.Transform(new Vector3(0, N(2, 1.6f), 4), Turn.Yaw(N(1, 0) * Turn.Pi / 180)); break;
+                    case "prop": Now.Prop = w.Length > 1 ? w[1] : null; break;
                     case "hurt": Figure.Hurt(Vector3.Transform(Vector3.UnitZ, Turn.Yaw(Way(w[1], 0) + Now.Yaw)), N(1, 0.4f)); Now.Health = Math.Max(0.01f, Now.Health - 0.1f); break;
                     case "act": if (!w[1].StartsWith("block")) _speed = N(3, 0); Play(w[1], N(2, Beastly(w[1]) ? BeastTimes.Of(w[1]).X + BeastTimes.Of(w[1]).Y + BeastTimes.Of(w[1]).Z : Seconds(w[1])), dt, each); break;
                     case "dodge": _dodge = Way(w[0], 0) + Now.Yaw; Play("dodge", 0.42f, dt, each); break;

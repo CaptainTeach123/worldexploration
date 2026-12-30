@@ -14,7 +14,7 @@ namespace LongNight.Motion
             else b.Stance(-0.08f, 0.14f, 0, 0.11f, -0.10f, 0.7f).Foot(0.4f, true, -0.08f, 0.26f, 0).Foot(1.2f, false, 0.11f, -0.04f, 0.7f);
             b.At(0).Hips(0, -0.04f, 0).Hip(0.02f, 0.5f).Chest(0.06f, 0.7f).Right(0.15f, from + 0.02f, 0.02f).Aim(-0.09f, 0.1f, 0.99f).Both(0.48f).Elbows(0.4f, 0.1f);
             b.At(0.6f).Still().Hips(0.01f, -0.07f, -0.075f).Hip(0.02f, 0.65f).Chest(0.02f, 1.05f, -0.06f).Right(0.19f, from, -0.16f).Aim(-0.10f, up * 0.4f, 0.99f).Both(0.55f).Elbows(0.6f, 0.2f);
-            b.At(1.0f).Hips(0, -0.09f, 0.02f).Hip(0.06f, 0.45f).Chest(0.14f, 0.55f).Right(0.175f, Turn.Mix(from, to, 0.4f), -0.05f).Aim(-0.08f, up * 0.8f, 0.99f).Both(0.45f);
+            b.At(1.0f).Hips(0, -0.09f, 0.02f).Hip(0.06f, 0.45f).Chest(0.14f, 0.55f).Right(0.175f, Turn.Mix(from, to, 0.55f), 0.05f).Aim(-0.08f, up * 0.8f, 0.99f).Both(0.36f);
             b.At(1.4f).Hips(0, -0.105f, 0.09f).Hip(0.10f, -0.15f).Chest(0.26f, -0.05f, 0.03f).Right(0.155f, to - 0.05f, 0.31f).Aim(-0.09f, up, 0.99f).Both(0.10f).Elbows(0.25f, 0.2f);
             b.At(1.9f).Still().Hips(0, -0.11f, 0.10f).Hip(0.10f, -0.22f).Chest(0.28f, -0.14f, 0.03f).Right(0.155f, to - 0.05f, 0.335f).Both(0.07f);
             b.At(2.55f).Hips(0, -0.07f, 0.02f).Hip(0.04f, 0.4f).Chest(0.12f, 0.5f).Right(0.16f, from + 0.01f, 0.02f).Aim(-0.09f, 0.06f, 0.99f).Both(0.42f);

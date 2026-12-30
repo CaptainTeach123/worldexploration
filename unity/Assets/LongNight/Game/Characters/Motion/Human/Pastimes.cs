@@ -24,10 +24,12 @@ namespace LongNight.Motion
         {
             string[] list = Trades.TryGetValue(trade, out string[]? own) ? own : Trades[""]; name = list[(int)(clock / (9 + seed * 7) + seed * 11) % list.Length]; return name == "" ? null : All[name];
         }
-        public static Track TrackOf(Blow b) => Tracks.TryGetValue(b, out Track? t) ? t : Tracks[b] = new Track(b, Seconds[b.Name], 1, 1);
+        public static Track TrackOf(Blow b) { lock (Tracks) return Tracks.TryGetValue(b, out Track? t) ? t : Tracks[b] = new Track(b, Seconds[b.Name], 1, 1); }
+        /// <summary>One by its name, or nothing.</summary>
+        public static Track? Named(string name) => All.TryGetValue(name, out Blow? b) ? TrackOf(b) : null;
         public static IEnumerable<string> Names => All.Keys;
 
-        private static Blow New(string name) => All[name] = new Blow(name) { Ease = 0.5f };
+        private static Blow New(string name) => All[name] = new Blow(name) { Ease = 0.5f, Settle = 0 };
 
         private static void Hammer()
         {

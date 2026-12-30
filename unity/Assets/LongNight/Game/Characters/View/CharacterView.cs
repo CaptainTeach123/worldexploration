@@ -19,14 +19,18 @@ namespace LongNight.Characters
         private readonly WorldGround _ground;
         private readonly CharacterFactory _factory;
         private readonly SkinnedMeshRenderer[] _skins;
-        private readonly HeldItem _weapon, _lantern, _tool;
-        private readonly string _always;
+        private readonly HeldItem _weapon, _lantern; private HeldItem? _prop, _other, _sheath, _strap;
+        private readonly string _always, _strapName;
+        /// <summary>Children are drawn from grown models. Their motion is worked out at full size, in a world that is larger by as much.</summary>
+        private readonly float _scale; private readonly IGround _surface;
         private bool _wasSeen; private int _shown;
 
-        internal CharacterView(GameObject body, IFigure figure, BoneBinding? bones, WorldGround ground, CharacterFactory factory, string always)
+        internal CharacterView(GameObject body, IFigure figure, BoneBinding? bones, WorldGround ground, CharacterFactory factory, string always, float scale)
         {
-            _body = body; _figure = figure; _person = figure as Humanoid; _bones = bones; _ground = ground; _factory = factory; _always = always; _skins = body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-            _figure.Cloth.Wind = new System.Numerics.Vector3(0.9f, 0, 0.6f); _weapon = new HeldItem("Weapon", body.transform, factory); _lantern = new HeldItem("Lantern", body.transform, factory); _tool = new HeldItem("Tool", body.transform, factory);
+            _scale = scale; _surface = scale == 1 ? (IGround)ground : new ScaledGround(ground, scale); if (figure is Humanoid h) h.Scale = scale; if (scale != 1) body.transform.localScale = new Vector3(scale, scale, scale);
+           
+            _body = body; _figure = figure; _person = figure as Humanoid; _bones = bones; _ground = ground; _factory = factory; _always = always; _strapName = "strap_" + figure.Bones.Rig.Name; _skins = body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            _figure.Cloth.Wind = new System.Numerics.Vector3(0.9f, 0, 0.6f); _weapon = new HeldItem("Weapon", body.transform, factory, true); _lantern = new HeldItem("Lantern", body.transform, factory, true);
             Head = bones != null ? bones.Bone(figure.Bones.Rig.Of("Head")) : body.transform;
         }
 
@@ -34,7 +38,7 @@ namespace LongNight.Characters
         /// <summary>The grip of the weapon, with its point along +Y. It exists even while the hands are empty.</summary>
         public Transform Weapon => _weapon.Transform;
         /// <summary>The lamp hangs from a ring, and its flame is 0.32 m below that.</summary>
-        public bool TryLantern(out Vector3 flame) { flame = _lantern.Transform.TransformPoint(0, -0.32f, 0); return _lantern.IsShown; }
+        public bool TryLantern(out Vector3 flame) { flame = _lantern.Transform.TransformPoint(0, -0.32f, 0); return _lantern.IsShown && (_person == null || _person.LanternName == "lantern"); }
 
         /// <summary>Without this the body guesses from the health that is lost.</summary>
         public void Struck(Vector3 from, float strength) => _figure.Hurt((from - _body.transform.position).ToMotion(), strength);
@@ -44,19 +48,27 @@ namespace LongNight.Characters
             if (_body == null) return;
             var f = new ActorFrame
             {
-                Place = s.position.ToMotion(), Yaw = Turn.Wrap(s.yaw * Mathf.Deg2Rad), Velocity = s.velocity.ToMotion(), Act = s.act ?? "", ActTime = s.actTime, Weapon = string.IsNullOrEmpty(s.weapon) ? _always.Length > 0 ? _always : null : s.weapon,
-                Lantern = s.lantern, Alert = s.alert, Talking = s.talking, Crouching = s.crouching, Health = s.health, LookAt = s.lookAt.ToMotion(), HasLookAt = s.lookAt != Vector3.zero,
+                Place = s.position.ToMotion() / _scale, Yaw = Turn.Wrap(s.yaw * Mathf.Deg2Rad), Velocity = s.velocity.ToMotion() / _scale, Act = s.act ?? "", ActTime = s.actTime, Weapon = string.IsNullOrEmpty(s.weapon) ? _always.Length > 0 && s.prop == null ? _always : null : s.weapon, Prop = s.prop,
+                Lantern = s.lantern, Alert = s.alert, Talking = s.talking, Crouching = s.crouching, Health = s.health, LookAt = s.lookAt.ToMotion() / _scale, HasLookAt = s.lookAt != Vector3.zero,
             };
             Camera? eye = Camera.main; f.Far = eye != null && (eye.transform.position - s.position).sqrMagnitude > FarAway * FarAway;
             // Whoever is out of sight only changes place. The first frames are always played, because nothing has been drawn yet.
             bool seen = _shown < 3 || IsSeen(); if (seen && !_wasSeen) _figure.Forget(); _wasSeen = seen; if (_shown < 3) _shown++;
-            if (seen && _bones != null) _figure.Update(f, Mathf.Clamp(dt, 0.0005f, LongestStep), _ground.IsReady ? _ground : null);
+            if (seen && _bones != null) _figure.Update(f, Mathf.Clamp(dt, 0.0005f, LongestStep), _ground.IsReady ? _surface : null);
             _body.transform.SetPositionAndRotation(s.position, Quaternion.Euler(0, (seen ? _figure.Facing : f.Yaw) * Mathf.Rad2Deg, 0));
             if (!seen || _bones == null) return;
             _bones.Write();
             if (_person == null) return;
-            string? held = _person.Weapon.Shown ? f.Weapon ?? CrookOrNothing() : null; float size = _person.Stature / 1.86f;
-            _weapon.Show(held, _person.Weapon, size); _lantern.Show(_person.Lantern.Shown ? "lantern" : null, _person.Lantern, 1); _tool.Show(_person.Tool.Shown ? "hammer" : null, _person.Tool, 1);
+            string? held = _person.Weapon.Shown ? f.Weapon ?? (_person.PropAsWeapon ? s.prop : CrookOrNothing()) : null; float size = _person.Stature / 1.86f, own = 1 / _scale;
+            _weapon.Show(held, _person.Weapon, size); _lantern.Show(_person.Lantern.Shown ? _person.LanternName : null, _person.Lantern, own);
+            Extra(ref _prop, "Prop", _person.Prop, _person.PropName, own); Extra(ref _other, "Other", _person.Other, _person.OtherName, own); Extra(ref _sheath, "Sheath", _person.Sheath, _person.SheathName, size); Extra(ref _strap, "Strap", _person.Strap, _strapName, 1);
+        }
+
+        /// <summary>Most people never carry any of these, so the objects are made when they are first needed.</summary>
+        private void Extra(ref HeldItem? item, string what, in Held held, string mesh, float size)
+        {
+            if (!held.Shown) { item?.Show(null, held, size); return; }
+            item ??= new HeldItem(what, _body.transform, _factory); item.Show(mesh, held, size);
         }
 
         private string? CrookOrNothing() => _figure.Bones.Rig.Name == "saint" ? "crook" : null;

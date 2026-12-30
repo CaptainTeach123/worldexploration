@@ -39,4 +39,12 @@ namespace LongNight.Characters
             return null;
         }
     }
+
+    /// <summary>The same ground for somebody whose motion is worked out at another size.</summary>
+    internal sealed class ScaledGround : IGround
+    {
+        private readonly IGround _ground; private readonly float _scale;
+        public ScaledGround(IGround ground, float scale) { _ground = ground; _scale = scale; }
+        public float Height(float x, float z, float near) => _ground.Height(x * _scale, z * _scale, near * _scale) / _scale;
+    }
 }

@@ -25,13 +25,13 @@ for (string? line; (line = Console.ReadLine()) != null;)
 {
     if (line.Trim() == "") continue; string[] part = line.Split('|', StringSplitOptions.TrimEntries), who = part[0].Split(' '), view = part[3].Split(' '); var set = view.Skip(2).ToDictionary(v => v.Split('=')[0], v => v.Split('=')[1]); float Set(string k, float d) => set.TryGetValue(k, out string? v) ? N(v) : d;
     string? weapon = raw != null || who[1] == "-" ? null : who[1]; float fps = Set("fps", 60), slope = Set("slope", 0); var stage = new Stage(who[0], weapon, (int)Set("seed", 1), slope != 0 ? new Hill { Slope = slope } : null); if (stage.Figure is Humanoid h0 && set.TryGetValue("trade", out string? trade)) h0.Trade = trade;
-    Skeleton rig = stage.Figure.Bones.Rig; float tall = rig.Height; int joints = rig.Joints.Length; var shots = new List<(Vector3 Place, float Face, Vector3[] P, Quaternion[] R, Held Weapon, Held Lamp, string Act, float T)>();
+    Skeleton rig = stage.Figure.Bones.Rig; float tall = rig.Height; int joints = rig.Joints.Length; var shots = new List<(Vector3 Place, float Face, Vector3[] P, Quaternion[] R, Held Weapon, Held Lamp, string Act, float T, (Held H, string N)[] More)>();
     if (raw != null)
     {
         Clip c = raw[0][who[1]]; var pose = new Pose(raw[0].Joints.Length + 1); Solver b = stage.Figure.Bones; Console.WriteLine($"{c.Name} {c.Seconds:0.00} s");
-        for (float t = 0; t <= c.Seconds; t += 1 / fps) { c.Sample(t, pose); b.Load(pose); for (int j = b.Core; j < b.P.Length; j++) b.Follow(j); shots.Add((Vector3.Zero, 0, (Vector3[])b.P.Clone(), (Quaternion[])b.R.Clone(), default, default, "", t)); }
+        for (float t = 0; t <= c.Seconds; t += 1 / fps) { c.Sample(t, pose); b.Load(pose); for (int j = b.Core; j < b.P.Length; j++) b.Follow(j); shots.Add((Vector3.Zero, 0, (Vector3[])b.P.Clone(), (Quaternion[])b.R.Clone(), default, default, "", t, Array.Empty<(Held, string)>())); }
     }
-    else stage.Run(part[1], 1 / fps, s => { var h = s.Figure as Humanoid; shots.Add((s.Now.Place, s.Figure.Facing, (Vector3[])s.Figure.Bones.P.Clone(), (Quaternion[])s.Figure.Bones.R.Clone(), h?.Weapon ?? default, h?.Lantern ?? default, s.Now.Act, s.Now.ActTime)); });
+    else stage.Run(part[1], 1 / fps, s => { var h = s.Figure as Humanoid; shots.Add((s.Now.Place, s.Figure.Facing, (Vector3[])s.Figure.Bones.P.Clone(), (Quaternion[])s.Figure.Bones.R.Clone(), h?.Weapon ?? default, h?.Lantern ?? default, s.Now.Act, s.Now.ActTime, h == null ? Array.Empty<(Held, string)>() : new[] { (h.Prop, h.PropName), (h.Other, h.OtherName), (h.Sheath, h.SheathName), (h.Strap, "strap_" + who[0]), (h.Lantern, h.LanternName) })); });
     if (bend != null) { int j = rig.Of(bend); foreach (var q in shots) { Quaternion by = q.R[j] * Quaternion.Conjugate(rig.Joints[j].Rotation); Vector3 up = Vector3.Transform(Vector3.UnitY, by), ahead = Vector3.Transform(Vector3.UnitZ, by); Console.WriteLine($"{q.Act} {q.T:0.000}: up {up.X:0.00} {up.Y:0.00} {up.Z:0.00}, ahead {ahead.X:0.00} {ahead.Y:0.00} {ahead.Z:0.00}, at {q.P[j].X:0.00} {q.P[j].Y:0.00} {q.P[j].Z:0.00}"); } continue; }
     if (frames != null) { Write(frames, weapon ?? (who[0] == "saint" ? "crook" : ""), fps, shots); return; }
     Soup body = Get(who[0]);
@@ -44,12 +44,12 @@ for (string? line; (line = Console.ReadLine()) != null;)
         var skin = new Matrix4x4[joints]; for (int j = 0; j < joints; j++) { Quaternion q = Quaternion.Normalize(s.R[j] * Quaternion.Conjugate(rig.Joints[j].Rotation)); skin[j] = Matrix4x4.CreateFromQuaternion(q); Vector3 t = s.P[j] - Vector3.Transform(rig.Joints[j].Position, q); skin[j].M41 = t.X; skin[j].M42 = t.Y; skin[j].M43 = t.Z; }
         var p = new Vector3[body.Count]; for (int i = 0; i < p.Length; i++) { Vector3 v = Vector3.Zero; for (int k = 0; k < 4; k++) { float w = body.Weight[i * 4 + k]; if (w > 0) v += Vector3.Transform(body.Place[i], skin[body.Joint[i * 4 + k]]) * w; } p[i] = Vector3.Transform(v, face) + at; }
         picture.Add(p, body); void Thing(Held h, string n, float k) { if (!h.Shown) return; Soup g = Get(n); picture.Add(g.Place.Select(v => Vector3.Transform(Vector3.Transform(v * k, h.Turn) + h.Place, face) + at).ToArray(), g); }
-        if (s.Weapon.Shown) Thing(s.Weapon, weapon ?? "crook", unit); if (s.Lamp.Shown) Thing(s.Lamp, "lantern", 1);
+        if (s.Weapon.Shown) Thing(s.Weapon, weapon ?? (who[0] == "saint" ? "crook" : stage.Now.Prop ?? "broom"), unit); foreach ((Held held, string name) in s.More) if (held.Shown && File.Exists(Path.Combine(folder, name + ".mesh"))) Thing(held, name, name.StartsWith("strap") ? 1 : held.Equals(s.More[2].H) ? unit : 1);
     }
     picture.Save(row == 0 ? args[1] : args[1].Replace(".ppm", $".{row}.ppm"), 0.5f * Math.Max(1, MathF.Round(tall / 1.8f))); row++;
 }
 
-static void Write(string file, string weapon, float fps, List<(Vector3 Place, float Face, Vector3[] P, Quaternion[] R, Held Weapon, Held Lamp, string Act, float T)> shots)
+static void Write(string file, string weapon, float fps, List<(Vector3 Place, float Face, Vector3[] P, Quaternion[] R, Held Weapon, Held Lamp, string Act, float T, (Held H, string N)[] More)> shots)
 {
     using var w = new BinaryWriter(File.Create(file)); w.Write(shots[0].P.Length); w.Write(weapon); w.Write(fps);
     void V(Vector3 v) { w.Write(v.X); w.Write(v.Y); w.Write(v.Z); } void Q(Quaternion q) { w.Write(q.X); w.Write(q.Y); w.Write(q.Z); w.Write(q.W); }

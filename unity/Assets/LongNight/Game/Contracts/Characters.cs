@@ -15,6 +15,8 @@ namespace LongNight.Contracts
         /// <summary>Seconds since the act began.</summary>
         public float actTime;
         public string weapon;
+        /// <summary>What somebody of the town carries, by the names of the rules' TownProp, or null.</summary>
+        public string? prop;
         public bool lantern, alert, talking, crouching;
         /// <summary>0 to 1.</summary>
         public float health;

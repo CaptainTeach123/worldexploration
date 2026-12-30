@@ -41,7 +41,10 @@ namespace LongNight.Motion
             ["crossbow"] = new Grip { Name = "crossbow", CarryHand = V(-0.02f, -0.17f, 0.13f), CarryAim = V(-0.52f, -0.30f, 0.80f), ReadyHand = V(0.0f, -0.11f, 0.13f), ReadyAim = V(-0.32f, -0.12f, 0.94f), GuardHand = V(0, -0.08f, 0.17f), GuardAim = V(-0.80f, 0.42f, 0.42f), Edge = -Vector3.UnitY, StowJoint = "Spine", StowAt = V(0.0f, 0.70f, -0.03f), StowAim = V(-0.12f, 0.99f, 0), StowEdge = V(0, 0, -1), StowReach = V(0.0f, 0.08f, -0.07f), Tip = 0.68f, Butt = 0.36f, Fore = 0.25f, TwoHanded = true, Stock = true },
             // Only the Antlered Saint carries this one. Its lengths are for a body as tall as a man and grow with him.
             ["crook"] = new Grip { Name = "crook", CarryAim = V(0, 1, 0), ReadyAim = V(0, 1, 0), Tip = 1.05f, Butt = 1.22f },
+            // Tools of the town. They are never drawn against anybody, and are carried like a staff.
+            ["lamp_pole"] = Staff("lamp_pole", 1.72f, 0.85f), ["broom"] = Staff("broom", 1.42f, 0.42f), ["shovel"] = Staff("shovel", 1.03f, 0.40f), ["halberd"] = Staff("halberd", 1.52f, 0.95f),
         };
+        private static Grip Staff(string name, float tip, float butt) => new Grip { Name = name, CarryHand = V(0.075f, -0.215f, 0.03f), CarryAim = V(-0.05f, 0.30f, 0.95f), ReadyHand = V(0.03f, -0.17f, 0.02f), ReadyAim = V(-0.10f, 0.16f, 0.98f), GuardHand = V(0.02f, -0.15f, 0.14f), GuardAim = V(-0.72f, 0.62f, 0.3f), Tip = tip, Butt = butt, Fore = 0.45f, TwoHanded = true };
 
         private static readonly Dictionary<string, Dictionary<string, Blow[]>> Blows = new Dictionary<string, Dictionary<string, Blow[]>>
         {
@@ -53,7 +56,8 @@ namespace LongNight.Motion
         };
         private static Dictionary<string, Blow[]> Set(Blow[] light, Blow[] second, Blow[] heavy) => new Dictionary<string, Blow[]> { ["light1"] = light, ["light2"] = second, ["heavy"] = heavy };
 
-        public static IEnumerable<string> Weapons => Grips.Keys;
+        /// <summary>Everything that somebody can fight with.</summary>
+        public static IEnumerable<string> Weapons => Blows.Keys;
         public static Grip? GripOf(string? weapon) => weapon != null && Grips.TryGetValue(weapon, out Grip? g) ? g : null;
 
         /// <summary>Whether an act is a blow with this weapon.</summary>

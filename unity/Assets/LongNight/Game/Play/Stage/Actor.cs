@@ -13,6 +13,7 @@ namespace LongNight.Play
         public Vector3 position, velocity, lookAt;
         public float yaw, health;
         public string act;
+        public string? prop;
         public double actTime;
         public WeaponId? weapon;
         public bool lantern, crouching, talking, alert;
@@ -66,7 +67,7 @@ namespace LongNight.Play
             Position = f.position; Act = f.act; ActTime = (float)shown;
             var state = new CharacterState
             {
-                position = f.position, yaw = f.yaw, velocity = f.velocity, act = f.act, actTime = (float)shown, weapon = f.weapon?.Name() ?? "",
+                position = f.position, yaw = f.yaw, velocity = f.velocity, act = f.act, actTime = (float)shown, weapon = f.weapon?.Name() ?? "", prop = f.prop,
                 lantern = f.lantern, alert = f.alert, talking = f.talking, crouching = f.crouching, health = f.health, lookAt = f.lookAt,
             };
             _view.Show(state, (float)bodyTime);

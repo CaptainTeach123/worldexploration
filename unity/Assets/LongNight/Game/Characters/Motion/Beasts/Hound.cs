@@ -45,7 +45,7 @@ namespace LongNight.Motion
             Vector3 way = f.Velocity; if (speed < 0.05f && Turn.Length(move.X, move.Z) / dt > 0.3f) { way = move / dt; speed = Turn.Length(way.X, way.Z); }
             _place = f.Place; _yaw = f.Yaw; Facing = f.Yaw; _speed = Turn.Damp(_speed, speed, speed > 9 ? 40 : 9, dt); float c = Turn.Cos(f.Yaw), s = Turn.Sin(f.Yaw), v = _speed;
 
-            Track? track = HoundActs.Of(act); Blow = track; bool runs = act == "hound_course" && track != null && f.ActTime > track.Warn && f.ActTime < track.Warn + track.Active; if (track != null) { track.Sample(f.ActTime, _v); Tremble(track, f.ActTime); } else Array.Clear(_v, 0, _v.Length);
+            Track? track = HoundActs.Of(act); Blow = track; bool runs = act == "hound_course" && track != null && f.ActTime > track.Warn && f.ActTime < track.Warn + track.Active; if (track != null) { track.Sample(f.ActTime, _v); Tremble(track, f.ActTime); Pant(track, f.ActTime, act == "dead"); } else Array.Clear(_v, 0, _v.Length);
             Vector3 body = At(Key.HipsAt), pelvis = At(Key.HipTurn), chest = At(Key.ChestTurn), head = At(Key.HeadTurn), neck = At(Key.RightAt), tail = At(Key.LeftAt);
 
             // Gait: how long each paw stays down, and how far the body goes in one stride.
@@ -73,6 +73,9 @@ namespace LongNight.Motion
         private Vector3 At(int i) => new Vector3(_v[i], _v[i + 1], _v[i + 2]);
         private void Set(int j, float x, float y, float z) => _pose.Q[j] = Turn.Euler(x, y, z);
         private void Tremble(Track t, float time) { float k = t.Blow.Strain * Turn.Smooth(0.4f, 0.95f, time / t.Warn) * (time < t.Warn ? 1 : 0) * 0.012f; _v[Key.HipsAt] += Turn.Sin(_t * 61) * k * 0.4f; _v[Key.ChestTurn + 2] += Turn.Sin(_t * 53) * k; _v[Key.HeadTurn] += Turn.Sin(_t * 57) * k * 2; }
+
+        /// <summary>After a blow it stands over its missed bite with heaving ribs.</summary>
+        private void Pant(Track t, float time, bool dead) { float k = dead ? 0 : Turn.Smooth(0.15f, 0.6f, time - t.Hit), beat = Turn.Sin(_t * 11); _v[Key.ChestTurn] += beat * 0.035f * k; _v[Key.HipsAt + 1] += beat * 0.006f * k; _v[Key.RightAt] += Turn.Sin(_t * 11 - 0.9f) * 0.045f * k; _v[Key.LeftAt + 2] += k; }
 
         private void Flinch(in ActorFrame f, float dt)
         {

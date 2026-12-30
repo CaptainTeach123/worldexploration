@@ -12,7 +12,7 @@ namespace LongNight.Motion
     /// </summary>
     public sealed class Cloth
     {
-        private const float Step = 1 / 90f;
+        private const float Fine = 1 / 90f, Coarse = 1 / 45f;
         private const int MostSteps = 4;
 
         private sealed class Chain
@@ -31,7 +31,7 @@ namespace LongNight.Motion
         private readonly float[] _length;
         /// <summary>The weight beside this one in the next chain of its ring, or -1, and how far away it belongs.</summary>
         private readonly int[] _beside; private readonly float[] _besideLength;
-        private float _left; private bool _fresh = true;
+        private float _left, _step = Fine; private bool _fresh = true;
         private Vector3 _placeBefore; private Quaternion _faceBefore = Quaternion.Identity;
         private readonly int[] _solids;
         /// <summary>
@@ -43,6 +43,8 @@ namespace LongNight.Motion
 
         /// <summary>Direction and strength of the wind in the world, in metres per second squared.</summary>
         public Vector3 Wind;
+        /// <summary>Fewer and longer steps, for somebody who is small on the screen.</summary>
+        public bool Simple;
         private float _time;
 
         public Cloth(Solver s, Body? body)
@@ -97,8 +99,8 @@ namespace LongNight.Motion
             const float Carry = 0.5f; // Share of the way that the cloth takes part in at once. Without it a sprint would tear coats off.
             slip *= 1 - Carry; Quaternion half = Turn.Part(turn, 1 - Carry * 0.5f);
             for (int i = 0; i < _at.Length; i++) { _at[i] = Vector3.Transform(_at[i], half) + slip; _was[i] = Vector3.Transform(_was[i], half) + slip; }
-            _left += dt; int steps = Math.Min(MostSteps, (int)(_left / Step));
-            if (steps == MostSteps) _left = 0; else _left -= steps * Step;
+            float step = Simple ? Coarse : Fine; _step = step; _left += dt; int steps = Math.Min(MostSteps, (int)(_left / step));
+            if (steps == MostSteps) _left = 0; else _left -= steps * step;
             Vector3 wind = Vector3.Transform(Wind, back); Vector3 plane = Vector3.Zero;
             if (ground != null)
             {
@@ -127,7 +129,7 @@ namespace LongNight.Motion
             {
                 Chain c = _chains[n]; ChainInfo f = c.Info; Quaternion q = Hang(c);
                 Vector3 from = _root[n] = _s.P[c.Root] + Vector3.Transform(_s.Offset(f.Joints[0]), _s.R[c.Root]);
-                float keep = (float)Math.Exp(-f.Drag * Step); Vector3 pull = new Vector3(0, -9.8f * f.Heavy, 0) + wind * (f.Heavy > 0 ? 1 : 0); Quaternion bent = q;
+                float Step = _step, keep = (float)Math.Exp(-f.Drag * Step); Vector3 pull = new Vector3(0, -9.8f * f.Heavy, 0) + wind * (f.Heavy > 0 ? 1 : 0); Quaternion bent = q;
                 for (int k = 0; k < f.Joints.Length; k++)
                 {
                     int i = c.First + k; Vector3 now = _at[i], cut = from + Vector3.Transform(_rest[i], bent);
@@ -150,7 +152,7 @@ namespace LongNight.Motion
                 if (l > 1e-4f && l != want) { d *= (l - want) / l * 0.35f; _at[i] += d; _at[b] -= d; }
             }
             // Twice, since what one weight gives way moves the cloth beside it.
-            if (_body != null) for (int again = 0; again < 2; again++) for (int n = 0; n < _chains.Length; n++) if (_chains[n].Info.Heavy > 0) Rest(n);
+            if (_body != null) for (int again = Simple ? 1 : 0; again < 2; again++) for (int n = 0; n < _chains.Length; n++) if (_chains[n].Info.Heavy > 0) Rest(n);
             for (int n = 0; n < _chains.Length; n++)
             {
                 Chain c = _chains[n]; if (c.Info.Heavy <= 0) continue; Vector3 from = _root[n];

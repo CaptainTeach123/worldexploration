@@ -112,8 +112,10 @@ namespace LongNight.Motion
             else if (_armed > 0.02f && f.Weapon != null && _low01 < 0.98f) Ready(f, walk);
             if (_armed < 0.98f && _drawn > 0.5f && f.Weapon != null && Arsenal.GripOf(f.Weapon)?.StowJoint == null) Burden(walk, (1 - _armed) * (act == "block" ? 0 : 1));
             if (_hop >= 0) Spring();
-            else if (_style.Paces.Length > 0 && _armed < 0.2f && f.Weapon == null && walk < 1 && f.Act != "talk" && !f.Talking) Pastime(f, walk);
-            _stance = Turn.Damp(_stance, (act == "block" ? 1 : _armed) * (1 - walk) * (1 - _low01), 9, dt);
+            else if (Labour(f, act, walk)) { }
+            else if (_style.Paces.Length > 0 && _armed < 0.2f && f.Weapon == null && _load == Load.None && walk < 1 && f.Act != "talk" && !f.Talking) Pastime(f, walk);
+            else if (walk < 0.02f) _pastime = "";
+            _stance = Turn.Damp(_stance, Math.Max(_standsWide, (act == "block" ? 1 : _armed) * (1 - walk) * (1 - _low01)), 9, dt); _standsWide = 0;
             _ease = act == "block" ? 0.14f : _key.Name == "after" || _key.Name == "light1" || _key.Name == "light2" || _key.Name == "heavy" ? 0.3f : _key.Name == "roll" ? 0.2f : 0.34f;
             // While walking the stance below does not show, so its changes do not count.
             if (walk < 0.6f) { _keyStill = _still; _keyHands = _pastime; }
@@ -132,7 +134,7 @@ namespace LongNight.Motion
 
         private void Play(Track t, float time, float k, bool lantern)
         {
-            Overlap(t, time); Tremble(t, time);
+            Overlap(t, time); if (_style.Beast != null) Strange(_style.Beast, time - t.Hit); Tremble(t, time);
             float hips = k * (1 - _legsBusy * 0.7f), swing = 0.02f; _edge = Swing(t, time, swing);
             Strike(_v, k, hips, k, true);
             _raiseLeft = _v[Key.RaiseAt] * k; _raiseRight = _v[Key.RaiseAt + 1] * k;
@@ -144,7 +146,7 @@ namespace LongNight.Motion
         /// </summary>
         private void Overlap(Track t, float time)
         {
-            float lag = 0.026f * (float)Math.Sqrt(_tall / 1.8f) * Math.Min(1, t.Warn / 0.2f);
+            float lag = (_style.Beast == null ? 0.026f : 0.034f) * (float)Math.Sqrt(_tall / 1.8f) * Math.Min(1, t.Warn / 0.2f);
             t.Sample(time + lag * 1.2f, _w); t.Sample(time, _v); Array.Copy(_w, Key.HipsAt, _v, Key.HipsAt, 6);
             t.Sample(time - lag, _w); Array.Copy(_w, Key.HeadTurn, _v, Key.HeadTurn, 3); if (_v[Key.LeftHold] < 0.01f && _w[Key.LeftHold] < 0.01f) Array.Copy(_w, Key.LeftAt, _v, Key.LeftAt, 3);
         }
@@ -188,10 +190,36 @@ namespace LongNight.Motion
             {
                 Track l = t ?? idle; float period = l.Warn * (1 - 0.35f * Turn.Clamp(1 - f.Health)); l.Sample(Turn.Repeat(_clock / period) * l.Warn, _v);
                 float run = Turn.Smooth(2.2f, 4.5f, _speed);
-                Prowl(kind, walk, run); Strike(_v, 1 - 0.25f * walk, 1 - walk, 1 - 0.45f * walk * (kind == "warden" ? 1 : 0), _style.Holds != null);
+                Prowl(kind, walk, run); Strange(kind, -1); Strike(_v, 1 - 0.25f * walk, 1 - walk, 1 - 0.45f * walk * (kind == "warden" ? 1 : 0), _style.Holds != null);
                 Footing(l, 0); _stance = Turn.Damp(_stance, (1 - walk) * (_style.Glide ? 0 : 1), 6, dt); _ease = 0.55f; return new MotionKey(t == null ? act == "rooted" ? "rooted" : "idle" : act);
             }
             Blow = t; Play(t!, f.ActTime, 1, false); Footing(t!, f.ActTime); _stance = Turn.Damp(_stance, 1, 9, dt); _ease = Math.Min(t!.Blow.Ease, t.Warn * 0.4f); return new MotionKey(act, _count);
+        }
+
+        /// <summary>
+        /// What no key pose says, and different for each: the Warden shakes through and through when it lands, and then
+        /// heaves for breath. The Widow never comes to rest, as if she hung in water. The Voice twitches, like something
+        /// that is worn and does not fit. The Saint rocks, slowly, to a chant.
+        /// </summary>
+        /// <param name="after">Seconds since its blow has landed. Below nothing it has not.</param>
+        private void Strange(string kind, float after)
+        {
+            float c = _clock, rest = Turn.Smooth(0.35f, 1.1f, after);
+            switch (kind)
+            {
+                case "warden":
+                    float shock = after > 0 && after < 1.2f ? (float)Math.Exp(-after * 5.5f) * Turn.Sin(after * 46) : 0, heave = Turn.Sin(c * 2.1f) * rest;
+                    _v[Key.ChestTurn] += shock * 0.05f + heave * 0.045f; _v[Key.HipsAt + 1] += shock * 0.012f + heave * 0.007f; _v[Key.HeadTurn] -= shock * 0.10f + heave * 0.05f; _v[Key.RightAt + 1] += Math.Max(0, shock) * 0.02f; _v[Key.LeftAt + 1] += Math.Max(0, shock) * 0.016f; break;
+                case "marrow":
+                    _v[Key.HeadTurn + 2] += Turn.Sin(c * 0.7f) * 0.14f; _v[Key.ChestTurn + 2] += Turn.Sin(c * 0.7f - 0.6f) * 0.05f; _v[Key.HipsAt] += Turn.Sin(c * 0.7f - 1.2f) * 0.010f;
+                    _v[Key.RightAt] += Turn.Sin(c * 1.1f) * 0.012f; _v[Key.RightAt + 1] += Turn.Sin(c * 0.83f + 1) * 0.020f; _v[Key.LeftAt] += Turn.Sin(c * 0.97f + 2) * 0.012f; _v[Key.LeftAt + 1] += Turn.Sin(c * 0.76f + 3) * 0.020f; break;
+                case "voice":
+                    // A start every now and then, at once and gone again within a fifth of a second.
+                    float beat = c * 1.35f + _seed * 7, part = Turn.Repeat(beat), jerk = part < 0.085f ? Turn.Smooth(0, 0.085f, part) : (float)Math.Exp(-(part - 0.085f) * 7); uint n = (uint)(int)beat * 2654435761u; float a = ((n >> 8 & 0xff) / 255f - 0.5f) * jerk, b = ((n >> 16 & 0xff) / 255f - 0.5f) * jerk;
+                    _v[Key.HeadTurn + 2] += a * 0.75f; _v[Key.HeadTurn + 1] += b * 0.55f; _v[Key.ChestTurn + 2] -= a * 0.14f; _v[Key.LeftAt + 1] += b * 0.05f; _v[Key.RightAt + 1] -= a * 0.05f; break;
+                case "saint":
+                    float chant = Turn.Sin(c * 0.95f), breath = Turn.Sin(c * 1.7f) * rest; _v[Key.HipsAt] += chant * 0.007f; _v[Key.ChestTurn + 2] += chant * 0.030f; _v[Key.HeadTurn + 2] += Turn.Sin(c * 0.95f - 0.7f) * 0.06f; _v[Key.ChestTurn] += breath * 0.030f; _v[Key.HeadTurn] -= breath * 0.04f; break;
+            }
         }
 
         /// <summary>How a beast carries itself while it moves: lower and further forward the faster it comes.</summary>

@@ -132,7 +132,7 @@ namespace LongNight.Motion
 
         private static Blow Fall()
         {
-            Blow b = Base("warden falls"); b.Ease = 0.25f; b.Foot(0.2f, false, 0.15f, -0.20f, 0.5f);
+            Blow b = Base("warden falls"); b.Ease = 0.25f; b.Foot(0.2f, false, 0.17f, -0.13f, 0.5f);
             b.At(0).Hips(0, -0.06f, 0).Chest(0.1f, 0).Right(0.27f, 0.5f, 0.12f).Left(-0.27f, 0.5f, 0.12f).Elbows(0.8f, 0.8f);
             b.At(0.6f).Hips(0, -0.02f, -0.08f).Hip(-0.2f, 0).Chest(-0.5f, 0.1f).Head(-0.8f, 0).Right(0.46f, 0.95f, 0).Left(-0.46f, 0.98f, 0.02f).Elbows(1, 1);
             b.At(1.12f).Still().Hips(0, -0.36f, -0.05f).Hip(0.1f, 0).Chest(0.35f, 0.1f).Head(0.4f, 0).Right(0.34f, 0.32f, 0.16f).Left(-0.34f, 0.32f, 0.18f).Elbows(0.4f, 0.4f);

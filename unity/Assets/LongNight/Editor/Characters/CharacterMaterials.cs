@@ -24,9 +24,10 @@ namespace LongNight.Editor.Characters
         {
             ["steel"] = (new Color(0.56f, 0.57f, 0.60f), 1, 0.68f), ["iron"] = (new Color(0.20f, 0.20f, 0.215f), 1, 0.42f), ["timber"] = (new Color(0.15f, 0.095f, 0.055f), 0, 0.28f), ["leather"] = (new Color(0.09f, 0.05f, 0.032f), 0, 0.36f),
             ["cloth"] = (new Color(0.30f, 0.27f, 0.22f), 0, 0.12f), ["horn"] = (new Color(0.36f, 0.31f, 0.24f), 0, 0.40f), ["wax"] = (new Color(0.62f, 0.52f, 0.36f), 0, 0.45f),
+            ["straw"] = (new Color(0.27f, 0.185f, 0.08f), 0, 0.22f), ["page"] = (new Color(0.55f, 0.50f, 0.39f), 0, 0.18f), ["leaf"] = (new Color(0.055f, 0.085f, 0.035f), 0, 0.30f), ["water"] = (new Color(0.018f, 0.024f, 0.026f), 0, 0.94f),
         };
 
-        [BuildStep(300, "Characters: materials", Version = 3, Optional = true)]
+        [BuildStep(300, "Characters: materials", Version = 4, Optional = true)]
         public static IEnumerator Run()
         {
             CharacterPaths.Make(CharacterPaths.Materials); MakeWeave(); Shader shader = Shader.Find("LongNight/Surface"); if (shader == null) shader = Shader.Find("HDRP/Lit");
@@ -41,7 +42,7 @@ namespace LongNight.Editor.Characters
             Body(shader, "hound", "hound_hide", Color.white, "hound"); Glow("hound_eyes", new Color(1, 0.618f, 0.218f), 90); Glow("glass", new Color(1, 0.55f, 0.2f), 60); Glow("flame", new Color(1, 0.55f, 0.2f), 260);
             foreach (KeyValuePair<string, (Color Colour, float Metal, float Smooth)> p in Plain)
             {
-                var m = new Material(shader) { name = p.Key, enableInstancing = true }; Weather(m, 0.5f); m.SetColor("_BaseColor", Stored(p.Value.Colour)); m.SetFloat("_Metallic", p.Value.Metal); m.SetFloat("_Smoothness", p.Value.Smooth); m.SetFloat("_DoubleSidedEnable", 1); m.SetFloat("_DoubleSidedNormalMode", 0); Finish(m, "gear_" + p.Key);
+                var m = new Material(shader) { name = p.Key, enableInstancing = true }; Weather(m, 0.5f); m.SetColor("_BaseColor", Stored(p.Value.Colour)); m.SetFloat("_Metallic", p.Value.Metal); m.SetFloat("_Smoothness", p.Value.Smooth); m.SetFloat("_DoubleSidedEnable", 1); m.SetFloat("_DoubleSidedNormalMode", 0); if (m.HasProperty("_VertexTint")) m.SetFloat("_VertexTint", 1); Finish(m, "gear_" + p.Key);
             }
             AssetDatabase.SaveAssets();
         }
