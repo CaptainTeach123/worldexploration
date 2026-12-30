@@ -229,6 +229,40 @@ def paint_drowned(m, blur):
     smooth = np.clip(.14 + .15 * skin + fine * .8 + .15 * tooth, .06, .45) * (.5 + .5 * ao); g = np.clip(m['glow'][..., :1] * 1.03 - .03, 0, 1); return c, np.concatenate([np.zeros_like(ao), ao, 1 - skin, smooth], 2), g * (.6 + .4 * ramp(g, .16, .3))
 
 
+# --- Crawler: half a body that drags the rest of itself -------------------------------------------------------------------------
+
+CRAWLER = [('Chest', None, (0, -.50, .040)), ('Neck', 'Chest', (0, -.655, .120)), ('Head', 'Neck', (0, -.700, .250)), ('Jaw', 'Head', (0, -.722, .278)),
+    ('LeftArm', 'Chest', (.140, -.620, .075)), ('LeftForeArm', 'LeftArm', (.238, -.645, -.117)), ('LeftHand', 'LeftForeArm', (.231, -.846, -.222)), ('LeftHandFingers', 'LeftHand', (.236, -.888, -.268)), ('RightArm', 'Chest', (-.140, -.620, .075)), ('RightForeArm', 'RightArm', (-.240, -.645, -.117)), ('RightHand', 'RightForeArm', (-.228, -.846, -.222)), ('RightHandFingers', 'RightHand', (-.234, -.888, -.268)),
+    ('Spine1', 'Chest', (0, -.360, -.010)), ('Spine2', 'Spine1', (0, -.220, -.075)), ('Spine3', 'Spine2', (-.015, -.080, -.150)), ('Tail1', 'Spine3', (-.050, .050, -.268)), ('Tail2', 'Tail1', (-.028, .200, -.290)), ('Tail3', 'Tail2', (.030, .350, -.280)), ('Tail4', 'Tail3', (.034, .500, -.309)), ('Tail5', 'Tail4', (.017, .650, -.336)), ('Tail6', 'Tail5', (-.002, .800, -.331))]
+
+
+def mend_crawler(raw, tone): return eyes(raw, tone, np.array([.047, -.758, .332]), np.array([-.048, -.758, .332]), np.array([0, .05, -.005]), .015, .022, .0052)
+def keep_crawler(v): x, y, z = v.T; return np.clip(1.0 * ((y < -.69) & (z > .15)) + .6 * ((y < -.80) & (z < -.15)) + .15 * (y > .02), 0, 1)
+
+
+def paint_crawler(m, blur):
+    c, bone = contrast(m['colour'], .60, 1.02, .42, 16); ao = blur(m['hollow'][..., :1], 1.2); l = m['colour'].mean(-1, keepdims=True); fine = l - blur(l, 7); c = c * (.36 + .64 * ao); c = np.clip(c + fine * .6 * (1 - .5 * bone) * (.3 + .7 * ao), 0, 1); c *= 1 - m['dark'][..., :1] * .93
+    smooth = np.clip(.26 - .06 * bone + fine * .8, .08, .42) * (.5 + .5 * ao); return c, np.concatenate([np.zeros_like(ao), ao, np.zeros_like(ao), smooth], 2), np.clip(m['glow'][..., :1] * 1.04 - .04, 0, 1)
+
+
+def skin_crawler(d, P, F):
+    at = {n: place(p, d) for n, _, p in CRAWLER}; names = [n for n, _, _ in CRAWLER]; i = names.index; x, y, z = back(P, d).T; may = {}; kids = {'Chest': 'Neck', 'Neck': 'Head', 'Spine1': 'Spine2', 'Spine2': 'Spine3', 'Spine3': 'Tail1', **{f'Tail{k}': f'Tail{k + 1}' for k in range(1, 6)}, **{s + a: s + b for s in ('Left', 'Right') for a, b in (('Arm', 'ForeArm'), ('ForeArm', 'Hand'), ('Hand', 'HandFingers'))}}
+    ends = {'Head': place((0, -.70, .36), d), 'Tail6': place((-.020, .95, -.25), d), 'LeftHandFingers': place((.24, -.93, -.33), d), 'RightHandFingers': place((-.24, -.93, -.33), d)}; bones = [(i(n), at[n], at[kids[n]] if n in kids else ends[n]) for n in names if n != 'Jaw']; bones.append((i('Chest'), at['Chest'], at['Spine1'])); arm = np.zeros(len(P), bool)
+    for s, side in (('Left', 1), ('Right', -1)):
+        far = along(P, F, np.flatnonzero((np.linalg.norm(P - at[s + 'Hand'], axis=1) < .05) & (x * side > .1))); mine = (far < .97 * (np.linalg.norm(at[s + 'Hand'] - at[s + 'ForeArm']) + np.linalg.norm(at[s + 'ForeArm'] - at[s + 'Arm']))) & (x * side > .1); arm |= mine
+        for n in ('ForeArm', 'Hand'): may[i(s + n)] = mine
+        may[i(s + 'HandFingers')] = mine & (z < -.225) & ((y < -.885) | (z < -.262)); may[i(s + 'Arm')] = mine | (x * side > .10) & (y < -.53) & (y > -.72) & (z > -.02)
+    trunk = ~arm; may[i('Chest')] = trunk & (y < -.30) & (z < .20); may[i('Neck')] = trunk & (y < -.60) & (z > .09); may[i('Head')] = (y < -.62) & (z > .20)
+    # The ribs are a stiff basket. Each goes with the piece of the back over it, and so does all that hangs in it.
+    for n, a, b in (('Spine1', -.46, -.16), ('Spine2', -.34, -.02), ('Spine3', -.20, .09), ('Tail1', .02, .24), *((f'Tail{k}', .02 + .15 * (k - 1), .24 + .15 * (k - 1)) for k in range(2, 6)), ('Tail6', .76, 2)): may[i(n)] = trunk & (y > a) & (y < b)
+    ribs = trunk & (y > -.52) & (y < .02) & (z < .0) & (np.abs(x) > .02); up = y + .42 * np.clip(-.02 - z, 0, .3); W = warm(P, F, bones, may, 2.0); hold = np.zeros((len(P), len(names))); knots = [-.36, -.24, -.10, .03]
+    for k, n in enumerate(('Spine1', 'Spine2', 'Spine3', 'Tail1')): hold[:, i(n)] = np.interp(up, knots, np.eye(4)[k])
+    W = np.column_stack([W, np.zeros((len(P), len(names) - W.shape[1]))]); k = (ribs * ramp(-z, .03, .10))[:, None]; W = W * (1 - k) + hold * k
+    # The jaw hangs wide open in the source. It is all below a line through the middle of the mouth, with the sinews of the cheek between.
+    line = .278 + (y + .722) * .25; k = ramp(line - z, -.018, .026) * ramp(-y, .690, .742) * (z > .12); j = i('Jaw'); W[:, j] = k * (W[:, i('Head')] + W[:, i('Neck')]); W[:, i('Head')] *= 1 - k; W[:, i('Neck')] *= 1 - k
+    joints = [{'name': n, 'parent': p, 'p': [float(v) for v in at[n]], 'q': [0.0, 0.0, 0.0, 1.0]} for n, p, _ in CRAWLER]; return joints, W / W.sum(1, keepdims=True), []
+
+
 # --- All of them ------------------------------------------------------------------------------------------------------------
 
 DEMONS = {
@@ -236,6 +270,7 @@ DEMONS = {
     'murmur_shroud': dict(kind='person', name='murmur_shroud', file='murmur_shroud.glb', scale=.979, origin=(.008, .030, -.950), height=1.86, thick=(.085, .058), faces=14000, far=(5000, 1700), joints=SHROUD, mend=mend_shroud, keep=keep_person, measures=lambda d, P, F, W, joints: {'hull': hull(joints, P, W, 10), 'limbs': [.080, .050, .060, .045], 'legs': [[0.0, 0.0, .080], [0.0, 0.0, .080], [0.0, 0.0, .050], [0.0, 0.0, .050]]}, paint=paint_shroud, skin=skin_person),
     'murmur_drowned': dict(kind='person', name='murmur_drowned', file='murmur_drowned.glb', scale=.947, origin=(0, .030, -.952), height=1.80, thick=(.085, .056), faces=14000, far=(5000, 1700), joints=DROWNED, mend=mend_drowned, keep=keep_person, hair=lambda v: (np.abs(v[:, 0]) < .125) & (v[:, 1] > .050) & (v[:, 2] > .26) & (v[:, 2] < .70),
         measures=lambda d, P, F, W, joints: {'hull': hull(joints, P, W, 10), 'limbs': [.075, .048, .045, .034], 'legs': [[0.0, 0.0, .075], [0.0, 0.0, .075], [0.0, 0.0, .048], [0.0, 0.0, .048]]}, paint=paint_drowned, skin=skin_person),
+    'crawler': dict(kind='beast', file='crawler.glb', scale=1.18, origin=(0, -.40, -.3655), height=.87, faces=14000, far=(5000, 1700), mend=mend_crawler, keep=keep_crawler, measures=lambda d, P, F, W, joints: {'hull': hull(joints, P, W, 16)}, paint=paint_crawler, skin=skin_crawler),
 }
 
 

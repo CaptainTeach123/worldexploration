@@ -33,7 +33,7 @@ namespace LongNight.Motion.Tests
             JsonValue fact = JsonValue.Parse(File.ReadAllText(Path.Combine(Art, "Characters/avatars.json")))!["characters"]![kind]!; int[] levels = fact["levels"]!.Items.Select(v => (int)v.AsNumber!.Value).ToArray();
             Assert.That(levels, Has.Length.EqualTo(3)); Assert.That(levels[0], Is.InRange(11000, 14500)); Assert.That(levels[1], Is.LessThan(levels[0] * 0.45)); Assert.That(levels[2], Is.LessThan(levels[1] * 0.45)); Assert.That(levels[0], Is.EqualTo((int)fact["triangles"]!.AsNumber!.Value));
             foreach (string picture in new[] { "base.jpg", "normal.jpg", "mask.png", "glow.png" }) { var f = new FileInfo(Path.Combine(Art, $"Textures/Characters/{kind}_body_{picture}")); Assert.That(f.Exists, f.Name); Assert.That(f.Length, Is.InRange(1000, 6_000_000), f.Name); }
-            Skeleton k = Library.Rigs[kind]; Assert.That(k.Height, Is.InRange(1.0f, 2.1f)); Assert.That(k.Hull, Is.Not.Empty); Assert.That(k.Of("Head"), Is.GreaterThan(0)); Assert.That(k.Joints.Length, Is.LessThan(100));
+            Skeleton k = Library.Rigs[kind]; Assert.That(k.Height, Is.InRange(kind == "crawler" ? 0.8f : 1.0f, 2.1f)); Assert.That(k.Hull, Is.Not.Empty); Assert.That(k.Of("Head"), Is.GreaterThan(0)); Assert.That(k.Joints.Length, Is.LessThan(100));
         }
 
         /// <summary>The hound's motion looks its bones up by name, and the clips by their order.</summary>
@@ -101,6 +101,62 @@ namespace LongNight.Motion.Tests
         {
             var s = new Stage("ribling"); s.Run("act stare 1", 1 / 60f); float low = 9; string when = ""; s.Run($"act {act}", 1 / 60f, q => { float l = Lowest(q, n => !n.Contains("Paw") && !n.StartsWith("Tail")); if (l < low) { low = l; when = $"{q.Now.ActTime:0.00} {Library.Rigs["ribling"].Hull.Select(h => Library.Rigs["ribling"].Joints[h.Joint].Name).Distinct().Where(n => !n.Contains("Paw") && !n.StartsWith("Tail")).OrderBy(n => Lowest(q, m => m == n)).First()}"; } });
             TestContext.WriteLine($"{act}: {low:0.000} at {when}"); Assert.That(low, Is.GreaterThan(-0.06f), when); if (act == "dead") Assert.That(Lowest(s, n => n is "Chest" or "Pelvis" or "Spine"), Is.LessThan(0.08f), "it lies on the ground");
+        }
+
+        /// <summary>The crawler has a skeleton of its own: two arms, and nine pieces of back and tail.</summary>
+        [Test]
+        public void TheCrawlerHasAllOfItsBones()
+        {
+            Skeleton k = Library.Rigs["crawler"]; Assert.That(k.Joints[0].Name, Is.EqualTo("Chest")); foreach (string side in new[] { "Left", "Right" }) foreach (string part in new[] { "Arm", "ForeArm", "Hand", "HandFingers" }) Assert.That(k.Joints[k.Of(side + part)].Position.X * (side == "Left" ? -1 : 1), Is.GreaterThan(0.1f));
+            string[] back = { "Chest", "Spine1", "Spine2", "Spine3", "Tail1", "Tail2", "Tail3", "Tail4", "Tail5", "Tail6" }; for (int i = 1; i < back.Length; i++) { Joint j = k.Joints[k.Of(back[i])]; Assert.That(k.Joints[j.Parent].Name, Is.EqualTo(back[i - 1])); Assert.That(j.Position.Z, Is.LessThan(k.Joints[j.Parent].Position.Z)); } Assert.That(k.Joints[k.Of("Jaw")].Parent, Is.EqualTo(k.Of("Head")));
+        }
+
+        [TestCase("go 0.8@0 5")] [TestCase("go 1.6@0 5")] [TestCase("go 2.8@0 5")] [TestCase("go 1.4@0 2, go 1.4@120 3")]
+        public void ItsHandsHoldTheGroundWhileTheyPull(string script)
+        {
+            foreach (float fps in new[] { 30f, 60f, 144f })
+            {
+                var s = new Stage("crawler"); var held = new Dictionary<string, Vector3>(); float worst = 0, deep = 0, planted = 0, all = 0; Skeleton k = Library.Rigs["crawler"]; float wrist = (k.Joints[k.Of("LeftHand")].Position.Y + k.Joints[k.Of("RightHand")].Position.Y) / 2;
+                s.Run(script, 1 / fps, q =>
+                {
+                    if (q.Time < 1) return; deep = Math.Min(deep, Lowest(q, n => true)); foreach (string hand in new[] { "LeftHand", "RightHand" }) { all++; Vector3 p = Watch.World(q, q.Figure.Bones.P[k.Of(hand)]); if (p.Y > wrist + 0.006f) { held.Remove(hand); continue; } planted++; if (held.TryGetValue(hand, out Vector3 at)) worst = Math.Max(worst, Turn.Length(p.X - at.X, p.Z - at.Z)); else held[hand] = p; }
+                });
+                TestContext.WriteLine($"{fps}: slides {worst:0.000}, sinks {deep:0.000}, holds {planted / all:0.00}"); Assert.That(worst, Is.LessThan(0.07f), $"{fps}"); Assert.That(deep, Is.GreaterThan(-0.05f), $"{fps}"); Assert.That(planted / all, Is.InRange(0.35f, 0.8f), $"{fps}");
+            }
+        }
+
+        [Test]
+        public void TheCrawlerNeverPops()
+        {
+            const float Dt = 1 / 120f; var w = new Watch(); float yaw = 0; var s = new Stage("crawler"); s.Run("wait 1, go 1.2@0 2, go 2.6@90 2, act stare 2, go 1@200 2, hurt 0.6@90, wait 1, act dead 3", Dt, q =>
+            {
+                w.Smooth(q, Dt, "Chest", "Head", "Jaw", "LeftHand", "RightHand", "LeftForeArm", "RightForeArm");
+                // The watch turns with the body. A tail that rightly stays where it lies while the body turns round would seem to fly.
+                float turned = Math.Abs(Turn.Wrap(q.Now.Yaw - yaw)); yaw = q.Now.Yaw; if (turned < 0.02f) w.Smooth(q, Dt, "Spine3", "Tail3", "Tail6");
+            }); TestContext.WriteLine($"{w.Jump:0.00}: {w.JumpAt}"); Assert.That(w.Jump, Is.LessThan(28f), w.JumpAt);
+            Assert.That(Lowest(s, n => n is "Chest" or "Head" or "Neck"), Is.InRange(-0.05f, 0.05f), "it lies on the ground");
+        }
+
+        /// <summary>What it drags goes where the chest has been, and does not swing round with it like a stick.</summary>
+        [Test]
+        public void ItsTailFollowsRoundACorner()
+        {
+            var s = new Stage("crawler"); s.Run("go 1.5@0 2, go 1.5@90 0.7", 1 / 60f); Solver b = s.Figure.Bones; Vector3 Bone(string a, string c) { Vector3 v = Watch.World(s, b.P[b.Rig.Of(c)]) - Watch.World(s, b.P[b.Rig.Of(a)]); v.Y = 0; return Vector3.Normalize(v); }
+            Assert.That(Vector3.Dot(Bone("Spine1", "Spine2"), -Vector3.UnitX), Is.GreaterThan(Vector3.Dot(Bone("Tail5", "Tail6"), -Vector3.UnitX) + 0.2f)); s.Run("go 1.5@90 3", 1 / 60f); Assert.That(Vector3.Dot(Bone("Tail5", "Tail6"), -Vector3.UnitX), Is.GreaterThan(0.8f));
+        }
+
+        [Test]
+        public void ItLiftsItsHeadAndOpensItsMouth()
+        {
+            var s = new Stage("crawler"); s.Run("wait 2", 1 / 60f); Solver b = s.Figure.Bones; int head = b.Rig.Of("Head"), jaw = b.Rig.Of("Jaw"); float low = b.P[head].Y, shut = Math.Abs(b.Q[jaw].W); s.Run("act stare 2", 1 / 60f); Assert.That(b.P[head].Y, Is.GreaterThan(low + 0.12f)); Assert.That(Math.Abs(b.Q[jaw].W), Is.GreaterThan(shut));
+        }
+
+        [Test]
+        public void NoneOfThemMakesGarbage([ValueSource(nameof(Made))] string kind)
+        {
+            var s = new Stage(kind); s.Run("wait 1, go 2@0 1", 1 / 60f); ActorFrame f = s.Now; f.Act = "move"; void Go(int n) { for (int i = 0; i < n; i++) { f.Place += new Vector3(0, 0, 0.028f); f.Velocity = new Vector3(0, 0, 1.7f); f.ActTime += 1 / 60f; s.Figure.Update(f, 1 / 60f, null); } }
+            Go(60); long before = GC.GetAllocatedBytesForCurrentThread(); Go(600); long per = (GC.GetAllocatedBytesForCurrentThread() - before) / 600; var clock = System.Diagnostics.Stopwatch.StartNew(); Go(2000); TestContext.WriteLine($"{kind}: {per} bytes and {clock.Elapsed.TotalMilliseconds / 2:0} microseconds each frame"); // The hound asks for the ground through a small object of its own, and always has.
+            Assert.That(per, Is.LessThan(kind == "ribling" ? 160 : 8));
         }
 
         /// <summary>The head looks where the body goes. The hound's hangs to one side.</summary>

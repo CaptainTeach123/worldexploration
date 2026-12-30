@@ -305,6 +305,7 @@ A server without a screen, for a world that stays open:
 | `detail/` | What people left behind, and the light of the day: see "The day and the detail" |
 | `motion.ts`, then `characters.py` | `Art/Characters`: people, the hound and their motion. The clips as FBX, for an animation program, go to `Reference/Motion`, outside of what Unity imports |
 | `professor.py` | The Professor: `professor.fbx`, her entries in `rigs.json` and `avatars.json`, and her three pictures. Run it after `characters.py`. See `docs/ASSET_PIPELINE.md` |
+| `fiends.py` | The small demons of the night: `ribling`, `murmur_shroud`, `murmur_drowned` and `crawler`, each with three levels, its entries in `rigs.json` and `avatars.json`, and four pictures. Run it after `characters.py`. See `docs/ASSET_PIPELINE.md` |
 | `gear.py` | `Art/Characters/Gear`: tools and burdens of the town, scabbards and straps. Run it after `characters.py`, since the straps are fitted to the clothes |
 | `textures.ts`, then `materials.ts` | `Art/Textures` and `Art/materials.json` |
 | `../../unity/Tools/ClipAudit/audit.py` | Nothing. Measures clipping between all that is drawn and fails above its limits. Run it after every change to placements, meshes or solids |
@@ -447,6 +448,12 @@ Nothing here uses the Animator of Unity. A motion system in plain C# works out e
 - **Feet** are held where they land, and follow the ground of `IWorldView.Surface`.
 - **`CharacterView.Struck(from, strength)`** makes a body give way to the side from which it was hit. Without it the view guesses from the health that is lost.
 - **To look at everything:** build, then choose Long Night > Characters > Gallery and press Play.
+
+**The small demons** come from `tools/unity/fiends.py`. `murmur_shroud` and `murmur_drowned` are people: `Humanoid` moves them, with all clips and falls, and `Style.cs` holds how they walk. `ribling` has the bones of the hound and a jaw, and `Hound.Fit.cs` fits the hound's motion to its longer and lower body. `crawler` has a skeleton and a motion of its own (`Beasts/Crawler.cs`): it drags itself along on its arms, rests, lifts its head (`stare`) and falls (`dead`), and has no blows yet.
+- The Ribling is modelled at the size of the hound, 2 m long, so that the hound's strides and key poses fit. A smaller one is made with a scale of the view, as children are.
+- Each file holds three meshes on one set of bones, of about 13,500, 5,000 and 1,700 triangles. `PeopleStep` puts them into a `LODGroup`.
+- Their eyes, and the cracks of the drowned one, glow through `_EmissiveColorMap`. The hound's eyes are a mesh of their own.
+- `hull` in `rigs.json` holds the outermost points of the skin for each bone. The motion asks it how low a body lies.
 
 **Cost.** Everybody is worked out on all cores by `View/MotionCrew.cs`, with ordinary C# in a job of Unity and without Burst. Beyond 32 m from the camera sleeves are no longer kept out of coats, beyond 45 m people are worked out in every second frame, beyond 75 m they lose feet and cloth, and whoever is not seen only changes place.
 

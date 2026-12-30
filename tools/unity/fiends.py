@@ -146,7 +146,7 @@ def make(name):
     C.reset(); P[:, 1] -= P[:, 1].min(); joints, W, chains = S.skin(name, d, P, F); levels = [(P, F, U, W)]
     for n in d['far']: levels.append(coarser(*levels[-1], n))
     C.reset(); rig = C.skeleton(joints); first = None
-    for i, (p, f, u, w) in enumerate(levels): q = data(name, d, joints, p, f, u, w); first = first or q; C.body(name + (f'_{i}' if i else ''), q, rig)
+    for i, (p, f, u, w) in enumerate(levels): q = data(name, d, joints, p, f, u, w); first = first or q; o = C.body(name + (f'_{i}' if i else ''), q, rig); o.data.materials[0] = bpy.data.materials[name + '_body']  # One material for all levels.
     C.save(C.OUT / f'{name}.fbx', False); person = d['kind'] == 'person'; r = C.rig(name if person else 'hound', first, chains); r.update(S.measures(name, d, P, F, W, joints))
     fact = {'file': f'{name}.fbx', 'height': d['height'], 'materials': [name + '_body'], 'rig': 'Humanoid' if person else 'Generic', 'triangles': len(levels[0][1]), 'levels': [len(l[1]) for l in levels]}
     if person: fact['tPose'] = C.tpose(joints)

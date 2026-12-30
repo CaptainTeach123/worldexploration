@@ -31,6 +31,16 @@
 
 **Player characters.** `soldier`, `merchant`, `farmer` and `cook` were generated with Meshy from original prompts (preview, refine, remesh to 14,000 triangles, rig: 40 credits each) and imported with `tools/import-models.ts`. Their coats need the `GOWNS` entries.
 
+**The small demons of the night** were generated with Meshy from reference pictures, at full detail, and `tools/unity/fiends.py` finishes them. It needs `ribling.reshaped.blend`, `murmur_shroud.glb`, `murmur_drowned.glb` and `crawler.glb` in `TLN_SOURCE`, which are not in the repository:
+
+    blender --background --factory-startup --python tools/unity/fiends.py -- [name ...] [--fbx-only | --paint]
+
+- A first Ribling was generated straight at 3,500 faces. It had lost its teeth, and its skull had become a beak. So the full model is welded (without that the skin cracks along the seams of the picture), then reduced to 14,000 triangles with more left to skull, hands and paws, and colour, relief and hollows are baked onto it. Faces and hands get more room on the picture than cloth.
+- Eyes sink into dark hollows with a small cold light in them. Skin and cloth are matt: the generator's own roughness looked like wet plastic.
+- Weights are warmth that spreads over the skin from the nearest bone that may hold a point (`warm` in `fiends_shape.py`). An arm is what is reached from its hand before its shoulder, so its rags belong to it and the robe beside it does not. Ribs are stiff.
+- The Murmurs take the axes of their joints from the hunter, whose clips they play. `cloth.py` gives them chains for robe or skirt, cape, rags and hair.
+- The same input gives the same files. `--fbx-only` keeps mesh and pictures of the run before and makes skeleton and skin again. `--paint` makes the pictures again from what was baked.
+
 **The Professor** is the fifth calling and exists only in the Unity version. Meshy generated her from an original prompt, by way of a reference picture, on the same rig as the others, and `tools/unity/professor.py` finishes her. It needs `professor.rig.glb` and `professor.reference.png` in `TLN_SOURCE`, which like all raw exports are not in the repository, and either `pip install bpy` or Blender itself:
 
     blender --background --factory-startup --python tools/unity/professor.py

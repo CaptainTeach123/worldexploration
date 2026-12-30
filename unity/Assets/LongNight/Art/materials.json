@@ -1060,6 +1060,19 @@
    "maskBlue": "1 on cloth, 0 on skin",
    "glowMap": "Textures/Characters/murmur_drowned_body_glow.png"
   },
+  "crawler_body": {
+   "kind": "character",
+   "base": "Textures/Characters/crawler_body_base.jpg",
+   "normal": "Textures/Characters/crawler_body_normal.jpg",
+   "mask": "Textures/Characters/crawler_body_mask.png",
+   "uvInMetres": false,
+   "castShadows": true,
+   "doubleSided": true,
+   "metallic": 1,
+   "roughness": 1,
+   "maskBlue": "1 on cloth, 0 on skin",
+   "glowMap": "Textures/Characters/crawler_body_glow.png"
+  },
   "hound_eyes": {
    "kind": "unlit",
    "castShadows": false,

@@ -1018,6 +1018,7 @@
     {"name": "RagR_1_1", "parent": "RagR_1_0", "position": [0.0, -0.072, 0.0], "rotation": [0.0, 0.0, 0.0, 1.0]},
     {"name": "RagR_2_0", "parent": "RightForeArm", "position": [0.0, 0.17854, 0.0], "rotation": [0.112192, 0.133602, 0.971958, 0.157677]},
     {"name": "RagR_2_1", "parent": "RagR_2_0", "position": [0.0, -0.072, 0.0], "rotation": [0.0, 0.0, 0.0, 1.0]}
-   ]}
+   ]},
+  "crawler": {"file": "crawler.fbx", "height": 0.87, "materials": ["crawler_body"], "rig": "Generic", "triangles": 13998, "levels": [13998, 4999, 1700]}
  }
 }

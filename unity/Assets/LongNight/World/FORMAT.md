@@ -180,13 +180,13 @@ Things that stand or hang still are ordinary `placements`, in the mesh group `De
 
 `Art/Characters/*.fbx`: one skinned mesh under a node named `Armature`, at true size in metres. FBX is right-handed and the characters face +Z in the file, so Unity turns them over on import, as with any FBX. Import with scale factor 1 and "Convert Units" on, and do not bake axis conversion. Every node has scale 1 and the root has no rotation. Normals are in the file. `Editor/Characters/CharacterRules.cs` sets all of this.
 
-Players are `soldier`, `merchant`, `farmer`, `cook` and `professor`. Townsfolk are `townsman`, `townswoman` and `guard`. Beasts are `hound`, `marrow`, `warden`, `voice` and `saint`. `hunter` is the body on which the clips were recorded.
+Players are `soldier`, `merchant`, `farmer`, `cook` and `professor`. Townsfolk are `townsman`, `townswoman` and `guard`. Beasts are `hound`, `marrow`, `warden`, `voice` and `saint`. Small demons are `ribling`, `murmur_shroud`, `murmur_drowned` and `crawler`. Their files hold three skinned meshes in place of one, `<name>`, `<name>_1` and `<name>_2`, each coarser than the one before, on the same bones and with the same pictures. `<name>_body_glow.png` says what glows. `hunter` is the body on which the clips were recorded.
 
 Material names match `Art/materials.json`. The files carry no texture paths. All characters need double-sided materials.
 
 | File | Read by | Content |
 |---|---|---|
-| `rigs.json` | The motion system | For each character its height, every joint at rest in Unity space (name, parent, position, rotation x y z w), the outline of the body, the length of its soles, and the chains of its clothes |
+| `rigs.json` | The motion system | For each character its height, every joint at rest in Unity space (name, parent, position, rotation x y z w), the outline of the body, the length of its soles, and the chains of its clothes. For small demons also `hull`, the outermost points of the skin in the frame of each joint: joint, x, y, z |
 | `motion.bytes` | The motion system | All clips: rotations as 16-bit numbers, and hips in heights of the hips at rest. `Motion/Data/Clip.cs` describes the bytes |
 | `avatars.json` | The editor | Bone names of a humanoid avatar and a T-pose, for clips from elsewhere |
 | `motion.json` | Nobody in the game | What was measured in the clips |
