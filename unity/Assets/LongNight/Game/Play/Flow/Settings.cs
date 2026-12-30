@@ -1,0 +1,138 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using LongNight.Interface;
+using LongNight.Session;
+using LongNight.Sound;
+using LongNight.View;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+
+namespace LongNight.Play
+{
+    /// <summary>What the player can change, kept in the profile and applied at once.</summary>
+    internal sealed class Settings
+    {
+        private static readonly string[] Upscaling = { "Off", "DLSS, best quality", "DLSS, balanced", "DLSS, fastest" };
+        private static readonly int[] Frames = { 0, 60, 90, 120, 144, -1 };
+        private static readonly string[] FrameWords = { "With the screen", "60 a second", "90 a second", "120 a second", "144 a second", "No limit" };
+        private static readonly string[] Windows = { "Whole screen", "Borderless window", "Window" };
+        private static readonly FullScreenMode[] Modes = { FullScreenMode.ExclusiveFullScreen, FullScreenMode.FullScreenWindow, FullScreenMode.Windowed };
+
+        private readonly Profile _profile;
+        private readonly SoundBoard _sound;
+        private readonly OverheadCamera _camera;
+        private readonly InputReader _input;
+        private readonly InterfaceRoot _interface;
+        private readonly List<Vector2Int> _sizes = new List<Vector2Int>();
+
+        public Settings(Profile profile, SoundBoard sound, OverheadCamera camera, InputReader input, InterfaceRoot ui)
+        {
+            _profile = profile; _sound = sound; _camera = camera; _input = input; _interface = ui;
+            foreach (Resolution r in Screen.resolutions) { var size = new Vector2Int(r.width, r.height); if (r.height >= 720 && !_sizes.Contains(size)) _sizes.Add(size); }
+            if (_sizes.Count == 0) _sizes.Add(new Vector2Int(Screen.width, Screen.height));
+            List();
+            Apply();
+        }
+
+        /// <summary>Blood may be thinned for those who would rather not see it.</summary>
+        public float Blood => (float)_profile.Number("blood", 1);
+        public bool ShowsMeasure { get; set; }
+
+        private int Whole(string key, int otherwise) => (int)Math.Round(_profile.Number(key, otherwise));
+        private void Set(string key, double value) { _profile.SetNumber(key, value); Apply(); }
+
+        private void Choice(string group, string name, string key, IReadOnlyList<string> words, int otherwise, string hint = "", Action? also = null) =>
+            _interface.Options.Add(new ChoiceOption(group, name, () => words, () => Whole(key, otherwise), i => { Set(key, i); also?.Invoke(); }) { Hint = hint });
+
+        private void Level(string group, string name, string key, float otherwise, string hint = "") =>
+            _interface.Options.Add(new LevelOption(group, name, () => (float)_profile.Number(key, otherwise), v => Set(key, v)) { Hint = hint });
+
+        private void List()
+        {
+            const string graphics = "Picture", sound = "Sound", play = "Play", keys = "Keys";
+            string[] qualities = QualitySettings.names;
+            Choice(graphics, "Detail", "detail", qualities, QualitySettings.GetQualityLevel(), "The highest is meant for a card like the RTX 3080.");
+            Choice(graphics, "Upscaling", "dlss", Upscaling, 1, HasDlss ? "Draws fewer points and lets the card work out the rest." : "This card or driver does not offer DLSS, so the picture is only smoothed.");
+            _interface.Options.Add(new ChoiceOption(graphics, "Size", SizeWords, SizeIndex, i => { _profile.SetNumber("width", _sizes[i].x); _profile.SetNumber("height", _sizes[i].y); ApplyScreen(); }));
+            Choice(graphics, "Window", "window", Windows, 1, "", ApplyScreen);
+            Choice(graphics, "Pictures", "frames", FrameWords, 0);
+            Level(graphics, "Shaking of the view", "shake", 1, "At 0 the view stays still, whatever strikes the ground.");
+            Level(graphics, "Blood", "blood", 1);
+            string[] scales = { "Small", "Usual", "Large", "Very large" };
+            Choice(graphics, "Size of the words", "scale", scales, 1);
+
+            Level(sound, "Everything", "volume.all", 0.9f);
+            Level(sound, "The world", "volume.WorldVolume", 1);
+            Level(sound, "Music", "volume.MusicVolume", 0.75f);
+            Level(sound, "Voices", "volume.VoiceVolume", 1);
+            Level(sound, "Interface", "volume.InterfaceVolume", 0.7f);
+
+            string[] no = { "No", "Yes" };
+            Choice(play, "Rumble", "rumble", no, 1, "Only with a gamepad.");
+            Choice(play, "Aim is drawn to beasts", "assist", no, 1, "Only with a gamepad.");
+            Choice(play, "The view leads the aim", "lead", no, 1);
+            Choice(play, "Show measurements", "measure", no, 0, "Pictures a second, and how the connection is doing.");
+
+            foreach (Session.Binding b in Bindings.All)
+            {
+                PlayAction action = b.Action;
+                if (action == PlayAction.Debug) continue;
+                _interface.Options.Add(new KeyOption(keys, b.Label, pad => _input.NameOf(action, pad), (pad, done) => _input.Rebind(action, pad, done)));
+            }
+            _interface.Options.Add(new DeedOption(keys, "Put all keys back", () => { _input.ForgetChanges(); _interface.OpenSettings(); }));
+        }
+
+        private static bool HasDlss => HDDynamicResolutionPlatformCapabilities.DLSSDetected;
+
+        private IReadOnlyList<string> SizeWords() { var words = new string[_sizes.Count]; for (int i = 0; i < words.Length; i++) words[i] = $"{_sizes[i].x} × {_sizes[i].y}"; return words; }
+
+        private int SizeIndex()
+        {
+            var now = new Vector2Int((int)_profile.Number("width", Screen.width), (int)_profile.Number("height", Screen.height));
+            int i = _sizes.IndexOf(now);
+            return i < 0 ? _sizes.Count - 1 : i;
+        }
+
+        private void ApplyScreen()
+        {
+            if (Application.isEditor) return;
+            Vector2Int size = _sizes[SizeIndex()];
+            Screen.SetResolution(size.x, size.y, Modes[Mathf.Clamp(Whole("window", 1), 0, 2)]);
+        }
+
+        public bool LeadsAim => Whole("lead", 1) != 0;
+        public bool Assists => Whole("assist", 1) != 0;
+
+        public void Apply()
+        {
+            int detail = Whole("detail", -1);
+            if (detail >= 0 && detail < QualitySettings.count && detail != QualitySettings.GetQualityLevel()) QualitySettings.SetQualityLevel(detail, true);
+            int frames = Frames[Mathf.Clamp(Whole("frames", 0), 0, Frames.Length - 1)];
+            QualitySettings.vSyncCount = frames == 0 ? 1 : 0;
+            Application.targetFrameRate = frames <= 0 ? -1 : frames;
+            ApplyUpscaling(Whole("dlss", 1));
+            _camera.ShakeScale = (float)_profile.Number("shake", 1);
+            AudioListener.volume = (float)_profile.Number("volume.all", 0.9);
+            foreach (string slider in SoundBoard.Sliders) _sound.SetVolume(slider, (float)_profile.Number("volume." + slider, slider == "MusicVolume" ? 0.75 : slider == "InterfaceVolume" ? 0.7 : 1));
+            _input.Rumbles = Whole("rumble", 1) != 0;
+            ShowsMeasure = Whole("measure", 0) != 0;
+            _interface.Scale = new[] { 0.85f, 1, 1.18f, 1.4f }[Mathf.Clamp(Whole("scale", 1), 0, 3)];
+        }
+
+        private void ApplyUpscaling(int choice)
+        {
+            HDAdditionalCameraData data = _camera.GetComponent<HDAdditionalCameraData>();
+            bool on = choice > 0 && HasDlss;
+            data.allowDynamicResolution = on;
+            data.allowDeepLearningSuperSampling = on;
+            data.deepLearningSuperSamplingUseCustomQualitySettings = on;
+            // The numbers of UnityEngine.NVIDIA.DLSSQuality: 0 fastest, 1 balanced, 2 best quality.
+            data.deepLearningSuperSamplingQuality = choice == 1 ? 2u : choice == 2 ? 1u : 0u;
+            data.deepLearningSuperSamplingUseOptimalSettings = true;
+        }
+
+        public void Save() => _profile.Save();
+    }
+}

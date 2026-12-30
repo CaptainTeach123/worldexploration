@@ -22,7 +22,7 @@ namespace LongNight.Session
         /// <summary>Corrections beyond this are shown at once, such as when somebody is carried elsewhere.</summary>
         private const double Teleport = 3;
 
-        private readonly IServerLink _link;
+        private IServerLink _link;
         private readonly IPhysics _physics;
         private readonly Playback _playback = new Playback(Simulation.InterpolationDelayMs);
         private readonly Dictionary<int, Remote> _remotes = new Dictionary<int, Remote>();
@@ -30,7 +30,7 @@ namespace LongNight.Session
         private readonly List<GroundPoint> _focus = new List<GroundPoint> { default };
         private Prediction? _prediction;
         private Body _before = new Body();
-        private double _offX, _offY, _offZ, _accumulated, _now, _drawnYaw;
+        private double _offX, _offY, _offZ, _accumulated, _now, _snapshotAt, _drawnYaw;
         private long _sequence;
         private bool _gateOpen = true, _toldEnded;
 
@@ -66,6 +66,8 @@ namespace LongNight.Session
         public DrawnPose View { get; private set; }
         /// <summary>Server time of what is drawn, in milliseconds.</summary>
         public double DrawnTime { get; private set; }
+        /// <summary>Seconds since the newest snapshot came in, and no more than a few of them are usually apart.</summary>
+        public double SinceSnapshot => Math.Min(0.25, Math.Max(0, _now - _snapshotAt));
         /// <summary>Round trip in milliseconds. Zero in the same process.</summary>
         public double Ping => _link is NetClient net ? net.RoundTrip * 1000 : 0;
         /// <summary>True from the end of a character until the next one is welcomed.</summary>
@@ -75,6 +77,14 @@ namespace LongNight.Session
         {
             _sequence = 0; _prediction = null; _toldEnded = false;
             _link.Send(new JoinMessage(Protocol.Version, name, token, calling));
+        }
+
+        /// <summary>Goes on over a new line after the old one was lost.</summary>
+        public void Continue(IServerLink link, string name, string? token, CallingId? calling)
+        {
+            _link.Dispose();
+            _link = link;
+            Join(name, token, calling);
         }
 
         public void Send(ClientMessage message) { if (_link.IsOpen) _link.Send(message); }
@@ -142,6 +152,7 @@ namespace LongNight.Session
         private void Take(SnapshotMessage m)
         {
             Snapshot = m;
+            _snapshotAt = _now;
             _playback.Arrived(m.TimeMs, _now * 1000);
             if (m.World.GateOpen != _gateOpen) { _gateOpen = m.World.GateOpen; _physics.SetGate(_gateOpen); }
             TakeSelf(m);
