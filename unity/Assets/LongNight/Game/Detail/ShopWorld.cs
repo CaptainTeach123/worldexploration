@@ -22,7 +22,7 @@ namespace LongNight.Detail
         /// <summary>Seconds that doors and flaps take, and how far the leaves swing into the room.</summary>
         private const float Opens = 1.4f, Swing = 100;
         /// <summary>From the numbers of the file to candela at the exposure of the night, as for lamps. By day the eye is closed further, and a room has to be as many times brighter to look the same.</summary>
-        private const float Brightness = 3.3f, NightExposure = 1.4f, ShareOfDay = 0.75f;
+        private const float Brightness = 3.3f, NightExposure = 1.4f, ShareOfDay = 0.85f;
 
         [SerializeField] private TextAsset file = null!;
         [SerializeField] private GameObject[] things = Array.Empty<GameObject>();
@@ -36,6 +36,7 @@ namespace LongNight.Detail
             public Transform? Root;
             public Transform? Left, Right, Low, High, Wheel;
             public readonly List<GameObject> Outside = new List<GameObject>(), Rare = new List<GameObject>();
+            public Transform?[] Swings = Array.Empty<Transform?>();
             public Light[] Lights = Array.Empty<Light>();
             public bool IsOpen, IsNear;
             /// <summary>0 shut, 1 open. Below 0 before anything was told.</summary>
@@ -126,6 +127,8 @@ namespace LongNight.Detail
                 if (!near) continue;
                 MoveDoor(s, dt);
                 if (s.Wheel != null) s.Wheel.localRotation *= Quaternion.Euler(0, dt * (s.IsOpen ? 9 : 0), 0);
+                for (int i = 0; i < s.Swings.Length; i++)
+                    if (s.Swings[i] is Transform hung) { float t = Time.time * 1.7f + i * 2.1f + (int)s.Id, lean = s.Entry.swings[i].lean; hung.localRotation = Quaternion.Euler(Mathf.Sin(t) * lean, 0, Mathf.Sin(t * 0.83f + 1) * lean); }
                 Shine(s, away);
                 Murmur(s, away);
             }
@@ -156,6 +159,8 @@ namespace LongNight.Detail
                 if (e.flaps.hasWindow) { s.Low = Hinge(root, $"shoplow_{e.key}", e.flaps.low, s.Turn); s.High = Hinge(root, $"shophigh_{e.key}", e.flaps.high, s.Turn); }
             }
             if (s.Id == ShopId.Chandler) s.Wheel = Hinge(root, "shopwheel", new[] { s.Entry.position[0], s.Entry.position[1] + 1.95f, s.Entry.position[2] }, s.Turn, new Vector3(1.9f, 0, -0.55f));
+            s.Swings = new Transform?[e.swings.Length];
+            for (int i = 0; i < s.Swings.Length; i++) s.Swings[i] = Hinge(root, e.swings[i].part, e.swings[i].position, s.Turn);
             s.Lights = new Light[e.lights.Length];
             for (int i = 0; i < s.Lights.Length; i++) s.Lights[i] = Lamp(root, e.lights[i]);
         }

@@ -4,7 +4,8 @@ room is made here with knives, by the same rule.
     blender --background --python tools/unity/shops/look.py -- <folder> room <key> [turn] [distance] [x,z of the player in the house]
     blender --background --python tools/unity/shops/look.py -- <folder> front <key> [turn] [distance]
     blender --background --python tools/unity/shops/look.py -- <folder> wares
-NIGHT=1 draws the hour after dusk. MERCHANT=1 lays out the rare goods as well. SIZE=1280x720, SAMPLES=48.
+Light is that of the game: lux, nits and exposure from World/day.json as Atmosphere.cs uses them, lamps in candela as in ShopWorld.cs. Without
+fog, puddles and the grade of the picture. NIGHT=1 draws moonrise, HOUR=Sunset any other moment by its name. MERCHANT=1 lays out the rare goods as well. SIZE=1280x720, SAMPLES=48.
 """
 import json, math, os, sys
 import bpy, bmesh
@@ -23,6 +24,10 @@ STOCK = {'Baker': (['bread', 'turnip', 'berries', 'mushroom'], ['pork', 'spice']
 to = lambda p: Vector((-p[0], -p[2], p[1]))
 spin = lambda deg: Quaternion((0, 0, 1), -math.radians(deg))
 made, images, meshes = {}, {}, {}
+LOOK = next(m for m in json.loads((BASE / 'World/day.json').read_text('utf-8-sig'))['moments'] if m['name'] == os.environ.get('HOUR', 'Moonrise' if NIGHT else 'Forenoon'))
+INDOOR = 1 if MODE == 'room' else 0; DARK = min(1, max(0, (5.4 - LOOK['ev']) / 3.6)); EV = LOOK['ev'] - 1.5 * (1 - 0.25 * DARK) - 0.35 * INDOOR
+FILL = LOOK['skyNits'] * (0.7 + DARK) * (1 - 0.72 * INDOOR) * 1.6  # Ambient light of the game reaches into corners that a true sky does not see.
+candela, BRIGHT = lambda i: i * 4 * math.pi, 3.3
 
 
 def image(path, data=False):
@@ -50,13 +55,13 @@ def material(name):
         if d.get('normal'): n = N.new('ShaderNodeNormalMap'); L.new(tex('normal', True).outputs[0], n.inputs[1]); L.new(n.outputs[0], b.inputs['Normal'])
         if d['kind'] == 'foliage':
             a = N.new('ShaderNodeMath'); a.operation = 'GREATER_THAN'; L.new(q.outputs[1], a.inputs[0]); a.inputs[1].default_value = d['alphaCutoff']; x = N.new('ShaderNodeMixShader'); L.new(a.outputs[0], x.inputs[0]); L.new(N.new('ShaderNodeBsdfTransparent').outputs[0], x.inputs[1]); L.new(last, x.inputs[2]); last = x.outputs[0]
-        if d['kind'] == 'glass': b.inputs['Emission Color'].default_value = (0.9, 0.42, 0.13, 1); b.inputs['Emission Strength'].default_value = 0.5 if NIGHT else 0.03
+        if d['kind'] == 'glass': b.inputs['Emission Color'].default_value = (0.9, 0.42, 0.13, 1); b.inputs['Emission Strength'].default_value = 17 if NIGHT else 0
     elif d['kind'] == 'beam': last = N.new('ShaderNodeBsdfTransparent').outputs[0]
     else:
         c = d.get('color', [0.1] * 3); b.inputs['Base Color'].default_value = (*[min(1, v) for v in c], 1); b.inputs['Roughness'].default_value = d.get('roughness', 1)
         if d.get('vertexColour'): L.new(mul(col.outputs[0], c), b.inputs['Base Color'])
-        if d['kind'] == 'unlit': b.inputs['Emission Color'].default_value = (*c, 1); b.inputs['Emission Strength'].default_value = 7
-        if name == 'ember': b.inputs['Emission Color'].default_value = (1, 0.18, 0.02, 1); b.inputs['Emission Strength'].default_value = 3.5
+        if d['kind'] == 'unlit': b.inputs['Emission Color'].default_value = (*c, 1); b.inputs['Emission Strength'].default_value = 95 if 'flame' in name else 0.9
+        if name == 'ember': b.inputs['Emission Color'].default_value = (1, 0.18, 0.02, 1); b.inputs['Emission Strength'].default_value = 150
     if d['kind'] == 'surface' and not d.get('doubleSided'):
         # The back of a wall that was opened: deep shade.
         g = N.new('ShaderNodeNewGeometry'); e = N.new('ShaderNodeBsdfDiffuse'); e.inputs[0].default_value = (0.012, 0.011, 0.010, 1); x = N.new('ShaderNodeMixShader'); L.new(g.outputs['Backfacing'], x.inputs[0]); L.new(last, x.inputs[1]); L.new(e.outputs[0], x.inputs[2]); last = x.outputs[0]
@@ -80,6 +85,8 @@ def place(name, p, yaw=0, s=1, level=0, turn=None):
 
 def cut(o, keep):
     """Keeps the parts of a thing that lie in one of the boxes [x0, x1, z0, z1, top], given in the space of a house, and drops the rest."""
+    # Only what the camera sees is cut in the game: the whole thing still throws its shadow.
+    ghost = o.copy(); bpy.context.collection.objects.link(ghost); ghost.visible_camera = ghost.visible_diffuse = ghost.visible_glossy = ghost.visible_transmission = False
     frame, boxes = keep; inv = frame.inverted() @ o.matrix_world; me = o.data.copy(); me.transform(inv); bm = bmesh.new(); bm.from_mesh(me); planes = set()
     for x0, x1, z0, z1, top in boxes:
         for axis, v in ((0, x0), (0, x1), (1, z0), (1, z1), (2, top)):
@@ -96,7 +103,7 @@ def cut(o, keep):
 
 def light(p, c, e, r=0.12, kind='POINT'):
     l = bpy.data.objects.new('L', bpy.data.lights.new('L', kind)); l.data.energy = e; l.data.color = c; l.location = to(p)
-    if kind == 'POINT': l.data.shadow_soft_size = r
+    if kind == 'POINT': l.data.shadow_soft_size = r; l.data.use_shadow = not INDOOR
     bpy.context.collection.objects.link(l); return l
 
 
@@ -106,7 +113,7 @@ def person(name, p, yaw):
         for s in o.material_slots: s.material = material(s.material.name.split('.')[0]) if s.material.name.split('.')[0] in MATS['materials'] else s.material
     for n, side in (('LeftArm', 1), ('RightArm', -1)):
         for b in rig.pose.bones:
-            if b.name.endswith(n): b.rotation_mode = 'XYZ'; b.rotation_euler = (1.15, 0, 0)
+            if b.name.endswith(n): b.rotation_mode = 'XYZ'; b.rotation_euler = (-1.1, 0, 0)
     rig.matrix_world = Matrix.LocRotScale(to(p), spin(yaw), Vector((1, 1, 1))) @ rig.matrix_world
 
 
@@ -118,9 +125,9 @@ def shoot(name, eye, at, fov=26):
         for d in pr.devices: d.use = d.type == 'OPTIX'
         q.device = 'GPU'
     except Exception as x: print('no card:', x)
-    scene.render.resolution_x, scene.render.resolution_y = W, H; v = scene.view_settings; v.view_transform = 'AgX'; v.look = 'AgX - Medium High Contrast'; q.film_exposure = 2 ** float(os.environ.get('EV', 1.6 if not NIGHT else 2.4))
-    w = bpy.data.worlds.new('W'); scene.world = w; w.use_nodes = True; b = w.node_tree.nodes['Background']; b.inputs[0].default_value = (0.2, 0.28, 0.45, 1) if NIGHT else (0.6, 0.68, 0.82, 1); b.inputs[1].default_value = 0.09 if NIGHT else 0.42
-    s = light((0, 60, 0), (0.6, 0.74, 1) if NIGHT else (1, 0.93, 0.84), 0.35 if NIGHT else 2.6, kind='SUN'); s.data.angle = 0.03; s.rotation_euler = to(tuple(map(float, os.environ.get('SUN', '-0.55,-0.85,0.5').split(',')))).to_track_quat('-Z', 'Y').to_euler()
+    scene.render.resolution_x, scene.render.resolution_y = W, H; v = scene.view_settings; v.view_transform = 'AgX'; v.look = 'AgX - Base Contrast'; q.film_exposure = 2 ** float(os.environ.get('EV', 0.4)) / (1.2 * 2 ** EV)
+    w = bpy.data.worlds.new('W'); scene.world = w; w.use_nodes = True; b = w.node_tree.nodes['Background']; b.inputs[0].default_value = (*LOOK['skyMiddle'], 1); b.inputs[1].default_value = FILL; w.cycles.sampling_method = 'NONE'
+    s = light((0, 60, 0), LOOK['moonColor'] if NIGHT else LOOK['sunColor'], LOOK['moonLux'] * 0.5 if NIGHT else LOOK['sunLux'], kind='SUN'); s.data.angle = 0.03; s.rotation_euler = to(tuple(map(float, os.environ.get('SUN', '-0.55,-0.85,0.5').split(',')))).to_track_quat('-Z', 'Y').to_euler()
     scene.render.image_settings.file_format = 'JPEG'; scene.render.image_settings.quality = 92; scene.render.filepath = f'{OUT}/{name}.jpg'; bpy.ops.render.render(write_still=True); print('wrote', scene.render.filepath)
 
 
@@ -184,14 +191,17 @@ def moving():
         for o in parts: cut(o, (frame, boxes))
 if s['key'] == 'chandler': place('shopwheel', out(1.9, -0.55)[:1] + (hp[1] + 1.95,) + out(1.9, -0.55)[2:], 20)
 moving(); goods(s, is_open)
+for q in s['swings']: place(q['part'], q['position'], s['yaw'])
 fl = bpy.data.meshes.new('ground'); c = to((at[0], hp[1], at[2])); K = 30; fl.from_pydata([(c.x - K, c.y - K, c.z), (c.x + K, c.y - K, c.z), (c.x + K, c.y + K, c.z), (c.x - K, c.y + K, c.z)], [], [(0, 1, 2, 3)]); uv = fl.uv_layers.new(name='UVMap'); a_ = fl.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
 for i, v in enumerate(((0, 0), (2 * K, 0), (2 * K, 2 * K), (0, 2 * K))): uv.data[i].uv = v; a_.data[i].color = (0.7, 0.72, 0.75, 1)
 fl.materials.append(material('cobble')); bpy.context.collection.objects.link(bpy.data.objects.new('ground', fl))
-for l in s['lights']: light(l['position'], l['color'], l['intensity'] * (11 if not NIGHT else 5))
+for l in s['lights']: light(l['position'], l['color'], candela(l['intensity'] * 3.3 * 2 ** (max(0, LOOK['ev'] - 1.4) * 0.85)))
 if NIGHT:
     for l in json.loads((BASE / 'World/lights.json').read_text())['lights']:
-        if l['kind'] in ('lamp', 'candle') and math.hypot(l['position'][0] - at[0], l['position'][2] - at[2]) < 20: light(l['position'], l['color'], l['intensity'] * 7)
+        if l['kind'] in ('lamp', 'candle') and math.hypot(l['position'][0] - at[0], l['position'][2] - at[2]) < 20: light(l['position'], l['color'], candela(l['intensity'] * BRIGHT))
 if os.environ.get('PEOPLE', '1') == '1':
-    try: person('hunter', who, math.degrees(math.atan2(-away[0], -away[1])) + 20)
+    try:
+        person('hunter', who, math.degrees(math.atan2(-away[0], -away[1])) + 20)
+        if ROOM and 'counter' in s: person('merchant', s['counter'][:3], s['counter'][3])
     except Exception as x: print('nobody:', x)
 shoot(os.environ.get('NAME', f'{MODE}_{s["key"]}'), eye, at)

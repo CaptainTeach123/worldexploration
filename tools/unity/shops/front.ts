@@ -4,7 +4,7 @@ import { makeRng, noise2, range, type Rng } from '@tln/shared/math';
 import { archPath } from '../../../apps/client/src/kit/gothic';
 import { lanternHead } from '../../../apps/client/src/kit/house';
 import { metal, slab, TAU, W, type Build } from '../detail/kit/base';
-import { FLAP, headOf, SHOPS, SILL, windows, type Shop, type Tone3 } from './shops';
+import { doorArch, FLAP, headOf, SHOPS, SILL, windows, type Shop, type Tone3 } from './shops';
 
 /** Painted boards. `k` is the wear of one board. */
 export const painted = (b: MeshBuilder, t: Tone3, k = 1): MeshBuilder => b.mat(b.close ? 'board' : 'timber').tint(t[0] * k, t[1] * k, t[2] * k);
@@ -53,7 +53,7 @@ export function openShop(b: MeshBuilder, p: Placement, s: Shop): void {
     if (b.close) for (const h of g.holes) painted(b, s.paint, 0.8).moulding(h, -0.035, Z - 0.09, Z - 0.05, false, false);
   }
   // The doorway: oak posts, a pointed head and a sill that is worn hollow.
-  const hole = archPath(dw, s.door.h, 1.0, b.close ? 8 : 4).map(([x, y]): V2 => [x + dx, y]);
+  const hole = doorArch(s, b.close ? 8 : 4).map(([x, y]): V2 => [x + dx, y]);
   W(b, r, 0.85).extrude([[dx - dw / 2 - 0.2, 0], ...hole, [dx + dw / 2 + 0.2, 0], [dx + dw / 2 + 0.2, H + 0.14], [dx - dw / 2 - 0.2, H + 0.14]], [], Z - 0.3, Z - 0.03);
   if (b.fine) { painted(b, s.paint, 0.95).moulding(hole, -0.09, Z - 0.04, Z + 0.035); painted(b, s.paint, 0.55).moulding(hole.map(([x, y]): V2 => [dx + (x - dx) * 1.11, y * 1.035]), -0.03, Z - 0.03, Z + 0.06, false, false); }
   for (const e of [-1, 1]) beam([dx + e * (dw / 2 + 0.17), 0.02, Z - 0.05], [dx + e * (dw / 2 + 0.17), H + 0.1, Z - 0.05], 0.15, 0.2, 0.9);
@@ -145,7 +145,7 @@ export const FRONTS: Record<string, Build> = {
 /** Parts of a front that move: made once for each shop, and hung by the game. Leaves have their hinge at x = 0, flaps along y = 0. */
 export function movingParts(s: Shop): Record<string, (b: MeshBuilder) => void> {
   if (s.open) return {};
-  const Z = 0, wins = windows(s), H = headOf(s), half = s.door.w / 2 - 0.012, arch = archPath(s.door.w, s.door.h, 1.0, 8), top = (x: number): number => { for (let i = 0; i < arch.length - 1; i++) { const [a, ya] = arch[i], [c, yc] = arch[i + 1]; if ((x - a) * (x - c) <= 0 && Math.abs(c - a) > 1e-6) return ya + ((yc - ya) * (x - a)) / (c - a) - 0.02; } return s.door.h * 0.6; };
+  const Z = 0, wins = windows(s), H = headOf(s), half = s.door.w / 2 - 0.012, arch = doorArch(s, 8), top = (x: number): number => { for (let i = 0; i < arch.length - 1; i++) { const [a, ya] = arch[i], [c, yc] = arch[i + 1]; if ((x - a) * (x - c) <= 0 && Math.abs(c - a) > 1e-6) return ya + ((yc - ya) * (x - a)) / (c - a) - 0.02; } return s.door.h * 0.6; };
   // `side` 1 hangs at the left end of the opening and reaches to +x.
   const leaf = (side: number) => (b: MeshBuilder): void => {
     const r = makeRng(77 + side * 9 + s.key.length), n = 4;
@@ -159,6 +159,10 @@ export function movingParts(s: Shop): Record<string, (b: MeshBuilder) => void> {
   };
   // The wheel of the chandler, about its axle.
   const wheel = (b: MeshBuilder): void => { const r = makeRng(8); W(b, r, 0.9).lathe(0, 0, [[0.09, -0.08], [0.1, 0], [0.06, 0.06]], 10); for (let i = 0; i < 6; i++) { b.push().rotY((i * TAU) / 6); W(b, r, 1).beam([0, 0, 0.05], [0, 0.03, 0.44], 0.035); W(b, r, 1.1).beam([-0.19, 0.0, 0.42], [0.19, 0.0, 0.42], 0.022); const n = b.close ? 7 : 4; for (let k = 0; k < n; k++) { const x = -0.165 + (k * 0.33) / (n - 1), h = 0.34; b.mat('wax', 0.92).lathe(x, 0.42, [[0, -0.06 - h], [0.015, -0.055 - h], [0.016, -0.06 - h * 0.6], [0.011, -0.07], [0, -0.06]], b.close ? 6 : 4); } b.pop(); } };
-  const tall = H - SILL; return { ...(s.key === 'chandler' ? { shopwheel: wheel } : {}), [`shopleaf_${s.key}_l`]: leaf(1), [`shopleaf_${s.key}_r`]: leaf(-1), [`shoplow_${s.key}`]: flap(FLAP), [`shophigh_${s.key}`]: flap(tall - FLAP + 0.02) };
+  // Scales with something in one pan already, about the hook that they hang from.
+  const scales = (b: MeshBuilder): void => { const r = makeRng(12); metal(b, 0.9).beam([0, 0, 0], [0, -0.45, 0], 0.014).beam([-0.4, -0.47, 0], [0.4, -0.43, 0], 0.022); for (const [x, y] of [[-0.4, -1.13], [0.4, -1.03]] as const) { for (let i = 0; i < 3; i++) metal(b, 0.8).beam([x, y + 0.63, 0], [x + Math.sin(i * 2.1) * 0.15, y, Math.cos(i * 2.1) * 0.15], 0.005); b.mat('steel').tint(1.05, 0.62, 0.36).lathe(x, 0, [[0.03, y - 0.04], [0.16, y], [0.155, y + 0.006], [0, y - 0.03]], 14); } b.mat('dressed').tint(2.2, 1.6, 0.6); for (let i = 0; i < 9; i++) b.lathe(-0.4 + range(r, -0.07, 0.07), range(r, -0.07, 0.07), [[0.013, -1.15 + i * 0.002], [0.013, -1.144 + i * 0.002], [0, -1.143 + i * 0.002]], 7); };
+  /** A lantern on a chain, about its hook. */
+  const lamp = (b: MeshBuilder): void => { const n = b.close ? 6 : 1; for (let i = 0; i < n; i++) metal(b, 0.8).push().move(0, -0.045 - i * 0.06, 0).rotY(i * HP).box(0, -0.036, 0, 0.034, 0.066, 0.009, 0.004).pop(); lanternHead(b, 0, -1.0, 0, 0.86); };
+  const tall = H - SILL; return { ...(s.key === 'chandler' ? { shopwheel: wheel } : {}), ...(s.key === 'pawnbroker' ? { shopscales: scales } : {}), ...(s.key === 'baker' ? { shoplamp: lamp } : {}), [`shopleaf_${s.key}_l`]: leaf(1), [`shopleaf_${s.key}_r`]: leaf(-1), [`shoplow_${s.key}`]: flap(FLAP), [`shophigh_${s.key}`]: flap(tall - FLAP + 0.02) };
 }
 

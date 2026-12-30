@@ -20,6 +20,7 @@ namespace LongNight.Detail
         public ShopFlapEntry flaps = new ShopFlapEntry();
         public ShopSlot[] slots = Array.Empty<ShopSlot>();
         public ShopLight[] lights = Array.Empty<ShopLight>();
+        public ShopSwing[] swings = Array.Empty<ShopSwing>();
     }
 
     [Serializable] public sealed class ShopDoorEntry { public float[] left = Array.Empty<float>(), right = Array.Empty<float>(), step = Array.Empty<float>(); }
@@ -27,5 +28,7 @@ namespace LongNight.Detail
 
     /// <summary>A place for goods. <c>n</c> counts through what the shop sells, and -1 waits for single pieces of a later version.</summary>
     [Serializable] public sealed class ShopSlot { public int n; public float[] position = Array.Empty<float>(); public float yaw, scale = 1; public bool outside, hangs; }
+    /// <summary>Something that hangs from the ceiling: its mesh, its hook, and by how many degrees it leans.</summary>
+    [Serializable] public sealed class ShopSwing { public string part = ""; public float[] position = Array.Empty<float>(); public float lean; }
     [Serializable] public sealed class ShopLight { public float[] position = Array.Empty<float>(), color = Array.Empty<float>(); public float intensity, radius; }
 }

@@ -14,7 +14,7 @@ namespace LongNight.Editor.World
     /// <summary>Gathers everything that is brought to the player while he walks into one asset, Built/World.asset.</summary>
     public static class LibraryStep
     {
-        [BuildStep(130, "Library of the world", Version = 4)]
+        [BuildStep(130, "Library of the world", Version = 5)]
         public static void Run()
         {
             WorldFile world = JsonFile.Read<WorldFile>(Paths.World + "world.json");

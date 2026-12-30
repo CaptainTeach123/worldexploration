@@ -22,7 +22,7 @@ namespace LongNight.Editor.World
             var things = new List<GameObject>();
             foreach (CatalogMesh mesh in catalog.meshes)
             {
-                bool isWare = mesh.name.StartsWith("ware_", StringComparison.Ordinal), isPart = mesh.group == "Shops" && (mesh.name.StartsWith("shopleaf_", StringComparison.Ordinal) || mesh.name.StartsWith("shoplow_", StringComparison.Ordinal) || mesh.name.StartsWith("shophigh_", StringComparison.Ordinal) || mesh.name == "shopwheel");
+                bool isWare = mesh.name.StartsWith("ware_", StringComparison.Ordinal), isPart = mesh.group == "Shops" && (mesh.name.StartsWith("shopleaf_", StringComparison.Ordinal) || mesh.name.StartsWith("shoplow_", StringComparison.Ordinal) || mesh.name.StartsWith("shophigh_", StringComparison.Ordinal) || mesh.name == "shopwheel" || mesh.name == "shopscales" || mesh.name == "shoplamp");
                 if (!isWare && !isPart && Array.IndexOf(Weapons, mesh.name) < 0) continue;
                 GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabStep.Path(mesh));
                 things.Add(prefab != null ? prefab : throw new InvalidOperationException($"{PrefabStep.Path(mesh)} is missing. Run Long Night > Build Everything again."));

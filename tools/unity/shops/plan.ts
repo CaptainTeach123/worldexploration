@@ -31,7 +31,7 @@ export function shops(d: Detail, houses: readonly Placement[]): Detail {
     thing('shoproom', 0, 0, 0, { v, x0, x1, z0, z1, h: s.h, w: s.w, d: s.d, ...(s.open ? { x1: x0 } : {}), wood: ['tavern', 'pawnbroker', 'merchant'].includes(s.key) ? 1 : 0 });
     if (s.open) return;
     // The arm of the sign hangs beside the door, on the side away from the window.
-    const wide = windows(s).sort((a, b) => b[1] - b[0] - a[1] + a[0])[0] ?? [s.door.x - 9, s.door.x - 8], mid = (wide[0] + wide[1]) / 2, side = s.door.x > mid ? 1 : -1, sx = Math.max(-s.w / 2 + 0.3, Math.min(s.w / 2 - 0.3, s.door.x + side * (s.door.w / 2 + 0.36)));
+    const wide = windows(s).sort((a, b) => b[1] - b[0] - a[1] + a[0])[0] ?? [s.door.x - 9, s.door.x - 8], mid = (wide[0] + wide[1]) / 2, side = s.door.x > mid ? 1 : -1, sx = s.sign ?? Math.max(-s.w / 2 + 0.3, Math.min(s.w / 2 - 0.3, s.door.x + side * (s.door.w / 2 + 0.36)));
     thing('shopsign', sx, 3.55, D + 0.06, { v }); { const q = at(sx, D + 1.95); d.lights.push({ ...q, y: h.y + 3.05, r: 1, g: 0.62, b: 0.28, intensity: 7, radius: 7, kind: 'lamp' }); }
     for (const [a, b] of windows(s)) thing('shopawning', (a + b) / 2, headOf(s) + 0.42, D + 0.1, { v, w: Math.round((b - a + 0.2) * 100) / 100 });
   });
