@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, Break, cameraPosition, color, dFdx, dFdy, diffuseColor, dot, faceDirection, float, Fn, hash, If, instanceIndex, Loop, mix, mrt, normalMap, normalView, normalWorld, normalWorldGeometry, positionLocal, positionView, positionViewDirection, positionWorld, roughness, sin, smoothstep, specularF90, texture, uv, vec2, vec3, vec4, vertexColor } from 'three/tsl';
+import { attribute, Break, cameraPosition, color, dFdx, dFdy, diffuseColor, dot, faceDirection, float, Fn, hash, If, Loop, mix, mrt, normalMap, normalView, normalWorld, normalWorldGeometry, positionLocal, positionView, positionViewDirection, positionWorld, roughness, sin, smoothstep, specularF90, texture, uv, vec2, vec3, vec4, vertexColor } from 'three/tsl';
 import { env, features, noiseTexture } from './env';
 
 /* TSL node types are deep generics that slow the compiler and add little safety here. */

@@ -1,4 +1,6 @@
 import * as THREE from 'three/webgpu';
+import { dot, float, mix, texture, uv, vec3 } from 'three/tsl';
+import { env } from '@nocturne/engine/renderer/env';
 import { ChunkStreamer } from '@nocturne/engine/world/chunkStreamer';
 import type { LightPool, LightSource } from '@nocturne/engine/renderer/lightPool';
 import type { Quality } from '@nocturne/engine/renderer/quality';
@@ -12,8 +14,16 @@ import { TILES, type Library } from './library';
 
 const FLICKER: Record<LightSpot['kind'], number> = { lamp: 0.07, torch: 0.3, candle: 0.2, forge: 0.35, window: 0 };
 
-/** Height in metres, turn that brings the front to +Z, and brightness for each sculpted prop. */
-const SCULPT: Record<string, { height: number; yaw: number; tone: number }> = { m_fountain: { height: 6.6, yaw: 0, tone: 1.6 }, m_gargoyle: { height: 1.5, yaw: 0, tone: 1.8 }, m_knight: { height: 3.3, yaw: 0, tone: 1.4 }, m_stallfood: { height: 2.9, yaw: 0, tone: 1 }, m_stallcloth: { height: 2.9, yaw: 0, tone: 1 }, m_horsecart: { height: 2.2, yaw: 0, tone: 1 }, m_clutter: { height: 1.25, yaw: 0, tone: 0.8 } };
+/** Height in metres, turn that brings the front to +Z, brightness, and how much of its painted colour each sculpted prop keeps. */
+const SCULPT: Record<string, { height: number; yaw: number; tone: number; colour?: number }> = { m_fountain: { height: 6.6, yaw: 0, tone: 1.6 }, m_gargoyle: { height: 1.5, yaw: 0, tone: 1.8 }, m_knight: { height: 3.3, yaw: 0, tone: 1.4 }, m_stallfood: { height: 2.9, yaw: 0, tone: 0.66, colour: 0.34 }, m_stallcloth: { height: 2.9, yaw: 0, tone: 0.85, colour: 0.5 }, m_horsecart: { height: 2.2, yaw: 0, tone: 0.9, colour: 0.6 } };
+/** Sculpted props arrive in clean, bright paint. Mute it towards old oak and undyed cloth, and let rain darken it like everything else. */
+function age(src: THREE.MeshStandardMaterial, tone: number, colour: number): THREE.MeshStandardNodeMaterial {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  type N = any;
+  const m = new THREE.MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, roughness: 0.94, metalness: 0 }); m.normalScale.copy(src.normalScale); m.side = src.side;
+  const c: N = src.map ? (texture(src.map, uv()) as N).rgb : vec3(src.color.r, src.color.g, src.color.b), grey: N = dot(c, vec3(0.3, 0.59, 0.11)).mul(vec3(1.04, 1, 0.84));
+  m.colorNode = mix(grey, c, colour).mul(tone).mul(float(1).sub((env.wet as N).mul(0.3))); m.roughnessNode = float(0.94).sub((env.wet as N).mul(0.3)); return m;
+}
 
 /** The visible world: terrain, settlements, flora, water and flames, streamed around a focus point. */
 export class WorldView {
@@ -62,22 +72,17 @@ export class WorldView {
       const list = this.map.settlements.filter((p) => p.kind === kind); if (!list.length) return;
       const g = await this.lib.assets.model(`models/${kind}.glb`), src: THREE.Mesh[] = []; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (o instanceof THREE.Mesh) src.push(o); });
       const box = new THREE.Box3().setFromObject(g.scene), k = d.height / (box.max.y - box.min.y), fit = new THREE.Matrix4().makeRotationY(d.yaw).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2)), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-      for (const s of src) { const mat = s.material as THREE.MeshStandardMaterial; mat.metalness = 0; mat.metalnessMap = null; mat.roughnessMap = null; mat.roughness = 0.94; mat.color.setScalar(d.tone); const im = new THREE.InstancedMesh(s.geometry, mat, list.length); im.castShadow = im.receiveShadow = true; im.name = kind; list.forEach((p, i) => im.setMatrixAt(i, m.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw), new THREE.Vector3(p.scale, p.scale, p.scale)).multiply(fit).multiply(s.matrixWorld))); im.computeBoundingSphere(); im.count = 0; this.sculpts.push({ im, all: im.instanceMatrix.array.slice() as Float32Array, near: '' }); this.root.add(im); }
+      for (const s of src) { const im = new THREE.InstancedMesh(s.geometry, age(s.material as THREE.MeshStandardMaterial, d.tone, d.colour ?? 1), list.length); im.castShadow = im.receiveShadow = true; im.name = kind; const at = list.map((p) => ({ x: p.x, z: p.z, m: m.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw), new THREE.Vector3(p.scale, p.scale, p.scale)).multiply(fit).multiply(s.matrixWorld).clone() })); at.forEach((a, i) => im.setMatrixAt(i, a.m)); im.computeBoundingSphere(); this.sculpted.push({ im, at, far: Math.min(d.height * 46, this.quality.propRadius) }); this.root.add(im); }
     }));
   }
-  private readonly sculpts: { im: THREE.InstancedMesh; all: Float32Array; near: string }[] = [];
-  /** Draw only the sculpted props near the player. A little slack keeps one on the border from flickering. */
-  private cullSculpts(): void {
-    const c = this.focus, R = this.quality.propRadius;
-    for (const s of this.sculpts) {
-      const n = s.all.length / 16, was = new Set(s.near.split(',')), pick: number[] = [];
-      for (let i = 0; i < n; i++) { const d = Math.hypot(s.all[i * 16 + 12] - c.x, s.all[i * 16 + 14] - c.z); if (d < R + (was.has(String(i)) ? 8 : 0)) pick.push(i); }
-      const key = pick.join(); if (key === s.near && s.im.count === pick.length) continue;
-      s.near = key; s.im.count = pick.length; s.im.visible = pick.length > 0;
-      pick.forEach((i, k) => { (s.im.instanceMatrix.array as Float32Array).set(s.all.subarray(i * 16, i * 16 + 16), k * 16); }); s.im.instanceMatrix.needsUpdate = true; if (pick.length) s.im.computeBoundingSphere();
-    }
+  private readonly sculpted: { im: THREE.InstancedMesh; far: number; at: { x: number; z: number; m: THREE.Matrix4 }[] }[] = [];
+  private readonly sculptedFor = new THREE.Vector3(1e9, 0, 0);
+  /** Instances cannot be culled one by one, so only those near enough to matter are drawn at all. The bounding sphere still covers every one. */
+  private cullSculptures(c: THREE.Vector3): void {
+    if (!this.sculpted.length || Math.hypot(c.x - this.sculptedFor.x, c.z - this.sculptedFor.z) < 10) return;
+    this.sculptedFor.copy(c);
+    for (const { im, at, far } of this.sculpted) { let n = 0; for (const a of at) if (Math.hypot(a.x - c.x, a.z - c.z) < far) im.setMatrixAt(n++, a.m); im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; }
   }
-  private tickNo = 0;
   private emit(): void { const c = this.focus; this.smoke.set([...this.chimneys.values()].flat().sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))); }
   private drop(key: string): void { if (this.chimneys.delete(key)) this.emit(); const g = this.groups.get(key); if (!g) return; this.root.remove(g); g.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); this.groups.delete(key); }
   private loadTerrain(cx: number, cz: number, key: string, n: number): void {
@@ -88,8 +93,9 @@ export class WorldView {
       const g = new THREE.Group(), m = new THREE.Mesh(parts[0].geo, this.lib.get('terrain')); m.receiveShadow = true; m.position.set(cx * CHUNK, 0, cz * CHUNK); g.add(m); this.groups.set(`t${key}`, g); this.root.add(g);
     });
   }
-  private readonly fine = new Map<string, boolean>();
-  private wantFine(cx: number, cz: number): boolean { return Math.hypot((cx + 0.5) * CHUNK - this.focus.x, (cz + 0.5) * CHUNK - this.focus.z) < this.quality.buildingDetail; }
+  private readonly fine = new Map<string, 0 | 1 | 2>();
+  /** Every stone is modelled in the few chunks around the camera, chamfers a little further out, and flat walls beyond. A chunk keeps its detail for a few metres more, so that pacing on a border rebuilds nothing. */
+  private wantFine(cx: number, cz: number, have = 0): 0 | 1 | 2 { const d = Math.hypot((cx + 0.5) * CHUNK - this.focus.x, (cz + 0.5) * CHUNK - this.focus.z), R = this.quality.buildingDetail, near = R < 60 ? 0 : Math.max(46, R * 0.46); return d < near + (have > 1 ? 8 : 0) ? 2 : d < R + (have ? 8 : 0) ? 1 : 0; }
   private loadStatics(cx: number, cz: number, key: string): void {
     const list = this.map.fixedIn(cx, cz).filter((p) => !isFlora(p.kind) && !(p.kind in SCULPT));
     if (!list.length) return;
@@ -98,7 +104,7 @@ export class WorldView {
       if (!this.statics.loaded.has(key) || this.fine.get(key) !== fine) { parts.forEach((p) => p.geo.dispose()); return; }
       this.drop(`s${key}`);
       const g = new THREE.Group();
-      for (const p of parts) { const m = new THREE.Mesh(p.geo, this.lib.get(p.mat)); m.castShadow = !['flame', 'wax', 'ember', 'pane', 'stained', 'leaf_ivy', 'iron', 'flag', 'beam'].includes(p.mat); m.receiveShadow = true; m.position.set(ox, 0, oz); g.add(m); }
+      for (const p of parts) { const m = new THREE.Mesh(p.geo, this.lib.get(p.mat)); m.castShadow = !['flame', 'wax', 'ember', 'pane', 'stained', 'leaf_ivy', 'iron', 'flag', 'beam', 'block', 'board'].includes(p.mat); m.receiveShadow = true; m.position.set(ox, 0, oz); g.add(m); }
       this.groups.set(`s${key}`, g); this.root.add(g);
       if (parts.marks.length) { this.chimneys.set(`s${key}`, parts.marks.map((m) => ({ x: m.x + ox, y: m.y, z: m.z + oz }))); this.emit(); }
     });
@@ -120,9 +126,8 @@ export class WorldView {
     this.focus.copy(c);
     const budget = o.budget ?? 6;
     this.backlog = this.geo.pending > 24 ? this.backlog : this.terrain.update([c], budget) + this.statics.update([c], budget);
-    if (this.geo.pending < 12) { let n = 0; for (const [key, e] of this.terrain.loaded) { const w = this.want(e.cx, e.cz, this.lod.get(key)); if (w !== this.lod.get(key)) { this.loadTerrain(e.cx, e.cz, key, w); if (++n >= 4) break; } } for (const [key, f] of this.fine) { const c = this.statics.loaded.get(key); if (c && f !== this.wantFine(c.cx, c.cz)) { this.loadStatics(c.cx, c.cz, key); if (++n >= 6) break; } } }
-    this.flora.update(c);
-    if (o.dt > 1 || this.tickNo++ % 12 === 0) this.cullSculpts();
+    if (this.geo.pending < 12) { let n = 0; for (const [key, e] of this.terrain.loaded) { const w = this.want(e.cx, e.cz, this.lod.get(key)); if (w !== this.lod.get(key)) { this.loadTerrain(e.cx, e.cz, key, w); if (++n >= 4) break; } } for (const [key, f] of this.fine) { const c = this.statics.loaded.get(key); if (c && f !== this.wantFine(c.cx, c.cz, f)) { this.loadStatics(c.cx, c.cz, key); if (++n >= 6) break; } } }
+    this.flora.update(c); this.cullSculptures(c);
     for (const { l, s } of this.lamps) s.on = l.kind === 'candle' || l.kind === 'forge' || l.kind === 'torch' || o.lampsLit;
     this.flames.begin();
     for (const t of this.torches) if ((t.x - c.x) ** 2 + (t.z - c.z) ** 2 < 180 ** 2) this.flames.put(t.x, t.y, t.z, t.s);

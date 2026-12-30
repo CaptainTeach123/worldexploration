@@ -10,7 +10,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { clamp, fbm2, hash2, lerp, makeRng, smoothstep } from '@tln/shared/math';
+import { clamp, fbm2, lerp, makeRng, smoothstep } from '@tln/shared/math';
 import { SURFACES as MAT, type Painter } from './surfaces';
 import { blur, canvas, MM } from './texture-kit';
 
