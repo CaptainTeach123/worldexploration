@@ -287,6 +287,55 @@ void NightDye(inout float3 c)
     c = lerp(lerp(c, first, a * _DyeA.a), second, b * _DyeB.a);
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// The Professor as the shadow of herself. The dark climbs from the hem to the hat behind a ragged seam that glows. Afterwards it
+// smoulders along her edges, and smoke crawls up over her. Everything hangs on where she stands (_ShadowAt), so nothing
+// swims over her as she walks. Characters/View/ShadowCoat.cs sets the values, on materials of her own. Tests/Motion/Strips/Picture.cs
+// does the same sums.
+// ---------------------------------------------------------------------------------------------------------------------
+struct NightGloom { float dark, seam, smoulder; };
+
+NightGloom NightShade(float3 p, float3 n)
+{
+    float3 q = p - _ShadowAt.xyz;
+    float t = _LN_Light.z, side = saturate((abs(n.x) - abs(n.z)) * 2 + 0.5);
+    float2 rise = float2(0, t * 0.13), smoke = lerp(NightNoise(q.xy * float2(1.9, 1.1) - rise), NightNoise(q.zy * float2(1.9, 1.1) - rise + 0.37), side);
+    float ragged = clamp((smoke.r - 0.55) * 1.1 + (NightFine(float2(q.x + q.z, q.y - q.z * 0.6) * 2.3) - 0.5) * 0.12, -0.32, 0.32);
+    // Without a place, as in the inspector, it covers everything alike.
+    float over = _ShadowAt.w > 0.01 ? lerp(-0.38, _ShadowAt.w + 0.38, _Shadow) - q.y + ragged : _Shadow * 1.4 - 0.7 + ragged;
+    NightGloom o;
+    o.dark = smoothstep(0, 0.05, over);
+    float thin = saturate(1 - abs(over - 0.010) / 0.016);
+    o.seam = (thin * thin + 0.10 * exp(-abs(over) * 16)) * saturate((1 - _Shadow) * 14);
+    o.smoulder = smoothstep(0.50, 0.70, smoke.g);
+    return o;
+}
+
+/// Nearly black, but never a hole: folds and seams keep a little of their light, and the moon finds a dull sheen on her.
+void NightDarken(float3 p, float3 n, inout SurfaceData s)
+{
+    float k = NightShade(p, n).dark;
+    s.baseColor = lerp(s.baseColor, Luminance(s.baseColor) * float3(0.13, 0.12, 0.155) + float3(0.0060, 0.0052, 0.0078), k);
+    s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.46, k * 0.8);
+    s.metallic *= 1 - 0.7 * k;
+}
+
+float3 NightEye(float3 p, float4 eye)
+{
+    float d = length(p - eye.xyz) / max(eye.w, 1e-4), halo = d * 0.42;
+    return float3(0.80, 0.84, 1.0) * (5.0 * smoothstep(1, 0.45, d)) + float3(0.34, 0.16, 0.90) * (0.55 * exp(-halo * halo));
+}
+
+/// Light of the seam, the edges and the eyes. It is as bright at noon as at midnight, because it is told against the exposure.
+float3 NightSmoulder(float3 p, float3 n, float3 V, float open)
+{
+    NightGloom g = NightShade(p, n);
+    float rim = pow(1 - saturate(abs(dot(n, V))), 4);
+    float3 light = float3(0.33, 0.10, 0.86) * (g.seam * 2.4 + g.dark * (rim * (0.05 + 0.85 * g.smoulder) + 0.010 * g.smoulder * (1.3 - open) + 0.0012));
+    if (_ShadowEyeA.w > 0) light += (NightEye(p, _ShadowEyeA) + NightEye(p, _ShadowEyeB)) * smoothstep(0.80, 0.97, _Shadow) * (0.86 + 0.14 * sin(_LN_Light.z * 3.1));
+    return light;
+}
+
 void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, inout float3 normalTS)
 {
     float3 p = GetAbsolutePositionWS(input.positionRWS);
@@ -314,6 +363,7 @@ void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, in
     NightGrade(_Grade, s.baseColor, s.perceptualSmoothness);
     if (_VertexTint > 0.5) s.baseColor *= input.color.rgb;
     if (_Glow > 0.5) return;
+    UNITY_BRANCH if (_Shadow > 0) NightDarken(p, input.tangentToWorld[2], s);
 #if !defined(SHADER_STAGE_RAY_TRACING)
     if (_Hollow > 0.5 && !input.isFrontFace)
     {
@@ -343,6 +393,7 @@ void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, in
 
 void NightGlow(FragInputs input, float2 uv, SurfaceData s, inout BuiltinData b)
 {
+    UNITY_BRANCH if (_Shadow > 0) b.emissiveColor += NightSmoulder(GetAbsolutePositionWS(input.positionRWS), input.tangentToWorld[2], GetWorldSpaceNormalizeViewDir(input.positionRWS), s.ambientOcclusion) * GetInverseCurrentExposureMultiplier();
     if (_Glow < 0.5 || _Glow > 4.5) return;
     float3 p = GetAbsolutePositionWS(input.positionRWS);
     float3 light = _GlowColor.rgb;

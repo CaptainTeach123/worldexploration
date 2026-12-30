@@ -35,6 +35,10 @@ namespace LongNight.Editor.World
         _DyeKeyA(""Its own colour, linear, and reach in stops"", Vector) = (0, 0, 0, 1)
         _DyeKeyB(""The same for the second"", Vector) = (0, 0, 0, 1)
         _DyeReach(""Reach in hue, and brightness against the key, for both"", Vector) = (0.5, 0.3, 1, 1)
+        _Shadow(""The Professor as the shadow of herself"", Range(0, 1)) = 0
+        _ShadowAt(""Where she stands, and how high the shadow climbs"", Vector) = (0, 0, 0, 0)
+        _ShadowEyeA(""One eye and its radius"", Vector) = (0, 0, 0, 0)
+        _ShadowEyeB(""The other"", Vector) = (0, 0, 0, 0)
 ";
 
         private const string GroundProperties = @"
@@ -65,7 +69,8 @@ namespace LongNight.Editor.World
 float _VertexTint, _Moss, _Porous, _Puddles, _HideRepeat, _Sway, _Glow, _Whole, _Hollow, _Crown;
 float4 _GlowColor, _Grade;
 float4 _DyeA, _DyeB, _DyeKeyA, _DyeKeyB, _DyeReach;
-float _Body;
+float _Body, _Shadow;
+float4 _ShadowAt, _ShadowEyeA, _ShadowEyeB;
 #ifdef LN_GROUND
 float4 _GroundRect, _LayerTiles;
 float _RockTile;

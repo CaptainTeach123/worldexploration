@@ -22,6 +22,7 @@ def write(name, P, F, U, C, J, W, texture):
     with open(OUT / f'{name}.mesh', 'wb') as f: f.write(np.array([n], '<i4').tobytes()); [f.write(a.tobytes()) for a in (P[i].astype('<f4'), U.astype('<f4'), C.astype('<f4'), J[i].astype('<i4'), W[i].astype('<f4'), t)]
 
 
+(OUT / 'noise.raw').write_bytes(np.asarray(Image.open(BASE / 'Art/Textures/noise.png').convert('RGB')).tobytes())  # For the shadow of the Professor.
 for who in sys.argv[2:] or RIGS:
     s = ufbx.load_file(str(BASE / f'Art/Characters/{who}.fbx')); m = s.meshes[0]; P = np.array([(-v.x, v.y, v.z) for v in m.vertices]); turned = (np.arange(len(m.faces))[:, None] * 3 + [0, 2, 1]).ravel()
     F = np.array(list(m.vertex_indices))[turned].reshape(-1, 3); U = np.array([(v.x, v.y) for v in m.vertex_uv.values])[np.array(list(m.vertex_uv.indices))[turned]]; names = [j[0] for j in RIGS[who]['joints']]; W = np.zeros((len(P), len(names)))

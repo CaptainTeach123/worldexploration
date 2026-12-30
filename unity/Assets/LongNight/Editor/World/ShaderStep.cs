@@ -12,7 +12,7 @@ namespace LongNight.Editor.World
     {
         private const string Folder = Paths.Root + "Shaders/Generated/";
 
-        [BuildStep(100, "Shaders", Version = 2)]
+        [BuildStep(100, "Shaders", Version = 3)]
         public static void Run()
         {
             UnityEditor.PackageManager.PackageInfo hdrp = UnityEditor.PackageManager.PackageInfo.FindForPackageName("com.unity.render-pipelines.high-definition")

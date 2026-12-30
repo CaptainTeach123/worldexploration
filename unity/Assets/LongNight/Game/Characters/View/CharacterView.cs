@@ -28,6 +28,10 @@ namespace LongNight.Characters
         private readonly bool _townsfolk; private readonly int _turn; private readonly GroundPatch _patch = new GroundPatch();
         private ActorFrame _frame; private Vector3 _at; private string? _prop; private float _step, _length; private bool _due; private System.Exception? _fault;
         private bool _wasSeen; private int _shown;
+        /// <summary>Made when somebody turns dark for the first time, which only the Professor does.</summary>
+        private ShadowCoat? _coat;
+        /// <summary>The shadow climbs a hand higher than her hat, because she raises her arms.</summary>
+        private const float Reach = 1.32f;
 
         internal CharacterView(GameObject body, IFigure figure, BoneBinding? bones, WorldGround ground, CharacterFactory factory, string always, float scale, bool townsfolk, int turn)
         {
@@ -54,7 +58,7 @@ namespace LongNight.Characters
             var f = new ActorFrame
             {
                 Place = s.position.ToMotion() / _scale, Yaw = Turn.Wrap(s.yaw * Mathf.Deg2Rad), Velocity = s.velocity.ToMotion() / _scale, Act = s.act ?? "", ActTime = s.actTime, Weapon = string.IsNullOrEmpty(s.weapon) ? _always.Length > 0 && s.prop == null ? _always : null : s.weapon, Prop = s.prop,
-                Lantern = s.lantern, Alert = s.alert, Talking = s.talking, Crouching = s.crouching, Health = s.health, LookAt = s.lookAt.ToMotion() / _scale, HasLookAt = s.lookAt != Vector3.zero,
+                Lantern = s.lantern, Alert = s.alert, Talking = s.talking, Crouching = s.crouching, Health = s.health, Shade = _person != null ? Mathf.Clamp01(s.shadow) : 0, LookAt = s.lookAt.ToMotion() / _scale, HasLookAt = s.lookAt != Vector3.zero,
             };
             // How much is worked out depends on how large somebody is on the screen, and not on where the player stands.
             Transform? eye = _factory.Eye; float far = eye != null ? (eye.position - s.position).sqrMagnitude : 0; f.Far = far > FarAway * FarAway; f.Plain = _townsfolk && far > PlainFrom * PlainFrom;
@@ -80,8 +84,9 @@ namespace LongNight.Characters
             if (_body == null) return; if (_fault != null) { _factory.Tell($"{_body.name} cannot move: {_fault}"); _fault = null; }
             _body.transform.SetPositionAndRotation(_at, Quaternion.Euler(0, _figure.Facing * Mathf.Rad2Deg, 0)); if (!_due) return;
             _bones!.Write(); if (_person == null) return;
+            Darken(_person);
             string? held = _person.Weapon.Shown ? _frame.Weapon ?? (_person.PropAsWeapon ? _prop : CrookOrNothing()) : null; float size = _person.Stature / 1.86f, own = 1 / _scale;
-            _weapon.Show(held, _person.Weapon, size); _lantern.Show(_person.Lantern.Shown ? _person.LanternName : null, _person.Lantern, own);
+            _weapon.Show(held, _person.Weapon, size, _coat); _lantern.Show(_person.Lantern.Shown ? _person.LanternName : null, _person.Lantern, own, _coat);
             Extra(ref _held, "Prop", _person.Prop, _person.PropName, own); Extra(ref _other, "Other", _person.Other, _person.OtherName, own); Extra(ref _sheath, "Sheath", _person.Sheath, _person.SheathName, size); Extra(ref _strap, "Strap", _person.Strap, _strapName, 1);
         }
 
@@ -89,13 +94,20 @@ namespace LongNight.Characters
         private void Extra(ref HeldItem? item, string what, in Held held, string mesh, float size)
         {
             if (!held.Shown) { item?.Show(null, held, size); return; }
-            item ??= new HeldItem(what, _body.transform, _factory); item.Show(mesh, held, size);
+            item ??= new HeldItem(what, _body.transform, _factory); item.Show(mesh, held, size, _coat);
+        }
+
+        private void Darken(Humanoid h)
+        {
+            float share = _frame.Shade; if (share <= 0 && (_coat == null || !_coat.IsWorn)) return; _coat ??= new ShadowCoat(_skins);
+            Quaternion face = _body.transform.rotation; Vector3 World(System.Numerics.Vector3 v) => _at + face * (v.ToUnity() * _scale);
+            _coat.Put(share, _at, h.Bones.Rig.Height * Reach * _scale, World(h.Eye(false)), World(h.Eye(true)), h.EyeSize * _scale);
         }
 
         private string? CrookOrNothing() => _figure.Bones.Rig.Name == "saint" ? "crook" : null;
 
         private bool IsSeen() { foreach (SkinnedMeshRenderer r in _skins) if (r != null && r.isVisible) return true; return false; }
 
-        public void Dispose() { if (_body != null) Object.Destroy(_body); }
+        public void Dispose() { _coat?.Dispose(); if (_body != null) Object.Destroy(_body); }
     }
 }

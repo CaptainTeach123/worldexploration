@@ -17,6 +17,8 @@ namespace LongNight.Motion
         public string? Prop;
         public bool Lantern, Alert, Talking, Crouching;
         public float Health;
+        /// <summary>How far she is the shadow of herself, 0 to 1. It changes how she stands and walks. Only the Professor has one.</summary>
+        public float Shade;
         public Vector3 LookAt;
         public bool HasLookAt;
         /// <summary>Too small on the screen for a sleeve to be seen in a coat: elbows, hands and weapons are no longer kept clear of the clothes, and cloth is worked out more simply.</summary>
