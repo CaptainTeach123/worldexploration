@@ -90,7 +90,7 @@ def weather(t, col, rough, porous):
     """Wet stone after the night, and rime on what faces the sky, as in NightWeather."""
     g = t.nodes.new('ShaderNodeNewGeometry'); s = t.nodes.new('ShaderNodeSeparateXYZ'); t.links.new(g.outputs['Normal'], s.inputs[0]); up = calc(t, 'MAXIMUM', s.outputs[2], 0); nz = t.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 1.3; nz.inputs['Detail'].default_value = 5; t.links.new(g.outputs['Position'], nz.inputs['Vector'])
     wet = calc(t, 'MULTIPLY', knob(t, 'wet'), calc(t, 'MULTIPLY', calc(t, 'ADD', calc(t, 'MULTIPLY', up, 0.65), 0.35), porous)); col = times(t, col, calc(t, 'SUBTRACT', 1, calc(t, 'MULTIPLY', wet, 0.5))); rough = calc(t, 'MULTIPLY', rough, calc(t, 'SUBTRACT', 1, calc(t, 'MULTIPLY', wet, 0.5)))
-    lie = calc(t, 'MINIMUM', calc(t, 'MAXIMUM', calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', calc(t, 'ADD', calc(t, 'MULTIPLY', knob(t, 'frost'), 1.05), calc(t, 'ADD', calc(t, 'MULTIPLY', up, 0.55), calc(t, 'MULTIPLY', nz.outputs[0], 0.5))), 1.28), 3.2), 0), 0.72); col = blend(t, lie, col, (0.5, 0.56, 0.62)); return col, rough
+    lie = calc(t, 'MINIMUM', calc(t, 'MAXIMUM', calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', calc(t, 'ADD', calc(t, 'MULTIPLY', knob(t, 'frost'), 1.05), calc(t, 'ADD', calc(t, 'MULTIPLY', up, 0.55), calc(t, 'MULTIPLY', nz.outputs[0], 0.5))), 1.48), 2.2), 0), 0.6); col = blend(t, lie, col, (0.5, 0.56, 0.62)); return col, rough
 
 
 GRADES = {k: tuple(float(v.strip('f ')) for v in g.split(',')) for k, g in re.findall(r'\["(\w+)"\] = new Vector4\(([^)]*)\)', (BASE / 'Editor/World/MaterialStep.cs').read_text())}; ALIKE = {'hang_iron': 'grille', 'hang_board': 'board', 'hang_cloth': 'cloth', 'linen': 'cloth'}
@@ -232,7 +232,7 @@ for minute in TIMES:
     key.data.energy = E; key.data.color = tint; q = towards(lit[0], max(lit[1], 5)); key.rotation_euler = to(q).to_track_quat('Z', 'Y').to_euler(); bg.inputs[1].default_value = v['skyNits']
     for e, (pos_, name) in zip(ramp.color_ramp.elements, ((0, 'skyLow'), (0.4, 'skyMiddle'), (1, 'skyTop'))): e.position = pos_; e.color = (*v[name], 1)
     scale = 2 ** v['ev'] * 1.2
-    for name, val in (('wet', min(1, 0.25 + v['dew'] * 0.6 + (0.25 if cycle > 0.6 else 0))), ('frost', v['frost'] * (0.3 + 0.7 * min(1, max(0, -FZ / 3600)))), ('windows', win * 7.5), ('flame', 26 if cycle > 0.5 or cycle < 0.05 else 60)):
+    for name, val in (('wet', min(1, 0.25 + v['dew'] * 0.6 + (0.25 if cycle > 0.6 else 0))), ('frost', v['frost'] * (0.42 + 0.58 * min(1, max(0, -FZ / 4200)))), ('windows', win * 7.5), ('flame', 26 if cycle > 0.5 or cycle < 0.05 else 60)):
         for s in knobs.get(name, []): s.default_value = val
     for l, p in lamps: k = 1 if l.get('always') or l['kind'] in ('candle', 'torch', 'forge') else lamp; p.data.energy = l['intensity'] * LAMPS * 4 * math.pi * k
     file = f'{OUT}/{NAME}_{minute:05.2f}'; scene.render.filepath = file + '.exr'; bpy.ops.render.render(write_still=True)

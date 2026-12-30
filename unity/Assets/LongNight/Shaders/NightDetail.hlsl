@@ -27,11 +27,11 @@ float NightDrying(float wet, float height, float up)
 void NightRime(float3 p, float3 n, float relief, inout SurfaceData s)
 {
     if (_LN_Day.x <= 0.01) return;
-    float cold = _LN_Day.x * (0.3 + 0.7 * saturate(-p.z / 3600));
+    float cold = _LN_Day.x * (0.42 + 0.58 * saturate(-p.z / 4200));
     float2 grain = NightNoise(p.xz * 0.33 + p.y * 0.21);
-    float lie = saturate((cold * 1.05 + saturate(n.y) * 0.55 + grain.r * 0.5 + (relief - 0.5) * 0.25 - 1.28) * 3.2) * smoothstep(0.35, 0.8, s.ambientOcclusion + cold * 0.2);
+    float lie = saturate((cold * 1.05 + saturate(n.y) * 0.55 + grain.r * 0.5 + (relief - 0.5) * 0.25 - 1.48) * 2.2) * smoothstep(0.35, 0.8, s.ambientOcclusion + cold * 0.2);
     float glint = step(0.985, NightHash(floor(p.xz * 210) + floor(p.y * 210))) * lie;
-    s.baseColor = lerp(s.baseColor, float3(0.40, 0.46, 0.53), lie * 0.72);
+    s.baseColor = lerp(s.baseColor, float3(0.40, 0.46, 0.53), lie * 0.6);
     s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.42, lie) + glint * 0.45;
 }
 
