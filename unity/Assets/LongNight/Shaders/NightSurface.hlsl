@@ -9,6 +9,25 @@
 // it. In the city, houses between the camera and the player are drawn as a plan: their walls end at the hip of the player, so
 // that a narrow street lies open from every side and no eaves or rafters hang in the air. Only passes that the camera sees are cut, so shadows, reflections and bounced light stay whole.
 // ---------------------------------------------------------------------------------------------------------------------
+
+float2 NightAxes(float2 q) { return float2(q.x * _LN_RoofBox.w - q.y * _LN_RoofBox.z, q.x * _LN_RoofBox.z + q.y * _LN_RoofBox.w); }
+
+/// The room of a shop, while somebody is in it. The house goes above its ceiling. Walls towards the camera end at the hip, and with
+/// them what leans on them. The others stand to the ceiling, and furniture is never cut. Houses round about open only where they
+/// would hide the floor. tools/unity/shops/look.py cuts by the same rule, and shops/rooms.ts lays lids where this cuts.
+void NightShopCut(float3 p, float2 at, float2 towards, float house, inout float cut, inout float plan, inout float lift)
+{
+    float2 inside = _LN_RoofBox.xy - abs(at), from = at - _LN_Room.xy, edge = abs(from) - _LN_Room.zw;
+    float own = step(0, min(inside.x, inside.y)), high = step(_LN_RoomLow.x, p.y);
+    float2 near = step(-0.62, edge) * step(0.3, NightAxes(towards) * sign(from));
+    float3 eye = _LN_CutCamera.xyz, ray = p - eye;
+    float2 ground = NightAxes(eye.xz + ray.xz * ((_LN_RoomLow.z - eye.y) / min(ray.y, -0.01)) - _LN_Roof.xz) - _LN_Room.xy;
+    float hides = step(max(abs(ground.x) - _LN_Room.z, abs(ground.y) - _LN_Room.w), 0.3) * step(0.2, house);
+    lift = lerp(hides * high, max(step(_LN_Roof.y, p.y), max(near.x, near.y) * high), own);
+    cut *= 1 - own * _LN_Roof.w;
+    plan *= 1 - own * _LN_Roof.w;
+}
+
 void NightCutaway(FragInputs input, PositionInputs posInput)
 {
 #if !defined(SHADER_STAGE_RAY_TRACING) && !defined(LN_GROUND) && (SHADERPASS != SHADERPASS_LIGHT_TRANSPORT)
@@ -38,8 +57,9 @@ void NightCutaway(FragInputs input, PositionInputs posInput)
         if (min(front.x, front.y) > 0.9) cut = max(cut, saturate((ahead - 0.5) * 0.7) * saturate((p.y - _LN_CutFocus.y - 2.6) * 2) * _LN_CutCamera.w);
 
         float2 q = p.xz - _LN_Roof.xz;
-        float2 inside = _LN_RoofBox.xy - abs(float2(q.x * _LN_RoofBox.w - q.y * _LN_RoofBox.z, q.x * _LN_RoofBox.z + q.y * _LN_RoofBox.w));
+        float2 inside = _LN_RoofBox.xy - abs(NightAxes(q));
         float lift = saturate(min(inside.x, inside.y) * 2 + 1) * saturate((p.y - _LN_Roof.y) * 6 + ragged);
+        UNITY_BRANCH if (_LN_RoomLow.y * _LN_Roof.w > 0.001) NightShopCut(p, NightAxes(q), towards, house, cut, plan, lift);
         // A clean edge, because dots show in any width. Only a roof dissolves for a moment while it is lifted.
         cut = max(step(0.5, cut), step(0.5, lift) * _LN_Roof.w);
         clip(1 - cut - 0.001 - 0.998 * InterleavedGradientNoise(posInput.positionSS.xy, 0));

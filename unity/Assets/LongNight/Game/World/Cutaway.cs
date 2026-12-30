@@ -11,6 +11,8 @@ namespace LongNight.World
     {
         /// <summary>Metres around the line of sight, at the player.</summary>
         private const float Radius = 2.6f, RadiusInside = 4.4f;
+        /// <summary>Walls of a shop on the side of the camera end here. tools/unity/shops/rooms.ts has the same number.</summary>
+        private const float Low = 1.0f;
 
         private readonly WorldLibrary _library;
         private Interior _building;
@@ -24,7 +26,9 @@ namespace LongNight.World
             foreach (Interior b in _library.interiors)
             {
                 Vector3 local = Quaternion.Euler(0, -b.yaw, 0) * (p - b.position);
-                if (Mathf.Abs(local.x - b.middle.x) > b.half.x || Mathf.Abs(local.z - b.middle.y) > b.half.y || local.y < -1.5f || local.y > b.ceiling + 6) continue;
+                // The doorway of a shop belongs to it.
+                float door = b.IsShop ? 0.3f : 0;
+                if (Mathf.Abs(local.x - b.middle.x) > b.half.x || local.z - b.middle.y > b.half.y + door || b.middle.y - local.z > b.half.y || local.y < -1.5f || local.y > b.ceiling + 6) continue;
                 building = b;
                 return true;
             }
@@ -47,6 +51,17 @@ namespace LongNight.World
             float yaw = _building.yaw * Mathf.Deg2Rad;
             Vector3 middle = _building.position + Quaternion.Euler(0, _building.yaw, 0) * new Vector3(_building.middle.x, 0, _building.middle.y);
             Shader.SetGlobalVector(ShaderIds.Roof, new Vector4(middle.x, _building.position.y + _building.ceiling, middle.z, _lift * _open));
+            Vector4 shell = _building.shell;
+            if (_building.IsShop)
+            {
+                Vector3 centre = _building.position + Quaternion.Euler(0, _building.yaw, 0) * new Vector3(shell.x, 0, shell.y);
+                Shader.SetGlobalVector(ShaderIds.Roof, new Vector4(centre.x, _building.position.y + _building.ceiling, centre.z, _lift * _open));
+                Shader.SetGlobalVector(ShaderIds.RoofBox, new Vector4(shell.z, shell.w, Mathf.Sin(yaw), Mathf.Cos(yaw)));
+                Shader.SetGlobalVector(ShaderIds.Room, new Vector4(_building.middle.x - shell.x, _building.middle.y - shell.y, _building.half.x, _building.half.y));
+                Shader.SetGlobalVector(ShaderIds.RoomLow, new Vector4(_building.position.y + Low, 1, _building.position.y, 0));
+                return _lift;
+            }
+            Shader.SetGlobalVector(ShaderIds.RoomLow, Vector4.zero);
             // Eaves and buttresses stand out beyond the walls.
             Shader.SetGlobalVector(ShaderIds.RoofBox, new Vector4(_building.half.x + 2.5f, _building.half.y + 2.5f, Mathf.Sin(yaw), Mathf.Cos(yaw)));
             return _lift;

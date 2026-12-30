@@ -14,7 +14,7 @@ namespace LongNight.Editor.World
     /// <summary>Gathers everything that is brought to the player while he walks into one asset, Built/World.asset.</summary>
     public static class LibraryStep
     {
-        [BuildStep(130, "Library of the world", Version = 3)]
+        [BuildStep(130, "Library of the world", Version = 4)]
         public static void Run()
         {
             WorldFile world = JsonFile.Read<WorldFile>(Paths.World + "world.json");
@@ -116,6 +116,16 @@ namespace LongNight.Editor.World
                     return inside;
                 case "cottage": inside.half = new Vector2(Size("w") / 2, Size("d") / 2); inside.ceiling = 2.3f; inside.floor = "wood"; return inside;
                 case "forge": inside.half = new Vector2(Size("w") / 2, Size("d") / 2); inside.ceiling = 2.8f; inside.floor = "stone"; return inside;
+                // Written by tools/unity/shops/plan.ts in the space of the browser game, so x turns round.
+                case "shoproom":
+                    if (Size("x1") <= Size("x0")) return null;
+                    inside.middle = new Vector2(-(Size("x0") + Size("x1")) / 2, (Size("z0") + Size("z1")) / 2);
+                    inside.half = new Vector2((Size("x1") - Size("x0")) / 2, (Size("z1") - Size("z0")) / 2);
+                    inside.ceiling = Size("h"); inside.floor = Size("wood") > 0 ? "wood" : "stone";
+                    // The whole house, a hand's breadth beyond its party walls, and before its front whatever hangs there.
+                    float back = -Size("d") / 2 - 0.02f, front = Size("d") / 2 + 2.3f;
+                    inside.shell = new Vector4(0, (back + front) / 2, Size("w") / 2 + 0.02f, (front - back) / 2);
+                    return inside;
                 default: return null;
             }
         }

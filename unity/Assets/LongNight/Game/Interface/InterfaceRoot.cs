@@ -100,10 +100,11 @@ namespace LongNight.Interface
             _host.Show(new PausePage(where, Close, OpenSettings, OpenJournal, leave, quit));
 
         /// <summary>Opens a trader's goods, or brings them up to date after a purchase, a sale or an argument.</summary>
-        public void Shop(string trader, ShopEvent shop)
+        /// <param name="marked">What the player looked at on a shelf a moment ago. Its row is marked.</param>
+        public void Shop(string trader, ShopEvent shop, Goods? marked = null)
         {
             if (_host.Open is ShopPage open && open.Trader == shop.Trader) { open.Update(shop); return; }
-            if (!shop.Again) _host.Show(new ShopPage(trader, shop, Pages));
+            if (!shop.Again) _host.Show(new ShopPage(trader, shop, Pages, marked));
         }
 
         public void Close() => _host.Close();

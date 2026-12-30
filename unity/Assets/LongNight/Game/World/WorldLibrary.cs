@@ -47,6 +47,12 @@ namespace LongNight.World
         /// <summary>Height above the floor at which everything is lifted.</summary>
         public float ceiling;
         public string floor;
+        /// <summary>
+        /// For the room of a shop, which is only a part of its house: middle and half size of all that is cut with it, along x and z.
+        /// Zero for buildings that are one room.
+        /// </summary>
+        public Vector4 shell;
+        public readonly bool IsShop => shell.z > 0;
     }
 
     /// <summary>Everything that the streaming world needs, made by "Long Night > Build Everything".</summary>

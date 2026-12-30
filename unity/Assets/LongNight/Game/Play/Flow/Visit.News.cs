@@ -27,7 +27,7 @@ namespace LongNight.Play
                     break;
                 case ShopEvent s:
                     string name = _session.Remotes.TryGetValue(s.Trader, out Remote? r) ? r.State.Name ?? "Trade" : "Trade";
-                    _t.Interface.Shop(name, s);
+                    _t.Interface.Shop(name, s, Time.time < _seenUntil ? _seenGoods : null);
                     break;
                 case PhaseEvent s: hud.Note(s.Phase == DayPhase.Dusk ? "The birds have stopped." : s.Phase == DayPhase.Day ? "Dawn." : "The gate is shut. Nothing holds beyond the lamps."); break;
                 case OmenEvent s: if (s.To == _session.Id || s.To == 0) hud.Omen(s.Words); break;

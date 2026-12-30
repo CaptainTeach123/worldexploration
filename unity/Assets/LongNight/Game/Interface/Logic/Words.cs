@@ -25,6 +25,25 @@ namespace LongNight.Interface
             }
         }
 
+        /// <summary>What a sign over a door says to whoever stands before it.</summary>
+        public static string ShopDoor(ShopId shop, bool isOpen)
+        {
+            switch (shop)
+            {
+                case ShopId.Baker: return isOpen ? "The baker’s. Bread, roots and what the oven spares" : "The baker’s is barred until first light";
+                case ShopId.Apothecary: return isOpen ? "Mother Tansy, apothecary. Bandages, salt and silver" : "The apothecary’s is barred until morning";
+                case ShopId.Innkeep: return isOpen ? "The Drowned Lantern. Food, firewood and a seat" : "The tavern has barred its door from the inside";
+                case ShopId.Smith: return isOpen ? "Harrow, smith. Spears, axes and what flies" : "The smith has gone home. The fire has not";
+                case ShopId.Merchant: return isOpen ? "Reeve, general goods. The last before the gate" : "Reeve has locked up until morning";
+                case ShopId.Pawnbroker: return isOpen ? "Quill, pledges bought and sold. Old arms, bells, silver" : "Quill sees nobody before the market has begun";
+                case ShopId.Chandler: return isOpen ? "Tallow, chandler. Oil, wax and salt" : "The chandler’s is shut. One candle burns in the window";
+                default: return "";
+            }
+        }
+
+        /// <summary>A thing on a shelf and its price before anybody has argued about it.</summary>
+        public static string OnShelf(Goods goods) => $"{GoodsName(goods)}, {Prices.Buy(goods)} coin{(Prices.Lot(goods) > 1 ? $" for {Prices.Lot(goods)}" : "")}. Ask at the counter";
+
         /// <summary>How far and which way a place lies, as a traveller would say it. North is -Z.</summary>
         public static string Way(GroundPoint to, double x, double z)
         {

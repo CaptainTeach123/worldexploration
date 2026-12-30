@@ -97,14 +97,46 @@ namespace LongNight.Play
                 prompt = _prompt;
             }
             else _promptFor = -1;
+            string? sign = prompt == null && up && !_t.Interface.IsBusy ? SignOfShop() : null;
             bool fight = _danger.Phase > 0 && beast != null && _danger.Beast != null;
             FindTracks(s.Self);
             hud.Step(new HudFrame
             {
-                snapshot = s, cycle = _session.Cycle, stamina = _session.Body?.Stamina ?? 0, prompt = up ? prompt : null, belt = _belt, tracks = _tracks, gamepad = _t.Input.Gamepad, dt = dt,
+                snapshot = s, cycle = _session.Cycle, stamina = _session.Body?.Stamina ?? 0, prompt = up ? prompt : null, sign = sign, belt = _belt, tracks = _tracks, gamepad = _t.Input.Gamepad, dt = dt,
                 boss = fight ? Species.Of(_danger.Beast!.Value).Name : null, bossHealth = (float)(beast?.State.Health ?? 0), bossWord = beast != null && beast.State.Bare ? "Laid bare" : "",
             });
             if (_t.Settings.ShowsMeasure && Time.frameCount % 20 == 0) hud.Measure(Measure()); else if (!_t.Settings.ShowsMeasure) hud.Measure(null);
+        }
+
+        private int _signFor = -1;
+        private string _sign = "";
+        private Goods? _seenGoods;
+        private float _seenUntil;
+
+        /// <summary>The words over a door that the player stands before, or the thing on a shelf that he stands nearest to.</summary>
+        private string? SignOfShop()
+        {
+            if (_session.Town == null) return null;
+            double x = _session.View.X, z = _session.View.Z;
+            System.Collections.Generic.IReadOnlyList<ShopRoom> rooms = ShopRoom.In(_session.Map);
+            for (int i = 0; i < rooms.Count; i++)
+            {
+                ShopRoom r = rooms[i];
+                if (GameMath.Distance(x, z, r.House.X, r.House.Z) > 12) continue;
+                bool isOpen = _session.Town.Shops[(int)r.Shop];
+                if (r.Contains(x, z))
+                {
+                    if (!isOpen || !(WorldExtras.GoodsAt(_t.World, r.Shop, Space.Point(_session.View)) is Goods goods)) return null;
+                    if (!(_seenGoods is Goods old && old.Equals(goods)) || _signFor != 100) { _seenGoods = goods; _signFor = 100; _sign = Words.OnShelf(goods); }
+                    _seenUntil = Time.time + 25;
+                    return _sign;
+                }
+                if (r.IsWorkshop || r.Doorstep.DistanceTo(x, z) > 1.9) continue;
+                int key = i * 2 + (isOpen ? 1 : 0);
+                if (key != _signFor) { _signFor = key; _sign = Words.ShopDoor(r.Shop, isOpen); }
+                return _sign;
+            }
+            return null;
         }
 
         private readonly System.Collections.Generic.List<Vector2> _tracks = new System.Collections.Generic.List<Vector2>();

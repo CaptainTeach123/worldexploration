@@ -25,7 +25,7 @@ export function shops(d: Detail, houses: readonly Placement[]): Detail {
     if (!s.open) for (const l of d.living) if (['drip', 'runnel', 'fly'].includes(l.kind) && before(l.x, l.z, l.y)) lost.add(l);
     const at = (lx: number, lz: number): { x: number; z: number } => { const [x, z] = toWorld(h.x, h.z, h.yaw, lx, lz); return { x, z }; }, thing = (kind: string, lx: number, y: number, lz: number, p: Record<string, number>, turn = 0): void => { d.flat.push({ kind, ...at(lx, lz), y: h.y + y, yaw: h.yaw + turn, scale: 1, seed: 900 + v, p }); };
     const [x0, x1, z0, z1] = s.room;
-    thing('shoproom', 0, 0, 0, { v, x0, x1, z0, z1, h: s.h, w: s.w, d: s.d });
+    thing('shoproom', 0, 0, 0, { v, x0, x1, z0, z1, h: s.h, w: s.w, d: s.d, ...(s.open ? { x1: x0 } : {}), wood: ['tavern', 'pawnbroker', 'merchant'].includes(s.key) ? 1 : 0 });
     if (s.open) { thing('shopsign', 3.9, 3.55, D - 0.1, { v }); const q = at(3.9, D + 2); d.lights.push({ ...q, y: h.y + 3.05, r: 1, g: 0.62, b: 0.28, intensity: 7, radius: 7, kind: 'lamp' }); return; }
     // The arm of the sign hangs beside the door, on the side away from the window.
     const wide = windows(s).sort((a, b) => b[1] - b[0] - a[1] + a[0])[0] ?? [s.door.x - 9, s.door.x - 8], mid = (wide[0] + wide[1]) / 2, side = s.door.x > mid ? 1 : -1, sx = Math.max(-s.w / 2 + 0.3, Math.min(s.w / 2 - 0.3, s.door.x + side * (s.door.w / 2 + 0.36)));

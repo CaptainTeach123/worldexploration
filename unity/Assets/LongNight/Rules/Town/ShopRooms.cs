@@ -117,6 +117,7 @@ namespace LongNight.Rules
         internal Place Foot => new Place(_back.X + StableMath.Sin(_back.Yaw) * 0.62, _back.Z + StableMath.Cos(_back.Yaw) * 0.62, _back.Yaw + Math.PI, "move");
 
         /// <summary>Before the front door, on the pavement, and just inside it.</summary>
+        public GroundPoint Doorstep => Outside;
         internal GroundPoint Outside => World(DoorAt, _front + HouseDoor.Outside);
         internal GroundPoint Entry => World(DoorAt, _z1 - 0.7);
         /// <summary>Before the doorway to the back stairs, and behind it where nobody sees anybody any more.</summary>

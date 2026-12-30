@@ -51,6 +51,8 @@ Label { margin: 0; padding: 0; }
 .line-name { font-size: 29px; }
 .line-blurb { font-size: 23px; color: rgb(168, 156, 132); white-space: normal; }
 .line-price { margin-left: 20px; min-width: 110px; -unity-text-align: middle-right; }
+/* What the player looked at on the shelf before he came to the counter. */
+.line-marked { border-left-width: 3px; border-left-color: rgb(224, 144, 74); padding-left: 9px; }
 .line-rare .line-name { color: rgb(224, 144, 74); }
 
 /* --- Title --- */

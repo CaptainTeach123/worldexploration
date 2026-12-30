@@ -16,6 +16,8 @@ namespace LongNight.Interface
         /// <summary>Predicted, so that it answers at once.</summary>
         public double stamina;
         public string? prompt;
+        /// <summary>Something to read where nothing can be done, such as the sign of a shop. Shown while there is no prompt.</summary>
+        public string? sign;
         /// <summary>The place on <see cref="Belt.Order"/> that a gamepad would use.</summary>
         public int belt;
         public bool gamepad;
@@ -181,7 +183,9 @@ namespace LongNight.Interface
             StepRites(self);
             StepTracks(f.tracks);
 
-            _prompt.Show(f.prompt != null && !IsSpeaking);
+            _prompt.Show((f.prompt ?? f.sign) != null && !IsSpeaking);
+            _promptKey.Show(f.prompt != null);
+            if (f.prompt == null && f.sign != null) _promptText.Say(f.sign);
             if (f.prompt != null) { _promptText.Say(f.prompt); _promptKey.Say(KeyName(PlayAction.Interact)); }
             if (_now > _sayUntil) _say.Fade(false);
             if (_now > _questUntil) _quest.Fade(false);
