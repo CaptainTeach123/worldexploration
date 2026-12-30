@@ -29,6 +29,7 @@
 
 - **The Veteran has not been seen in Unity.** His fencing and his launcher were looked at in still pictures of our own renderer. The chain, its sparks, the hook in flight, his sounds and the words on the screen are untried.
 - **The Veteran wears the body of the hunter** without its left forearm, until he has one of his own. An axe on his back has no strap.
+- **The lamp at the belt of the Veteran lies on his thigh in a lunge** and swings ahead when he stops, because the raised leg pushes it up.
 - **The crank of the launcher does not turn.** The fist of the Veteran goes round on it when he winds in the chain, but crank and drum are one mesh with the rest.
 - **Whoever starts to sprint in the very moment in which a stagger ends** throws one leg ahead within a twentieth of a second. That is so for everybody, and only without a weapon has it been measured.
 - **A blow that strikes the Veteran off his chain cannot be foretold.** At 200 ms he has seen himself fly up to three metres further, and is set back once.
