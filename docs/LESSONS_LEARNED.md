@@ -72,3 +72,4 @@
 - **A fade is a share of something.** `fadeTransitionWidth` counts from the height of the level before, so a fixed 0.12 kept nineteen small things in twenty half faded at every distance of the camera.
 - **Dots do not make a soft edge.** Dithered cuts boiled when the pattern changed and showed as dots when it stood still. A clean cut looks better than both.
 - **A stand-in for the engine has a tone curve too.** Every hour of the day was chosen in pictures that were a stop brighter than HDRP, and all of them came out dark.
+- **Draw streets by walking them.** Bright strips before the house fronts looked like boxes and did not meet. The ways that the path search finds to one door in each row made a net of streets that is true as well.

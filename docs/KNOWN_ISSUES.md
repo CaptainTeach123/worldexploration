@@ -41,3 +41,8 @@
 - **Crowns of trees cost overdraw.** Among the Nine Reproaches leaves would cover the picture about 22 times over. HDRP tests them in the depth pass and shades them once, but nobody has measured it.
 - **People still clip.** The audit in `unity/Tools/ClipAudit/People` fails: 253 findings above its limits, most of them where one act is cut off by another, and some in cuts that the rules never allow. Weapons and lanterns are inside a body far more rarely than before, but a weapon can still pass through a trunk or head for a few frames when one act breaks off another. Forearms sink into coats, and the spear carrier's left upper arm into the chest.
 - **The new motion has only been seen in still pictures** from our own renderer, never moving and never in Unity. The cost on the main thread is an estimate.
+- **The maps have not been seen in Unity.** Their pieces are the game's own, but the page around them was only drawn in a web browser. Mouse, keys and gamepad on the page are untried.
+- **The mark on the ground is part of the interface.** It lies over walls and people, and keeps to level ground on a slope.
+- **Deep in the woods the way is only a direction.** Further than 52 m from the road nobody searches round trees, so the dots may cross them until the player is nearer.
+- **The way to Widow Aske's cottage ends at its door,** because the gap between the things in it is narrower than what the search allows.
+- **The map shows people where they live and work,** not where they are. Captain Ysolde may be on her way home while the mark still points at her post.
