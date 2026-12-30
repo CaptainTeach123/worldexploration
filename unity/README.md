@@ -327,7 +327,16 @@ Nothing here uses the Animator of Unity. A motion system in plain C# works out e
 
 **Cost.** Everybody is worked out on all cores by `View/MotionCrew.cs`, with ordinary C# in a job of Unity and without Burst. Beyond 32 m from the camera sleeves are no longer kept out of coats, beyond 45 m people are worked out in every second frame, beyond 75 m they lose feet and cloth, and whoever is not seen only changes place.
 
-COSTTABLE
+| Microseconds for one frame, one core of a shared server | Before, Mono | Now, Mono | Now, .NET 8 |
+|---|---|---|---|
+| Player in a coat, sword | 908 | 140 | 68 |
+| Townswoman | 786 | 103 | 52 |
+| Townsman | 219 | 70 | 22 |
+| The Widow | 1665 | 208 | 113 |
+| The Warden | 58 | 52 | 12 |
+| Thirty people and the Widow together | 16,400 | 2,850 | 1,230 |
+
+Mono here is 6.8 from Ubuntu, a near relative of the one in Unity. Its operators on `Vector3` and `Quaternion` are slow, so the innermost loops (`Solver.Solve`, `Cloth`, `Turn.Blend`) are written out in single numbers. Shared among eight threads, and with about 1,500 bones to set, the main thread should need 0.8 to 1.2 ms for the last row. **That is an estimate. Nothing has been measured in Unity.**
 
 Tests, with the real skeletons and clips: feet that carry weight stand still, blows land while the server counts them, no blade passes through its owner, nothing jumps, every act and prop of the rules is drawn, and no garbage is made.
 
