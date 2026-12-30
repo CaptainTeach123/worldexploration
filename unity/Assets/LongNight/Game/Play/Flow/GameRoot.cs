@@ -57,13 +57,13 @@ namespace LongNight.Play
             _t.World = WorldExtras.Find<IWorldView>() ?? Bare();
             _t.Characters = WorldExtras.FindCharacters() ?? Plain();
             _t.Camera = MakeCamera();
-            _t.Interface = InterfaceRoot.Create(transform);
+            _t.Interface = InterfaceRoot.Create(transform, assets.panel);
             _t.Interface.KeyName = _t.Input.NameOf;
             _t.Sound = SoundBoard.Create(transform, assets.sounds);
             _t.Specks = new Specks(transform, assets);
             _t.Marks = _t.World as IDecalView ?? new MarkBoard(transform, assets);
             _t.Veils = new VeilView(transform, assets.Material("veil"));
-            _t.Settings = new Settings(profile, _t.Sound, _t.Camera, _t.Input, _t.Interface);
+            _t.Settings = new Settings(profile, _t.Sound, _t.Camera, _t.Input, _t.Interface, _t.World);
 
             InterfaceRoot ui = _t.Interface;
             ui.Heard += cue => _t.Sound.Play(cue);
@@ -279,7 +279,11 @@ namespace LongNight.Play
         private void StepTitle(float dt)
         {
             _title?.Step(dt);
-            if (_t.Interface.IsPageOpen && !_t.Input.IsRebinding && _t.Input.Pressed(PlayAction.Pause)) _t.Interface.Close();
+            if (_t.Interface.IsPageOpen)
+            {
+                if (_t.Input.ClosesPage) _t.Interface.Close();
+                else if (_t.Input.TurnsPage != 0) _t.Interface.TurnPage(_t.Input.TurnsPage);
+            }
             Cursor.visible = !_t.Input.Gamepad;
             Cursor.lockState = CursorLockMode.None;
         }

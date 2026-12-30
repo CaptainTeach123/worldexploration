@@ -8,6 +8,7 @@ using LongNight.Sound;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
+using UnityEngine.UIElements;
 
 namespace LongNight.Editor.Play
 {
@@ -59,6 +60,10 @@ namespace LongNight.Editor.Play
         {
             PlayAssets assets = PlayPaths.Open<PlayAssets>(PlayPaths.Assets);
             assets.sounds = AssetDatabase.LoadAssetAtPath<SoundLibrary>(PlayPaths.Library);
+            assets.panel = PlayPaths.Open<PanelSettings>(PlayPaths.Panel);
+            assets.panel.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(PlayPaths.Theme);
+            if (assets.panel.themeStyleSheet == null) throw new FileNotFoundException($"{PlayPaths.Theme} was not imported. Reimport Assets/LongNight/Game/Interface.");
+            EditorUtility.SetDirty(assets.panel);
             assets.things.Clear();
             foreach ((string folder, string[] starts) in Things)
             {

@@ -39,19 +39,20 @@ namespace LongNight.Interface
         /// <summary>Between 0.7 and 1.4, over what the height of the screen gives.</summary>
         public float Scale { set => _settings.referenceResolution = new Vector2Int(Mathf.RoundToInt(2560 / value), Mathf.RoundToInt(1440 / value)); }
 
-        public static InterfaceRoot Create(Transform parent)
+        /// <param name="panel">Copied, so that settings never change the asset. Null makes a new one, which is enough in the editor.</param>
+        public static InterfaceRoot Create(Transform parent, PanelSettings? panel)
         {
             var go = new GameObject("Interface");
             go.transform.SetParent(parent, false);
             go.SetActive(false);
             var root = go.AddComponent<InterfaceRoot>();
-            root.Begin(go.AddComponent<UIDocument>());
+            root.Begin(go.AddComponent<UIDocument>(), panel);
             return root;
         }
 
-        private void Begin(UIDocument document)
+        private void Begin(UIDocument document, PanelSettings? panel)
         {
-            _settings = ScriptableObject.CreateInstance<PanelSettings>();
+            _settings = panel != null ? Instantiate(panel) : ScriptableObject.CreateInstance<PanelSettings>();
             _settings.name = "The Long Night";
             _settings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
             _settings.referenceResolution = new Vector2Int(2560, 1440);

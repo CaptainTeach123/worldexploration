@@ -1,0 +1,100 @@
+#nullable enable
+using System;
+using LongNight.Interface;
+using LongNight.Rules;
+using LongNight.Session;
+using LongNight.Sound;
+using UnityEngine;
+
+namespace LongNight.Play
+{
+    // What the server tells.
+    internal sealed partial class Visit
+    {
+        private void Hear(GameEvent e)
+        {
+            HudView hud = _t.Interface.Hud;
+            switch (e)
+            {
+                case SoundEvent s: Sound(s); break;
+                case SayEvent s: hud.Say(s.Name, s.Text); break;
+                case ToastEvent s: hud.Note(s.Text); break;
+                case LoreEvent s: if (s.To == _session.Id) { hud.Note("Your journal has a new line."); _t.Sound.Play("ui_page"); } break;
+                case HitEvent s:
+                    _feedback.Hit(s, _session);
+                    if (s.Target == _session.Id && _t.Interface.IsPageOpen) _t.Interface.Close();
+                    if (s.Result == HitResult.Immune && s.By == _session.Id) hud.Note("The blow finds almost nothing.");
+                    break;
+                case ShopEvent s:
+                    string name = _session.Remotes.TryGetValue(s.Trader, out Remote? r) ? r.State.Name ?? "Trade" : "Trade";
+                    _t.Interface.Shop(name, s);
+                    break;
+                case PhaseEvent s: hud.Note(s.Phase == DayPhase.Dusk ? "The birds have stopped." : s.Phase == DayPhase.Day ? "Dawn." : "The gate is shut. Nothing holds beyond the lamps."); break;
+                case OmenEvent s: if (s.To == _session.Id || s.To == 0) hud.Omen(s.Words); break;
+                case BeastEvent s: Beast(s); break;
+                case TrophyEvent s: if (s.To == _session.Id) _trophies.Enqueue((s.Id, s.Degree)); break;
+                case DeathEvent s: Fell(s.Id); break;
+            }
+        }
+
+        private void Fell(int id)
+        {
+            Actor? a = _stage.Find(id, _session.Id);
+            if (a == null) return;
+            _t.Sound.Play("fall", a.Position + Vector3.up * 0.5f);
+            if (id == _session.Id) { _t.Camera.Shake(0.6f); _t.Input.Rumble(0.9f, 0.2f, 0.5f); }
+        }
+
+        private void Beast(BeastEvent e)
+        {
+            _danger.Tell(e);
+            Vector3 at = Space.Point(e.X, _session.View.Y, e.Z);
+            Species s = Species.Of(e.Beast);
+            switch (e.Deed)
+            {
+                case BeastDeed.Meet: _stage.Shake(at, 0.7f, 60); _t.Input.Rumble(0.8f, 0.1f, 0.6f); break;
+                case BeastDeed.Turn: _t.Interface.Hud.Omen(e.Manner >= 2 ? $"{s.Name} has nothing left to lose" : $"{s.Name} is hurt, and the worse for it"); _stage.Shake(at, 0.55f, 50); break;
+                case BeastDeed.BreakOff: _t.Interface.Hud.Omen($"{s.Name} is gone, for now"); break;
+                case BeastDeed.Slain:
+                    _stage.Slay(e.Id);
+                    _t.Sound.Play("beast_slain", at + Vector3.up);
+                    _t.Specks.Throw(Speck.Dust, at + Vector3.up, Vector3.up * 2, 2.2f, 60, 1.1f, 3, 1.4f);
+                    _t.Interface.Hud.Omen($"{s.Name} is dead");
+                    _solemn = 1;
+                    break;
+            }
+        }
+
+        private void Sound(SoundEvent e)
+        {
+            Vector3 at = Space.Point(e.X, e.Y, e.Z);
+            if (e.Sound.StartsWith("say_", StringComparison.Ordinal)) { _t.Sound.Play(e.Sound, at, 1); return; }
+            // The player's own strokes are played when they begin, without waiting for the server.
+            if (e.Sound == "swing" && e.Cue == null && (at - _stage.Ear).sqrMagnitude < 1.2f * 1.2f) return;
+            string beast = "";
+            Remote? near = Targets.NearestBeast(_session.Remotes, new DrawnPose(e.X, e.Y, e.Z, 0), 5, out _);
+            if (near != null) beast = near.State.Kind.Name();
+            double weight = 1;
+            if (e.Cue != null)
+            {
+                int end = e.Cue.LastIndexOf('_');
+                if (end > 0 && Moves.TryGet(e.Cue.Substring(0, end), out Move m)) weight = e.Cue.EndsWith("_tell", StringComparison.Ordinal) ? m.Windup : Mathf.Clamp01(((float)m.Damage - 30) / 40);
+            }
+            bool isTower = e.Sound == "bell" && e.Y > 60;
+            Layer[] layers = Interpreter.Read(e.Sound == "bell" && !isTower && beast.Length == 0 ? "bell_near" : e.Sound, e.Cue, beast, weight);
+            // Warnings are always given in full. Everything else is as loud as the server says.
+            _t.Sound.PlayAll(layers, at, e.Cue != null && e.Cue.EndsWith("_tell", StringComparison.Ordinal) ? 1 : Mathf.Clamp((float)e.Volume, 0.2f, 1.25f));
+        }
+
+        /// <summary>How much of a sound is lost behind walls and trunks.</summary>
+        private float Hidden(Vector3 at)
+        {
+            Vector3 ear = _stage.Ear, to = at - ear;
+            float d = to.magnitude;
+            if (d < 1.5f || d > 90) return d > 90 ? 0.4f : 0;
+            to /= d;
+            double free = _session.Physics.Raycast(UnitySpace.X(ear.x), ear.y, ear.z, UnitySpace.X(to.x), to.y, to.z, d);
+            return free < d - 1 ? 0.75f : 0;
+        }
+    }
+}

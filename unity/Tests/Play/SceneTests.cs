@@ -133,6 +133,9 @@ namespace LongNight.Play.Tests
             Assert.That(Words.Wear(worn, TrophyId.MarrowCook), Is.EqualTo(new[] { TrophyId.HoundCook, TrophyId.VoiceCook }));
         }
 
+        [TestCase(0, -500, "north"), TestCase(500, 0, "east"), TestCase(-500, 500, "south-west")]
+        public void TheWayIsTold(double x, double z, string way) => Assert.That(Words.Way(new GroundPoint(x, z), 0, 0), Does.EndWith($"to the {way}."));
+
         [Test]
         public void TheDialCountsDown()
         {

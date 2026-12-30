@@ -8,7 +8,7 @@ using UnityEngine;
 namespace LongNight.Play
 {
     /// <summary>
-    /// Two things that the real world offers beyond the common interface. They are found by name, so that the game also runs
+    /// What the real world offers beyond the common interface. They are found by name, so that the game also runs
     /// with a world that does not have them.
     /// </summary>
     internal static class WorldExtras
@@ -27,6 +27,16 @@ namespace LongNight.Play
             if (e == null || e.EventHandlerType != typeof(Action<float>)) return () => { };
             e.AddEventHandler(world, flash);
             return () => e.RemoveEventHandler(world, flash);
+        }
+
+        /// <summary>Changes the level of detail. The world has more to do for it than Unity knows of, such as allowing rays.</summary>
+        public static void SetQuality(IWorldView world, int level)
+        {
+            if (level == QualitySettings.GetQualityLevel()) return;
+            Type? quality = world.GetType().Assembly.GetType("LongNight.World.NightQuality"), levels = quality?.GetNestedType("Level");
+            MethodInfo? set = levels == null ? null : quality!.GetMethod("Set", new[] { levels });
+            if (set != null && Enum.IsDefined(levels!, level)) set.Invoke(null, new[] { Enum.ToObject(levels!, level) });
+            else QualitySettings.SetQualityLevel(level, true);
         }
 
         /// <summary>The first component of the open scenes that offers an interface.</summary>

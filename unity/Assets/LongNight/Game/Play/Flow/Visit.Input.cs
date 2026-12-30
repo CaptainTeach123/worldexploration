@@ -1,0 +1,101 @@
+#nullable enable
+using LongNight.Interface;
+using LongNight.Rules;
+using LongNight.Session;
+using LongNight.Sound;
+using UnityEngine;
+
+namespace LongNight.Play
+{
+    // What the player wants.
+    internal sealed partial class Visit
+    {
+        private Intent Controls() => _intent.Step(IsBusy());
+
+        /// <summary>Whether a new act would be refused right now, so that it is worth keeping for a moment.</summary>
+        private bool IsBusy()
+        {
+            Body? b = _session.Body;
+            if (b == null || b.Action == ActionId.Move || b.Action == ActionId.Block) return false;
+            Attack? a = Weapons.Get(b.Weapon).AttackFor(b.Action);
+            return !(b.Action == ActionId.Light1 && a != null && b.ActionTime > a.Windup + a.Active + a.Recover * 0.45);
+        }
+
+        private void ReadInput(float dt)
+        {
+            InputReader input = _t.Input;
+            InterfaceRoot ui = _t.Interface;
+            if (ui.Moments.IsTrophyOpen && (input.Pressed(PlayAction.Pause))) ui.Moments.Take();
+            else if (ui.IsPageOpen)
+            {
+                if (input.ClosesPage) ui.Close();
+                else if (input.TurnsPage != 0) ui.TurnPage(input.TurnsPage);
+            }
+            else if (!ui.IsBusy)
+            {
+                if (input.Pressed(PlayAction.Pause)) ui.OpenPause(PlaceName, _leave, _quit);
+                else if (input.Pressed(PlayAction.Journal)) ui.OpenJournal();
+                else Act(input, dt);
+            }
+            if (ui.IsBusy) { _intent.Clear(); return; }
+
+            GroundPoint? pointer = null;
+            if (!input.Gamepad && _t.Camera.OnGround(input.Pointer, (float)_session.View.Y + 1, out Vector3 at)) pointer = Space.Ground(at);
+            AimTarget? help = null;
+            if (input.Gamepad && _t.Settings.Assists && _session.Body != null)
+            {
+                Remote? beast = Targets.NearestBeast(_session.Remotes, _session.View, Weapons.Get(_session.Body.Weapon).Ranged ? 24 : 8, out double d);
+                if (beast != null) help = new AimTarget { X = beast.Pose.X, Z = beast.Pose.Z, Distance = d };
+            }
+            RawInput raw = input.Read(pointer);
+            if (!_aimed && _session.Snapshot != null) { _aimed = true; _intent.Yaw = _session.Snapshot.Self.Body.Yaw; }
+            _intent.Frame(raw, Space.ToRulesYaw(_t.Camera.Yaw), _session.View, help, dt);
+        }
+
+        private void Act(InputReader input, float dt)
+        {
+            SelfState self = _session.Snapshot!.Self;
+            if (input.Pressed(PlayAction.TurnLeft)) _t.Camera.Turn(1);
+            if (input.Pressed(PlayAction.TurnRight)) _t.Camera.Turn(-1);
+            if (input.Pressed(PlayAction.ZoomIn)) _t.Camera.Zoom(3);
+            if (input.Pressed(PlayAction.ZoomOut)) _t.Camera.Zoom(-3);
+            float scroll = input.Scroll;
+            if (scroll != 0) _t.Camera.Zoom(Mathf.Clamp(scroll, -1, 1) * 1.6f);
+            Vector2 stick = input.ViewStick;
+            if (Mathf.Abs(stick.y) > 0.3f) _t.Camera.Zoom(stick.y * dt * 14);
+            if (input.Pressed(PlayAction.Debug)) _t.Settings.ToggleMeasure();
+            if (self.Health <= 0) return;
+
+            if (input.Pressed(PlayAction.Interact) && _target != null) _session.Send(new InteractMessage(_target.Id));
+            if (input.Pressed(PlayAction.Lantern)) { _session.Send(new LanternMessage()); _t.Sound.PlayLayer(new Layer("gear_rattle", 1.4, 1.2), _stage.Ear, 1); }
+            if (input.Pressed(PlayAction.Camp)) _session.Send(new CampMessage());
+            if (input.Pressed(PlayAction.Rite)) _session.Send(new RiteMessage());
+            if (input.Pressed(PlayAction.Cook))
+            {
+                if (self.Body.Calling == CallingId.Cook) _t.Interface.OpenPot();
+                else { _t.Interface.Hud.Note("You would only burn it. That is work for a cook."); _t.Sound.Play("refuse"); }
+            }
+            if (input.Pressed(PlayAction.Swap) && self.Weapons.Count > 1)
+            {
+                int at = 0;
+                for (int i = 0; i < self.Weapons.Count; i++) if (self.Weapons[i] == self.Body.Weapon) at = i;
+                _session.Send(new EquipMessage(self.Weapons[(at + 1) % self.Weapons.Count]));
+                _t.Sound.PlayLayer(new Layer("gear_rattle", 1.6), _stage.Ear, 1);
+            }
+            if (self.Pack[Belt.Order[_belt]] <= 0) _belt = Belt.Next(self.Pack, _belt, 1);
+            if (input.Pressed(PlayAction.BeltNext)) { _belt = Belt.Next(self.Pack, _belt, 1); _t.Sound.Play("ui_move"); }
+            if (input.Pressed(PlayAction.BeltBack)) { _belt = Belt.Next(self.Pack, _belt, -1); _t.Sound.Play("ui_move"); }
+            if (input.Pressed(PlayAction.BeltUse)) Use(_belt, self);
+            for (int i = 0; i < Belt.Keys; i++) if (input.Pressed(PlayAction.Slot1 + i)) Use(i, self);
+        }
+
+        private void Use(int place, SelfState self)
+        {
+            ItemId item = Belt.Order[place];
+            if (self.Pack[item] <= 0) { _t.Sound.Play("refuse"); return; }
+            _session.Send(new UseMessage(item));
+            string cue = Items.Get(item).Food != null ? "meal" : item == ItemId.Salt ? "salt_pour" : item == ItemId.Bandage ? "cloth_move" : "gather";
+            _t.Sound.Play(cue, _stage.Ear + Vector3.down * 0.6f);
+        }
+    }
+}
