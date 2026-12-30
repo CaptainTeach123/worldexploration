@@ -11,7 +11,7 @@ namespace LongNight.Motion
         private bool _leftOn = true, _rightOn = true;
         private float _guard, _low01;
 
-        private static readonly Pace GuardAhead = new Pace("guardf", 1.3f), GuardBack = new Pace("guardb", 1.3f), Crouched = new Pace("crouch", 1.3f), Backwards = new Pace("walk_back_sword", 1.5f);
+        private static readonly Pace GuardAhead = new Pace("guardf", 1.3f), GuardBack = new Pace("guardb", 1.3f), Crouched = new Pace("crouch", 1.3f), Backwards = new Pace("guardb", 1.4f);
 
         /// <summary>
         /// Legs. The phase of a stride follows the ground that was covered and not the clock, so that a slow or
@@ -20,10 +20,10 @@ namespace LongNight.Motion
         private float Travel(in ActorFrame f, string act, Vector2 own, float dt)
         {
             float speed = own.Length(), v = _speed, big = (float)Math.Sqrt(_h / 0.98f); bool guard = act == "block", crouch = (f.Crouching || act == "crouch") && !guard;
-            bool busy = _single is { Free: true } || _hop >= 0;
+            bool strikes = Arsenal.IsBlow(f.Weapon, act), busy = _single is { Free: true } || _hop >= 0 || strikes; // The drive of a blow is a step, and never a run.
             bool goes = v > (_walking ? 0.16f : 0.26f) && !_style.Glide && !busy && !(speed < 1.1f && _slowing < -4);
             float w = 0; _leftOn = _rightOn = true; float heading = 0, stride = 1;
-            if (v <= 0.02f) _aside = _back = false;
+            if (v <= 0.02f) { _aside = _back = false; _mode = ""; }
 
             if (!_style.Glide && v > 0.02f)
             {
@@ -31,7 +31,7 @@ namespace LongNight.Motion
                 bool across = Math.Abs(way) > (_aside ? 0.4f : 0.7f); _aside = across; _back = across && Math.Abs(way) > (_back ? 1.65f : 1.95f);
                 heading = across || guard ? Turn.Wrap(way - (_back ? Turn.Pi : 0)) : way * 0.8f;
                 if (v < 0.4f) heading *= v / 0.4f;
-                Pace a, b; float k = 0;
+                Pace a, b; float k = 0; _mode = guard ? "guard" : crouch ? "low" : "";
                 if (guard) a = b = _back ? GuardBack : GuardAhead;
                 else if (crouch) a = b = Crouched;
                 else if (_back) a = b = Backwards;
@@ -59,7 +59,7 @@ namespace LongNight.Motion
                 w = goes || (_slowing > -4 && !busy) ? Turn.Smooth(0.08f, 0.75f, v) : 0;
             }
             // A start or a stop takes a moment, even when the speed changes at once.
-            _going = Turn.Clamp(w, _going - dt * 6.5f, _going + dt * 6.5f); w = _going; _walking = goes;
+            _going = Turn.Clamp(w, _going - dt * (strikes ? 12 : 6.5f), _going + dt * 6.5f); w = _going; _walking = goes;
             _guard = Turn.Damp(_guard, guard ? 1 : 0, 14, dt); _low01 = Turn.Damp(_low01, crouch ? 1 : 0, 9, dt);
 
             string still = Still(f, act, crouch); if (w < 0.6f) _still = still;
@@ -88,10 +88,10 @@ namespace LongNight.Motion
                 Quaternion chest = _s.R[_chest], mid = _s.R[_mid]; _s.Rotate(_hips, Turn.Yaw(_hipsTurned));
                 _s.Orient(_low, Turn.Blend(_s.R[_low], Turn.Yaw(-_hipsTurned * 0.35f) * _s.R[_low], 1)); _s.Orient(_mid, Turn.Blend(_s.R[_mid], mid, 0.8f)); _s.Orient(_chest, chest);
             }
-            _legsBusy = Turn.Damp(_legsBusy, Turn.Smooth(0.7f, 1.9f, v), 12, dt);
+            _legsBusy = Turn.Damp(_legsBusy, strikes ? 0 : Turn.Smooth(0.7f, 1.9f, v), strikes ? 24 : 12, dt);
             return w;
         }
-        private float _lastWay;
+        private float _lastWay; private string _mode = "";
         private string _still = "stand";
 
         private string Still(in ActorFrame f, string act, bool crouch)
@@ -99,6 +99,7 @@ namespace LongNight.Motion
             if (crouch) return "crouch";
             if (_armed > 0.5f || act == "block" || _hop >= 0 || Arsenal.IsBlow(f.Weapon, act)) return "ready";
             if (f.Talking || f.Act == "talk") return (int)(_clock / 8.5f + _seed * 2) % 2 == 0 ? "talk" : "talk2";
+            if (Trade.Length > 0) return _style.Stands[0]; // Whoever works stands squarely.
             return _style.Stands[(int)(_clock / (12 + _seed * 9) + _seed * 3) % _style.Stands.Length];
         }
 
@@ -124,10 +125,10 @@ namespace LongNight.Motion
                 var frame = new FootFrame
                 {
                     Dt = dt, Place = f.Place, Velocity = f.Velocity, Yaw = f.Yaw, Moving = _walking && !(strikes && _legsBusy < 0.6f) && !(strikes && stance > 0.5f), LeftOn = _leftOn, RightOn = _rightOn, Stride = _stride, Heading = _heading - _hipsTurned,
-                    StepTime = (strikes ? 0.17f : _guard > 0.5f || _armed > 0.5f ? 0.24f : 0.32f) * (float)Math.Sqrt(_h / 0.98f), Stray = strikes ? 0.13f : _armed > 0.5f ? 0.12f : 0.10f, Hem = Math.Max(_style.Hem, across), Free = free,
+                    StepTime = (strikes ? 0.17f : _guard > 0.5f || _armed > 0.5f ? 0.24f : 0.32f) * (float)Math.Sqrt(_h / 0.98f), Stray = strikes ? 0.13f : _armed > 0.5f ? 0.12f : 0.10f, Hem = Math.Max(_style.Hem, across), Drag = strikes ? 0.6f : 0, Free = free,
                     LeftStance = _leftFoot, RightStance = _rightFoot, LeftTurn = _leftFootTurn, RightTurn = _rightFootTurn, Stance = stance, LeftRaise = _raiseLeft, RightRaise = _raiseRight, Ground = free ? null : ground,
                 };
-                _feet.Sink = strikes || _style.Beast != null ? 0.42f : _armed > 0.5f || _guard > 0.5f ? 0.34f : 0.2f; _feet.Plan(frame); _feet.Put(dt, _sure);
+                _feet.Sink = _style.Beast != null ? 0.42f : strikes ? 0.3f : _armed > 0.5f || _guard > 0.5f ? 0.34f : 0.2f; _feet.Plan(frame); _feet.Put(dt, _sure);
             }
             else _feet.Forget();
             if (_style.Glide) { Hover(f, dt); return; }
