@@ -4,6 +4,10 @@
 - **Distant trees cast no shadows** beyond the near detail range of 20 to 64 m.
 - **On low and medium, shadows end at a hard edge** 34 to 44 m from the player.
 - **Fountain water does not move.**
+- **Players pass through one another and through creatures.** `stepBody` may read only static collision.
+- **The sword at the hip has no scabbard,** and small overlaps remain when rolling.
+- **Trees and buildings switch detail abruptly.**
+- **Daylight puddles can look like black ink, and the river is grainy at dusk.**
 - **A forest material can output a non-finite pixel on WebGPU.** It is hidden by the limit in `nocturneRenderer.ts`. Which material does it is not known.
 - **Rain and snow fall through roofs** other than churches, because shelter is known only there.
 - **Snow does not gather on people, sculpted props or cloth.**

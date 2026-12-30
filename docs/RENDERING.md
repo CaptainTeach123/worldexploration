@@ -31,4 +31,6 @@
 
 Quality switches that change shader code live in `features` in `env.ts`, and must be set before the first material is built.
 
-Not implemented: reflection probes, image-based lighting, screen-space reflections, occlusion culling and GPU-compressed textures. See `ROADMAP.md`.
+**Look.** The grade drains colour from everything but fire and blood, and adds film grain. Ambient light is an analytic sky with occlusion baked per vertex (`skylight.ts`, `openSky.ts`). High and ultra add relief marching on paving, contact shadows, screen reflections in wet ground, and SMAA. Low has none of these.
+
+Not implemented: reflection probes, occlusion culling and GPU-compressed textures. See `ROADMAP.md`.

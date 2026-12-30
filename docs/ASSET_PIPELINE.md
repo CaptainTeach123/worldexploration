@@ -12,7 +12,9 @@
 
 **Texture sets.** `_c.webp` is colour with cavity shading. `_n.webp` packs the normal in RG and roughness in B.
 
-**Motion.** `MotionLibrary` measures each clip's stride speed and moment of contact when it loads, so feet match ground speed and blades land inside the server's active window without hand-tuning.
+**Motion.** `tools/import-models.ts` cuts each clip with its `CUTS` table and stores stride and gait phase, so an import must include every clip in that table. Sword, knife, axe and spear blows are not clips. They are rows of key poses in `characters/strikes.ts`, timed to the server's active window. Twenty more library clips were bought for 60 credits.
+
+**Textures.** Surfaces are painted relief first in `tools/surfaces.ts`, dressed stone and hewn timber in `tools/bake-masonry.ts`, and leaves in `tools/bake-textures.ts`.
 
 **The Hound** has no humanoid rig. `autoSkin` binds its mesh to a skeleton defined in `characters/hound.ts`, and its gaits are procedural.
 
