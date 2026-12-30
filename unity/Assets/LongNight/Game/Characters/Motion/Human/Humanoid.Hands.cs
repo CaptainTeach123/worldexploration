@@ -1,0 +1,277 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+
+namespace LongNight.Motion
+{
+    public sealed partial class Humanoid
+    {
+        /// <summary>The middle of a grip in the frame of either hand.</summary>
+        private readonly Vector3 _palm;
+        /// <summary>Turn of the weapon against the right hand.</summary>
+        private Quaternion _toolTurn = Quaternion.Identity;
+        private Vector3 _edge = -Vector3.UnitY;
+        private float _grips, _along, _leftElbow, _shownBoth, _shownAlong;
+        private string? _weapon; private float _drawn, _light, _lightShown; private bool _dropped;
+        private float _swings; private Vector3 _freeHand; private bool _fresh = true; private Vector3 _pushLeft, _pushRight, _clearAxis;
+
+        // --- Holding -------------------------------------------------------------------------------------------------
+
+        /// <summary>
+        /// Brings the right hand to a place with the weapon pointing along <paramref name="aim"/>. The wrist gives way
+        /// up to a point, and beyond that the weapon lies aslant in the fist, as it does in a thrust.
+        /// </summary>
+        private void Wield(Vector3 palm, Vector3 aim, float lift, float k)
+        {
+            if (k <= 0) return;
+            palm = Outside(palm, true); Shrug(true, palm, k); Vector3 pole = Pole(true, lift, palm), from = _s.P[_rh]; bool stock = Arsenal.GripOf(_weapon)?.Stock == true;
+            Quaternion own = _s.R[_rh], held = own * _toolTurn; Vector3 fore = Turn.Unit(palm - (_s.P[_ra] + _s.P[_rf]) / 2, Vector3.UnitZ); Quaternion hand = own;
+            for (int i = 0; i < 3; i++)
+            {
+                hand = Fist(fore, aim, true); Vector3 wrist = palm - Vector3.Transform(_palm, hand); _s.Reach(_ra, _rf, _rh, Vector3.Lerp(from, wrist, k), pole, 1 - k); fore = Turn.Unit(_s.P[_rh] - _s.P[_rf], fore);
+            }
+            hand = Turn.Blend(own, hand, k); _s.Orient(_rh, hand);
+            Quaternion tool = stock ? Turn.Frame(aim, Vector3.UnitY + aim * 0.01f) : Turn.Frame(aim, Vector3.Cross(-Turn.Unit(_edge - aim * Vector3.Dot(_edge, aim), Vector3.UnitZ), aim));
+            _toolTurn = Quaternion.Normalize(Quaternion.Conjugate(hand) * Turn.Blend(held, tool, k));
+        }
+
+        /// <summary>A fist round a shaft: the fingers near the line of the forearm, and the thumb along the shaft.</summary>
+        private static Quaternion Fist(Vector3 fore, Vector3 along, bool right)
+        {
+            Vector3 across = fore - along * Vector3.Dot(fore, along) + (new Vector3(0, -0.35f, 0) + along * (0.35f * along.Y)) * (1 - 0.6f * Turn.Length(fore.X, 0)); across = Turn.Unit(across, Turn.Unit(Vector3.Cross(along, right ? Vector3.UnitY : -Vector3.UnitY), Vector3.UnitX));
+            float angle = (float)Math.Acos(Turn.Clamp(Vector3.Dot(fore, along), -1)), want = Turn.Clamp(angle + Turn.Clamp(1.35f - angle, -0.6f, 0.6f), 0.55f, 2.4f);
+            return Turn.Frame(along * Turn.Cos(want) + across * Turn.Sin(want), along);
+        }
+
+        private void Ready(in ActorFrame f, float walk)
+        {
+            Grip g = Arsenal.GripOf(f.Weapon) ?? Arsenal.GripOf("sword")!; float still = 1 - walk, k = _armed * (1 - _low01), run = Turn.Smooth(1.9f, 3.6f, _speed);
+            Stance st = Stances.TryGetValue(g.Name, out Stance found) ? found : Stances["sword"]; float breath = Turn.Sin(_clock * 1.9f + _seed * 6), sway = Turn.Sin(_clock * 0.95f + _seed * 9);
+            _leftFoot = st.Left; _rightFoot = st.Right; _leftFootTurn = -0.05f; _rightFootTurn = st.RightTurn;
+            // Weight low and between the feet, a slow circling of the point, and breath in the shoulders.
+            float ks = k * still; Array.Clear(_v, 0, _v.Length); _v[Key.HipsAt] = sway * 0.007f; _v[Key.HipsAt + 1] = -st.Sink + breath * 0.0025f; _v[Key.HipTurn + 1] = st.Turn * 0.6f; _v[Key.ChestTurn] = st.Bend + breath * 0.012f; _v[Key.ChestTurn + 1] = st.Turn + sway * 0.05f;
+            Strike(_v, ks * 0.75f, ks, 0, false);
+            Vector3 shoulder = _s.P[_ra], beat = new Vector3(0, 0, Turn.Sin(_phase * Turn.Tau + 1.6f)) * walk;
+            Vector3 ready = shoulder + (g.ReadyHand + new Vector3(sway * 0.008f, breath * 0.004f, 0)) * _tall, carry = shoulder + g.CarryHand * _tall + beat * (0.05f * _tall) + new Vector3(-0.02f, 0.045f, -0.02f) * (run * _tall);
+            // On the move the arm keeps some of its own swing.
+            carry = Vector3.Lerp(carry, _s.At(_rh, _palm), g.TwoHanded ? 0.1f : 0.25f);
+            Vector3 aim = Turn.Unit(Vector3.Lerp(g.CarryAim + new Vector3(0, 0.10f * beat.Z * (0.4f + run), 0), g.ReadyAim + new Vector3(sway * 0.05f, breath * 0.03f, 0), still), g.ReadyAim); _edge = Turn.Unit(Vector3.Lerp(_edge, g.Edge, 0.2f), g.Edge);
+            Wield(Vector3.Lerp(carry, ready, still), aim, 0.25f, k);
+            if (g.TwoHanded) { _grips = 1; _along = g.Fore; _leftElbow = 0.15f; }
+            else if (still > 0.01f && _light < 1) Hand(false, _s.P[_la] + new Vector3(-0.015f, -0.13f + breath * 0.004f, 0.17f) * _tall, 0.2f, ks * 0.85f * (1 - _light));
+        }
+
+        /// <summary>A long weapon that nobody expects to need: a staff while standing, and leaning ahead on the road.</summary>
+        private void Burden(float walk, float k)
+        {
+            float run = Turn.Smooth(2.2f, 4, _speed), beat = Turn.Sin(_phase * Turn.Tau + 1.6f) * walk; Vector3 rest = new Vector3(0.07f, -0.14f, 0.15f), road = Vector3.Lerp(new Vector3(0.07f, -0.13f, 0.12f + 0.035f * beat), new Vector3(0.085f, -0.20f, 0.03f + 0.05f * beat), run);
+            Vector3 aim = Vector3.Lerp(Vector3.Lerp(new Vector3(0.03f, 1, 0.02f), new Vector3(0.05f, 0.95f, 0.22f - 0.08f * beat), walk), new Vector3(0.0f, 0.16f + 0.05f * beat, 1), run * walk); _edge = -Vector3.UnitZ; Wield(_s.P[_ra] + Vector3.Lerp(rest, road, walk) * _tall, Turn.Unit(aim, Vector3.UnitY), 0.15f, k);
+        }
+
+        private void Guard(in ActorFrame f, float walk)
+        {
+            Grip g = Arsenal.GripOf(f.Weapon) ?? Arsenal.GripOf("sword")!; Stance st = Stances.TryGetValue(g.Name, out Stance found) ? found : Stances["sword"]; float k = Math.Max(_guard, 0.3f), still = 1 - walk, breath = Turn.Sin(_clock * 2.4f);
+            _leftFoot = st.Left; _rightFoot = st.Right; _leftFootTurn = 0; _rightFootTurn = st.RightTurn;
+            Array.Clear(_v, 0, _v.Length); _v[Key.HipsAt + 1] = -0.065f; _v[Key.HipTurn + 1] = 0.2f; _v[Key.ChestTurn] = 0.16f + breath * 0.01f; _v[Key.ChestTurn + 1] = 0.12f; _v[Key.HeadTurn] = 0.05f; Strike(_v, k, k * still, 0, false);
+            // A fresh guard meets the blow: it starts a little ahead and settles.
+            float give = (float)Math.Exp(-f.ActTime * 9) * 0.05f; Vector3 shoulder = _s.P[_ra]; _edge = Turn.Unit(new Vector3(0, 0.2f, 1), Vector3.UnitZ);
+            Wield(shoulder + (g.GuardHand + new Vector3(0, breath * 0.003f, give)) * _tall, Turn.Unit(g.GuardAim, Vector3.UnitY), 0.55f, k);
+            if (g.TwoHanded || g.Name == "axe") { _grips = 1; _along = g.Name == "axe" ? 0.38f : g.Stock ? 0.4f : 0.5f; _leftElbow = 0.5f; } // Both hands take the weight of a long haft.
+            else Hand(false, _s.P[_la] + new Vector3(0.02f, -0.10f, 0.17f) * _tall, 0.3f, k * (1 - _light));
+        }
+
+        private readonly struct Stance { public readonly Vector2 Left, Right; public readonly float RightTurn, Sink, Bend, Turn; public Stance(float lx, float lz, float rx, float rz, float rightTurn, float sink, float bend, float turn) { Left = new Vector2(lx, lz); Right = new Vector2(rx, rz); RightTurn = rightTurn; Sink = sink; Bend = bend; Turn = turn; } }
+        private static readonly Dictionary<string, Stance> Stances = new Dictionary<string, Stance>
+        {
+            ["sword"] = new Stance(-0.075f, 0.09f, 0.085f, -0.09f, 0.55f, 0.030f, 0.06f, 0.28f), ["knife"] = new Stance(-0.08f, 0.08f, 0.09f, -0.07f, 0.45f, 0.052f, 0.15f, 0.22f), ["axe"] = new Stance(-0.09f, 0.08f, 0.10f, -0.09f, 0.6f, 0.040f, 0.10f, 0.35f),
+            ["spear"] = new Stance(-0.08f, 0.12f, 0.10f, -0.11f, 0.85f, 0.045f, 0.07f, 0.75f), ["crossbow"] = new Stance(-0.08f, 0.09f, 0.10f, -0.09f, 0.75f, 0.022f, 0.06f, 0.5f),
+        };
+
+        /// <summary>The last word on both hands, the weapon and the lamp, once the feet stand where they belong.</summary>
+        private void Hold(in ActorFrame f, string act, float walk, float dt)
+        {
+            string? weapon = _style.Holds ?? f.Weapon; Grip? g = Arsenal.GripOf(weapon); bool limp = act == "dead" || act == "down" || act == "drag", rolls = _single == Single.Roll;
+            if (weapon != _weapon) { _weapon = weapon; _drawn = g?.StowJoint == null || _hot > 0 ? 1 : 0; }
+            Vector3 at0 = _s.P[_la] + new Vector3(-0.055f, -0.06f, 0.165f) * _tall; bool wants = g != null && (g.StowJoint == null || _hot > 0 && !(_single != null && !_single.Free)); bool strikes = Blow != null;
+            _drawn = Turn.Clamp(_drawn + (wants ? dt / (strikes ? 0.1f : 0.45f) : -dt / 0.6f));
+
+            _swings = Turn.Damp(_swings, strikes ? 1 : 0, 16, dt); if (strikes) _freeHand = Turn.Damp(_freeHand == Vector3.Zero ? at0 : _freeHand, _v[Key.LeftHold] > 0.5f ? at0 : Three(_v, Key.LeftAt) * _tall, 22, dt);
+            // The lamp hangs from a bent arm, clear of the knee, and swings with its own weight.
+            _light = Turn.Damp(_light, f.Lantern && !limp && !rolls ? 1 : 0, 9, dt);
+            if (_light > 0.01f)
+            {
+                float beat = Turn.Cos(_phase * Turn.Tau) * walk; Vector3 at = _s.P[_la] + new Vector3(-0.055f, -0.15f + 0.09f * _swings + 0.006f * beat, 0.165f - 0.012f * beat) * _tall;
+                if (_swings > 0.01f) at = Vector3.Lerp(at, _freeHand, 0.45f * _swings);
+                Hand(false, at, 0.25f, _light);
+            }
+
+            if (g != null && _drawn < 1 && g.StowJoint != null)
+            {
+                // Halfway through drawing or sheathing the hand is at the hilt.
+                float reach = Turn.Sin(_drawn * Turn.Pi); if (reach > 0.02f && !limp && !strikes) Hand(true, _s.P[_ra] + g.StowReach * _tall, 0.5f, reach);
+            }
+            if (!f.Far && !limp && !rolls) Clear(strikes, walk, dt);
+
+            if (g != null)
+            {
+                // Through a roll the weapon lies along the axis of the roll, which stays level while the body goes round it.
+                Quaternion turn = Quaternion.Normalize(_s.R[_rh] * _toolTurn); Vector3 at = _s.At(_rh, _palm);
+                if (rolls) { Quaternion flat = Turn.Frame(Vector3.UnitX, Vector3.Transform(Vector3.UnitZ, turn)); turn = Turn.Blend(turn, flat, Turn.Smooth(0, 0.1f, _singleTime) * (1 - Turn.Smooth(0.44f, 0.56f, _singleTime))); }
+                float hold = Turn.Smooth(0.42f, 0.68f, _drawn);
+                if (hold < 1 && g.StowJoint != null)
+                {
+                    (Vector3 rest, Quaternion lies) = Stowed(g); at = Vector3.Lerp(rest, at, hold); if (g.StowJoint != "Hips") at += new Vector3(0.9f, 0.25f, 0) * (hold * (1 - hold) * _tall); // Round the shoulder, not through the head.
+                    turn = Turn.Blend(lies, turn, hold);
+                }
+                if (!limp && _style.Holds == null) turn = Avoid(at, turn, g, hold, dt);
+                if (limp && act != "drag") Drop(f, g, ref at, ref turn, dt); else { Weapon = new Held { Place = Level(at, ref turn, g), Turn = turn, Shown = true }; }
+                bool grips = _grips > 0.02f && _light < 0.5f && !limp && !rolls && _drawn > 0.6f; _shownBoth = Turn.Damp(_shownBoth, grips ? _grips : 0, 16, dt);
+                if (_shownBoth > 0.02f) { _shownAlong = _shownBoth < 0.05f ? _along : Turn.Damp(_shownAlong, _along, strikes ? 40 : 14, dt); LeftOn(at, turn, _shownAlong, _shownBoth, g.Stock); }
+            }
+            else Weapon.Shown = false;
+            Lamp(f, dt, limp);
+        }
+
+        private void LeftOn(Vector3 at, Quaternion turn, float along, float k, bool stock)
+        {
+            Vector3 aim = Vector3.Transform(Vector3.UnitY, turn), palm = at + aim * (along * _tall / 1.86f) + (stock ? Vector3.Transform(new Vector3(0, 0, -0.03f), turn) : Vector3.Zero), from = _s.P[_lh]; Quaternion own = _s.R[_lh];
+            Shrug(false, palm, k); Vector3 pole = Pole(false, _leftElbow, palm), fore = Turn.Unit(palm - (_s.P[_la] + _s.P[_lf]) / 2, Vector3.UnitZ); Quaternion hand = own;
+            for (int i = 0; i < 3; i++) { hand = Fist(fore, aim, false); _s.Reach(_la, _lf, _lh, Vector3.Lerp(from, palm - Vector3.Transform(_palm, hand), k), pole, 1 - k); fore = Turn.Unit(_s.P[_lh] - _s.P[_lf], fore); }
+            _s.Orient(_lh, Turn.Blend(own, hand, k));
+        }
+
+        // --- Putting away --------------------------------------------------------------------------------------------
+
+        private string? _stowedFor; private Vector3 _stowAt; private Quaternion _stowTurn = Quaternion.Identity;
+        private (Vector3, Quaternion) Stowed(Grip g)
+        {
+            int j = _rig.Of(g.StowJoint!);
+            if (_stowedFor != g.Name)
+            {
+                _stowedFor = g.Name; float y = g.StowAt.Y * _tall; Slice s = Outline(y); Vector3 at = g.StowJoint == "Hips" ? new Vector3(-(s.Side + g.StowAt.X * -_tall * 0.5f), y, g.StowAt.Z * _tall) : new Vector3(g.StowAt.X * _tall, y, s.Back + g.StowAt.Z * _tall);
+                Vector3 aim = Turn.Unit(g.StowAim, Vector3.UnitY); _stowAt = _s.RestLocal(j, at); _stowTurn = _s.RestLocal(j, Turn.Frame(aim, g.Stock ? -Vector3.UnitZ : Vector3.Cross(-g.StowEdge, aim)));
+            }
+            return (_s.At(j, _stowAt), Quaternion.Normalize(_s.R[j] * _stowTurn));
+        }
+
+        private Slice Outline(float y)
+        {
+            Slice[] s = _rig.Shape; if (s.Length == 0) return new Slice(y, 0.1f * _tall, 0.07f * _tall, -0.07f * _tall);
+            for (int i = 1; i < s.Length; i++) if (y <= s[i].Y) { float t = Turn.Clamp((y - s[i - 1].Y) / (s[i].Y - s[i - 1].Y)); return new Slice(y, Turn.Mix(s[i - 1].Side, s[i].Side, t), Turn.Mix(s[i - 1].Front, s[i].Front, t), Turn.Mix(s[i - 1].Back, s[i].Back, t)); }
+            return s[s.Length - 1];
+        }
+
+        // --- Out of the way ------------------------------------------------------------------------------------------
+
+        /// <summary>Keeps both hands and forearms outside the trunk, the coat, the legs and the head.</summary>
+        private void Clear(bool strikes, float walk, float dt)
+        {
+            for (int side = 0; side < 2; side++)
+            {
+                bool right = side == 1; int hand = right ? _rh : _lh, mid = right ? _rf : _lf, up = right ? _ra : _la; float sign = right ? 1 : -1, own = 0.028f * _tall; Vector3 push = Vector3.Zero, outward = Turn.Unit(new Vector3(sign, 0, 0.5f), Vector3.UnitX);
+                Vector3 wrist = _s.P[hand], palm = _s.At(hand, _palm * 1.5f);
+                for (int i = 0; i < 2; i++)
+                {
+                    Vector3 p = (i == 0 ? wrist : palm) + push;
+                    push += Coat(p, sign, strikes ? 0.75f : 1);
+                    foreach (int part in HandSolids) { Vector3 q = _body.Parts[part].Push(p, own, outward); if (part != Body.Head && q.X * sign < 0 && Math.Abs(p.X) < 0.09f * _tall && !strikes) q.X = -q.X; push += q; p += q; }
+                }
+                if (palm.Y + push.Y < own) push.Y = own - palm.Y;
+                ref Vector3 shown = ref (right ? ref _pushRight : ref _pushLeft); shown = Turn.Damp(shown, push, 26, dt); if (shown.LengthSquared() < 1e-7f) continue;
+                Quaternion keep = _s.R[hand]; _s.Reach(up, mid, hand, wrist + shown, Pole(right, 0.3f, wrist + shown), 0.97f); _s.Orient(hand, keep);
+            }
+        }
+        private static readonly int[] HandSolids = { Body.Belly, Body.Trunk, Body.Head, Body.LeftThigh, Body.RightThigh };
+
+        /// <summary>The way out of the outline of the clothes, which is wider than the body below the belt.</summary>
+        private Vector3 Coat(Vector3 p, float sign, float size)
+        {
+            float rise = _s.P[_hips].Y - _h, y = p.Y - rise; if (y > _s.P[_neck].Y - rise || y < _rig.Shape[0].Y - 0.05f * _tall) return Vector3.Zero;
+            Slice s = Outline(y); Vector3 mid = Vector3.Lerp(_s.P[_hips], _s.P[_neck], Turn.Clamp((p.Y - _s.P[_hips].Y) / Math.Max(0.1f, _s.P[_neck].Y - _s.P[_hips].Y)));
+            float rx = (s.Side * 0.92f + 0.014f * _tall) * size, front = (s.Front * 0.95f + 0.014f * _tall) * size, back = (-s.Back * 0.95f + 0.014f * _tall) * size, x = (p.X - mid.X) / rx, dz = p.Z - mid.Z, z = dz / (dz > 0 ? front : back), e = (float)Math.Sqrt(x * x + z * z); if (e >= 1) return Vector3.Zero;
+            // A hand that is inside comes out on its own side, or to the front when it was there already.
+            float ux = x, uz = z; if (z > 0.35f) uz = Math.Max(uz, 0.7f); else if (x * sign < 0.2f) ux = 0.4f * sign; float l = Math.Max(0.05f, (float)Math.Sqrt(ux * ux + uz * uz));
+            return new Vector3(ux / l * rx + mid.X - p.X, 0, uz / l * (uz > 0 ? front : back) + mid.Z - p.Z) * Turn.Smooth(1, 0.85f, e);
+        }
+
+        /// <summary>Turns a weapon away wherever it would pass through the one who holds it. Hardly ever needed, since the blows are laid out clear of the body.</summary>
+        private Quaternion Avoid(Vector3 at, Quaternion turn, Grip g, float hold, float dt)
+        {
+            Vector3 aim = Vector3.Transform(Vector3.UnitY, turn), start = aim; float size = _tall / 1.86f;
+            for (int pass = 0; pass < 3; pass++)
+            {
+                float worst = 0.002f; Vector3 axis = Vector3.Zero;
+                for (int i = 0; i < Body.Count - 1; i++)
+                {
+                    if (i == Body.RightArm || hold < 0.5f && i != Body.LeftThigh && i != Body.RightThigh && i != Body.LeftShin && i != Body.RightShin) continue;
+                    for (int end = 0; end < 2; end++)
+                    {
+                        float length = (end == 0 ? g.Tip : g.Butt) * size, near = 0.12f * size; if (length < near + 0.02f) continue; Vector3 d = end == 0 ? aim : -aim, a = at + d * near, b = at + d * length;
+                        float deep = _body.Parts[i].Depth(a, b, 0.012f * size, out float along); if (deep <= worst) continue;
+                        Vector3 p = a + (b - a) * along, away = _body.Parts[i].Push(p, 0.012f * size, Vector3.UnitZ); float arm = near + (length - near) * along; Vector3 q = Vector3.Cross(d, away); worst = deep; axis = Turn.Limit(Turn.Unit(q, Vector3.UnitX) * (deep / arm * 1.1f), 0.6f);
+                    }
+                }
+                if (axis == Vector3.Zero) break; aim = Vector3.Transform(aim, Turn.Vector(axis));
+            }
+            Vector3 want = Turn.Angle(Turn.Arc(start, aim)); _clearAxis = _fresh ? want : Turn.Damp(_clearAxis, want, want.LengthSquared() > _clearAxis.LengthSquared() ? 45 : 14, dt);
+            _fresh = false; return _clearAxis.LengthSquared() < 1e-7f ? turn : Quaternion.Normalize(Turn.Vector(_clearAxis) * turn);
+        }
+
+        /// <summary>Neither end of a weapon goes into the ground. It tips up about the hand.</summary>
+        private Vector3 Level(Vector3 at, ref Quaternion turn, Grip g)
+        {
+            if (at.Y < 0.04f) at.Y = 0.04f; Vector3 aim = Vector3.Transform(Vector3.UnitY, turn); float size = _tall / 1.86f, low = at.Y - 0.025f; bool tip = -aim.Y * g.Tip * size > low, butt = aim.Y * g.Butt * size > low; if (!tip && !butt) return at;
+            // A staff that stands on the ground slides up through the hand instead.
+            if (butt && aim.Y > 0.85f) { at.Y += aim.Y * g.Butt * size - low; return at; }
+            float length = (tip ? g.Tip : g.Butt) * size, y = (tip ? -1 : 1) * Math.Min(1, low / length), flat = Math.Max(0.05f, Turn.Length(aim.X, aim.Z)), k = (float)Math.Sqrt(1 - y * y) / flat;
+            turn = Quaternion.Normalize(Turn.Arc(aim, new Vector3(aim.X * k, y, aim.Z * k)) * turn); return at;
+        }
+
+        // --- Letting go ----------------------------------------------------------------------------------------------
+
+        private Vector3 _dropPlace, _dropSpeed; private Quaternion _dropTurn = Quaternion.Identity; private float _dropTime;
+        /// <summary>The weapon leaves the hand of whoever falls, and comes to lie beside them.</summary>
+        private void Drop(in ActorFrame f, Grip g, ref Vector3 at, ref Quaternion turn, float dt)
+        {
+            if (!_dropped && (f.ActTime < 0.28f || _drawn < 0.5f)) { Weapon = new Held { Place = Level(at, ref turn, g), Turn = turn, Shown = true }; return; }
+            Quaternion face = Turn.Yaw(f.Yaw);
+            if (!_dropped)
+            {
+                _dropped = true; _dropTime = 0; _dropPlace = f.Place + Vector3.Transform(at, face); _dropTurn = Quaternion.Normalize(face * turn); _dropSpeed = Vector3.Transform(new Vector3(0.9f, 0.6f, 0.7f), face);
+                if (f.ActTime > 1.5f) { _dropPlace.Y = f.Place.Y; _dropSpeed = Vector3.Zero; }
+            }
+            _dropTime += dt; _dropSpeed.Y -= 9.8f * dt; _dropPlace += _dropSpeed * dt; float rest = f.Place.Y + 0.025f;
+            if (_dropPlace.Y < rest) { _dropPlace.Y = rest; _dropSpeed = new Vector3(_dropSpeed.X * 0.5f, _dropSpeed.Y < -1 ? -_dropSpeed.Y * 0.25f : 0, _dropSpeed.Z * 0.5f); }
+            Vector3 aim = Vector3.Transform(Vector3.UnitY, _dropTurn), flat = Turn.Unit(new Vector3(aim.X, 0, aim.Z), Vector3.UnitZ); _dropTurn = Turn.Blend(_dropTurn, Quaternion.Normalize(Turn.Arc(aim, flat) * _dropTurn), Turn.Pull(_dropPlace.Y <= rest + 0.05f ? 22 : 5, dt));
+            Weapon = new Held { Place = Vector3.Transform(_dropPlace - f.Place, Quaternion.Conjugate(face)), Turn = Quaternion.Normalize(Quaternion.Conjugate(face) * _dropTurn), Shown = true, Loose = true };
+        }
+
+        // --- The lamp ------------------------------------------------------------------------------------------------
+
+        private Vector3 _lampAt, _lampSpeed; private Vector2 _swing, _swingSpeed; private bool _lampBorn;
+        private void Lamp(in ActorFrame f, float dt, bool limp)
+        {
+            _lightShown = _light; Lantern.Shown = f.Lantern; if (!f.Lantern) { _lampBorn = false; return; }
+            Vector3 ring = _s.At(_lh, _palm); Quaternion face = Turn.Yaw(f.Yaw); Vector3 world = f.Place + Vector3.Transform(ring, face);
+            if (!_lampBorn) { _lampBorn = true; _lampAt = world; _lampSpeed = Vector3.Zero; }
+            // The hand in the world, so that stopping and turning move the lamp as well as each step.
+            Vector3 speed = Turn.Limit((world - _lampAt) / dt, 12), push = Turn.Limit((speed - _lampSpeed) / Math.Max(dt, 0.004f), 26); _lampSpeed = Vector3.Lerp(_lampSpeed, speed, Turn.Pull(40, dt)); _lampAt = world; push = Vector3.Transform(push, Quaternion.Conjugate(face));
+            int n = Math.Max(1, (int)Math.Ceiling(dt / 0.012f)); float q = dt / n; var pull = new Vector2(push.X, push.Z);
+            for (int i = 0; i < n; i++) { _swingSpeed += (-_swing * 27 - _swingSpeed * 1.9f - pull * 0.95f) * q; _swing += _swingSpeed * q; float l = _swing.Length(); if (l > 0.75f) { _swing *= 0.75f / l; _swingSpeed *= 0.6f; } }
+            Lantern.Place = ring; Lantern.Turn = Turn.Vector(new Vector3(-_swing.Y, 0, _swing.X));
+        }
+
+        // --- Passing the time ----------------------------------------------------------------------------------------
+
+        private string _pastime = "";
+        /// <summary>What people do with their hands while they wait, or while they work.</summary>
+        private void Pastime(in ActorFrame f, float walk)
+        {
+            Blow? b = Pastimes.Of(Trade, _clock, _seed, out string name); if (walk < 0.02f) _pastime = name; if (b == null || _pastime != name) return;
+            Track t = Pastimes.TrackOf(b); t.Sample(Turn.Repeat(_clock * (0.92f + _seed * 0.16f) / t.Warn) * t.Warn, _v); _s.Shift(Three(_v, Key.HipsAt) * (_tall * (1 - walk))); Strike(_v, 1 - walk, 0, 1 - walk, false);
+        }
+        /// <summary>Work that this person does when nobody talks to them. See <see cref="Pastimes"/>.</summary>
+        public string Trade = "";
+    }
+}

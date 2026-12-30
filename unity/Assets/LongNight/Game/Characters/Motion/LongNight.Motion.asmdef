@@ -1,0 +1,14 @@
+{
+    "name": "LongNight.Motion",
+    "rootNamespace": "LongNight.Motion",
+    "references": ["LongNight.Rules"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

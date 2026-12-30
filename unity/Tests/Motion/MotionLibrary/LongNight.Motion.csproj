@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The motion system of Unity, compiled as Unity compiles it: C# 9 against .NET Standard 2.1, without the engine. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>LongNight.Motion</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Assets/LongNight/Game/Characters/Motion/**/*.cs" />
+    <ProjectReference Include="../../Rules/RulesLibrary/LongNight.Rules.csproj" />
+  </ItemGroup>
+</Project>
