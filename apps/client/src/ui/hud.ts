@@ -5,7 +5,7 @@ import { CLASSES } from '@tln/game/classes/classes';
 import { WEAPONS } from '@tln/game/combat/weapons';
 import { LORE } from '@tln/game/quests/lore';
 import { ITEMS, RECIPES } from '@tln/game/survival/items';
-import { lot } from '@tln/game/survival/trade';
+import { handful, lot } from '@tln/game/survival/trade';
 import type { Snapshot } from '../session';
 
 type Child = Node | string;
@@ -26,12 +26,18 @@ export class Hud {
   onSell: (i: ItemId) => void = () => {}; onHaggle: () => void = () => {}; onCook: (r: RecipeId) => void = () => {}; onGive: (to: number, i: ItemId) => void = () => {};
   /** The trader whose goods are on screen, or 0. */
   private trader = 0; private relist: () => void = () => {}; private packKey = '';
+  /** What the open panel depends on. It is listed again whenever this changes. */
+  private watch: () => unknown = () => 0;
+  /** The latest message, kept in view at the foot of an open panel, which covers the ordinary ones. */
+  private readonly word = el('p', 'word'); private said = '';
+  /** Goods shown since this shop opened. A row stays when the last one is sold, so that a second tap cannot sell whatever moves up into its place. */
+  private readonly offered = new Map<ItemId, number>();
 
   constructor(ui: HTMLElement, readonly touch: boolean) {
     this.root.id = 'hud';
     BELT.forEach((id, i) => { const b = el('button'); b.onclick = () => this.onUse(id); b.title = ITEMS[id].blurb; this.slots.set(id, b); this.belt.append(b); b.dataset.key = i < 10 ? String((i + 1) % 10) : ''; });
     this.root.append(el('div', 'vitals', this.arm, this.hp.root, this.st.root, this.food.root, this.oil.root), this.belt, this.dial, this.prompt, this.say, this.toasts, this.quest, this.party, this.down, this.pot.root, this.dbg, this.panel);
-    ui.append(this.root); this.say.style.opacity = '0'; this.quest.style.opacity = '0';
+    this.panel.tabIndex = -1; ui.append(this.root); this.say.style.opacity = '0'; this.quest.style.opacity = '0';
   }
   /** The dial is the most important instrument in the game: how much light is left. */
   private buildDial(dusk: number, night: number): void {
@@ -45,9 +51,9 @@ export class Hud {
   update(s: Snapshot, self: SelfState, st: number, duskAt: number, nightAt: number, cycle: number, now: number): void {
     this.root.classList.remove('hidden');
     this.hp.set(self.hp / 100); this.st.set(st / 100); this.oil.set(self.oil / 100); this.food.set(self.food / 100); this.food.root.classList.toggle('sated', self.sated > 0); this.food.root.classList.toggle('weak', self.hungry); this.pot.root.classList.toggle('hidden', self.cooking === undefined); this.pot.set(self.cooking ?? 0);
-    if (this.open) { const pk = JSON.stringify([self.inv, s.party.length]); if (pk !== this.packKey) { this.packKey = pk; this.relist(); } }
+    if (this.open) { const pk = JSON.stringify(this.watch()); if (pk !== this.packKey) { this.packKey = pk; this.keepPlace(this.relist); } }
     this.oil.root.style.opacity = self.lantern ? '1' : '0.45';
-    const bolts = self.weapon === 'crossbow' ? ` · ${self.inv.bolt ?? 0} quarrels` : '', arm = `${WEAPONS[self.weapon].name}${bolts} · ${self.inv.coin ?? 0} coin · ${self.inv.wood ?? 0} wood`; if (this.arm.textContent !== arm) this.arm.textContent = arm;
+    const bolts = self.weapon === 'crossbow' ? ` · ${self.inv.bolt ?? 0}\u00a0quarrels` : '', arm = `${WEAPONS[self.weapon].name}${bolts} · ${self.inv.coin ?? 0}\u00a0coin · ${self.inv.wood ?? 0}\u00a0wood`; if (this.arm.textContent !== arm) this.arm.textContent = arm;
     const key = BELT.map((b) => self.inv[b] ?? 0).join(); if (key !== this.beltKey) { this.beltKey = key; for (const [id, b] of this.slots) { const n = self.inv[id] ?? 0; b.replaceChildren(...(this.touch || !b.dataset.key ? [] : [el('b', '', b.dataset.key)]), `${ITEMS[id].name}${n > 1 ? ` ×${n}` : ''}`); b.className = n ? '' : 'none'; b.classList.toggle('hidden', this.touch && !n); } }
     if (!this.marker) this.buildDial(duskAt, nightAt);
     const t = s.world.t, [x, y] = this.point(t); this.marker!.setAttribute('cx', String(x)); this.marker!.setAttribute('cy', String(y));
@@ -60,57 +66,74 @@ export class Hud {
     this.down.classList.toggle('hidden', self.hp > 0); if (self.hp <= 0) this.down.textContent = mates.some((m) => !m.down) ? 'Hold on. They are coming.' : 'The night has you.';
   }
   setPrompt(t: string | null): void { this.prompt.classList.toggle('hidden', !t); if (t && this.prompt.dataset.t !== t) { this.prompt.dataset.t = t; this.prompt.replaceChildren(...(this.touch ? [] : [el('kbd', '', 'E')]), t); } }
-  speak(name: string, text: string, now: number): void { this.say.replaceChildren(el('em', '', name), text); this.say.style.opacity = '1'; this.sayT = now + 2600 + text.length * 52; }
-  toast(t: string): void { const d = el('div', '', t); this.toasts.append(d); setTimeout(() => d.remove(), 6000); while (this.toasts.children.length > 5) this.toasts.firstChild!.remove(); }
+  speak(name: string, text: string, now: number): void { this.say.replaceChildren(el('em', '', name), text); this.say.style.opacity = '1'; this.sayT = now + 2600 + text.length * 52; this.said = text; this.word.textContent = text; }
+  toast(t: string): void { this.word.textContent = t; if (this.toasts.lastChild?.textContent === t) this.toasts.lastChild.remove(); const d = el('div', '', t); this.toasts.append(d); setTimeout(() => d.remove(), 6000); while (this.toasts.children.length > 5) this.toasts.firstChild!.remove(); }
   get speaking(): boolean { return this.say.style.opacity === '1'; }
   get open(): boolean { return !this.panel.classList.contains('hidden'); }
-  close(): void { this.trader = 0; this.relist = () => {}; this.panel.classList.add('hidden'); this.onClose(); }
-  private show(title: string, ...kids: Child[]): void { const x = el('button', 'go', 'Return'); x.onclick = () => this.close(); this.panel.replaceChildren(el('h2', '', title), ...kids, x); this.panel.classList.remove('hidden'); this.panel.scrollTop = 0; }
+  close(): void { this.trader = 0; this.relist = () => {}; this.watch = () => 0; this.panel.classList.add('hidden'); this.onClose(); }
+  private show(title: string, ...kids: Child[]): void { const x = el('button', 'go', 'Return'); x.onclick = () => this.close(); x.dataset.k = 'return'; this.word.textContent = this.speaking ? this.said : ''; this.panel.replaceChildren(el('h2', '', title), ...kids, el('div', 'foot', x, this.word)); this.panel.classList.remove('hidden'); this.panel.scrollTop = 0; this.panel.focus({ preventScroll: true }); }
+  /** Redraws part of the panel without losing the scroll position or the button that has the focus. */
+  private keepPlace(draw: () => void): void {
+    const y = this.panel.scrollTop, k = this.panel.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.k : undefined; draw(); this.panel.scrollTop = y;
+    if (k) ([...this.panel.querySelectorAll<HTMLElement>('button')].find((b) => b.dataset.k === k) ?? this.panel).focus({ preventScroll: true });
+  }
+  /** Moves the focus through the open panel, for play without a mouse. */
+  step(d: 1 | -1): void {
+    const all = [...this.panel.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')], i = all.indexOf(document.activeElement as HTMLButtonElement), b = all[i < 0 ? (d > 0 ? 0 : all.length - 1) : (i + d + all.length) % all.length];
+    b?.focus({ preventScroll: true }); b?.scrollIntoView({ block: 'center' });
+  }
   journal(lore: Record<string, number[]>, now: () => SelfState, quest: { title: string; text: string }, near: () => { id: number; name: string }[]): void {
     const self = now(), calling = CLASSES[self.cls];
     const beasts = Object.values(LORE).map((e) => { const known = lore[e.id] ?? [], ul = el('ul'); for (const i of known) ul.append(el('li', '', e.lines[i].text, el('small', '', e.lines[i].source))); return el('section', '', el('h3', '', known.length ? e.title : 'Something unrecorded'), el('div', 'ep', known.length ? e.epithet : 'The page is ruled, and empty.'), ul); });
-    const arms = el('ul', 'shop'); for (const w of self.weapons) { const b = el('button', '', el('span', '', WEAPONS[w].name, w === self.weapon ? ' (in hand)' : ''), el('small', '', WEAPONS[w].blurb)); b.onclick = () => { this.onEquip(w); this.close(); }; arms.append(b); }
-    const pack = el('ul', 'pack'), fill = (): void => {
-      const inv = now().inv, mates = near();
+    const arms = el('ul', 'shop'); for (const w of self.weapons) { const b = el('button', '', el('span', '', WEAPONS[w].name, w === self.weapon ? ' (in hand)' : ''), el('small', '', WEAPONS[w].blurb)); b.dataset.k = `w${w}`; b.onclick = () => { this.onEquip(w); this.close(); }; arms.append(b); }
+    const pack = el('ul', 'pack'), state = el('p', 'ep'), fill = (): void => {
+      const { inv, hp, food, sated } = now(), mates = near();
+      state.textContent = `Health ${Math.ceil(hp)} of 100. Belly ${Math.ceil(food)} of 100${sated > 0 ? `, and no hunger for ${Math.ceil(sated / 60)} min` : ''}.`;
       pack.replaceChildren(...(Object.keys(inv) as ItemId[]).filter((k) => inv[k]).map((k) => {
-        const row = el('div', 'acts'), act = (t: string, f: () => void): void => { const b = el('button', '', t); b.onclick = f; row.append(b); };
+        const row = el('div', 'acts'), act = (t: string, f: () => void): void => { const b = el('button', '', t); b.dataset.k = `${k}:${t}`; b.onclick = f; row.append(b); };
         if (ITEMS[k].eat) act('Eat', () => this.onUse(k)); else if (BELT.includes(k)) act('Use', () => this.onUse(k));
-        for (const m of mates) act(`Give to ${m.name}`, () => this.onGive(m.id, k));
+        for (const m of mates) { const n = Math.min(handful(k), inv[k]!); act(`Give ${n > 1 ? `${n} ` : ''}to ${m.name}`, () => this.onGive(m.id, k)); }
         return el('li', '', `${ITEMS[k].name} ×${inv[k]}`, el('small', '', ITEMS[k].blurb), row);
       }));
     };
-    this.show('Journal', el('p', 'ep', 'Accounts are written down as they were told. Not all who told them were right.'), el('section', '', el('h3', '', quest.title), el('p', '', quest.text)), el('div', 'cols', el('section', '', el('h3', '', `The ${calling.name}`), el('div', 'ep', calling.epithet), ...calling.story.map((t) => el('p', '', t))), el('section', '', el('h3', '', 'Pack'), pack), el('section', '', el('h3', '', 'Arms'), arms), ...beasts));
-    fill(); this.relist = fill;
+    this.show('Journal', el('p', 'ep', 'Accounts are written down as they were told. Not all who told them were right.'), el('section', '', el('h3', '', quest.title), el('p', '', quest.text)), el('div', 'cols', el('section', '', el('h3', '', 'Pack'), state, pack), el('section', '', el('h3', '', 'Arms'), arms), el('section', '', el('h3', '', `The ${calling.name}`), el('div', 'ep', calling.epithet), ...calling.story.map((t) => el('p', '', t))), ...beasts));
+    fill(); this.relist = fill; this.watch = () => { const s = now(); return [s.inv, Math.ceil(s.hp), Math.ceil(s.food), Math.ceil(s.sated / 60), near()]; };
   }
   /** What can be cooked with what is carried. */
-  cookery(now: () => SelfState): void {
-    const list = el('div', 'shop'), fill = (): void => {
-      const inv = now().inv;
+  cookery(now: () => SelfState, fire: () => boolean): void {
+    const list = el('div', 'shop'), lead = el('p', 'ep'), fill = (): void => {
+      const { inv } = now(), lit = fire(); lead.textContent = lit ? 'Stay by the fire until it is done.' : 'Nothing cooks without a fire. Make a camp outside the walls, and stand close to it.';
       list.replaceChildren(...(Object.keys(RECIPES) as RecipeId[]).map((id) => {
-        const { needs, makes } = RECIPES[id], e = ITEMS[id].eat!, parts = Object.entries(needs) as [ItemId, number][], b = el('button', '', el('span', '', `${ITEMS[id].name} ×${makes}`, ' ', el('small', '', ITEMS[id].blurb), el('small', 'need', ...parts.map(([i, n]) => el('i', (inv[i] ?? 0) >= n ? '' : 'short', `${ITEMS[i].name} ${inv[i] ?? 0}/${n}`)))), el('small', '', `Holds off hunger ${Math.round((e.sated ?? 0) / 60)} min`));
-        b.disabled = parts.some(([i, n]) => (inv[i] ?? 0) < n); b.onclick = () => { this.onCook(id); this.close(); }; return b;
+        const { needs, makes } = RECIPES[id], e = ITEMS[id].eat!, parts = Object.entries(needs) as [ItemId, number][], b = el('button', '', el('span', '', `${ITEMS[id].name} ×${makes}`, ' ', el('small', '', ITEMS[id].blurb), el('small', 'need', ...parts.map(([i, n]) => el('i', (inv[i] ?? 0) >= n ? '' : 'short', `${ITEMS[i].name} ${inv[i] ?? 0}/${n}`))), el('small', 'need', `Heals ${e.heal}. Holds off hunger for ${Math.round((e.sated ?? 0) / 60)} min.`)));
+        b.dataset.k = id; b.disabled = !lit || parts.some(([i, n]) => (inv[i] ?? 0) < n); b.onclick = () => { this.onCook(id); this.close(); }; return b;
       }));
     };
-    this.show('The pot', el('p', 'ep', 'Stay by the fire until it is done.'), list); fill(); this.relist = fill;
+    this.show('The pot', lead, list); fill(); this.relist = fill; this.watch = () => [now().inv, fire()];
   }
   /** Opens a trader's goods, or refreshes them in place after a purchase, a sale or an argument. */
   shop(name: string, s: Shop, coin: () => number): boolean {
     if (s.again && this.trader !== s.npc) return false;
-    const y = this.panel.scrollTop, row = (item: ItemId | WeaponId, price: number, f: () => void, rare = false, have = 0): HTMLElement => {
-      const d = item in ITEMS ? ITEMS[item as ItemId] : WEAPONS[item as WeaponId], n = lot(item), b = el('button', rare ? 'rare' : '', el('span', '', d.name, have ? ` ×${have}` : n > 1 && !have ? ` ×${n}` : '', ' ', el('small', '', d.blurb)), `${price} coin`); b.onclick = f; return b;
-    };
-    const buy = el('section', 'shop', el('h3', '', 'Buy'), ...s.stock.map((q) => row(q.item, q.price, () => this.onBuy(q.item), q.rare)));
-    const sell = el('section', 'shop', el('h3', '', 'Sell'), el('div', 'ep', s.sells.length ? `They have ${s.purse} coin to spend today.` : 'You carry nothing they want.'), ...s.sells.map((q) => row(q.item, q.price, () => this.onSell(q.item), false, this.stock(q.item))));
-    const kids: Child[] = [el('p', 'ep', `You have ${coin()} coin.`)];
-    if (s.haggle) {
-      const { won, done, sour } = s.haggle, b = el('button', 'go haggle', won ? 'Push further' : 'Haggle'); b.disabled = done; b.onclick = () => this.onHaggle();
-      kids.push(el('div', 'terms', b, el('p', 'ep', sour ? 'They have taken offence. Prices are up until tomorrow.' : done ? `${won * 5} in the hundred better, both ways. They will not move again today.` : won ? `${won * 5} in the hundred better, both ways. Push again and you may lose it all.` : 'Better terms, if they like you. Worse, if they do not.')));
-    }
-    this.show(name, ...kids, el('div', 'cols', buy, sell)); this.trader = s.npc; this.relist = () => {}; if (s.again) this.panel.scrollTop = y;
+    if (!s.again) this.offered.clear();
+    for (const q of s.sells) this.offered.set(q.item, q.price);
+    const draw = (): void => this.drawShop(name, s, coin);
+    if (s.again) { const w = this.word.textContent; this.keepPlace(draw); this.word.textContent = w; } else draw();
     return true;
   }
-  /** Set by the game, so that the sell list can show how many are carried. */
-  stock: (i: ItemId) => number = () => 0;
+  private drawShop(name: string, s: Shop, coin: () => number): void {
+    const row = (item: ItemId | WeaponId, price: number, f: () => void, rare = false, have?: number): HTMLElement => {
+      const d = item in ITEMS ? ITEMS[item as ItemId] : WEAPONS[item as WeaponId], n = lot(item), b = el('button', rare ? 'rare' : '', el('span', '', d.name, have !== undefined ? ` ×${have}` : n > 1 ? ` ×${n}` : '', ' ', el('small', '', d.blurb)), have === undefined && item in WEAPONS && this.stock(item) ? 'Yours' : `${price} coin`); b.disabled = have === 0 || (have === undefined && item in WEAPONS && this.stock(item) > 0); b.dataset.k = `${have === undefined ? 'b' : 's'}${item}`; b.onclick = f; return b;
+    };
+    const buy = el('section', 'shop', el('h3', '', 'Buy'), ...s.stock.map((q) => row(q.item, q.price, () => this.onBuy(q.item), q.rare)));
+    const sell = el('section', 'shop', el('h3', '', 'Sell'), el('div', 'ep', this.offered.size ? `They have ${s.purse} coin to spend today.` : 'You carry nothing they want.'), ...[...this.offered].map(([i, price]) => row(i, price, () => this.onSell(i), false, this.stock(i))));
+    const kids: Child[] = [el('p', 'ep', `You have ${coin()} coin.`)];
+    if (s.haggle) {
+      const { won, done, sour } = s.haggle, how = ['', 'Slightly', 'Clearly', 'Much'][won], b = el('button', 'go haggle', won ? 'Push further' : 'Haggle'); b.dataset.k = 'haggle'; b.disabled = done; b.onclick = () => this.onHaggle();
+      kids.push(el('div', 'terms', b, el('p', 'ep', sour ? 'They have taken offence. Prices are up until tomorrow.' : done ? `${how} better terms, buying and selling. They will not move again today.` : won ? `${how} better terms, buying and selling. Push again and you may lose it all.` : 'Better terms, if they like you. Worse, if they do not.')));
+    }
+    this.show(name, ...kids, el('div', 'cols', buy, sell)); this.trader = s.npc; this.relist = () => {}; this.watch = () => 0;
+  }
+  /** Set by the game: how many of a thing are carried. */
+  stock: (i: ItemId | WeaponId) => number = () => 0;
 }
 
 /** On-screen stick, look area and buttons for phones and tablets. */

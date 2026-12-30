@@ -33,7 +33,7 @@ export const SHOPS: Record<string, (ItemId | WeaponId)[]> = {
   abbey: ['bread', 'bandage', 'oil', 'salt', 'wood'],
 };
 /** Goods that traders only show to one of their own. */
-export const MERCHANT_STOCK: Record<string, (ItemId | WeaponId)[]> = { apothecary: ['spice', 'bell'], smith: ['silver', 'oil', 'knife'], innkeep: ['wine', 'spice', 'bandage'], abbey: ['relic', 'silver', 'rowan', 'bolt'] };
+export const MERCHANT_STOCK: Record<string, (ItemId | WeaponId)[]> = { apothecary: ['spice', 'bell'], smith: ['silver', 'oil'], innkeep: ['wine', 'spice', 'bandage'], abbey: ['relic', 'silver', 'rowan', 'bolt'] };
 /** Where each trade good comes from. It sells for much more in the other place. */
 export const GOODS: Partial<Record<ItemId, 'gravehaven' | 'abbey'>> = { spice: 'gravehaven', wine: 'gravehaven', relic: 'abbey' };
 /** One pot gives two bowls. */

@@ -7,7 +7,7 @@ export class Input {
   stickX = 0; stickY = 0;
   enabled = true;
   constructor(private readonly el: HTMLElement, private readonly binds: Record<string, string[]>) {
-    addEventListener('keydown', (e) => { if (e.target instanceof HTMLInputElement) return; if (!e.repeat) this.press(e.code); if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); });
+    addEventListener('keydown', (e) => { if (e.target instanceof HTMLInputElement) return; if (!e.repeat) this.press(e.code); if (['Tab', 'ArrowUp', 'ArrowDown'].includes(e.code) || (e.code === 'Space' && this.enabled)) e.preventDefault(); });
     addEventListener('keyup', (e) => this.release(e.code));
     addEventListener('blur', () => this.down.clear());
     el.addEventListener('mousedown', (e) => { if (this.locked) this.press(`Mouse${e.button}`); });
