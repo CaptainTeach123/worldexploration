@@ -1,0 +1,14 @@
+{
+    "name": "LongNight.Session",
+    "rootNamespace": "LongNight.Session",
+    "references": ["LongNight.Rules"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

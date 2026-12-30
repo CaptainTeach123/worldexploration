@@ -1,0 +1,221 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using LongNight.Rules;
+
+namespace LongNight.Session
+{
+    /// <summary>What the player wants at this moment, in the space of the rules.</summary>
+    public struct Intent
+    {
+        public double MoveX, MoveZ, Yaw;
+        public Buttons Buttons;
+    }
+
+    /// <summary>
+    /// One visit to a world: prediction for the player, interpolation for everybody else, and the news from the server.
+    /// It knows nothing of the engine. Call it from one thread, once a frame.
+    /// </summary>
+    public sealed class ClientSession : IDisposable
+    {
+        private const double Dt = Simulation.Step;
+        /// <summary>Corrections beyond this are shown at once, such as when somebody is carried elsewhere.</summary>
+        private const double Teleport = 3;
+
+        private readonly IServerLink _link;
+        private readonly IPhysics _physics;
+        private readonly Playback _playback = new Playback(Simulation.InterpolationDelayMs);
+        private readonly Dictionary<int, Remote> _remotes = new Dictionary<int, Remote>();
+        private readonly List<int> _gone = new List<int>();
+        private readonly List<GroundPoint> _focus = new List<GroundPoint> { default };
+        private Prediction? _prediction;
+        private Body _before = new Body();
+        private double _offX, _offY, _offZ, _accumulated, _now, _drawnYaw;
+        private long _sequence;
+        private bool _gateOpen = true, _toldEnded;
+
+        /// <param name="physics">Must be of the same kind as the server's, with a map of its own.</param>
+        public ClientSession(IServerLink link, WorldMap map, IPhysics physics) { _link = link; Map = map; _physics = physics; }
+
+        /// <summary>Asked once for every step of the simulation.</summary>
+        public Func<Intent> Controls { get; set; } = () => default;
+
+        public event Action<GameEvent>? Happened;
+        /// <summary>The token to keep for the next visit.</summary>
+        public event Action<string>? Joined;
+        public event Action<string>? Refused;
+        public event Action<string>? Closed;
+        /// <summary>The character is gone for good. <see cref="Join"/> may be called again without a token.</summary>
+        public event Action<DeathReport>? Died;
+        /// <summary>The company is in a fight, so a newcomer has to wait. A welcome follows by itself.</summary>
+        public event Action<string>? Waiting;
+        public event Action<Remote>? Left;
+
+        public WorldMap Map { get; }
+        public IPhysics Physics => _physics;
+        public int Id { get; private set; }
+        public DayCycle Cycle { get; private set; } = DayCycle.Default;
+        /// <summary>Folklore learned so far, in the order in which it was learned.</summary>
+        public List<Lesson> Lessons { get; } = new List<Lesson>();
+        public SnapshotMessage? Snapshot { get; private set; }
+        public Dictionary<int, Remote> Remotes => _remotes;
+        /// <summary>The predicted body. Null until the first snapshot.</summary>
+        public Body? Body => _prediction?.Body;
+        public Prediction? Prediction => _prediction;
+        /// <summary>Where to draw the player.</summary>
+        public DrawnPose View { get; private set; }
+        /// <summary>Server time of what is drawn, in milliseconds.</summary>
+        public double DrawnTime { get; private set; }
+        /// <summary>Round trip in milliseconds. Zero in the same process.</summary>
+        public double Ping => _link is NetClient net ? net.RoundTrip * 1000 : 0;
+        /// <summary>True from the end of a character until the next one is welcomed.</summary>
+        public bool IsDead { get; private set; }
+
+        public void Join(string name, string? token, CallingId? calling)
+        {
+            _sequence = 0; _prediction = null; _toldEnded = false;
+            _link.Send(new JoinMessage(Protocol.Version, name, token, calling));
+        }
+
+        public void Send(ClientMessage message) { if (_link.IsOpen) _link.Send(message); }
+
+        /// <param name="now">Local time in seconds. It must never run backwards.</param>
+        /// <param name="dt">Seconds since the last call, limited by the caller after a long stop.</param>
+        public void Update(double now, double dt)
+        {
+            double real = Math.Min(1, now - _now);
+            _now = now;
+            while (_link.TryReceive(out ServerMessage message)) Receive(message);
+            if (!_link.IsOpen && !_toldEnded) { _toldEnded = true; Closed?.Invoke(_link.Problem ?? "The connection has ended."); }
+            if (_prediction == null) { if (IsDead) DrawOthers(real); return; }
+
+            _accumulated = Math.Min(_accumulated + dt, Dt * 5);
+            while (_accumulated >= Dt) { _accumulated -= Dt; Step(); }
+            _focus[0] = new GroundPoint(_prediction.Body.X, _prediction.Body.Z);
+            _physics.Focus(_focus, 1);
+            DrawSelf(dt);
+            DrawOthers(real);
+        }
+
+        private void Clear()
+        {
+            foreach (KeyValuePair<int, Remote> r in _remotes) Left?.Invoke(r.Value);
+            _remotes.Clear();
+        }
+
+        private void Step()
+        {
+            if (Snapshot!.Self.Health <= 0) return;
+            Intent want = Controls();
+            // Rounded before use, so that both ends run exactly the same numbers and fewer bytes travel.
+            var command = new InputCommand(++_sequence, GameMath.RoundTo(want.MoveX, 1000), GameMath.RoundTo(want.MoveZ, 1000),
+                GameMath.RoundTo(GameMath.WrapAngle(want.Yaw), 1000), want.Buttons);
+            _before = _prediction!.Body.Copy();
+            _prediction.Apply(command);
+            Send(new InputMessage(command));
+        }
+
+        // --- News ---
+
+        private void Receive(ServerMessage message)
+        {
+            switch (message)
+            {
+                case SnapshotMessage m: Take(m); break;
+                case EventsMessage m: for (int i = 0; i < m.Events.Count; i++) Tell(m.Events[i]); break;
+                case WelcomeMessage m:
+                    Id = m.Id; Cycle = m.Cycle; Lessons.Clear(); Lessons.AddRange(m.Journal.Lessons); _sequence = 0; _prediction = null; IsDead = false; Clear();
+                    Joined?.Invoke(m.Token);
+                    break;
+                case RefusedMessage m: Refused?.Invoke(m.Reason); break;
+                case WaitMessage m: Waiting?.Invoke(m.Reason); break;
+                case DeadMessage m: _prediction = null; IsDead = true; Died?.Invoke(m.Report); break;
+            }
+        }
+
+        private void Tell(GameEvent e)
+        {
+            if (e is LoreEvent lore && lore.To == Id) Lessons.Add(lore.Lesson);
+            Happened?.Invoke(e);
+        }
+
+        private void Take(SnapshotMessage m)
+        {
+            Snapshot = m;
+            _playback.Arrived(m.TimeMs, _now * 1000);
+            if (m.World.GateOpen != _gateOpen) { _gateOpen = m.World.GateOpen; _physics.SetGate(_gateOpen); }
+            TakeSelf(m);
+            for (int i = 0; i < m.Entities.Count; i++) TakeOther(m.Entities[i], m);
+            _gone.Clear();
+            foreach (KeyValuePair<int, Remote> r in _remotes) if (r.Value.SeenAt != m.Tick) _gone.Add(r.Key);
+            foreach (int id in _gone) { Remote r = _remotes[id]; _remotes.Remove(id); Left?.Invoke(r); }
+        }
+
+        private void TakeSelf(SnapshotMessage m)
+        {
+            // The message may be kept by others, so its body is never stepped.
+            Body truth = m.Self.Body.Copy();
+            if (_prediction == null)
+            {
+                _focus[0] = new GroundPoint(truth.X, truth.Z);
+                _physics.Focus(_focus);
+                _prediction = new Prediction(_physics, truth);
+                _before = truth.Copy();
+                _offX = _offY = _offZ = 0;
+                View = new DrawnPose(truth.X, truth.Y, truth.Z, truth.Yaw);
+                _drawnYaw = truth.Yaw;
+                return;
+            }
+            if (m.Self.Health <= 0) { _prediction.Accept(truth); _before = truth.Copy(); return; }
+            Body had = _prediction.Body;
+            if (GameMath.Distance(truth.X, truth.Z, had.X, had.Z) > 12) { _focus[0] = new GroundPoint(truth.X, truth.Z); _physics.Focus(_focus); }
+            _prediction.Reconcile(truth, m.Self.Acknowledged);
+            Body now = _prediction.Body;
+            if (_prediction.Error < Teleport) { _offX += had.X - now.X; _offY += had.Y - now.Y; _offZ += had.Z - now.Z; }
+            else { _offX = _offY = _offZ = 0; _before = now.Copy(); }
+        }
+
+        private void TakeOther(in EntityState e, SnapshotMessage m)
+        {
+            bool isNew = !_remotes.TryGetValue(e.Id, out Remote? r);
+            if (isNew) _remotes[e.Id] = r = new Remote(e.Id) { Pose = new DrawnPose(e.X, e.Y, e.Z, e.Yaw) };
+            // An act that begins again under the same name is told by its time running backwards.
+            if (isNew || r!.State.Animation != e.Animation || e.AnimationTime < _now - r.ActBegan - 0.35) r!.ActBegan = _now - e.AnimationTime;
+            r.State = e; r.SeenAt = m.Tick;
+            r.Track.Add(m.TimeMs, new DrawnPose(e.X, e.Y, e.Z, e.Yaw));
+        }
+
+        // --- What is drawn ---
+
+        private void DrawSelf(double dt)
+        {
+            Body p = _prediction!.Body, q = _before;
+            double fade = Math.Exp(-dt * 12), t = _accumulated / Dt;
+            _offX *= fade; _offY *= fade; _offZ *= fade;
+            if (GameMath.Distance(p.X, p.Z, q.X, q.Z) > 2) t = 1;
+            double y = GameMath.Lerp(q.Y, p.Y, t) + _offY;
+            // Steps and kerbs are smoothed, falls and leaps are not.
+            double drawnY = Math.Abs(View.Y - p.Y) > 2 ? y : View.Y + (y - View.Y) * (1 - Math.Exp(-22 * dt));
+            _drawnYaw = GameMath.DampAngle(_drawnYaw, q.Yaw + GameMath.WrapAngle(p.Yaw - q.Yaw) * t, 24, dt);
+            View = new DrawnPose(GameMath.Lerp(q.X, p.X, t) + _offX, drawnY, GameMath.Lerp(q.Z, p.Z, t) + _offZ, _drawnYaw);
+        }
+
+        private void DrawOthers(double real)
+        {
+            DrawnTime = _playback.Advance(_now * 1000);
+            double k = 1 - Math.Exp(-real * 16);
+            foreach (KeyValuePair<int, Remote> pair in _remotes)
+            {
+                Remote r = pair.Value;
+                DrawnPose was = r.Pose, now = r.Track.At(DrawnTime);
+                r.Pose = now;
+                if (real <= 0) continue;
+                double vx = (now.X - was.X) / real, vz = (now.Z - was.Z) / real;
+                if (vx * vx + vz * vz > 900 || r.IsNew) { r.VelocityX = r.VelocityZ = 0; r.IsNew = false; continue; }
+                r.VelocityX += (vx - r.VelocityX) * k; r.VelocityZ += (vz - r.VelocityZ) * k;
+            }
+        }
+
+        public void Dispose() => _link.Dispose();
+    }
+}

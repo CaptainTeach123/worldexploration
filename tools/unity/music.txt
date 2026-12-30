@@ -1,0 +1,7 @@
+# name | files | tempo | key | bars | loop | description
+music_explore | music_explore_1 | 60 | D minor | 16 | loop | Sparse and lonely. Solo viola da gamba and bowed psaltery over long silence, a distant low choir drone in the second half. No percussion. Leaves room for wind and footsteps
+music_dread | music_dread_1 | 60 | D minor | 16 | loop | Nearly nothing: low sul ponticello strings, one detuned church organ pedal, breath-like bow noise, a rising semitone that never resolves. No percussion, no melody
+music_hunt | music_hunt_1 | 120 | D minor | 32 | loop | Pursuit. Col legno strings in driving quavers, low skin drums, short brass stabs, a solo violin scraping above. Restless, never heroic
+music_boss | music_boss_1, music_boss_2, music_boss_3 | 120 | D minor | 32 | loop | ONE piece in three tiers of the SAME length and the same harmony, so that they can replace each other at any bar. Tier 1: low strings, frame drum, wordless men's choir far away. Tier 2: full string orchestra, large drums, cathedral organ. Tier 3: full choir in Latin-like syllables without real words, organ, timpani, desperate high solo violin
+music_victory | music_victory_1 | 60 | D minor to D major | 8 | no | Relief without triumph. Low strings breathe out, one solo soprano line without words, ends on an open fifth and a single far bell. Fades to silence
+music_death | music_death_1 | 60 | D minor | 8 | no | A quiet end. Solo viola da gamba, three falling phrases, a last low organ note that dies away
