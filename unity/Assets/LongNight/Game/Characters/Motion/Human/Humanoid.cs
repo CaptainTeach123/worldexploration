@@ -1,0 +1,188 @@
+#nullable enable
+using System;
+using System.Numerics;
+
+namespace LongNight.Motion
+{
+    /// <summary>
+    /// Moves one person, or one beast on two legs. The act and its time come from the server and are never waited
+    /// for: whatever changes, the new motion plays at once and only the gap to the old one fades.
+    /// <para>
+    /// Each frame goes the same way: legs from the gait, the whole body from key poses or single clips, one place
+    /// where every jump is smoothed, then feet on the ground, hands on their weapon, and cloth last of all.
+    /// </para>
+    /// </summary>
+    public sealed partial class Humanoid : IFigure
+    {
+        /// <summary>One more than the bones: the weapon against the right hand is eased together with them.</summary>
+        private readonly int _tool;
+        private readonly Skeleton _rig; private readonly ClipSet _clips; private readonly Style _style; private readonly Solver _s;
+        private readonly Body _body; private readonly Feet _feet; private readonly Inertia _inertia;
+        private readonly Pose _pose, _a, _b;
+        private readonly float[] _upper, _legs;
+        /// <summary>Height of a body whose shoulders stand at 0.80, in metres. Key poses are written for it.</summary>
+        private readonly float _tall;
+        private readonly float _h, _seed;
+        private readonly int _hips, _low, _mid, _chest, _neck, _head, _ls, _la, _lf, _lh, _rs, _ra, _rf, _rh, _lu, _ll, _ru, _rl;
+        private readonly Quaternion[] _rest;
+
+        private bool _born; private Vector3 _place; private float _yaw, _clock, _speed, _dt;
+        private string _act = "", _key = ""; private float _actTime; private int _count;
+        private Vector3 _move; private float _turned;
+
+        public Solver Bones => _s;
+        public Cloth Cloth { get; }
+        public Feet Feet => _feet;
+        public Body Solids => _body;
+        public float Facing { get; private set; }
+        public Held Weapon, Lantern;
+        public float Stature => _tall;
+        /// <summary>The blow that is under way, for sound and light.</summary>
+        public Track? Blow { get; private set; }
+
+        public Humanoid(Skeleton rig, ClipSet clips, Style style, int seed)
+        {
+            _rig = rig; _clips = clips; _style = style; int n = clips.Joints.Length; _tool = n; _s = new Solver(rig, n);
+            for (int i = 0; i < n; i++) if (rig.Joints[i].Name != clips.Joints[i]) throw new System.IO.InvalidDataException($"The skeleton of {rig.Name} has {rig.Joints[i].Name} where the clips have {clips.Joints[i]}. Run tools/unity/characters.py again.");
+            _body = new Body(_s); _feet = new Feet(_s); _inertia = new Inertia(n + 1); _pose = new Pose(n + 1); _a = new Pose(n + 1); _b = new Pose(n + 1); Cloth = new Cloth(_s, _body);
+            _upper = new float[n + 1]; _legs = new float[n + 1];
+            for (int i = 0; i < n; i++) { string j = clips.Joints[i]; bool leg = j == "Hips" || j.EndsWith("Leg") || j.EndsWith("Foot") || j.EndsWith("ToeBase"); _upper[i] = leg ? 0 : 1; _legs[i] = leg ? 1 : 0; }
+            _upper[n] = 1;
+            _hips = rig.Of("Hips"); _low = rig.Of("Spine02"); _mid = rig.Of("Spine01"); _chest = rig.Of("Spine"); _neck = rig.Of("neck"); _head = rig.Of("Head");
+            _ls = rig.Of("LeftShoulder"); _la = rig.Of("LeftArm"); _lf = rig.Of("LeftForeArm"); _lh = rig.Of("LeftHand"); _rs = rig.Of("RightShoulder"); _ra = rig.Of("RightArm"); _rf = rig.Of("RightForeArm"); _rh = rig.Of("RightHand");
+            _lu = rig.Of("LeftUpLeg"); _ll = rig.Of("LeftLeg"); _ru = rig.Of("RightUpLeg"); _rl = rig.Of("RightLeg");
+            _rest = new Quaternion[n]; for (int i = 0; i < n; i++) _rest[i] = rig.Joints[i].Rotation;
+            _tall = rig.Joints[_ra].Position.Y / 0.80f; _h = rig.HipHeight; _seed = Turn.Repeat(seed * 0.618034f + 0.13f);
+            _clock = _seed * 40; _phase = _seed; _glanceAt = _clock + 1 + _seed * 3; _random = (uint)(seed * 747796405 + 12345) | 1; _count = seed & 0xff;
+            _palm = new Vector3(0, 0.047f, 0.016f) * _tall;
+        }
+
+        private uint _random;
+        private float Chance() { _random ^= _random << 13; _random ^= _random >> 17; _random ^= _random << 5; return (_random & 0xffffff) / (float)0x1000000; }
+
+        public void Forget() { _born = false; _key = ""; _feet.Forget(); Cloth.Forget(); _inertia.Forget(); }
+
+        public void Update(in ActorFrame f, float dt, IGround? ground)
+        {
+            if (dt <= 0) return;
+            _dt = dt; string act = string.IsNullOrEmpty(f.Act) || f.Act == "talk" ? "move" : f.Act;
+            Vector3 step = f.Place - _place; float speed = Turn.Length(f.Velocity.X, f.Velocity.Z);
+            // After a gap the body is simply somewhere else, and feet must not stretch across it.
+            if (!_born || Turn.Length(step.X, step.Z) > 0.6f + speed * dt * 3) { Forget(); _born = true; step = Vector3.Zero; _speed = speed; _yaw = f.Yaw; _act = ""; _air = 0; }
+            Vector3 velocity = f.Velocity; float covered = Turn.Length(step.X, step.Z) / dt;
+            if (speed < 0.05f && covered > 0.3f) { velocity = step / dt; speed = covered; }
+            _move = step; _turned = Turn.Wrap(f.Yaw - _yaw); _place = f.Place; _yaw = f.Yaw; _clock += dt;
+            float before = _speed; _speed = Turn.Damp(_speed, speed, 16, dt);
+            float c = Turn.Cos(f.Yaw), s = Turn.Sin(f.Yaw); var own = new Vector2(velocity.X * c - velocity.Z * s, velocity.X * s + velocity.Z * c);
+
+            Begin(act, f, own); Airborne(f, ground, dt);
+            Temper(f, act, dt);
+            float walk = Travel(f, act, own, dt);
+            string key = Perform(f, act, walk, dt);
+            Lean(velocity, before, own, dt);
+            Look(f, own, dt);
+
+            // Everything above may change from one frame to the next. Here it becomes one movement.
+            for (int i = 0; i < _s.Core; i++) _pose.Q[i] = _s.Q[i];
+            _pose.Hip = _s.P[_hips] / _h; _pose.Q[_tool] = _toolTurn;
+            if (key != _key) { if (_key.Length > 0) _inertia.Start(_pose, _ease); _key = key; }
+            _inertia.Apply(_pose, dt); _s.Load(_pose); _toolTurn = _pose.Q[_tool];
+
+            Stand(f, ground, own, walk, dt);
+            _body.Update();
+            Hold(f, act, walk, dt);
+            Turnabout(f, act, dt);
+            if (!f.Far) { _body.Update(); Cloth.Update(f.Place, Turn.Yaw(Facing), dt); } else for (int j = _s.Core; j < _s.P.Length; j++) _s.Follow(j);
+        }
+
+        /// <summary>Notices that a new act has begun.</summary>
+        private void Begin(string act, in ActorFrame f, Vector2 own)
+        {
+            bool again = act == _act && f.ActTime + 0.12f < _actTime && (Arsenal.IsBlow(f.Weapon, act) || act == "stagger" || act == "dodge" || BeastActs.Has(_style.Beast ?? "", act));
+            if (act == _act && !again) { _actTime = f.ActTime; return; }
+            string was = _act; _act = act; _actTime = f.ActTime; _count++;
+            string single = act;
+            if (act == "dodge")
+            {
+                // Ahead or to the side it is a roll. Backwards it is a spring, with the eyes on the danger.
+                _dodge = own.Length() > 0.5f ? (float)Math.Atan2(own.X, own.Y) : Turn.Pi;
+                single = Math.Abs(_dodge) > 2.1f ? "spring" : "roll"; if (single == "spring") _hop = 0;
+            }
+            bool wasFlat = was == "down" || was == "drag" || was == "dead";
+            if (wasFlat && act == "move") single = "getup";
+            Single? next = _style.Beast == null ? Single.Of(single) : null;
+            if (next != null) { _single = next; _singleTime = single == "getup" ? 0 : f.ActTime; }
+            else if (_single != null && !(_single.Tail && act == "move")) _single = null;
+            if (act == "stagger") { _flinchSpeed += Away(_hurtFrom) * 9; _hurtFrom = -Vector3.UnitZ; }
+            if (act != "down" && act != "dead") _dropped = false;
+        }
+
+        private float _air;
+        private void Airborne(in ActorFrame f, IGround? ground, float dt)
+        {
+            float gap = ground == null ? 0 : f.Place.Y - ground.Height(f.Place.X, f.Place.Z, f.Place.Y);
+            _air = Turn.Damp(_air, gap > 0.22f && Math.Abs(f.Velocity.Y) > 1 && !_style.Glide ? 1 : 0, 14, dt);
+        }
+
+        // --- Key poses -----------------------------------------------------------------------------------------------
+
+        private readonly float[] _v = new float[Key.Channels], _w = new float[Key.Channels];
+        private static Vector3 Three(float[] v, int at) => new Vector3(v[at], v[at + 1], v[at + 2]);
+
+        /// <summary>
+        /// Puts the body into a key pose. <paramref name="trunk"/> is its share of the back, head and arms, and
+        /// <paramref name="hips"/> its share of the hips, which keep walking when the body does.
+        /// </summary>
+        private void Strike(float[] v, float trunk, float hips, float arms, bool weapon)
+        {
+            Vector3 hip = Three(v, Key.HipTurn), chest = Three(v, Key.ChestTurn), head = Three(v, Key.HeadTurn);
+            if (hips > 0)
+            {
+                Vector3 want = _rig.Joints[_hips].Position + Three(v, Key.HipsAt) * _tall;
+                _s.Shift((want - _s.P[_hips]) * hips);
+                Quaternion thigh0 = _s.R[_lu], thigh1 = _s.R[_ru];
+                _s.Orient(_hips, Turn.Blend(_s.R[_hips], Turn.Euler(hip.X, hip.Y, hip.Z) * _rest[_hips], hips));
+                // Legs keep their own direction while the hips turn above them, or both knees would swing with every blow.
+                _s.Orient(_lu, Turn.Blend(_s.R[_lu], thigh0, hips * 0.6f)); _s.Orient(_ru, Turn.Blend(_s.R[_ru], thigh1, hips * 0.6f));
+            }
+            if (trunk > 0)
+            {
+                Quaternion from = Turn.Euler(hip.X, hip.Y, hip.Z), to = Turn.Euler(chest.X, chest.Y, chest.Z);
+                if (hips < 1) from = Turn.Blend(_s.R[_hips] * Quaternion.Conjugate(_rest[_hips]), from, hips);
+                Spine(_low, Turn.Blend(from, to, 0.34f), trunk); Spine(_mid, Turn.Blend(from, to, 0.68f), trunk); Spine(_chest, to, trunk);
+                Quaternion face = Turn.Euler(head.X, head.Y, head.Z); Spine(_neck, Turn.Blend(to, face, 0.5f), trunk); Spine(_head, face, trunk);
+            }
+            if (arms <= 0) return;
+            Vector3 right = Three(v, Key.RightAt) * _tall, left = Three(v, Key.LeftAt) * _tall;
+            if (weapon) Wield(right, Turn.Unit(Three(v, Key.AimAt), Vector3.UnitZ), v[Key.ElbowAt], arms); else Hand(true, right, v[Key.ElbowAt], arms);
+            float both = v[Key.LeftHold]; _both = both * arms; _along = v[Key.GripAt];
+            if (both < 1) Hand(false, left, v[Key.ElbowAt + 1], arms * (1 - both));
+            _leftElbow = v[Key.ElbowAt + 1];
+        }
+        private void Spine(int j, Quaternion turn, float k) => _s.Orient(j, Turn.Blend(_s.R[j], turn * _rest[j], k));
+
+        private static Vector3 Pole(bool right, float lift) => new Vector3((right ? 1 : -1) * Turn.Mix(0.55f, 1.1f, lift), Turn.Mix(-0.9f, 0.15f, lift), Turn.Mix(-0.65f, -0.35f, lift));
+
+        /// <summary>Lets the shoulder go along with an arm that reaches far or high.</summary>
+        private void Shrug(bool right, Vector3 target, float k)
+        {
+            int s = right ? _rs : _ls, a = right ? _ra : _la; Vector3 bone = _s.P[a] - _s.P[s], want = target - _s.P[s];
+            float reach = Turn.Smooth(0.7f, 1.1f, want.Length() / (0.36f * _tall)); Vector3 turn = Turn.Limit(Turn.Angle(Turn.Arc(bone, want)), 1.4f) * (0.10f + 0.16f * reach) * k;
+            _s.Rotate(s, Turn.Vector(Turn.Limit(turn, 0.42f)));
+        }
+
+        /// <summary>Brings an empty hand to a place.</summary>
+        private void Hand(bool right, Vector3 palm, float lift, float k)
+        {
+            if (k <= 0) return;
+            int up = right ? _ra : _la, mid = right ? _rf : _lf, end = right ? _rh : _lh; Shrug(right, palm, k); Vector3 pole = Pole(right, lift), from = _s.P[end];
+            for (int i = 0; i < 2; i++)
+            {
+                Vector3 wrist = palm - Vector3.Transform(_palm, _s.R[end]) * 0.8f; _s.Reach(up, mid, end, Vector3.Lerp(from, wrist, k), pole, 1 - k);
+                // An empty hand carries on the line of the forearm, a little loose.
+                Vector3 fore = Turn.Unit(_s.P[end] - _s.P[mid], -Vector3.UnitY), now = Vector3.Transform(Vector3.UnitY, _s.R[end]);
+                _s.Orient(end, Turn.Blend(_s.R[end], Quaternion.Normalize(Turn.Arc(now, fore) * _s.R[end]), 0.75f * k));
+            }
+        }
+    }
+}
