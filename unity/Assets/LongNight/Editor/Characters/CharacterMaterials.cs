@@ -17,8 +17,22 @@ namespace LongNight.Editor.Characters
         public const string Weave = CharacterPaths.Materials + "weave.png";
         public static readonly string[] Bodies = { "soldier", "merchant", "farmer", "cook", "hunter", "townsman", "townswoman", "guard", "voice", "warden", "marrow", "saint" };
 
-        /// <summary>Six dyes for townsfolk: linear factors on the picture. The same as in Art/materials.json.</summary>
-        private static readonly Color[] Dyes = { new Color(0.702f, 0.78f, 0.624f), new Color(0.9362f, 0.868f, 0.8767f), new Color(0.9628f, 0.956f, 0.8317f), new Color(0.9769f, 1.044f, 1.1275f), new Color(1.2614f, 1.132f, 1.0641f), new Color(1.2723f, 1.22f, 0.976f) };
+        /// <summary>
+        /// Two garments of each body: the linear colour by which the shader finds it, reach in stops, reach in hue, and how much brighter
+        /// the cloth is on the whole. Townsfolk wear them in other dyes, see LongNight.Motion.Cast. The mask cannot serve for that: it
+        /// takes the merchant's face for cloth and the townswoman's apron for skin.
+        /// </summary>
+        private static readonly Dictionary<string, (Vector4 A, Vector4 B, Vector4 Reach)> Keys = new Dictionary<string, (Vector4, Vector4, Vector4)>
+        {
+            ["townsman"] = (new Vector4(0.155f, 0.040f, 0.002f, 2.4f), new Vector4(0.028f, 0.015f, 0.009f, 1.7f), new Vector4(0.60f, 0.35f, 1.1f, 1.1f)),
+            ["townswoman"] = (new Vector4(0.0140f, 0.0155f, 0.0050f, 2.0f), new Vector4(0.38f, 0.326f, 0.244f, 2.6f), new Vector4(0.50f, 0.32f, 1.3f, 1.1f)),
+            ["farmer"] = (new Vector4(0.125f, 0.062f, 0.028f, 2.0f), new Vector4(0.070f, 0.050f, 0.035f, 2.0f), new Vector4(0.30f, 0.30f, 1.1f, 1.1f)),
+            ["merchant"] = (new Vector4(0.0045f, 0.025f, 0.024f, 2.0f), new Vector4(0.0121f, 0.0087f, 0.0124f, 1.6f), new Vector4(0.60f, 0.40f, 1.1f, 1.24f)),
+            ["cook"] = (new Vector4(0.0065f, 0.0075f, 0.0110f, 2.0f), new Vector4(0.050f, 0.018f, 0.006f, 2.2f), new Vector4(0.40f, 0.45f, 1.45f, 1.1f)),
+            ["hunter"] = (new Vector4(0.028f, 0.032f, 0.042f, 2.0f), new Vector4(0.036f, 0.023f, 0.0135f, 2.0f), new Vector4(0.30f, 0.25f, 1.1f, 1.1f)),
+            ["soldier"] = (new Vector4(0.0037f, 0.0043f, 0.0055f, 2.2f), new Vector4(0.040f, 0.036f, 0.031f, 1.6f), new Vector4(0.50f, 0.25f, 1.63f, 1.1f)),
+            ["guard"] = (new Vector4(0.0558f, 0.0003f, 0.0017f, 3.0f), new Vector4(0, 0, 0, 1), new Vector4(0.60f, 0.30f, 1.18f, 1)),
+        };
         /// <summary>Plain materials of the things that people hold: linear colour, metal and smoothness.</summary>
         public static readonly Dictionary<string, (Color Colour, float Metal, float Smooth)> Plain = new Dictionary<string, (Color, float, float)>
         {
@@ -27,7 +41,7 @@ namespace LongNight.Editor.Characters
             ["straw"] = (new Color(0.27f, 0.185f, 0.08f), 0, 0.22f), ["page"] = (new Color(0.55f, 0.50f, 0.39f), 0, 0.18f), ["leaf"] = (new Color(0.055f, 0.085f, 0.035f), 0, 0.30f), ["water"] = (new Color(0.018f, 0.024f, 0.026f), 0, 0.94f),
         };
 
-        [BuildStep(300, "Characters: materials", Version = 4, Optional = true)]
+        [BuildStep(300, "Characters: materials", Version = 5, Optional = true)]
         public static IEnumerator Run()
         {
             CharacterPaths.Make(CharacterPaths.Materials); MakeWeave(); Shader shader = Shader.Find("LongNight/Surface"); if (shader == null) shader = Shader.Find("HDRP/Lit");
@@ -36,7 +50,6 @@ namespace LongNight.Editor.Characters
             foreach (string b in Bodies)
             {
                 Body(shader, b, b + "_body", Color.white, b);
-                if (b == "townsman" || b == "townswoman") for (int i = 0; i < Dyes.Length; i++) Body(shader, $"{b}_{i}", b + "_body", Dyes[i], b);
                 yield return (float)++done / (Bodies.Length + 2);
             }
             Body(shader, "hound", "hound_hide", Color.white, "hound"); Glow("hound_eyes", new Color(1, 0.618f, 0.218f), 90); Glow("glass", new Color(1, 0.55f, 0.2f), 60); Glow("flame", new Color(1, 0.55f, 0.2f), 260);
@@ -58,14 +71,16 @@ namespace LongNight.Editor.Characters
             m.SetColor("_BaseColor", Stored(dye)); m.SetTexture("_BaseColorMap", CharacterPaths.Need<Texture2D>(p + "_base.jpg")); m.SetTexture("_NormalMap", CharacterPaths.Need<Texture2D>(p + "_normal.jpg")); m.SetFloat("_NormalScale", 1.15f); m.SetTexture("_MaskMap", CharacterPaths.Need<Texture2D>(p + "_mask.png"));
             m.SetFloat("_Metallic", 1); m.SetFloat("_MetallicRemapMin", 0); m.SetFloat("_MetallicRemapMax", 1); m.SetFloat("_SmoothnessRemapMin", 0); m.SetFloat("_SmoothnessRemapMax", 1); m.SetFloat("_AORemapMin", 0); m.SetFloat("_AORemapMax", 1);
             // Coats, hems and hair are single sheets, which must be seen and lit from both sides.
-            m.SetFloat("_DoubleSidedEnable", 1); m.SetFloat("_DoubleSidedNormalMode", 0);
+            m.SetFloat("_DoubleSidedEnable", 1); m.SetFloat("_DoubleSidedNormalMode", 0); m.SetFloat("_EnableGeometricSpecularAA", 1);
+            // The town is drained of colour, and its people would stand in it like cut-outs. The pictures also differ much in brightness.
+            if (m.HasProperty("_Grade")) m.SetVector("_Grade", new Vector4(kind == "townswoman" || kind == "saint" ? 0.75f : kind == "guard" || kind == "warden" ? 1.25f : 0.95f, 0.10f, 0.72f, 1));
             // The mask keeps the weave off the skin.
             if (cloth && m.HasProperty("_DetailMap")) { m.SetTexture("_DetailMap", CharacterPaths.Need<Texture2D>(Weave)); m.SetTextureScale("_DetailMap", new Vector2(34, 34)); m.SetFloat("_LinkDetailsWithBase", 0); m.SetFloat("_DetailAlbedoScale", 0.55f); m.SetFloat("_DetailNormalScale", 0.75f); m.SetFloat("_DetailSmoothnessScale", 0.6f); }
             Finish(m, name);
         }
 
         /// <summary>Rain soaks in, and nobody is ever cut away by the roof that is. Stains and warnings on the ground do not climb up legs.</summary>
-        private static void Weather(Material m, float porous) { if (m.HasProperty("_Porous")) m.SetFloat("_Porous", porous); if (m.HasProperty("_Whole")) m.SetFloat("_Whole", 1); }
+        private static void Weather(Material m, float porous) { if (m.HasProperty("_Porous")) m.SetFloat("_Porous", porous); if (m.HasProperty("_Whole")) m.SetFloat("_Whole", 1); if (m.HasProperty("_Body")) m.SetFloat("_Body", 1); }
 
         private static void Glow(string name, Color colour, float strength)
         {
@@ -79,10 +94,14 @@ namespace LongNight.Editor.Characters
         /// </summary>
         private static void Finish(Material m, string file)
         {
-            Shader wanted = m.shader; bool ours = wanted.name.StartsWith("LongNight/", System.StringComparison.Ordinal); float porous = ours ? m.GetFloat("_Porous") : 0;
+            Shader wanted = m.shader; bool ours = wanted.name.StartsWith("LongNight/", System.StringComparison.Ordinal); float porous = ours ? m.GetFloat("_Porous") : 0; Vector4 grade = ours ? m.GetVector("_Grade") : Vector4.zero;
             if (ours) { m.shader = Shader.Find("HDRP/Lit"); m.SetFloat("_SupportDecals", 0); }
             if (!HDMaterial.ValidateMaterial(m)) Debug.LogWarning($"[Long Night] HDRP did not recognise the shader of the material {file}.");
-            if (ours) { m.shader = wanted; Weather(m, porous); }
+            if (ours)
+            {
+                m.shader = wanted; Weather(m, porous); m.SetVector("_Grade", grade);
+                if (Keys.TryGetValue(file, out (Vector4 A, Vector4 B, Vector4 Reach) k)) { m.SetVector("_DyeKeyA", k.A); m.SetVector("_DyeKeyB", k.B); m.SetVector("_DyeReach", k.Reach); }
+            }
             CharacterPaths.Keep(m, CharacterPaths.Materials + file + ".mat");
         }
 

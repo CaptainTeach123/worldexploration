@@ -116,17 +116,18 @@ namespace LongNight.Sound
         {
             if (!_table.TryGet(layer.Cue, out Cue cue)) { Missing(layer.Cue); return; }
             if (cue.Bus == Bus.Voice) _speakingUntil = Time.unscaledTime + 2;
-            Start(cue, cue.Name, layer, at, strength);
+            StartVoice(cue, cue.Name, layer, at, strength);
         }
 
         /// <summary>A recorded line. A line without a recording is only read.</summary>
         private void Say(string name, Vector3 at, float strength)
         {
-            Voice? v = Start(_line, name, new Layer(name), at, strength);
+            Voice? v = StartVoice(_line, name, new Layer(name), at, strength);
             if (v != null) _speakingUntil = Time.unscaledTime + v.Source.clip.length;
         }
 
-        private Voice? Start(Cue cue, string files, in Layer layer, Vector3 at, float strength)
+        /// <summary>Not called Start, because Unity takes a method of that name for its own.</summary>
+        private Voice? StartVoice(Cue cue, string files, in Layer layer, Vector3 at, float strength)
         {
             float distance = cue.Reach > 0 ? Vector3.Distance(at, _ear.position) : 0;
             if (cue.Reach > 0 && distance > cue.Reach) return null;

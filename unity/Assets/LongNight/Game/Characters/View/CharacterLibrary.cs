@@ -16,8 +16,6 @@ namespace LongNight.Characters
             /// <summary>The name of the skeleton in rigs.json.</summary>
             public string kind = "";
             public GameObject? prefab;
-            /// <summary>The same clothes in other dyes. Townsfolk choose one by their look.</summary>
-            public Material[] dyes = Array.Empty<Material>();
         }
 
         [Serializable]

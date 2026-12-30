@@ -138,13 +138,13 @@ namespace LongNight.Editor.Project
             around.skyType.Override((int)SkyType.Gradient);
             around.skyAmbientMode.Override(SkyAmbientMode.Dynamic);
             GradientSky sky = profile.Add<GradientSky>();
-            sky.top.Override(Colour(look.skyTop)); sky.middle.Override(Colour(look.skyMiddle)); sky.bottom.Override(Colour(look.skyLow));
+            sky.top.Override(Colour(look.skyTop)); sky.middle.Override(Atmosphere.Horizon(look)); sky.bottom.Override(Atmosphere.Earth(look));
             sky.gradientDiffusion.Override(1.4f);
             sky.skyIntensityMode.Override(SkyIntensityMode.Multiplier);
             sky.multiplier.Override(look.skyNits);
             Exposure exposure = profile.Add<Exposure>();
             exposure.mode.Override(ExposureMode.Fixed);
-            exposure.fixedExposure.Override(look.ev);
+            exposure.fixedExposure.Override(look.ev - Atmosphere.Opened);
             profile.Add<MotionBlur>().intensity.Override(0);
         }
 

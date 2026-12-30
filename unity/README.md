@@ -30,7 +30,7 @@ For Windows 10 or 11 with a graphics card like the RTX 3080. You need about 30 G
 - Before you press Play, the scene shows the houses in a plain afternoon light on a bare ground, and a line at the top says that this only stands in. Trees, weather, people and the real light are made when the game starts.
 - In the first minutes many things may be plain blue for a moment, because Unity compiles each shader when it is first seen. Look around, wait, and play again.
 - On the title page, choose who you are and then *Walk alone*. W A S D walk, and you look where the mouse points. The left mouse button strikes, Escape opens the menu, and F3 shows the pictures per second.
-- Turn on *Maximize* in the Game window (the menu that says *Play Focused*) and set its size to 2560 x 1440. The editor is slower than the finished game, so judge the speed there.
+- Set the size of the Game window (the menu that says *Free Aspect*) to *Full HD* or *QHD*. Left alone, the game is drawn as small as the window and stretched, which looks soft and grainy. The editor is slower than the finished game, so judge the speed there.
 
 **6. Make a game that runs without Unity.** Choose *Long Night > Make a Windows Game*. Or close Unity, open PowerShell in the folder `unity`, and run:
 
@@ -96,7 +96,7 @@ Saves are in `%USERPROFILE%\AppData\LocalLow\The Long Night\The Long Night` (*Lo
 
 Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera, interface, sound and characters are made at the start and nothing has to be placed. Without the built world or characters, blocks and capsules stand in and the console says so.
 
-**Opened in Unity 6000.3.31f1, and every build step runs there. Not played yet.** What was checked outside:
+**Opened in Unity 6000.3.31f1, every build step runs there, and it has been walked through in the editor: square, streets, gate and forest, by day and night. Fights, beasts and company have not been played yet.** What was checked outside:
 
 | Part | Checked |
 |---|---|
@@ -272,7 +272,7 @@ Lines that townsfolk say are in `Rules/Town/TownTalk.cs`. Their recordings would
 
 **The build.** `Long Night > Build Everything` in the menu bar does the same again from the start, and `Long Night > Continue the Build` goes on after an error. The console names the step and what to do. Everything that is made lies in `Assets/LongNight/Built`, which is not in the repository.
 
-**Every build step has run in Unity 6000.3.31f1. The result has not been played yet.** What was checked outside, and how:
+**Every build step has run in Unity 6000.3.31f1, and the town and the forest have been looked at there.** What was checked outside, and how:
 
 | Part | Checked |
 |---|---|
@@ -348,7 +348,17 @@ After an edit: `meshes.ts detail`, `materials.ts`, `world.ts`, `detail/life.ts`,
 | Ruined chapel | 293 | 1,082 | 429 | 2,431 | 0 | 176 | 106 | 2.2 |
 | Toll bridge | 584 | 1,504 | 430 | 0 | 0 | 0 | 95 | 10.8 |
 
-The columns for lamps hold what stands still. What moves is added in every frame, and so is a copy of 42 squares of 512 texels. If all meshes and pictures lay in video memory at once, with targets and shadow maps, they would take about 1.7 GB. All of this is counted from the files. **None of it has been measured on a graphics card.**
+The columns for lamps hold what stands still. What moves is added in every frame, and so is a copy of 42 squares of 512 texels. If all meshes and pictures lay in video memory at once, with targets and shadow maps, they would take about 1.7 GB. All of this is counted from the files.
+
+**Measured** in the editor on an RTX 3080 and an i9-12900KF, level High, without a limit, pictures a second:
+
+| Place | 1920 x 1080, every point drawn | 2560 x 1440, best upscaling |
+|---|---|---|
+| The square, noon | 137 | 107 |
+| Main street, night | 118 | 91 |
+| Forest road, night | 131 | 128 |
+
+The processor works for about 6 ms on a frame and the card for about as long. `maxQueuedFrames` has to be 2, or they take turns: with 1 the square ran at 78 instead of 148.
 
 **Pictures.** `python tools/unity/detail/picture.py <folder> <name> x,z [turn] [distance] [minutes ...]` does the sums of the shaders for ground, water, mist and cutaway again, and draws a place at the camera of the game, by default at four times of day. It keeps the light in `.npz` files, so that `picture.py <folder> again <files>` tries another exposure or fog within seconds.
 
@@ -362,6 +372,8 @@ Nothing here uses the Animator of Unity. A motion system in plain C# works out e
 | `Game/Characters/Motion/Acts` and `Beasts` | Every blow and every warning, written as key poses |
 | `Game/Characters/View` | `CharacterFactory`, `CharacterView`, weapons in the hand |
 | `Editor/Characters` | Import rules, materials, weapons, prefabs, and the gallery |
+
+**Who looks like whom** is in `Motion/Cast.cs`: body, two dyes, height and build for the number of each look. The shader finds the two garments by their colour (`NightDye`), so faces and hands keep theirs. The keys are in `CharacterMaterials.cs`.
 
 - **The server's act and time are the truth.** A new act shows at once. Only the gap to the old motion is eased, in place and in speed.
 - **Blows** are key poses in the order warning, landing, recovery. `Blow.Weight` puts the hips behind them: back, then ahead and down. The end is held, a little past its last pose first, and the way home falls into the time after the blow. Hips lead, the head and an empty hand come last (`Overlap`). Their lengths come from `Weapons` and `Moves` in the rules, so a changed number there moves the animation with it. Lengths are shares of body height.

@@ -23,8 +23,9 @@
 
 ## Unity version
 
-- **Nobody has played it in Unity yet.** The project opens in 6000.3.31f1 and every build step runs. `unity/README.md` says what was checked outside.
-- **Light, fog and exposure are guesses.** Begin with `tools/unity/detail/day.ts`.
+- **Only walked through so far.** Fights, beasts, trade and company have not been played in Unity. `unity/README.md` says what was checked outside.
+- **Scraps of what is cut away hang in the air:** the rags of a chain across a street, half a lantern, the edge of a crown.
+- **Light, fog and exposure were tuned from a few pictures only.** `tools/unity/detail/picture.py` still has another tone curve and more light from the sky than the game (`Atmosphere.cs`).
 - **The lantern and camp fires still draw their shadows in every frame,** six pictures each, because they move or stand among people who do. The street lamps no longer do.
 - **The new lines of townsfolk have no recordings,** so they are read and not heard.
 - **Townsfolk do not flee,** shelter from a storm, or react to a fallen traveller in the street.

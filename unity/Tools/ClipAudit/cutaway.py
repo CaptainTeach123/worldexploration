@@ -5,7 +5,7 @@ import scene as S
 from solids import away
 
 # Game/World/Cutaway.cs: metres opened round the line of sight, outside and under a roof, and the height above which a church is lifted off.
-RADIUS, INDOORS, CEILING = 3.1, 5.2, 4.4
+RADIUS, INDOORS, CEILING = 2.6, 4.4, 4.4
 
 
 def places(s):
@@ -49,7 +49,7 @@ def measure(s, place, turns=(0, 45, 90, 135, 180, 225, 270, 315), d=16.0):
                 back = (n * r[k]).sum(1) > 0
                 if not cut: return back
                 along = (p - cam) @ v / L; away = np.linalg.norm(p - cam - v * along[:, None], axis=1); R = radius * (0.45 + 0.55 * np.clip(along, 0, 1)); tree = np.array([o >= 0 and g.items[o].group == 'tree' for o in w]); q_ = np.clip((0.92 - along) / 0.22, 0, 1); R = np.where(tree, np.maximum(R, 13 * along * q_ * q_ * (3 - 2 * q_)), R)
-                c = np.clip((R - away) / (R * 0.38), 0, 1) * np.clip((0.965 - along) * 22, 0, 1) * np.clip((p[:, 1] - focus[1] + 0.45) * 2.2, 0, 1)
+                c = np.clip((R - away) / (R * 0.12), 0, 1) * np.clip((0.965 - along) * 60, 0, 1) * np.clip((p[:, 1] - focus[1] + 0.45) * 6, 0, 1)
                 # Houses on the side of the camera are drawn as a plan.
                 home = np.array([o >= 0 and g.items[o].kind == 'house' for o in w]); rear = np.array([o >= 0 and -math.cos(math.radians(g.items[o].yaw) - a) > 0.25 for o in w]); ahead = (p[:, 0] - x) * math.sin(a) + (p[:, 2] - z) * math.cos(a); c = np.maximum(c, home * np.clip((ahead - 1.2 + 17.2 * rear) * 0.8, 0, 1) * np.clip((p[:, 1] - focus[1] + 0.1) * 1.8, 0, 1))
                 if roof is not None: c = np.maximum(c, np.clip((p[:, 1] - (y + CEILING)) * 1.4, 0, 1))

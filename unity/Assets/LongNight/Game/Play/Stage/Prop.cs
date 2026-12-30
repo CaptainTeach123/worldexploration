@@ -27,7 +27,7 @@ namespace LongNight.Play
             _body.transform.SetPositionAndRotation(at, turn);
             switch (e.Kind)
             {
-                case EntityKind.Fire: _glow = new Glow(_body.transform, Fire, 21, true, 1.1f) { Position = at + Vector3.up * 0.8f }; break;
+                case EntityKind.Fire: _glow = new Glow(_body.transform, Fire, 21, true, 1.1f, still: true) { Position = at + Vector3.up * 0.8f }; break;
                 case EntityKind.Clue: _glow = new Glow(_body.transform, Candle, 5.5f, false) { Position = at + Vector3.up * 0.62f }; break;
                 case EntityKind.Echo: _glow = new Glow(_body.transform, Cold, 6, false) { Position = at + Vector3.up * 1.4f }; break;
                 case EntityKind.Sign: if (_name == "saint" || _name == "voice") _glow = new Glow(_body.transform, Candle, 5, false) { Position = at + Vector3.up * 0.4f }; break;

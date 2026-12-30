@@ -17,7 +17,7 @@ namespace LongNight.Editor.World
         /// <summary>The lens of the game's camera, half its angle.</summary>
         private const float HalfLens = 13;
 
-        [BuildStep(120, "Prefabs of buildings, props and trees", Version = 3)]
+        [BuildStep(120, "Prefabs of buildings, props and trees", Version = 4)]
         public static IEnumerator Run()
         {
             Catalog catalog = JsonFile.Read<Catalog>(Paths.Catalog);
@@ -72,7 +72,10 @@ namespace LongNight.Editor.World
                     // The browser game changed trees early to spare weak cards. This one looks from above, at whole crowns.
                     float until = mesh.lods[i].until * (tree && i < model.levels.Length - 1 ? 1.7f : 1);
                     float height = Mathf.Min(largest / (2 * until * Mathf.Tan(HalfLens * Mathf.Deg2Rad)), last * 0.95f);
-                    levels.Add(new LOD(last = height, renderers.ToArray()) { fadeTransitionWidth = 0.12f });
+                    // Unity takes the width as a share of the step from the level before, counted in height on the screen. A fixed
+                    // share kept small things half faded at every distance of the camera. This is the last tenth of the way.
+                    float width = Mathf.Clamp((height / 0.9f - height) / Mathf.Max(last - height, 1e-4f), 0, 0.5f);
+                    levels.Add(new LOD(last = height, renderers.ToArray()) { fadeTransitionWidth = width });
 
                     void Add(Mesh? part, string[] names, ShadowCastingMode shadows, string title)
                     {

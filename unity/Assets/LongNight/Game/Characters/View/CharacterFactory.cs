@@ -43,14 +43,42 @@ namespace LongNight.Characters
         /// <param name="look">The calling of a player, or the number of a townsperson's look.</param>
         public ICharacterView Create(string kind, string look, int seed)
         {
-            string model = Models.Of(kind, look, out int number), trade = kind == "npc" ? Models.TradeOf(number) : "";
+            bool town = kind == "npc"; string model = Models.Of(kind, look, out int number), trade = town ? Models.TradeOf(number) : ""; Cast cast = Cast.Of(number, seed);
             if (!_models.TryGetValue(model, out CharacterLibrary.Model? m)) { Tell($"There is no model for {kind} {look}. Choose Long Night > Build Everything."); foreach (CharacterLibrary.Model any in _models.Values) { m = any; model = any.kind; break; } }
             GameObject body = UnityEngine.Object.Instantiate(m!.prefab!); body.name = $"{model} {seed}";
             var figure = Figures.Make(model, kind == "npc" ? number * 7 + seed : seed, _rigs, _clips); if (figure is Humanoid h) h.Trade = trade;
-            if (m.dyes.Length > 0 && kind == "npc") foreach (SkinnedMeshRenderer r in body.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.sharedMaterial = m.dyes[number * 47 % 17 % m.dyes.Length];
-            float scale = kind == "npc" ? Models.SizeOf(number) : 1; BoneBinding? bones = BoneBinding.Make(body, figure.Bones, out string problem); if (bones != null && scale < 1) bones.Bone(figure.Bones.Rig.Of("Head")).localScale = Vector3.one * 1.22f; // The head of a child is large for its body.
+            // The second layer is that of the light which draws the edges of people. See Game/World/Atmosphere.cs.
+            foreach (SkinnedMeshRenderer r in body.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { r.renderingLayerMask |= 1u << 1; if (town && model == cast.Body) r.sharedMaterial = Dyed(r.sharedMaterial, cast); }
+            float scale = town ? cast.Stature : 1; BoneBinding? bones = BoneBinding.Make(body, figure.Bones, out string problem); if (bones != null && town) Build(bones, figure.Bones.Rig, cast);
             if (bones == null) Tell($"{model} stands still, because {problem}. Select Assets/LongNight/Art/Characters/{model}.fbx, choose Reimport, and then Long Night > Build Everything.");
             return new CharacterView(body, figure, bones, _ground, this, kind == "npc" && (number == 5 || number == 6) ? "spear" : "", scale, kind == "npc", seed);
+        }
+
+        private readonly Dictionary<(string, int, int), Material> _dyed = new Dictionary<(string, int, int), Material>();
+
+        /// <summary>One material for each body in each pair of dyes. A property block in its place would break the batches of HDRP.</summary>
+        private Material Dyed(Material plain, in Cast cast)
+        {
+            (string, int, int) key = (cast.Body, cast.First, cast.Second); if (_dyed.TryGetValue(key, out Material? known) && known != null) return known;
+            var made = new Material(plain) { name = $"{plain.name} {cast.First:x6} {cast.Second:x6}", hideFlags = HideFlags.DontSave };
+            if (made.HasProperty("_DyeA")) { if (cast.First >= 0) made.SetColor("_DyeA", Dye(cast.First, 1)); if (cast.Second >= 0) made.SetColor("_DyeB", Dye(cast.Second, cast.Body == "cook" ? 0.5f : 1)); }
+            _dyed[key] = made; return made;
+        }
+
+        /// <summary>The table names colours as they look on fresh cloth. Nothing in this town is fresh.</summary>
+        private static Color Dye(int rgb, float strength)
+        {
+            Color c = new Color((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f).linear; float grey = 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+            c = (Color.Lerp(new Color(grey, grey, grey), c, 0.6f) * 0.6f).gamma; c.a = strength; return c;
+        }
+
+        /// <summary>Broad or narrow shoulders, a belly, the size of the head. Every bone below undoes it, and the motion never touches a scale, so it stays.</summary>
+        private static void Build(BoneBinding bones, Skeleton rig, in Cast cast)
+        {
+            void Grow(string bone, float k, string below) { bones.Bone(rig.Of(bone)).localScale *= k; bones.Bone(rig.Of(below)).localScale /= k; }
+            if (cast.Shoulders != 1) { Grow("LeftShoulder", cast.Shoulders, "LeftArm"); Grow("RightShoulder", cast.Shoulders, "RightArm"); }
+            if (cast.Belly != 1) Grow("Spine02", cast.Belly, "Spine01");
+            bones.Bone(rig.Of("Head")).localScale *= cast.Head;
         }
 
         internal bool TryGear(string name, out CharacterLibrary.Gear gear) => _gear.TryGetValue(name, out gear!);
@@ -70,15 +98,8 @@ namespace LongNight.Characters
             int.TryParse(look, out number); number = Math.Abs(number);
             if (kind == "player") return Style.Has(look) ? look : "soldier";
             if (kind != "npc") return kind;
-            if (number == 1 || number == 5 || number == 6) return "guard";
-            if (IsChild(number)) return number % 2 == 0 ? "townsman" : "townswoman";
-            return number == 2 || number == 9 || (number >= 20 && (number % 5 == 1 || number % 5 == 3)) ? "townswoman" : "townsman";
+            return Cast.Of(number, 0).Body;
         }
-
-        /// <summary>Looks 60 to 65 are children. See LongNight.Rules.PersonInfo.</summary>
-        public static bool IsChild(int look) => look >= 60 && look <= 65;
-        /// <summary>Height against a grown person: from about five years to eleven.</summary>
-        public static float SizeOf(int look) => IsChild(look) ? 0.62f + 0.025f * (look - 60) : 1;
 
         /// <summary>What a townsperson does with their hands when the rules name nothing. The numbers are those of LongNight.Rules.People.</summary>
         public static string TradeOf(int look) => look switch { 1 => "guard", 5 => "guard", 6 => "guard", 7 => "priest", _ => "" };

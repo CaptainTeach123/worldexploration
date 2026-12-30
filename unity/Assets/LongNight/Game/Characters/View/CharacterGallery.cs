@@ -25,7 +25,7 @@ namespace LongNight.Characters
         private void Bring(string who)
         {
             _view?.Dispose(); _who = who; _act = ""; _speed = 0; _place = transform.position; bool town = IsTown(who); _prop = "";
-            _view = _factory!.Create(town ? "npc" : Style.Has(who) && Style.Of(who, 0).Beast == null ? "player" : who, who == "child" ? "61" : who == "guard" ? "5" : who == "townswoman" ? "2" : who == "townsman" ? "8" : who, 1); if (town) _weapon = "";
+            _view = _factory!.Create(town ? "npc" : Style.Has(who) && Style.Of(who, 0).Beast == null ? "player" : who, who == "child" ? "62" : who == "guard" ? "5" : who == "townswoman" ? "21" : who == "townsman" ? "25" : who, 1); if (town) _weapon = "";
         }
 
         private static bool IsTown(string who) => who == "townsman" || who == "townswoman" || who == "guard" || who == "child";

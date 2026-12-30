@@ -13,7 +13,7 @@ namespace LongNight.Editor.Project
     {
         private static readonly (int layer, string name)[] Layers = { (8, "Ground"), (9, "World"), (10, "Characters"), (11, "Props") };
 
-        [BuildStep(0, "Project settings", Version = 4)]
+        [BuildStep(0, "Project settings", Version = 5)]
         public static void Run()
         {
             if (!Application.unityVersion.StartsWith("6000.3.", StringComparison.Ordinal))
@@ -25,6 +25,9 @@ namespace LongNight.Editor.Project
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { GraphicsDeviceType.Direct3D12, GraphicsDeviceType.Direct3D11 });
             PlayerSettings.gcIncremental = true;
+            // A new project bends every body on the processor.
+            PlayerSettings.meshDeformation = MeshDeformation.GPUBatched;
+            PlayerSettings.enableFrameTimingStats = true;
             PlayerSettings.runInBackground = true;
             EditorSettings.serializationMode = SerializationMode.ForceText;
             NameLayers();

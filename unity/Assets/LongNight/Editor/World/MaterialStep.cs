@@ -29,7 +29,7 @@ namespace LongNight.Editor.World
 
         private static readonly Vector4 FoliageGrade = new Vector4(0.62f, 0.16f, 0.58f, 0.90f);
 
-        [BuildStep(110, "Materials", Version = 3)]
+        [BuildStep(110, "Materials", Version = 5)]
         public static IEnumerator Run()
         {
             Paths.Make(Paths.Materials);
@@ -102,8 +102,8 @@ namespace LongNight.Editor.World
                 m.SetFloat("_AlphaCutoffEnable", foliage ? 1 : 0);
                 m.SetFloat("_AlphaCutoff", e.alphaCutoff);
                 m.SetFloat("_DoubleSidedEnable", foliage || building || e.doubleSided ? 1 : 0);
-                // 2 leaves the normal alone, as leaves carry that of their crown. 0 turns it over for cloth.
-                m.SetFloat("_DoubleSidedNormalMode", foliage || building ? 2 : 0);
+                // 2 leaves the normal alone, as leaves carry that of their crown. 0 turns it over for cloth, and for the inside of opened walls.
+                m.SetFloat("_DoubleSidedNormalMode", foliage ? 2 : 0);
                 m.SetFloat("_SupportDecals", foliage ? 0 : 1);
             }, m =>
             {
@@ -182,6 +182,8 @@ namespace LongNight.Editor.World
                 m.SetFloat("_AffectSmoothness", 1);
                 m.SetFloat("_Smoothness", smooth);
                 m.SetFloat("_DecalBlend", 1);
+                // The shape of the stain bounds its sheen as well. Otherwise the whole square of the picture shines.
+                m.SetFloat("_MaskBlendSrc", 0);
             }, null);
             Make("mark", 0.22f, new Color(0.78f, 0.78f, 0.80f));
             Make("mark_wet", 0.93f, new Color(0.72f, 0.70f, 0.70f));

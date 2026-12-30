@@ -6,6 +6,7 @@ bin/
 /Build/
 /Builds/
 /UserSettings/
+/ProfilerCaptures/
 *.csproj.user
 .vs/
 *.sln

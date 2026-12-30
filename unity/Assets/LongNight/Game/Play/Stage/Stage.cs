@@ -128,7 +128,7 @@ namespace LongNight.Play
             if (!_actors.TryGetValue(r.Id, out Actor? a))
             {
                 string dress = e.Kind == EntityKind.Player ? (e.Calling ?? CallingId.Soldier).Name() : e.Kind == EntityKind.Npc ? (e.Look ?? 0).ToString() : "";
-                _actors[r.Id] = a = new Actor(_factory.Create(e.Kind.Name(), dress, e.Kind == EntityKind.Npc ? e.Look ?? r.Id : r.Id), e.Kind, _root, _assets.Material("trail"), false);
+                _actors[r.Id] = a = new Actor(_factory.Create(e.Kind.Name(), dress, r.Id), e.Kind, _root, _assets.Material("trail"), false);
             }
             Vector3 at = Space.Point(r.Pose), eye = Space.Point(session.View) + Vector3.up * 1.5f;
             bool talking = e.Animation == "talk", crouching = e.Animation == "crouch";

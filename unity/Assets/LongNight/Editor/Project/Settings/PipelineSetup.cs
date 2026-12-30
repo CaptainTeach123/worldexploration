@@ -18,7 +18,7 @@ namespace LongNight.Editor.Project
     {
         private const string Folder = "Assets/LongNight/Built/Settings";
 
-        [BuildStep(10, "HDRP and quality levels", Version = 4)]
+        [BuildStep(10, "HDRP and quality levels", Version = 5)]
         public static void Run()
         {
             KeepTheWizardAway();
@@ -97,7 +97,9 @@ namespace LongNight.Editor.Project
             s.lightLoopSettings.maxLocalVolumetricFogSize = LocalVolumetricFogResolution.Resolution64;
             s.lightLoopSettings.skyReflectionSize = SkyResolution.SkyResolution128;
 
-            s.lodBias = new FloatScalableSetting(new[] { 1f, 1f, low ? 0.8f : 1.2f }, ScalableSettingSchemaId.With3Levels);
+            // The camera reads the first of the three, whatever the level is called.
+            float detail = low ? 0.8f : 1;
+            s.lodBias = new FloatScalableSetting(new[] { detail, detail, detail }, ScalableSettingSchemaId.With3Levels);
 
             // Buildings, props and trees are thousands of objects with few materials, which is what the drawer is for.
             s.gpuResidentDrawerSettings.mode = GPUResidentDrawerMode.InstancedDrawing;

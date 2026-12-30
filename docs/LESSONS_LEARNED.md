@@ -67,3 +67,8 @@
 - **Mist hides blue as well as form.** Night was called silver and was still navy in the open country, because most of what one saw there was fog. Less mist, a fog with less colour and more moonlight did more than any change of the grade.
 - **What opens for the player must open for the picture.** A round hole in the crown of a tree shows the player and frames him in black leaves. Trees near the camera now open over the whole view.
 - **A fallback must say what broke.** The mixing desk failed in the first real editor, and the message said that nothing had to be done. A desk made by script has no view, because only the mixer window makes one, and Unity adds groups to a view. `MixerMaker` now makes it first, and a failure prints the whole error.
+- **Look at the size of the window before the shaders.** The first play looked like a mess. The Game window was 1101 points wide, two thirds of them were drawn, and the rest was stretched.
+- **A half idle card does not name what is slow.** The processor waited 5.7 ms in each frame for the card, and the card then waited for the processor. One number, `maxQueuedFrames`, doubled the speed. Only the profiler could tell.
+- **A fade is a share of something.** `fadeTransitionWidth` counts from the height of the level before, so a fixed 0.12 kept nineteen small things in twenty half faded at every distance of the camera.
+- **Dots do not make a soft edge.** Dithered cuts boiled when the pattern changed and showed as dots when it stood still. A clean cut looks better than both.
+- **A stand-in for the engine has a tone curve too.** Every hour of the day was chosen in pictures that were a stop brighter than HDRP, and all of them came out dark.

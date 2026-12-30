@@ -10,7 +10,7 @@ namespace LongNight.World
     internal sealed class Cutaway
     {
         /// <summary>Metres around the line of sight, at the player.</summary>
-        private const float Radius = 3.1f, RadiusInside = 5.2f;
+        private const float Radius = 2.6f, RadiusInside = 4.4f;
 
         private readonly WorldLibrary _library;
         private Interior _building;

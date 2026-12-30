@@ -16,12 +16,14 @@ namespace LongNight.Play
         private readonly float _seed;
         private float _level;
 
-        public Glow(Transform parent, Color colour, float range, bool shadows, float volume = 0.8f)
+        /// <param name="still">It never moves, so what stands around it is drawn into its shadows once. People are added in every frame.</param>
+        public Glow(Transform parent, Color colour, float range, bool shadows, float volume = 0.8f, bool still = false)
         {
             var go = new GameObject("Glow");
             go.transform.SetParent(parent, false);
             _data = go.AddHDLight(LightType.Point);
             _light = go.GetComponent<Light>();
+            if (still) { _data.shadowUpdateMode = ShadowUpdateMode.OnDemand; _data.alwaysDrawDynamicShadows = true; }
             _light.color = colour; _light.range = range; _light.intensity = 0;
             _data.shapeRadius = 0.05f; _data.shadowNearPlane = 0.2f; _data.volumetricDimmer = volume;
             _data.EnableShadows(shadows);

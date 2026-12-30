@@ -15,7 +15,7 @@ namespace LongNight.Editor.Characters
     /// <summary>Checks the imported models against the motion data, and makes prefabs, avatars and the library that the game loads.</summary>
     public static class PeopleStep
     {
-        [BuildStep(320, "Characters: people and beasts", Version = 2, Optional = true)]
+        [BuildStep(320, "Characters: people and beasts", Version = 3, Optional = true)]
         public static IEnumerator Run()
         {
             foreach (string folder in new[] { CharacterPaths.Prefabs, CharacterPaths.Avatars, Path.GetDirectoryName(CharacterPaths.Library)!.Replace('\\', '/') }) CharacterPaths.Make(folder);
@@ -59,7 +59,7 @@ namespace LongNight.Editor.Characters
                 Figures.Make(kind, 1, new Dictionary<string, Skeleton> { [kind] = rig }, clips);
                 MakeAvatar(kind, body, avatars["characters"]?[kind], avatars["human"]);
                 GameObject prefab = PrefabUtility.SaveAsPrefabAsset(body, CharacterPaths.Prefabs + kind + ".prefab", out bool saved); if (!saved) throw new IOException($"{CharacterPaths.Prefabs}{kind}.prefab could not be written. Check that the project folder may be written to.");
-                var model = new CharacterLibrary.Model { kind = kind, prefab = prefab }; if (kind == "townsman" || kind == "townswoman") { model.dyes = new Material[6]; for (int i = 0; i < 6; i++) model.dyes[i] = CharacterMaterials.Of($"{kind}_{i}"); }
+                var model = new CharacterLibrary.Model { kind = kind, prefab = prefab };
                 return model;
             }
             finally { if (body != null) UnityEngine.Object.DestroyImmediate(body); }

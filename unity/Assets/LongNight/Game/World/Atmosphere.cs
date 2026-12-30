@@ -46,6 +46,15 @@ namespace LongNight.World
         private readonly HDShadowSettings _shadows;
         private readonly ScreenSpaceReflection _mirror;
         private readonly GlobalIllumination _bounce;
+        private readonly IndirectLightingController _fill;
+
+        /// <summary>
+        /// Stops by which the day is opened. The curve of the day was chosen with pictures of tools/unity/detail/picture.py, whose tone
+        /// curve is one stop brighter than that of HDRP. The rest, and less at night, was chosen in Unity itself.
+        /// </summary>
+        public const float Opened = 1.5f;
+        /// <summary>The rendering layer of people. Only they are lit by the rim light, which throws no shadow and would shine through walls.</summary>
+        private const uint People = 1u << 1;
 
         private readonly ShadowsMidtonesHighlights _tones;
         private float _flash, _nextFlash = 6, _ground, _reach;
@@ -105,22 +114,30 @@ namespace LongNight.World
             contact.enable.Override(true);
             contact.length.Override(0.12f);
             contact.maxDistance.Override(60);
-            _profile.Add<MicroShadowing>().enable.Override(true);
+            MicroShadowing joints = _profile.Add<MicroShadowing>();
+            joints.enable.Override(true);
+            // Joints are dark in the pictures already, and darker again where they are wet.
+            joints.opacity.Override(0.5f);
 
             ScreenSpaceAmbientOcclusion corners = _profile.Add<ScreenSpaceAmbientOcclusion>();
             corners.intensity.Override(1.1f);
             corners.radius.Override(1.4f);
             corners.directLightingStrength.Override(0.2f);
             _mirror = _profile.Add<ScreenSpaceReflection>();
+            // Without this only a perfect mirror reflects what stands around it, and puddles would show open sky between houses.
+            _mirror.SetAllOverridesTo(true);
+            _mirror.minSmoothness = 0.6f;
+            _mirror.smoothnessFadeStart = 0.8f;
             _mirror.enabled.Override(true);
             _mirror.reflectSky.Override(true);
             _bounce = _profile.Add<GlobalIllumination>();
+            _fill = _profile.Add<IndirectLightingController>();
             SetRays(NightQuality.TracesRays);
 
             Tonemapping tone = _profile.Add<Tonemapping>();
             tone.mode.Override(TonemappingMode.ACES);
             Bloom bloom = _profile.Add<Bloom>();
-            bloom.threshold.Override(0.9f);
+            bloom.threshold.Override(1.8f);
             bloom.intensity.Override(0.22f);
             bloom.scatter.Override(0.66f);
             // The default profile of HDRP blurs at half strength, which would smear the whole street whenever the view follows.
@@ -142,12 +159,14 @@ namespace LongNight.World
             _key.useContactShadow.useOverride = true;
             _key.useContactShadow.@override = true;
             _key.volumetricDimmer = 1.1f;
-            _key.shadowDimmer = 1;
+            // The light itself fades towards the horizon. Thinner shadows would let it through the houses.
+            _key.SetShadowDimmer(1, 1);
             // Sun and moon also draw the shadows of plants, which stand on a rendering layer that lamps leave out.
             _key.SetLightLayer(UnityEngine.Rendering.HighDefinition.RenderingLayerMask.LightLayerDefault, UnityEngine.Rendering.HighDefinition.RenderingLayerMask.LightLayerDefault | (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)PlantField.ShadeLayer);
             // Silver along the edges of cloaks and stones, from behind and without a shadow of its own.
             _rim = Directional("Rim");
             _rim.affectsVolumetric = false;
+            _rim.SetLightLayer((UnityEngine.Rendering.HighDefinition.RenderingLayerMask)People, (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)People);
             _rim.transform.rotation = Quaternion.Euler(24, 100, 0);
             _keyLight = _key.GetComponent<Light>();
             _rimLight = _rim.GetComponent<Light>();
@@ -184,15 +203,20 @@ namespace LongNight.World
         internal void Update(in DayLook look, in Air air, float indoor, float groundHeight, float cameraDistance, float dt)
         {
             Flash(air.storm, dt);
-            Turn(look, air);
+            Turn(look, air, indoor);
             float inside = 1 - indoor * 0.72f, sky = look.skyNits * Mathf.Lerp(1, 0.8f, air.cloud) * Mathf.Lerp(1, 0.75f, air.storm);
             Color middle = Colour(look.skyMiddle);
             _sky.top.Override(Colour(look.skyTop));
-            _sky.middle.Override(middle);
-            _sky.bottom.Override(Colour(look.skyLow));
-            _sky.multiplier.Override(sky * inside + _flash * 3);
+            _sky.middle.Override(Horizon(look));
+            _sky.bottom.Override(Earth(look));
+            _sky.multiplier.Override(sky);
+            float night = Mathf.InverseLerp(5.4f, 1.8f, look.ev);
+            // The sky is one for the whole world and is worked out four times a second. What reaches a room, or a flash, goes through here.
+            // Streets are narrow and see a part of the sky, which nothing else in the picture knows.
+            _fill.indirectDiffuseLightingMultiplier.Override(Mathf.Lerp(0.70f, 0.72f, night) * inside * (1 + _flash * 3 / Mathf.Max(0.5f, sky)));
+            _fill.reflectionLightingMultiplier.Override(inside);
             // Under cloud the eye opens a little less than the light falls, so bad weather stays darker than good.
-            _exposure.fixedExposure.Override(look.ev - indoor * 0.35f - 0.25f * air.cloud - 0.2f * air.storm);
+            _exposure.fixedExposure.Override(look.ev - Mathf.Lerp(Opened, 0.4f * Opened, night) - indoor * 0.35f - 0.25f * air.cloud - 0.2f * air.storm);
 
             // The mist stays at the feet of the traveller when the road climbs.
             if (!_placed) { _ground = groundHeight; _placed = true; }
@@ -202,13 +226,13 @@ namespace LongNight.World
             _fog.maximumHeight.Override(_ground + 0.5f + look.fogHeight * Mathf.Lerp(1, 1.7f, thick));
             _fog.meanFreePath.Override(look.fogMetres * Mathf.Lerp(1, 0.30f, air.mist) * Mathf.Lerp(1, 0.55f, air.rain));
             _fog.albedo.Override(Colour(look.fogColor));
-            // Between houses the fog sees a third of the sky. With all of it, every street would drown in grey.
-            _fog.globalLightProbeDimmer.Override(Mathf.Lerp(0.36f, 0.24f, indoor));
+            // Between houses the fog sees a part of the sky. With all of it, every street would drown in grey. It does not follow _fill.
+            _fog.globalLightProbeDimmer.Override(0.46f * inside);
 
             _grade.contrast.Override(look.contrast);
             _grade.saturation.Override(look.saturation - 8 * air.cloud);
-            _tones.shadows.Override(new Vector4(look.shadowTint.r, look.shadowTint.g, look.shadowTint.b, -0.03f));
-            _tones.highlights.Override(new Vector4(look.lightTint.r, look.lightTint.g, look.lightTint.b, 0.02f));
+            _tones.shadows.Override(Tint(look.shadowTint));
+            _tones.highlights.Override(Tint(look.lightTint));
             // One set of cascades for each ten metres of zoom. Between them nothing about the shadow maps changes but the light.
             float reach = Mathf.Ceil((cameraDistance * 1.55f + 12) / 10) * 10;
             if (reach != _reach) { _reach = reach; _shadows.maxShadowDistance.Override(reach); }
@@ -227,7 +251,7 @@ namespace LongNight.World
         /// smoother than any step. Its roll follows the pole of its path, so that texels of the shadow map slide along one axis,
         /// and the soft end of the shadow is wider than they are. Together that keeps moving shadows from shimmering.
         /// </summary>
-        private void Turn(in DayLook look, in Air air)
+        private void Turn(in DayLook look, in Air air, float indoor)
         {
             float sun = look.sunLux * look.sun.share, moonlight = look.moonLux * look.moon.share;
             if (_moon ? sun > moonlight * 1.5f : moonlight > sun * 1.5f) { _moon = !_moon; _key.angularDiameter = _moon ? 2.6f : 2.1f; }
@@ -240,10 +264,8 @@ namespace LongNight.World
             Color colour = Colour(_moon ? look.moonColor : look.sunColor);
             _keyLight.color = Color.Lerp(colour, new Color(0.82f, 0.9f, 1f), _flash);
             _keyLight.intensity = lux + _flash * 46;
-            // Shadows melt into the haze near the horizon before the light itself is gone.
-            _key.SetShadowDimmer(Mathf.Clamp01(at.share * 1.4f + _flash), Mathf.Clamp01(at.share * 1.2f + _flash));
             _rimLight.color = new Color(0.60f, 0.74f, 1f);
-            _rimLight.intensity = 0.10f * look.moonLux;
+            _rimLight.intensity = 0.10f * look.moonLux * look.moon.share * cloud * (1 - indoor);
             Shader.SetGlobalVector(DayShader.KeyDirection, new Vector4(towards.x, towards.y, towards.z, lux > 0.02f ? 1 : 0));
             Shader.SetGlobalVector(DayShader.KeyLight, colour * lux);
         }
@@ -256,6 +278,14 @@ namespace LongNight.World
         }
 
         private static Color Colour(Rgb c) => new Color(c.r, c.g, c.b);
+
+        /// <summary>The sky of HDRP has one colour at the horizon and another below it. The curve of the day names the first one "low".</summary>
+        public static Color Horizon(in DayLook look) => Color.Lerp(Colour(look.skyMiddle), Colour(look.skyLow), 0.4f);
+        /// <summary>What wet earth and stone throw back from below. As bright as the sky, it would light chins and eaves from underneath.</summary>
+        public static Color Earth(in DayLook look) => new Color(0.20f, 0.17f, 0.14f) * Colour(look.skyMiddle);
+
+        /// <summary>HDRP takes these colours as those of a screen and makes them linear. Ours are factors, and linear already.</summary>
+        private static Vector4 Tint(Rgb c) => new Vector4(Mathf.LinearToGammaSpace(c.r), Mathf.LinearToGammaSpace(c.g), Mathf.LinearToGammaSpace(c.b), 0);
 
         /// <summary>Strength of the sheets of mist, from 0 to 1.</summary>
         internal float Sheets { get; private set; }

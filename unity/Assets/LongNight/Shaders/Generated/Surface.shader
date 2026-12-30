@@ -234,6 +234,12 @@ Shader "LongNight/Surface"
         [ToggleUI] _Crown("Trees: opens over the whole view near the camera", Float) = 0
         [ToggleUI] _Hollow("Backs show as solid masonry where a wall is cut", Float) = 0
         _Grade("Dark, crisp, colour, dull", Vector) = (1, 0, 1, 1)
+        [ToggleUI] _Body("A living body: no grain and no streaks of the world", Float) = 0
+        _DyeA("Dye of the first garment, strength in alpha", Color) = (1, 1, 1, 0)
+        _DyeB("Dye of the second garment", Color) = (1, 1, 1, 0)
+        _DyeKeyA("Its own colour, linear, and reach in stops", Vector) = (0, 0, 0, 1)
+        _DyeKeyB("The same for the second", Vector) = (0, 0, 0, 1)
+        _DyeReach("Reach in hue, and brightness against the key, for both", Vector) = (0.5, 0.3, 1, 1)
     }
 
     HLSLINCLUDE
