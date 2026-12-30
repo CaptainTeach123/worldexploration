@@ -1,0 +1,4 @@
+<linker>
+  <!-- Messages are written field by field, so nothing in the rules may be stripped. -->
+  <assembly fullname="LongNight.Rules" preserve="all"/>
+</linker>
