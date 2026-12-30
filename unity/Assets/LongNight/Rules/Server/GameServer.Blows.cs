@@ -83,7 +83,7 @@ namespace LongNight.Rules
         internal void Land(IFoe foe, in Blow blow)
         {
             ServerPlayer by = blow.By;
-            bool telling = TakeRiposte(foe, by), isFirst = blow.Has(BlowFlags.First);
+            bool telling = !blow.Has(BlowFlags.Thrown) && TakeRiposte(foe, by), isFirst = blow.Has(BlowFlags.First);
             double hide = foe.HurtBy(blow.Weapon, blow.Silvered);
             // From left to right as it always was: a thorn that blooms in Dealt opens it only for the next blow.
             double harm = blow.Harm * by.Means.Might * foe.Openness * _charms.Dealt(by, foe, hide, isFirst) * (telling ? Exchange.Riposte * Math.Max(1, hide) : hide) * Bearing(foe);

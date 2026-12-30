@@ -126,6 +126,7 @@ namespace LongNight.Rules
             LookAtPrey();
             StepBeasts();
             StepPacks();
+            StepHooks();
             StepTelegraphs();
             LetNewcomersIn();
             StepTown();

@@ -67,6 +67,7 @@ namespace LongNight.Rules
                 X = Number(v, "x"), Y = Number(v, "y"), Z = Number(v, "z"), VelocityX = Number(v, "vx"), VelocityY = Number(v, "vy"), VelocityZ = Number(v, "vz"),
                 Stamina = Number(v, "st"), StaminaDelay = Number(v, "stDelay"), Action = action, ActionTime = Number(v, "actT"), DodgeX = Number(v, "dirX"), DodgeZ = Number(v, "dirZ"),
                 Yaw = Number(v, "yaw"), Grounded = Flag(v, "grounded"), Held = (Buttons)Whole(v, "prevBtn"), Weapon = weapon, Calling = calling, Hungry = Flag(v, "hungry"), Boons = (Boons)Whole(v, "boon"), Aura = aura, Tempo = v["tempo"]?.AsNumber ?? 1, Hemmed = Number(v, "hemmed"),
+                Riposte = Number(v, "riposte"), HookX = Number(v, "hookX"), HookY = Number(v, "hookY"), HookZ = Number(v, "hookZ"), HookYaw = Number(v, "hookYaw"), HookOut = Number(v, "hookOut"), HookHolds = Whole(v, "hookHolds"),
             };
             SelfState self = ReadBelongings(v, Whole(v, "id"), Long(v, "ack"), body);
             self.Health = Number(v, "hp"); self.Oil = Number(v, "oil"); self.LanternLit = Flag(v, "lantern"); self.Food = Number(v, "food"); self.Cooking = v["cooking"]?.AsNumber;

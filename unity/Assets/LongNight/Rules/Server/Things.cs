@@ -17,6 +17,8 @@ namespace LongNight.Rules
         public double Until;
         /// <summary>The player who made it.</summary>
         public int Owner;
+        /// <summary>Whom a hook has hold of, or 0.</summary>
+        public int Holds;
 
         // Gatherables.
         public ItemId Item;

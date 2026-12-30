@@ -32,7 +32,7 @@ namespace LongNight.Rules
             connection.IsClosed = true;
             ServerPlayer? p = connection.Player;
             if (p == null || p.Connection != connection) return;
-            p.Connection = null; p.LeftAt = Now; p.Held = Buttons.None; p.Commands.Clear(); p.Asked.Clear();
+            p.Connection = null; p.LeftAt = Now; p.Held = Buttons.None; p.Commands.Clear(); p.Asked.Clear(); DropHook(p);
             Save(p);
         }
 
@@ -138,7 +138,7 @@ namespace LongNight.Rules
         {
             var weapons = new List<WeaponId>();
             if (save?.Calling == null) weapons.AddRange(calling.Weapons);
-            if (save != null) foreach (WeaponId w in save.Weapons) if (!weapons.Contains(w)) weapons.Add(w);
+            if (save != null) foreach (WeaponId w in save.Weapons) if (!weapons.Contains(w) && calling.WhyNotBear(w) == null) weapons.Add(w);
             return weapons.ToArray();
         }
 

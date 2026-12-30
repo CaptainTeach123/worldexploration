@@ -52,8 +52,10 @@ namespace LongNight.Rules.Tests
         public void WeaponsAreTheSame()
         {
             JsonElement weapons = Recorded.GetProperty("weapons");
-            Assert.That(weapons.GetArrayLength(), Is.EqualTo(Names.Weapons.All.Count));
-            foreach (WeaponId id in Names.Weapons.All)
+            // The browser version ends with the knife. The rapier came with the Veteran.
+            List<WeaponId> known = Names.Weapons.All.Take(weapons.GetArrayLength()).ToList();
+            Assert.That((known.Last(), Names.Weapons.All.Count), Is.EqualTo((WeaponId.Knife, known.Count + 1)));
+            foreach (WeaponId id in known)
             {
                 JsonElement e = weapons[(int)id];
                 Weapon w = Weapons.Get(id);

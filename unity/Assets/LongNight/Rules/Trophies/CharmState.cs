@@ -17,6 +17,9 @@ namespace LongNight.Rules
 
         /// <summary>Until when the clause is invoked, the candles burn, and nothing can touch them.</summary>
         public double PactUntil, CrownUntil, SparedUntil;
+        /// <summary>Until when no blow throws them off balance, and how many ripostes one parry still gives.</summary>
+        public double FirmUntil;
+        public int Counts;
         /// <summary>The candles have burnt this night.</summary>
         public bool CrownSpent;
         /// <summary>Life that a blessed meal leaves them with in place of the next killing blow. Zero for no blessing.</summary>

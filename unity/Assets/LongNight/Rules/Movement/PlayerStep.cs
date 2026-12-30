@@ -12,9 +12,12 @@ namespace LongNight.Rules
         /// <summary>Seconds for which a net pulls.</summary>
         internal const double DragTime = 0.5;
         private const double Dt = Simulation.Step, StaggerTime = 0.45;
+        /// <summary>With less breath than this nothing begins that costs any.</summary>
+        internal const double NearlySpent = 8;
 
         /// <param name="crowd">The foes around, fixed for this step. None is the same as an empty one.</param>
-        public static void Run(Body b, in InputCommand command, IPhysics physics, Crowd? crowd = null)
+        /// <param name="quarry">Those whom a hook could reach, who may be further away. None is the same as the crowd. See <see cref="Grapple"/>.</param>
+        public static void Run(Body b, in InputCommand command, IPhysics physics, Crowd? crowd = null, Crowd? quarry = null)
         {
             Buttons pressed = command.Buttons & ~b.Held;
             b.Held = command.Buttons;
@@ -24,6 +27,7 @@ namespace LongNight.Rules
             bool moving = length > 0.05;
 
             Breathe(b);
+            if (b.Riposte > 0) b.Riposte = Math.Max(0, b.Riposte - Dt);
             Weapon weapon = Weapons.Get(b.Weapon);
             Attack? attack = weapon.AttackFor(b.Action);
             FinishAction(b, attack, weapon, command, pressed, mx, mz, length, moving);
@@ -51,6 +55,7 @@ namespace LongNight.Rules
                 if (b.Y - y0 < b.VelocityY * Dt * 0.3) b.VelocityY = 0;
             }
             else b.Grounded = grounded;
+            if (Grapple.NeedsFoes(b)) Grapple.Step(b, physics, quarry ?? crowd, GameMath.Distance(b.X, b.Z, x0, z0));
         }
 
         /// <summary>Walks into those who stand in the way. At a run it costs breath, for as long as it takes.</summary>
@@ -87,6 +92,7 @@ namespace LongNight.Rules
             const Buttons strokes = Buttons.Light | Buttons.Heavy;
             Buttons leap = b.Grounded ? Buttons.Dodge : Buttons.None, all = b.Grounded ? leap | strokes : Buttons.None;
             if (b.Action == ActionId.Move || b.Action == ActionId.Block) return all;
+            if (b.Action == ActionId.Haul) return leap;
             // The step moves the clock on before it looks.
             double time = b.ActionTime + Dt;
             Weapon weapon = Weapons.Get(b.Weapon);
@@ -96,7 +102,7 @@ namespace LongNight.Rules
                 double past = (time - attack.Windup - attack.Active) / attack.Recover;
                 return (past > Exchange.DodgeCuts ? leap : Buttons.None) | (past > Exchange.StrokeCuts && !weapon.Ranged && b.Action != ActionId.Heavy ? strokes : Buttons.None);
             }
-            return (b.Action == ActionId.Dodge && time >= Moving.DodgeTime) || (b.Action == ActionId.Stagger && time >= StaggerTime) || (b.Action == ActionId.Cast && time >= Healing.CastTime)
+            return (b.Action == ActionId.Dodge && time >= Moving.DodgeTime) || (b.Action == ActionId.Stagger && time >= StaggerTime) || (b.Action == ActionId.Cast && time >= Healing.CastTime) || (b.Action == ActionId.Hook && time >= Hooking.Time)
                 || ((b.Action == ActionId.TurnShadow || b.Action == ActionId.TurnLight) && time >= Healing.TurnTime) ? all : Buttons.None;
         }
 
@@ -104,12 +110,12 @@ namespace LongNight.Rules
         public static bool CanAct(Body b) => b.Action == ActionId.Move || b.Action == ActionId.Block;
 
         /// <summary>
-        /// Begins an act that a message asks for and no button does: a spell, or a change of aura. Server and client
+        /// Begins an act that a message asks for and no button does: a spell, a change of aura, or the hook. Server and client
         /// both call it between the same two commands. False when the body is busy.
         /// </summary>
         public static bool Begin(Body b, ActionId act, double yaw)
         {
-            if (!CanAct(b)) return false;
+            if (!CanAct(b) || (act == ActionId.Hook && !Spend(b, Hooking.Breath))) return false;
             b.Begin(act); b.Yaw = yaw;
             return true;
         }
@@ -123,7 +129,7 @@ namespace LongNight.Rules
         /// <summary>An action may begin with less stamina than it costs, but not when nearly spent.</summary>
         private static bool Spend(Body b, double cost)
         {
-            if (b.Stamina < Math.Min(cost, 8)) return false;
+            if (b.Stamina < Math.Min(cost, NearlySpent)) return false;
             b.Stamina = Math.Max(0, b.Stamina - cost);
             b.StaminaDelay = Stamina.RegenDelay;
             return true;
@@ -145,6 +151,12 @@ namespace LongNight.Rules
             else if (b.Action == ActionId.Stagger && b.ActionTime >= StaggerTime) b.Begin(ActionId.Move);
             else if (b.Action == ActionId.Drag && b.ActionTime >= DragTime) b.Begin(ActionId.Stagger);
             else if (b.Action == ActionId.Cast && b.ActionTime >= Healing.CastTime) b.Begin(ActionId.Move);
+            else if (b.Action == ActionId.Hook && b.ActionTime >= Hooking.Time) b.Begin(ActionId.Move);
+            else if (b.Action == ActionId.Haul)
+            {
+                if (b.HookHolds == 0) b.Begin(ActionId.Move);
+                else if ((pressed & Buttons.Dodge) != 0 && b.Grounded && SpendOnDodge(b)) Leap(b, mx, mz, length, moving);
+            }
             else if (b.Action == ActionId.TurnShadow && b.ActionTime >= Healing.TurnTime) { b.Aura = AuraKind.Shadow; b.Begin(ActionId.Move); }
             else if (b.Action == ActionId.TurnLight && b.ActionTime >= Healing.TurnTime) { b.Aura = AuraKind.Mending; b.Begin(ActionId.Move); }
         }
@@ -158,11 +170,20 @@ namespace LongNight.Rules
             double past = (b.ActionTime - attack.Windup - attack.Active) / attack.Recover;
             if (past > Exchange.DodgeCuts && (pressed & Buttons.Dodge) != 0 && b.Grounded && SpendOnDodge(b)) { Leap(b, mx, mz, length, moving); return true; }
             if (past <= Exchange.StrokeCuts || weapon.Ranged || b.Action == ActionId.Heavy) return false;
-            bool isFirst = b.Action == ActionId.Light1;
+            bool isFirst = b.Action == ActionId.Light1 || b.Action == ActionId.Riposte;
             if ((pressed & Buttons.Heavy) != 0 && SpendOnStroke(b, weapon.Heavy)) b.Begin(ActionId.Heavy);
+            else if ((pressed & Buttons.Light) != 0 && Answers(b, weapon)) { }
             else if ((pressed & Buttons.Light) != 0 && SpendOnStroke(b, isFirst ? weapon.FollowUp : weapon.Light)) b.Begin(isFirst ? ActionId.Light2 : ActionId.Light1);
             else return false;
             b.Yaw = command.Yaw;
+            return true;
+        }
+
+        /// <summary>A thrust in the moment after a parry comes at once. Once for each parry.</summary>
+        private static bool Answers(Body b, Weapon weapon)
+        {
+            if (b.Riposte <= 0 || !(weapon.Riposte is Attack thrust) || !SpendOnStroke(b, thrust)) return false;
+            b.Riposte = 0; b.Begin(ActionId.Riposte);
             return true;
         }
 
@@ -184,6 +205,7 @@ namespace LongNight.Rules
         {
             if ((pressed & Buttons.Dodge) != 0 && b.Grounded && SpendOnDodge(b)) Leap(b, mx, mz, length, moving);
             else if ((pressed & Buttons.Heavy) != 0 && b.Grounded && SpendOnStroke(b, weapon.Heavy)) { b.Begin(ActionId.Heavy); b.Yaw = command.Yaw; }
+            else if ((pressed & Buttons.Light) != 0 && b.Grounded && Answers(b, weapon)) b.Yaw = command.Yaw;
             else if ((pressed & Buttons.Light) != 0 && b.Grounded && SpendOnStroke(b, weapon.Light)) { b.Begin(ActionId.Light1); b.Yaw = command.Yaw; }
             else if ((command.Buttons & Buttons.Block) != 0) { if (b.Action != ActionId.Block) b.Begin(ActionId.Block); }
             else if (b.Action == ActionId.Block) b.Begin(ActionId.Move);
@@ -222,6 +244,11 @@ namespace LongNight.Rules
             }
             else if (b.Action == ActionId.Down || b.Action == ActionId.Dead) wantedX = wantedZ = 0;
             else if (b.Action == ActionId.Drag) { wantedX = b.DodgeX; wantedZ = b.DodgeZ; rate = 30; }
+            else if (b.Action == ActionId.Haul)
+            {
+                double dx = b.DodgeX - b.X, dz = b.DodgeZ - b.Z, d = Math.Max(1e-6, StableMath.Hypot(dx, dz)), speed = Math.Min(Hooking.HaulSpeed, d / Dt * 0.5);
+                wantedX = dx / d * speed; wantedZ = dz / d * speed; rate = 30;
+            }
             double k = 1 - StableMath.Exp(-rate * Dt);
             b.VelocityX += (wantedX - b.VelocityX) * k;
             b.VelocityZ += (wantedZ - b.VelocityZ) * k;

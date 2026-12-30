@@ -63,6 +63,7 @@ namespace LongNight.Rules
                 if ((TickCount + f.Id) % 3 == 0 && !f.Nature.IsLeader) f.LookBack(LookedAtFor(f), Dt * 3);
                 f.Step(Dt);
             }
+            DragTheHooked();
             KeepBodiesApart();
             for (int i = _fiends.Count - 1; i >= 0; i--)
             {

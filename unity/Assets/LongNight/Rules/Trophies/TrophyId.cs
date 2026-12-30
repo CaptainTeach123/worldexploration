@@ -4,11 +4,11 @@ namespace LongNight.Rules
     /// <summary>One trophy for each beast and calling, in that order. Their names are "hound_soldier" and so on.</summary>
     public enum TrophyId
     {
-        HoundSoldier, HoundMerchant, HoundFarmer, HoundCook, HoundProfessor,
-        MarrowSoldier, MarrowMerchant, MarrowFarmer, MarrowCook, MarrowProfessor,
-        WardenSoldier, WardenMerchant, WardenFarmer, WardenCook, WardenProfessor,
-        VoiceSoldier, VoiceMerchant, VoiceFarmer, VoiceCook, VoiceProfessor,
-        SaintSoldier, SaintMerchant, SaintFarmer, SaintCook, SaintProfessor,
+        HoundSoldier, HoundMerchant, HoundFarmer, HoundCook, HoundProfessor, HoundVeteran,
+        MarrowSoldier, MarrowMerchant, MarrowFarmer, MarrowCook, MarrowProfessor, MarrowVeteran,
+        WardenSoldier, WardenMerchant, WardenFarmer, WardenCook, WardenProfessor, WardenVeteran,
+        VoiceSoldier, VoiceMerchant, VoiceFarmer, VoiceCook, VoiceProfessor, VoiceVeteran,
+        SaintSoldier, SaintMerchant, SaintFarmer, SaintCook, SaintProfessor, SaintVeteran,
     }
 
     /// <summary>What everyone may know about a trophy.</summary>

@@ -64,10 +64,10 @@ namespace LongNight.Rules
                 // To the side on which it stands already, and not straight ahead of whoever comes.
                 double sideX = dz, sideZ = -dx;
                 if (b.VelocityX * sideX + b.VelocityZ * sideZ > 0) { sideX = -sideX; sideZ = -sideZ; }
-                bool leaps = b.Action == ActionId.Dodge;
-                if (leaps || (own >= Running && b.Action == ActionId.Move))
+                bool leaps = IsLeaping(b);
+                if (leaps || IsRunning(b))
                 {
-                    double metres = leaps ? DodgeThrow : ShoulderThrow;
+                    double metres = (leaps ? DodgeThrow : ShoulderThrow) * Callings.Get(b.Calling).Push;
                     throwX = (dx * 0.6 + sideX * 0.8) * metres; throwZ = (dz * 0.6 + sideZ * 0.8) * metres;
                     return true;
                 }
@@ -79,8 +79,14 @@ namespace LongNight.Rules
         }
 
         /// <summary>What somebody weighs at this moment.</summary>
-        public static double WeightOf(Body b) =>
-            b.Action == ActionId.Block ? Guarding : b.Action == ActionId.Dodge || (b.Action == ActionId.Move && (b.Held & Buttons.Sprint) != 0 && b.Speed > Moving.Travel * 0.6) ? Running : Standing;
+        public static double WeightOf(Body b) => Stance(b) * Callings.Get(b.Calling).Push;
+
+        /// <summary>Goes through small ones, whether by a leap or at the end of a chain.</summary>
+        internal static bool IsLeaping(Body b) => b.Action == ActionId.Dodge || b.Action == ActionId.Haul;
+        private static bool IsRunning(Body b) => b.Action == ActionId.Move && Stance(b) == Running;
+
+        private static double Stance(Body b) =>
+            b.Action == ActionId.Block ? Guarding : IsLeaping(b) || (b.Action == ActionId.Move && (b.Held & Buttons.Sprint) != 0 && b.Speed > Moving.Travel * 0.6) ? Running : Standing;
     }
 
     /// <summary>
@@ -131,7 +137,7 @@ namespace LongNight.Rules
         {
             var p = new Pressure();
             double weight = Bodies.WeightOf(b), dt = Simulation.Step;
-            bool leaps = b.Action == ActionId.Dodge, breaks = leaps && b.Hemmed >= Bodies.HemmedTime;
+            bool leaps = Bodies.IsLeaping(b), breaks = b.Action == ActionId.Dodge && b.Hemmed >= Bodies.HemmedTime;
             double pressing = 0, leanX = 0, leanZ = 0, easeX = 0, easeZ = 0, heavyX = 0, heavyZ = 0;
             for (int i = 0; i < Count; i++)
             {
@@ -158,7 +164,7 @@ namespace LongNight.Rules
                 double speed = pressing <= 1 ? Bodies.PressOne * pressing : pressing <= 2 ? Bodies.PressOne + (Bodies.PressTwo - Bodies.PressOne) * (pressing - 1) : Bodies.PressTwo + (Bodies.PressMost - Bodies.PressTwo) * Math.Min(1, pressing - 2);
                 // Three who stand side by side push as one. Those who lean from opposite sides hold somebody where they are.
                 double lean = StableMath.Hypot(leanX, leanZ), together = Math.Min(1, lean / pressing * 1.5);
-                speed *= b.Action == ActionId.Block ? Bodies.PressGuarded : 1 / weight;
+                speed *= b.Action == ActionId.Block ? Bodies.PressGuarded / Callings.Get(b.Calling).Push : 1 / weight;
                 if (lean > 1e-9) { pushX = leanX / lean * together * speed * dt; pushZ = leanZ / lean * together * speed * dt; }
             }
             pushX += easeX * 0.4; pushZ += easeZ * 0.4;

@@ -195,6 +195,7 @@ namespace LongNight.Rules
                 double d = b.DistanceTo(p);
                 if (!p.IsOpen || p.IsOverlooked || d > Hunting.LoseAt) continue;
                 if (p.IsDecoy) return p;
+                if (p.Id == b.BoundTo && b.World.Now < b.BoundUntil) return p;
                 // Staying with one traveller for a while makes its intentions readable.
                 double score = d - (p.Id == b.Target ? 5 : 0) - (1 - p.Health) * 4 - b.Species.Favours(p);
                 if (score < least) { least = score; best = p; }

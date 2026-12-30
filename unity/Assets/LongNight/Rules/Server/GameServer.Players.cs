@@ -46,7 +46,7 @@ namespace LongNight.Rules
         {
             Body b = p.Body;
             AnswerAsked(p);
-            Crowd? crowd = p.Commands.Count > 0 ? CrowdAround(p) : null;
+            Crowd? crowd = p.Commands.Count > 0 ? CrowdAround(p) : null, quarry = p.Commands.Count > 0 ? QuarryOf(p) : null;
             for (int n = 0; p.Commands.Count > 0 && n < Simulation.MaxInputsPerTick && p.InputBudget >= 1; n++)
             {
                 InputCommand c = p.Commands.Dequeue();
@@ -54,7 +54,8 @@ namespace LongNight.Rules
                 ActionId action = b.Action;
                 double time = b.ActionTime;
                 AuraKind aura = b.Aura;
-                PlayerStep.Run(b, c, Physics, crowd);
+                int held = b.HookHolds;
+                PlayerStep.Run(b, c, Physics, crowd, quarry);
                 // Nobody looks over their shoulder while they run.
                 p.Aim = (c.Buttons & Buttons.Sprint) != 0 && b.Speed > Moving.Travel ? b.Yaw : c.Yaw;
                 if (b.Action != action || b.ActionTime < time)
@@ -64,6 +65,7 @@ namespace LongNight.Rules
                 }
                 Attack(p);
                 FollowActs(p, action, time, aura);
+                FollowHook(p, action, time, held);
                 AnswerAsked(p);
             }
         }

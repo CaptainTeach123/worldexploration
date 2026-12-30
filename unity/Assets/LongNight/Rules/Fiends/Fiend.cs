@@ -35,7 +35,7 @@ namespace LongNight.Rules
     /// One demon: its body and the rules of that body. Where it goes and whom it hunts is thought by its
     /// <see cref="Rules.Pack"/>. The names of its animations go to the clients as they are.
     /// </summary>
-    internal sealed class Fiend : IFoe
+    internal sealed partial class Fiend : IFoe
     {
         public enum State { Free, Act, Stumble, Reel, Thrown, Out, Burn }
 
@@ -367,7 +367,7 @@ namespace LongNight.Rules
             _loss += harm;
             if (isHeavy)
             {
-                Shove(dx, dz, 1.5);
+                Shove(dx, dz, 1.5 * by.Calling.Push);
                 if (!Lose(State.Thrown, "thrown", ThrownTime, SmallRest, false)) Trip();
                 _loss = 0;
             }

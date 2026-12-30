@@ -90,7 +90,7 @@ namespace LongNight.Rules
         public static long RunsTo(long time, long passed, long tempo) => time == 0 ? 0 : time + (tempo == 0 ? passed : passed * Back(tempo - 1) / 100);
 
         /// <summary>The player's own numbers, in the order in which they are sent. What is not there is not a number.</summary>
-        public const int NumberCount = 28;
+        public const int NumberCount = 35;
 
         public static void Read(SnapshotMessage m, double[] n)
         {
@@ -99,6 +99,7 @@ namespace LongNight.Rules
             n[10] = b.DodgeX; n[11] = b.DodgeZ; n[12] = s.Health; n[13] = s.Oil; n[14] = s.Food; n[15] = s.Owed; n[16] = s.Mending; n[17] = s.Cooking ?? double.NaN; n[18] = s.TimeLeft ?? double.NaN; n[19] = m.World.Time;
             n[20] = s.Mana; n[21] = s.SpellWait; n[22] = s.AuraWait; n[23] = s.Answered;
             n[24] = b.Tempo; n[25] = s.MaxHealth; n[26] = s.Experience; n[27] = b.Hemmed;
+            n[28] = b.Riposte; n[29] = b.HookX; n[30] = b.HookY; n[31] = b.HookZ; n[32] = b.HookYaw; n[33] = b.HookOut; n[34] = b.HookHolds;
         }
 
         public static Body BodyOf(double[] n, ulong traits, int held) => new Body
@@ -106,6 +107,7 @@ namespace LongNight.Rules
             X = n[0], Z = n[1], Y = n[2], VelocityX = n[3], VelocityZ = n[4], Yaw = n[5], ActionTime = n[6], VelocityY = n[7], Stamina = n[8], StaminaDelay = n[9], DodgeX = n[10], DodgeZ = n[11],
             Action = (ActionId)(traits & 15), Weapon = (WeaponId)(traits >> 4 & 7), Calling = (CallingId)(traits >> 7 & 15), Boons = (Boons)(traits >> 22 & 255), Grounded = (traits >> 13 & 1) != 0, Hungry = (traits >> 14 & 1) != 0,
             Aura = (AuraKind)(traits >> 20 & 3), Tempo = n[24], Hemmed = n[27], Held = (Buttons)held,
+            Riposte = n[28], HookX = n[29], HookY = n[30], HookZ = n[31], HookYaw = n[32], HookOut = n[33], HookHolds = (int)n[34],
         };
 
         /// <summary>Bit 12 is free.</summary>

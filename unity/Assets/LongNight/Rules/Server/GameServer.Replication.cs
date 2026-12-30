@@ -236,6 +236,7 @@ namespace LongNight.Rules
             EntityState e = At(t.Id, t.Kind, t.X, t.Y, t.Z, t.Yaw, 100);
             e.Animation = t.Sprung ? "sprung" : "idle"; e.AnimationTime = GameMath.RoundTo(Now - t.Since); e.Name = t.Name;
             if (t.Kind == EntityKind.Fire) e.Light = GameMath.RoundTo(t.Fuel / _pace.FireFuelMax);
+            if (t.Kind == EntityKind.Hook) { e.Look = t.Owner; e.Target = t.Holds; }
             return e;
         }
 

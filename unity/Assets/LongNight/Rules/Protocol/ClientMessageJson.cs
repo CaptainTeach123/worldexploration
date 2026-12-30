@@ -32,6 +32,7 @@ namespace LongNight.Rules
                 case "give": return Id(v["to"]) is int to && Item(v, out ItemId given) ? new GiveMessage(to, given) : null;
                 case "cast": return Id(v["to"]) is int patient ? new CastMessage(patient) : null;
                 case "aura": return Names.Auras.TryParse(v["to"]?.AsText, out AuraKind aura) ? new AuraMessage(aura) : null;
+                case "hook": return v["yaw"]?.AsNumber is double yaw ? new HookMessage(yaw) : null;
                 case "equip": return Names.Weapons.TryParse(v["weapon"]?.AsText, out WeaponId weapon) ? new EquipMessage(weapon) : null;
                 case "wear": return ReadWear(v["worn"]);
                 case "rite": return ReadRite(v["id"]);
@@ -119,6 +120,7 @@ namespace LongNight.Rules
                 case GiveMessage m: w.Field("t", "give"); w.Field("to", m.To); w.Field("item", m.Item.Name()); break;
                 case CastMessage m: w.Field("t", "cast"); w.Field("to", m.Target); break;
                 case AuraMessage m: w.Field("t", "aura"); w.Field("to", m.To.Name()); break;
+                case HookMessage m: w.Field("t", "hook"); w.Field("yaw", m.Yaw); break;
                 case EquipMessage m: w.Field("t", "equip"); w.Field("weapon", m.Weapon.Name()); break;
                 case WearMessage m:
                     w.Field("t", "wear"); w.Name("worn").BeginArray();

@@ -109,8 +109,10 @@ namespace LongNight.Rules
             bool faces = _charms.GuardsAllRound(p) || Math.Abs(GameMath.WrapAngle(GameMath.Heading(foe.X - b.X, foe.Z - b.Z) - b.Yaw)) < 1.1;
             bool guarded = b.Action == ActionId.Block && faces && (move.CanBlock || rooted);
             foe.Muster.TookHand(p.Id);
-            if (guarded && move.CanParry && b.ActionTime < p.Calling.ParryTime)
+            Weapon blade = Weapons.Get(b.Weapon);
+            if (guarded && move.CanParry && b.ActionTime < Math.Max(p.Calling.ParryTime, blade.ParryTime))
             {
+                if (blade.Riposte != null) { b.Riposte = Fencing.RiposteTime; _charms.HasTurnedAside(p); }
                 ReportHit(foe.Id, p.Id, 0, foe.X, foe.Y + 1, foe.Z, HitResult.Parry);
                 PlaySound("parry", b.X, b.Y + 1.2, b.Z, 1);
                 if (beast != null) { Fight.Parried(beast, p.Id); _charms.HasParried(p, beast); } else foe.Break(p);
@@ -130,6 +132,7 @@ namespace LongNight.Rules
             // Two of them cannot keep somebody off balance for ever. The second blow still hurts.
             bool staggers = !guarded && (fiend == null || Now - p.StaggeredAt > Turns.NoSecondStagger);
             if (fiend != null) Turns.HasStruck(p.Id);
+            if (staggers && _charms.IsFirm(p)) staggers = false;
             if (staggers)
             {
                 p.StaggeredAt = Now;
@@ -231,6 +234,7 @@ namespace LongNight.Rules
                 if (p.Struck.Contains(c.Id)) continue;
                 if (!IsBefore(c, b.X, b.Z, b.Yaw, attack.Arc) && !IsBefore(c, p.StrokeX, p.StrokeZ, b.Yaw, attack.Arc)) continue;
                 p.Struck.Add(c.Id);
+                if (b.Action == ActionId.Riposte && p.Struck.Count == 1) _charms.HasAnswered(p);
                 Land(c, new Blow
                 {
                     By = p, Harm = attack.Damage, Weapon = b.Weapon, Silvered = silvered, Stagger = attack.Stagger,

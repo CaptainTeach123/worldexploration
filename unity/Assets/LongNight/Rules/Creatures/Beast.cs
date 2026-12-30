@@ -51,6 +51,9 @@ namespace LongNight.Rules
         public bool Asleep { get; private set; } = true;
         /// <summary>The player it is after, or 0.</summary>
         public int Target { get; internal set; }
+        /// <summary>The player who has it on a chain: until then it has eyes for nobody else.</summary>
+        internal int BoundTo { get; set; }
+        internal double BoundUntil { get; set; }
         /// <summary>0 at first, then 1 and 2 as it weakens. See <see cref="Hunting.MannerAt"/>.</summary>
         public int Manner { get; internal set; }
         /// <summary>Has shown itself in this hunt.</summary>
@@ -179,7 +182,7 @@ namespace LongNight.Rules
         {
             PutAt(x, z);
             Health = FullHealth * health; Asleep = false; Hidden = Species.StartsUnseen; HasMet = false; Target = 0; Drive = 0; Flag = false; Goal = null;
-            Kept = Lonely = Shaken = InSun = Shunned = 0; OpenUntil = BareUntil = BareAgain = RiposteUntil = 0; BowedIn = -1; IsAtPeace = false; Move = null; Blow = null; LastMove = null;
+            Kept = Lonely = Shaken = InSun = Shunned = 0; OpenUntil = BareUntil = BareAgain = RiposteUntil = 0; BowedIn = -1; IsAtPeace = false; Move = null; Blow = null; LastMove = null; BoundUntil = 0;
             Array.Clear(_readyAt, 0, _readyAt.Length);
             Memory.Clear(); ClearPath();
             Manner = Hunting.MannerAt(health);

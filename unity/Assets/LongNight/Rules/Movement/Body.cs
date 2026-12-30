@@ -11,6 +11,12 @@ namespace LongNight.Rules
         Cast,
         /// <summary>She becomes the shadow of herself, or comes back out of it.</summary>
         TurnShadow, TurnLight,
+        /// <summary>The thrust that answers a parry. See <see cref="Fencing"/>.</summary>
+        Riposte,
+        /// <summary>A Veteran raises the arm and shoots the hook. See <see cref="Grapple"/>.</summary>
+        Hook,
+        /// <summary>The hook has taken hold of something too heavy to come, and it pulls him to it.</summary>
+        Haul,
     }
 
     /// <summary>What trophies change in how a body moves and breathes. They travel in the body, so that both sides step alike.</summary>
@@ -39,7 +45,7 @@ namespace LongNight.Rules
         public ActionId Action;
         /// <summary>Seconds since the action began.</summary>
         public double ActionTime;
-        /// <summary>Direction of a dodge, or the velocity of whatever drags them.</summary>
+        /// <summary>Direction of a dodge, the velocity of whatever drags them, or the place to which their own hook hauls them.</summary>
         public double DodgeX, DodgeZ = 1;
         public double Yaw;
         public bool Grounded = true;
@@ -56,6 +62,12 @@ namespace LongNight.Rules
         public double Tempo = 1;
         /// <summary>Seconds for which a crowd has held them although they wanted to go. See <see cref="Bodies.HemmedTime"/>.</summary>
         public double Hemmed;
+        /// <summary>Seconds for which the next light stroke still answers a parry.</summary>
+        public double Riposte;
+        /// <summary>Where the hook is while it flies, and in which direction. <see cref="HookOut"/> counts the metres, and is 0 when it hangs at the arm.</summary>
+        public double HookX, HookY, HookZ, HookYaw, HookOut;
+        /// <summary>The foe that it has hold of, or 0.</summary>
+        public int HookHolds;
 
         public Body() { }
 
