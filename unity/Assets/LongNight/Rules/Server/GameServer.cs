@@ -147,7 +147,7 @@ namespace LongNight.Rules
                 case DayPhase.Night: PlaySound("gate_call", 0, 30, -112, 1); SetGate(false); break;
                 case DayPhase.Day:
                     SetGate(true);
-                    foreach (ServerPlayer p in _players) if (p.IsUp && p.IsHere) p.Dawns++;
+                    foreach (ServerPlayer p in _players) { p.TimesFallen = 0; if (p.IsUp && p.IsHere) p.Dawns++; }
                     foreach (Muster m in _musters) m.Clear();
                     break;
             }

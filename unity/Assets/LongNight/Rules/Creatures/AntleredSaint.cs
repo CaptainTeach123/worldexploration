@@ -4,9 +4,10 @@ namespace LongNight.Rules
     /// <summary>A judge. He finds people by the light they carry, and once in each manner must kneel when the hour is rung.</summary>
     internal sealed class AntleredSaint : Species
     {
-        public AntleredSaint() : base(CreatureKind.Saint, "The Antlered Saint", 1600, 0.9, 4.4, new Senses(56, 6.2, 1, 0.7))
+        public AntleredSaint() : base(CreatureKind.Saint, "The Antlered Saint", 1650, 0.9, 4.4, new Senses(56, 6.2, 1, 0.7))
         {
-            Walk = 2; Run = 4.8; Keep = 4.2; Spin = 2.6; Pace = new[] { 1.8, 1.4, 1.1 }; Footing = 8;
+            Company = new[] { 2.3, 4.4, 6.5 };
+            Walk = 2; Run = 4.8; Keep = 4.2; Spin = 2.6; Pace = new[] { 1.1, 0.9, 0.65 }; Footing = 8;
             Cry = Voice("saint_cry", "bell", 0.55); HurtCry = Voice("saint_hurt", "groan", 1.6);
         }
 

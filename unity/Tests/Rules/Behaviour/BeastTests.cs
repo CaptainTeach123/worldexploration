@@ -247,7 +247,7 @@ namespace LongNight.Rules.Tests
             Bot a = Bot.Join(s, "A"), b = Bot.Join(s, "B");
             a.Dev("road", 1240); b.Dev("road", 1242); s.Run(1); a.Dev("summon hound", 0, 30); s.Run(0.2);
             Beast h = s.BeastOf(CreatureKind.Hound);
-            Assert.That(h.FullHealth, Is.EqualTo(h.Species.Health * Hunting.HealthFor(2)));
+            Assert.That(h.FullHealth, Is.EqualTo(h.Species.HealthAgainst(2)));
             Assert.That(h.Health, Is.EqualTo(h.FullHealth));
         }
 

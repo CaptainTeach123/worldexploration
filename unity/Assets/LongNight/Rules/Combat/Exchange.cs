@@ -11,11 +11,11 @@ namespace LongNight.Rules
     public static class Exchange
     {
         /// <summary>Share of an open wound that can be won back, and of what comes through a guard.</summary>
-        public const double OwedShare = 0.55, OwedOnGuard = 1;
+        public const double OwedShare = 0.45, OwedOnGuard = 1;
         /// <summary>Seconds before what is owed begins to drain, and health lost for good per second after that.</summary>
         public const double Hold = 3, Drain = 12;
         /// <summary>Health won back for each point of a weapon's own damage.</summary>
-        public const double Won = 0.55;
+        public const double Won = 0.5;
 
         /// <summary>Seconds for which a parried beast staggers, and for which whoever parried it can riposte.</summary>
         public const double ThrownTime = 1.5, RiposteTime = 1.9;

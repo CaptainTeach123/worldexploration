@@ -126,7 +126,7 @@ namespace LongNight.Rules.Tests
 
             private static readonly HashSet<string> New = new HashSet<string>
             {
-                "hush", "boon", "owed", "ebb", "trophies", "worn", "rites", "spared", "lost", "pact", "tracks", "dawns", "waits", "crowned", "grace", "trader", "graves", "hunt",
+                "hush", "boon", "owed", "mend", "ebb", "trophies", "worn", "rites", "spared", "lost", "pact", "tracks", "dawns", "waits", "crowned", "grace", "trader", "graves", "hunt",
                 // The journal has gained two beasts.
                 "lore",
             };

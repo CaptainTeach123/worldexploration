@@ -17,7 +17,7 @@ namespace LongNight.Rules
         private void Fall(ServerPlayer p)
         {
             Body b = p.Body;
-            p.Health = 0; p.DownSince = Now; p.LanternLit = false; p.FarTrader = 0; p.Owed.Forfeit();
+            p.Health = 0; p.DownSince = Now; p.TimesFallen++; p.LanternLit = false; p.FarTrader = 0; p.Owed.Forfeit();
             b.Begin(ActionId.Down);
             b.VelocityX = b.VelocityZ = 0;
             Tell(new DeathEvent(p.Id));
@@ -32,7 +32,8 @@ namespace LongNight.Rules
         {
             bool hasHelp = false;
             foreach (ServerPlayer q in _players) hasHelp |= q != p && q.IsHere && q.IsUp;
-            return (hasHelp ? Survival.BleedOut : Dying.Alone) - (Now - p.DownSince);
+            double patience = Math.Max(Dying.LeastTime, Survival.BleedOut - Dying.LessTime * Math.Max(0, p.TimesFallen - 1));
+            return (hasHelp ? patience : Dying.Alone) - (Now - p.DownSince);
         }
 
         /// <summary>The end of a character. Everything that they were and carried is gone, and a grave stays.</summary>

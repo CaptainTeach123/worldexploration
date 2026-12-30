@@ -92,7 +92,7 @@ namespace LongNight.Rules
             w.Optional("cooking", s.Cooking); w.Field("weapon", b.Weapon.Name());
             w.Name("weapons"); SaveJson.Write(s.Weapons, w);
             w.Name("inv"); SaveJson.Write(s.Pack, w);
-            w.Field("boon", (int)b.Boons); w.Field("owed", s.Owed); w.Optional("ebb", s.TimeLeft);
+            w.Field("boon", (int)b.Boons); w.Field("owed", s.Owed); w.Field("mend", s.Mending); w.Optional("ebb", s.TimeLeft);
             w.Name("trophies"); SaveJson.Write(s.Trophies, w);
             w.Name("worn").BeginArray();
             foreach (TrophyId id in s.Worn) w.Value(id.Name());

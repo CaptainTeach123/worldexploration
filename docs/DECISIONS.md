@@ -14,3 +14,6 @@
 12. **Night has one warm colour: fire.** Everything else goes to cold slate under a large moon.
 13. **Few, meaningful beasts, and permanent death.** Asked for by the owner. Loot is personal and tied to a calling, so that a company never argues over it. Gear lasts until its owner dies, and so does the character.
 14. **The rebuild in Unity is on again, for Windows PC only.** The owner decided this because the browser version lagged on a PC with an RTX 3080. The browser version is frozen as it stands. The C# rules and the exported art, made during the first attempt, are the starting point.
+15. **The C# rules lead.** Beasts, trophies, death and the exchange of blows are finished only there. The browser version stays the reference for movement, trade, cooking, the town and the world, and recordings still compare those bit for bit.
+16. **A dead character leaves a tombstone, not nothing.** Deleting the save would let its token begin again unnoticed, and the client could not be told how it ended.
+17. **Length-prefixed JSON over TCP for up to four PCs.** One reliable stream is simple, and a snapshot that still waits is replaced by the next. Unreliable UDP would hide lost packets better, at the cost of a second protocol.

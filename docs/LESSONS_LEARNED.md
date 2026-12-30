@@ -23,3 +23,6 @@
 - **A passing test suite hid an empty game.** Every creature test passed while real expeditions met nothing at night, because a steady walker had left every territory by then. `tools/soak.ts` found it in 8 seconds. Simulate the whole experience, not only its parts.
 - **Balance runs both ways.** The first fix made camping deadlier than walking, because a full pack of wood could not last a night.
 - **Test helpers that start late in the day skip phases.** Set the clock explicitly.
+- **Bots that never mistime anything win every fight.** The first bots dodged with perfect timing and beat every beast 9 times in 10. With a spread of 60 ms in their timing, panic as well as neglect as a mistake, and slower reading of blows they had never seen, the same numbers gave half.
+- **Healing decides fights more than damage does.** Instant bandages made every mistake free. Letting them work slowly, and be undone by the next blow, did more than any change of damage.
+- **A checker that finds nothing to check must fail.** A compile check skipped every path with a hidden folder in it, which was all of them, and reported success.
