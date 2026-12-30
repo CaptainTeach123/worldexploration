@@ -1,0 +1,71 @@
+# name | seconds | takes | loop | description
+step_stone | 0.4 | 8 | no | One single footstep of a leather boot with a few hobnails on old worn cobblestone. Dry, close, weighty heel then a short scuff. No room, no second step
+step_earth | 0.4 | 8 | no | One single footstep of a leather boot on packed earth and grit, dull thud and a little crunch. Dry, close, no second step
+step_leaves | 0.5 | 8 | no | One single footstep in damp autumn leaves with a thin twig under it. Dry, close, no second step
+step_wood | 0.4 | 6 | no | One single boot step on thick old oak planks, hollow knock and a faint creak. Dry, close
+step_wet | 0.4 | 6 | no | One single boot step into a shallow puddle on stone. Small splash, a few drops. Used as a layer over other steps
+step_snow | 0.5 | 6 | no | One single boot step pressing into cold dry snow, tight creaking crunch. Dry, close
+cloth_move | 0.5 | 6 | no | Short rustle of a heavy woollen cloak with one body movement. Very quiet and soft, no metal
+gear_rattle | 0.4 | 6 | no | Very small rattle of a buckle, a belt pouch and a strap during a step. Quiet, no ringing
+body_fall | 1.2 | 3 | no | A clothed body with gear collapses on wet cobblestone, knees first, then shoulder and a loose metal clink
+whoosh_light | 0.4 | 6 | no | Fast light sword cut through air, thin and sharp, no impact, no ring
+whoosh_heavy | 0.7 | 5 | no | Heavy axe or two-handed blade swung hard through air, low and wide, slight cloth, no impact
+impact_flesh | 0.6 | 6 | no | Sharp blade bites into thick wet meat with a crack of bone and a short wet tear. Brutal, dry, close, no scream
+impact_bone | 0.6 | 5 | no | Blade strikes dry hollow ribs and antler, hard woody crack, small splinters falling
+impact_wood | 0.6 | 5 | no | Axe strikes a living oak trunk, deep dull chop with splintering bark
+impact_wet | 0.6 | 5 | no | Blade cuts into something soaked and soft like waterlogged cloth and weed, heavy slap and dripping
+impact_shade | 0.7 | 4 | no | Blade passes through something not quite solid: a dull soft thud, a breathy whispered tear, a cold hiss
+blow_tail | 2.0 | 3 | no | Deep low boom with a dark decaying tail, as after a terrible blow far below ground. No melody, no brightness
+parry | 0.9 | 4 | no | Blade turned aside by blade at the perfect moment: bright hard steel ring with a sharp attack and a short singing tail
+block | 0.5 | 4 | no | Heavy blow caught on a raised sword and forearm, dull steel clank and leather grunt of strain in the straps, no voice
+dodge | 0.5 | 5 | no | Quick roll or sidestep of a person in cloak and leather, cloth whip and a short scuff on ground
+crossbow_shot | 0.7 | 3 | no | Medieval crossbow released, hard wooden thunk, snapping cord, bolt hissing away
+hurt | 0.6 | 6 | no | Short pained human grunt, hoarse, teeth clenched, believable, not a scream. Mixed men and women over the takes
+effort | 0.4 | 6 | no | Short human breath of effort when swinging a weapon, mostly air, little voice. Mixed men and women over the takes
+heartbeat | 4.0 | 1 | loop | Slow heavy heartbeat heard from inside the chest, 60 beats a minute, four beats, seamless loop, nothing else
+breath_tired | 5.0 | 1 | loop | Close exhausted human breathing through the mouth, cold air, slightly shaking, seamless loop
+lamp_loop | 6.0 | 1 | loop | Small oil lantern burning beside the ear, tiny flame flutter, faint creak of its wire handle, very quiet, seamless loop
+fire_loop | 12.0 | 1 | loop | Small wood camp fire, crackle and pops, low soft roar, close, dry, seamless loop
+gather | 0.7 | 5 | no | Hand pulls a plant or picks up firewood from forest floor, stems snap, a small rustle
+eat_drink | 1.2 | 3 | no | A bite of crusty bread and a swallow from a clay cup, close, discreet
+pot_loop | 8.0 | 1 | loop | Iron pot of thick stew simmering over embers, slow bubbles, a wooden spoon touches the rim once, seamless loop
+salt_pour | 1.2 | 2 | no | Coarse salt poured from a pouch in a line on stone, dry hiss
+hand_bell | 3.0 | 2 | no | Small old bronze hand bell rung once by hand, clear, slightly cracked, long decay
+bell_toll | 9.0 | 2 | no | One single stroke of an immense cathedral bell heard across a town, deep, dark partials, very long decay
+gate_move | 6.0 | 1 | no | Huge iron portcullis and chains moving in a stone gatehouse, ending with a ground-shaking impact
+ui_move | 0.15 | 3 | no | Tiny dry tick of a fingernail on old wood. Interface sound, very quiet, no tone
+ui_accept | 0.4 | 2 | no | Wax seal pressed on parchment: soft thud and a faint crackle. Interface sound
+ui_page | 0.6 | 4 | no | One thick parchment page turned, close and dry
+coin | 0.6 | 4 | no | A few old silver coins counted onto a wooden table
+trophy_gain | 5.0 | 1 | no | One low struck bronze bowl, a breath of a distant choir on an open fifth in D, and a faint ember crackle, slow and solemn, long tail
+amb_city_day | 28.0 | 1 | loop | Medieval northern town by day, muffled distant voices without words, a far hammer, cart wheels on stone, pigeons, soft wind between houses, seamless loop
+amb_city_night | 28.0 | 1 | loop | The same town at night with everybody behind shutters: low wind in alleys, a sign creaking now and then, water dripping, a far cough, seamless loop
+amb_forest_day | 28.0 | 1 | loop | Old northern forest on an overcast day, sparse birds, high wind in tall trees, no water, seamless loop
+amb_forest_night | 28.0 | 1 | loop | Old forest at night, sparse crickets, slow wind through bare branches, wood groaning very softly, uneasy, seamless loop
+amb_moor | 28.0 | 1 | loop | Cold wind over open high ground and broken stone, low and hollow with a faint whistle, seamless loop
+amb_river | 20.0 | 1 | loop | Dark deep river under a stone bridge, slow heavy water, small slaps against piers, seamless loop
+amb_church | 24.0 | 1 | loop | Inside a huge empty cathedral: air tone, very distant wind over the roof, one candle flutter, seamless loop
+amb_rain | 24.0 | 1 | loop | Steady cold rain on cobbles, slate and leaves, no thunder, seamless loop
+thunder | 7.0 | 3 | no | Distant thunder rolling over hills, no sharp crack, long low tail
+shot_city | 3.0 | 6 | no | One lonely far sound of a night town, a different one in each take: dog barks twice, iron sign creaks, baby cries behind a wall, cart door shuts, crow, somebody drags a chain
+shot_forest | 3.0 | 8 | no | One lonely sound from a dark forest at middle distance, a different one in each take: twig breaks, owl, fox cry, wood knock, something heavy shifts, wings leave a tree, stone rolls, a branch falls
+hound_cry | 4.0 | 2 | no | Howl of a huge hollow hound with an open ribcage: a wolf howl that whistles through bone and breaks at the end. Terrible, far reaching
+hound_warn | 0.9 | 4 | no | Sharp wet snarl of a horse-sized dog drawing breath to bite, rising, unmistakable warning, cuts off suddenly
+hound_doom | 1.6 | 2 | no | The same beast inhales through its open ribs, a rising hollow bone whistle and a deep growl, warning of a great attack
+hound_blow | 0.8 | 3 | no | Enormous jaws snap shut, bone crack, a wet shake, claws tear ground
+marrow_cry | 4.0 | 2 | no | A drowned woman wails under water and then above it, long wet hair and nets dripping, grief turned to hatred, no words
+marrow_warn | 1.0 | 4 | no | Wet inhaled gasp and the hiss of a soaked net drawn back, rising, unmistakable warning
+marrow_doom | 1.8 | 2 | no | Water sucked backwards out of stones with a rising gurgle and a low sung note, warning of a flood
+marrow_blow | 1.2 | 3 | no | A heavy wave of water slams on stone with bones rattling inside it
+warden_cry | 4.5 | 2 | no | A walking oak the size of a house groans like a splitting ship hull with a giant throat below it, ancient and angry
+warden_warn | 1.3 | 4 | no | Great timbers bend and creak under growing tension, rising in pitch, roots snap, unmistakable warning
+warden_doom | 2.2 | 2 | no | Standing stones grind and a deep subterranean groan swells until it stops dead, warning of a terrible blow
+warden_blow | 1.4 | 3 | no | A tree trunk of many tons strikes the ground: deep impact, stones jump, splinters and soil rain down
+voice_cry | 3.5 | 2 | no | A shriek built from several borrowed human voices that do not quite agree, dry and close, tears apart at the end, no words
+voice_warn | 0.9 | 4 | no | Somebody breathes in close to the ear in the wrong direction, a reversed whisper rising sharply, unmistakable warning
+voice_doom | 1.7 | 2 | no | A small choir of whispers without words gathers into one held dissonant note, warning of a great cry
+voice_blow | 0.9 | 3 | no | Long claws rip air and cloth with a short choked human cry inside the sound
+saint_cry | 5.0 | 2 | no | Huge cracked church bell and a stag's roar at the same moment, solemn, frozen air, long tail
+saint_warn | 1.2 | 4 | no | A bronze censer chain drawn tight, candles flaring one after another, a small bell damped by a hand, rising, unmistakable warning
+saint_doom | 3.0 | 2 | no | Slow tolling funeral bell that swells with a men's choir on one low note and stops on a held breath, warning of a judgement
+saint_blow | 1.4 | 3 | no | An iron-shod staff strikes frozen stone, bell-like shock, ice cracks outwards, candles gutter
