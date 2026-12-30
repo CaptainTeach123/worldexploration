@@ -63,7 +63,7 @@ namespace LongNight.Interface
         public static Drawing[] Of(string name)
         {
             if (Read.TryGetValue(name, out Drawing[]? known)) return known;
-            return Read[name] = Drawing.Parse(Sources.TryGetValue(name, out string? source) ? source : Sources["seal"]);
+            return Read[name] = Drawing.Parse(Sources.TryGetValue(name, out string? source) ? source : ChartSigns.Find(name) ?? Sources["seal"]);
         }
     }
 }

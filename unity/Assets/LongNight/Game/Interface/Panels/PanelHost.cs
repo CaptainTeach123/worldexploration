@@ -17,6 +17,8 @@ namespace LongNight.Interface
         public Label Title { get; }
         public VisualElement Head { get; }
         public ScrollView Body { get; }
+        /// <summary>What fills the page. A page that does not scroll puts something else in place of <see cref="Body"/>.</summary>
+        public virtual VisualElement Content => Body;
         /// <summary>Extra words beside the return, such as the shoulder buttons of tabs.</summary>
         public virtual string Return => "Return";
         /// <summary>Whether the world stands still behind it when nobody else plays.</summary>
@@ -27,6 +29,8 @@ namespace LongNight.Interface
         /// <summary>The shoulder buttons or the next key of a tab.</summary>
         public virtual void Turn(int step) { }
         public virtual void Closed() { }
+        /// <summary>Gives the focus to what the player will want first.</summary>
+        public virtual void Focus() => Ui.FocusFirst(Content);
 
         /// <summary>Lists the body again without losing the place or the focus of whoever is reading.</summary>
         protected void Relist(Action draw)
@@ -66,12 +70,12 @@ namespace LongNight.Interface
             _root.Clear();
             Button back = Ui.Word(page.Return, Close);
             back.name = "return";
-            _root.Put(page.Head, new Rule(), page.Body, Ui.Box("panel-foot", back, _word));
+            _root.Put(page.Head, new Rule(), page.Content, Ui.Box("panel-foot", back, _word));
             _wordAtOpen = _lastWord(); _word.Say("");
             _root.Show(true);
             page.Refresh();
             Ui.Sound("ui_page");
-            Ui.FocusFirst(page.Body);
+            page.Focus();
             // A page without anything to press still has its way back.
             _root.schedule.Execute(() => { if (Open == page && _root.panel?.focusController?.focusedElement == null) back.Focus(); }).ExecuteLater(80);
             Changed?.Invoke();

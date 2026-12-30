@@ -96,6 +96,8 @@ namespace LongNight.Interface
         public bool IsSpeaking => _now < _sayUntil;
 
         public void Show(bool visible) => _root.Show(visible);
+        /// <summary>For other parts that are only seen in play.</summary>
+        internal VisualElement Layer => _root;
 
         private static VisualElement Spacer(float height) { VisualElement e = Ui.Box(""); e.style.height = height; return e; }
         private static VisualElement Narrow(VisualElement e, float width) { e.style.alignSelf = Align.Center; e.style.width = width; return e; }

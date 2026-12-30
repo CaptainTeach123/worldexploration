@@ -81,7 +81,7 @@ namespace LongNight.Play
         }
 
         /// <summary>What closes a page and what turns it. A gamepad uses the same buttons as every other game.</summary>
-        public bool ClosesPage => _rebinding == null && (Pressed(PlayAction.Pause) || Pressed(PlayAction.Journal) || (Gamepad && _pads[(int)PlayAction.Dodge].WasPressedThisFrame()));
+        public bool ClosesPage => _rebinding == null && (Pressed(PlayAction.Pause) || Pressed(PlayAction.Journal) || Pressed(PlayAction.Map) || (Gamepad && _pads[(int)PlayAction.Dodge].WasPressedThisFrame()));
         public int TurnsPage => _rebinding != null ? 0 : Gamepad ? (_pads[(int)PlayAction.Light].WasPressedThisFrame() ? 1 : _shoulder.WasPressedThisFrame() ? -1 : 0) : Pressed(PlayAction.TurnRight) ? 1 : Pressed(PlayAction.TurnLeft) ? -1 : 0;
 
         private bool Fits(int i) => Bindings.All[i].WithShoulder ? _shoulder.IsPressed() : !_contested[i] || !_shoulder.IsPressed();
@@ -90,6 +90,17 @@ namespace LongNight.Play
         public Vector2 Pointer => _pointer.ReadValue<Vector2>();
         /// <summary>The right stick while the left shoulder is held: it moves the view and not the aim.</summary>
         public Vector2 ViewStick => _shoulder.IsPressed() ? _aim.ReadValue<Vector2>() : Vector2.zero;
+
+        /// <summary>For moving about on the map. X and Y are the left stick or the keys of walking, and Z the right stick or the keys of the view.</summary>
+        public Vector3 MapSteer
+        {
+            get
+            {
+                if (_rebinding != null) return Vector3.zero;
+                Vector2 stick = _move.ReadValue<Vector2>();
+                return new Vector3(stick.x + Axis(PlayAction.Right) - Axis(PlayAction.Left), stick.y + Axis(PlayAction.Forward) - Axis(PlayAction.Back), _aim.ReadValue<Vector2>().y + Axis(PlayAction.ZoomIn) - Axis(PlayAction.ZoomOut));
+            }
+        }
 
         /// <summary>Everything that the simulation needs. Call it once a frame.</summary>
         public RawInput Read(GroundPoint? pointer)

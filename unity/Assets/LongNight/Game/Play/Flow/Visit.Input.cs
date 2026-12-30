@@ -33,11 +33,13 @@ namespace LongNight.Play
             {
                 if (input.ClosesPage) ui.Close();
                 else if (input.TurnsPage != 0) ui.TurnPage(input.TurnsPage);
+                ui.SteerMap(input.MapSteer, input.Gamepad, dt);
             }
             else if (!ui.IsBusy)
             {
                 if (input.Pressed(PlayAction.Pause)) ui.OpenPause(PlaceName, _leave, _quit);
                 else if (input.Pressed(PlayAction.Journal)) ui.OpenJournal();
+                else if (input.Pressed(PlayAction.Map)) ui.OpenMap();
                 else Act(input, dt);
             }
             if (ui.IsBusy) { _intent.Clear(); return; }
@@ -68,6 +70,7 @@ namespace LongNight.Play
             if (Mathf.Abs(stick.y) > 0.3f) _t.Camera.Zoom(stick.y * dt * 14);
             if (input.Pressed(PlayAction.Debug)) _t.Settings.ToggleMeasure();
             if (self.Health <= 0) return;
+            if (input.Pressed(PlayAction.WayOut)) _ways.ToggleWayOut();
 
             if (input.Pressed(PlayAction.Interact) && _target != null)
             {
