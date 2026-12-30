@@ -16,18 +16,17 @@ namespace LongNight.Rules
             if (Map.IsSanctuary(b.X, b.Z)) { Toast(p, "Not inside the walls."); return; }
             if (Physics.IsBlocked(x, z, 0.7) || Map.Terrain.Slope(x, z) > 0.45 || Map.Terrain.Bridge.Covers(x, z)) { Toast(p, "The ground here will not hold a fire."); return; }
             if (FireNear(x, z, 6) != null) { Toast(p, "There is a fire here already."); return; }
-            if (!p.Pack.TryTake(ItemId.Wood, Survival.FireStartWood)) { Toast(p, $"A camp needs {Survival.FireStartWood} pieces of firewood."); return; }
+            int wood = _charms.CampWood(p);
+            if (!p.Pack.TryTake(ItemId.Wood, wood)) { Toast(p, wood == 1 ? "A camp needs a piece of firewood." : $"A camp needs {wood} pieces of firewood."); return; }
             Thing fire = Place(EntityKind.Fire, x, z);
-            fire.Yaw = b.Yaw; fire.Fuel = Survival.FireStartWood * Survival.FireFuelPerWood;
-            p.CampFire = fire.Id;
-            Offend(x, z, 0.3);
+            fire.Yaw = b.Yaw; fire.Owner = p.Id; fire.Fuel = Survival.FireStartWood * Survival.FireFuelPerWood;
+            Offend(x, z);
         }
 
         private void FeedFire(ServerPlayer p, Thing fire)
         {
             if (!p.Pack.TryTake(ItemId.Wood, 1)) { Toast(p, "You have no wood to feed it."); return; }
             fire.Fuel = Math.Min(Survival.FireFuelMax, fire.Fuel + Survival.FireFuelPerWood);
-            p.CampFire = fire.Id;
         }
 
         /// <summary>The nearest burning fire within a distance.</summary>
@@ -45,15 +44,32 @@ namespace LongNight.Rules
             return best;
         }
 
-        /// <summary>True inside a ring of salt.</summary>
-        public bool IsWarded(double x, double z)
+        /// <summary>The nearest thing of a kind within a distance.</summary>
+        private Thing? ThingNear(EntityKind kind, double x, double z, double radius)
         {
+            Thing? best = null;
             for (int i = 0; i < _things.Count; i++)
             {
                 Thing t = _things[i];
-                if (t.Kind == EntityKind.Ward && GameMath.Distance(t.X, t.Z, x, z) < Survival.WardRadius) return true;
+                if (t.Kind != kind || (t.Until != 0 && Now > t.Until)) continue;
+                double d = GameMath.Distance(t.X, t.Z, x, z);
+                if (d < radius) { radius = d; best = t; }
             }
+            return best;
+        }
+
+        internal bool IsFireOf(int player, double x, double z, double radius)
+        {
+            for (int i = 0; i < _things.Count; i++) if (_things[i].Owner == player && _things[i].IsBurning && GameMath.Distance(_things[i].X, _things[i].Z, x, z) < radius) return true;
             return false;
+        }
+
+        /// <summary>Puts down something that a player made, for a while.</summary>
+        internal Thing PlaceFor(ServerPlayer p, EntityKind kind, double x, double z, double seconds)
+        {
+            Thing t = Place(kind, x, z);
+            t.Owner = p.Id; t.Until = Now + seconds;
+            return t;
         }
 
         private void StepThings()
@@ -65,6 +81,7 @@ namespace LongNight.Rules
                 if (t.IsBurning) Burn(t);
                 else if (t.Kind == EntityKind.Gather) { if (t.Amount == 0 && Now > t.GrowsBackAt) t.Amount = 2; }
                 else if (t.Kind == EntityKind.Bolt) Fly(t);
+                else if (t.Kind == EntityKind.Grove) foreach (ServerPlayer p in _players) if (p.IsUp && p.DistanceTo(t.X, t.Z) < 5) Heal(p, t.Strength * Dt);
             }
         }
 

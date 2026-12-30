@@ -39,9 +39,11 @@ namespace LongNight.Rules
         private void BeginJoin(ClientConnection from, JoinMessage m)
         {
             if (m.Version != Protocol.Version) { Refuse(from, "Your game is a different version from this server."); return; }
-            string name = CleanName(m.Name), token = IsToken(m.Token) ? m.Token! : Guid.NewGuid().ToString();
-            Task<CharacterSave?>? loading = FindByToken(token) == null ? _persistence?.LoadCharacterAsync(token) : null;
-            if (loading == null) { Admit(from, name, token, m.Calling, null); return; }
+            bool isKnown = IsToken(m.Token);
+            string name = CleanName(m.Name), token = isKnown ? m.Token! : Guid.NewGuid().ToString();
+            if (_ended.TryGetValue(token, out DeathReport? report)) { from.Link.Send(new DeadMessage(report)); return; }
+            Task<CharacterSave?>? loading = isKnown && FindByToken(token) == null ? _persistence?.LoadCharacterAsync(token) : null;
+            if (loading == null) { from.Joining = null; Admit(from, name, token, m.Calling, null); return; }
             from.Joining = new PendingJoin(name, token, m.Calling, loading);
             _joining.Add(from);
             if (loading.IsCompleted) FinishJoins();
@@ -68,6 +70,13 @@ namespace LongNight.Rules
             // Loading takes time, and the same traveller may have arrived twice in it. Look again, or there would be
             // two of them, each with the whole pack.
             ServerPlayer? p = FindByToken(token);
+            if (p == null && save?.Death != null)
+            {
+                // A token whose character has died opens nothing. Its owner is told once more, and may begin again.
+                _ended[token] = save.Death;
+                from.Link.Send(new DeadMessage(save.Death));
+                return;
+            }
             if (p != null)
             {
                 p.Connection?.Link.Close();
@@ -75,17 +84,19 @@ namespace LongNight.Rules
             }
             else
             {
+                if (save == null && MustWait(from, new PendingJoin(name, token, wanted, NoSave))) return;
                 if (_players.Count >= Simulation.MaxPlayers)
                 {
                     // A place held for someone who dropped out can be given away.
                     ServerPlayer? away = _players.Find(q => !q.IsHere);
                     if (away == null) { Refuse(from, "This company already has four travellers."); return; }
-                    Remove(away);
+                    if (away.IsUp) Remove(away); else Die(away);
                 }
-                p = MakePlayer(name, token, wanted, save);
+                RoadPoint? behind = save == null ? FindArrival() : null;
+                p = MakePlayer(name, token, wanted, save, behind);
                 _players.Add(p);
                 FocusOnPlayers();
-                ToastAll($"{p.Name} the {p.Calling.Name.ToLowerInvariant()} joins the company.", p);
+                ToastAll($"{p.Name} the {p.Calling.Name.ToLowerInvariant()} joins the company{(behind == null ? "" : ", a little way behind you on the road")}.", p);
             }
             p.Connection = from;
             from.Player = p;
@@ -93,14 +104,16 @@ namespace LongNight.Rules
             if (from.IsClosed) Leave(from);
         }
 
-        private ServerPlayer MakePlayer(string name, string token, CallingId? wanted, CharacterSave? save)
+        private static readonly Task<CharacterSave?> NoSave = Task.FromResult<CharacterSave?>(null);
+
+        private ServerPlayer MakePlayer(string name, string token, CallingId? wanted, CharacterSave? save, RoadPoint? behind)
         {
             int id = NextId(), place = _players.Count;
-            double x = save?.X ?? Gravehaven.SpawnX + (place % 2 != 0 ? 1.6 : -1.6) * Math.Ceiling(place / 2.0), z = save?.Z ?? Gravehaven.SpawnZ - place * 0.4;
+            double x = save?.X ?? behind?.X ?? Gravehaven.SpawnX + (place % 2 != 0 ? 1.6 : -1.6) * Math.Ceiling(place / 2.0), z = save?.Z ?? behind?.Z ?? Gravehaven.SpawnZ - place * 0.4;
             CallingId calling = save?.Calling ?? wanted ?? CallingId.Soldier;
             Calling c = Callings.Get(calling);
             WeaponId[] weapons = StartingWeapons(c, save);
-            var body = new Body(x, Math.Max(save?.Y ?? 0, Physics.GroundHeight(x, z)) + 0.05, z, Gravehaven.SpawnYaw)
+            var body = new Body(x, Math.Max(save?.Y ?? 0, Physics.GroundHeight(x, z)) + 0.05, z, behind == null ? Gravehaven.SpawnYaw : GameMath.Heading(behind.Value.DirectionX, behind.Value.DirectionZ))
             {
                 Calling = calling,
                 Weapon = save != null && Array.IndexOf(weapons, save.Weapon) >= 0 ? save.Weapon : c.Weapons[0],
@@ -109,6 +122,11 @@ namespace LongNight.Rules
             if (save == null) return p;
             p.Health = save.Health; p.Oil = save.Oil; p.Food = save.Food; p.Sated = save.Sated;
             p.Journal = new Journal(save.Journal); p.Deals = CopyDeals(save.Deals);
+            p.Charm = _charms.Load(save.Charm, calling); p.Dawns = save.Dawns;
+            if (save.DownFor == null) return p;
+            // Whoever left while dying is still dying.
+            p.Health = 0; p.DownSince = Now - save.DownFor.Value; p.Foe = save.Foe; p.FoeBlow = save.FoeBlow;
+            body.Begin(ActionId.Down);
             return p;
         }
 
@@ -181,8 +199,9 @@ namespace LongNight.Rules
         {
             Clock.Time = save.Time; Clock.Day = save.Day; Stage = save.Stage; _weather.Current = save.Weather;
             _lastPhase = Clock.Phase;
-            if (_lastPhase == DayPhase.Night) WakeCreatures();
             SetGate(_lastPhase != DayPhase.Night);
+            if (save.Hunt != null) Director.Load(save.Hunt); else if (_lastPhase != DayPhase.Day) Director.BeginPhase(_lastPhase);
+            foreach (Grave g in save.Graves) Bury(g);
             // Without these, loading a world again would refill every purse and every patch of herbs.
             foreach (Townsperson n in _people) if (save.Purses.TryGetValue(n.Info.Id, out int left)) { n.Purse = left; n.PurseDay = Clock.Day; }
             foreach (KeyValuePair<int, int> taken in save.Taken)
@@ -198,7 +217,14 @@ namespace LongNight.Rules
         {
             if (_persistence == null) return;
             foreach (ServerPlayer p in _players) Save(p);
-            var world = new WorldSave { Time = Clock.Time, Day = Clock.Day, Stage = Stage, Weather = Weather };
+            SaveWorld();
+        }
+
+        private void SaveWorld()
+        {
+            if (_persistence == null) return;
+            var world = new WorldSave { Time = Clock.Time, Day = Clock.Day, Stage = Stage, Weather = Weather, Hunt = Director.Save() };
+            world.Graves.AddRange(_graves);
             foreach (Townsperson n in _people) if (n.Info.Shop != null && n.PurseDay == Clock.Day) world.Purses[n.Info.Id] = n.Purse;
             for (int i = 0; i < _gatherSpots.Count; i++)
                 if (_gatherSpots[i].Amount == 0) world.Taken.Add(new KeyValuePair<int, int>(i, (int)Math.Max(0, GameMath.RoundHalfUp(_gatherSpots[i].GrowsBackAt - Now))));
@@ -209,8 +235,9 @@ namespace LongNight.Rules
         {
             _persistence?.SaveCharacter(p.Token, new CharacterSave
             {
-                Name = p.Name, Health = Math.Max(25, p.Health), Weapon = p.Body.Weapon, Weapons = new List<WeaponId>(p.Weapons), Pack = new Inventory(p.Pack),
+                Name = p.Name, Health = p.IsUp ? GameMath.Clamp(p.Health, 1, 100) : 0, Weapon = p.Body.Weapon, Weapons = new List<WeaponId>(p.Weapons), Pack = new Inventory(p.Pack),
                 Journal = new Journal(p.Journal), X = p.Body.X, Y = p.Body.Y, Z = p.Body.Z, Oil = p.Oil, Calling = p.CallingId, Food = p.Food, Sated = p.Sated, Deals = CopyDeals(p.Deals),
+                Charm = _charms.Save(p.Charm), Dawns = p.Dawns, DownFor = p.IsUp ? (double?)null : Now - p.DownSince, Foe = p.IsUp ? null : p.Foe, FoeBlow = p.IsUp ? null : p.FoeBlow,
             });
         }
 

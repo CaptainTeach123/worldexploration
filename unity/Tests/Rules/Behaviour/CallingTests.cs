@@ -52,10 +52,10 @@ namespace LongNight.Rules.Tests
                 ServerPlayer p = s.Player(a);
                 h.X = p.Body.X; h.Z = p.Body.Z + 1.4; h.Y = p.Body.Y;
                 double hp = p.Health;
-                s.Strike(h, new Blow(4, 3, 20));
+                s.Hit(h, p, Moves.Get("hound_snap"));
                 lost[calling] = hp - p.Health;
                 s.Wound(h, p, 20, WeaponId.Sword, true, 0);
-                dealt[calling] = h.Species.Health - h.Health;
+                dealt[calling] = h.FullHealth - h.Health;
             }
             Assert.That(lost[CallingId.Soldier] / lost[CallingId.Farmer], Is.EqualTo(0.85).Within(0.005));
             Assert.That(dealt[CallingId.Soldier] / dealt[CallingId.Farmer], Is.EqualTo(1.25).Within(0.005));
