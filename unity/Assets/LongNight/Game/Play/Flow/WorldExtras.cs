@@ -20,6 +20,16 @@ namespace LongNight.Play
             m?.Invoke(world, new object[] { cycle.Daylight / cycle.Length, (cycle.Daylight + cycle.Twilight) / cycle.Length });
         }
 
+        /// <summary>
+        /// Tells the world which lamps burn, which doors and shutters are open, which windows are lit and which stalls are
+        /// laid out. The method is <c>SetTown(TownState state, TownPlan plan)</c>. Without it lamps follow the hour.
+        /// </summary>
+        public static Action<TownState, TownPlan>? TownOf(IWorldView world)
+        {
+            MethodInfo? m = world.GetType().GetMethod("SetTown", new[] { typeof(TownState), typeof(TownPlan) });
+            return m == null ? null : (Action<TownState, TownPlan>)Delegate.CreateDelegate(typeof(Action<TownState, TownPlan>), world, m);
+        }
+
         /// <summary>Calls back at each flash of lightning, with its distance in metres. Returns what takes the call away again.</summary>
         public static Action OnLightning(IWorldView world, Action<float> flash)
         {

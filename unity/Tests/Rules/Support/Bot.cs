@@ -18,6 +18,10 @@ namespace LongNight.Rules.Tests
         public string? Waiting { get; private set; }
         public bool IsClosed { get; private set; }
         public List<GameEvent> Events { get; } = new List<GameEvent>();
+        /// <summary>Every state of the town that was sent.</summary>
+        public List<TownState> Towns { get; } = new List<TownState>();
+        /// <summary>Told of every message, for tests that count them.</summary>
+        public Action<ServerMessage>? Arrived { get; set; }
         public SelfState Self => Snapshot.Self;
         public IEnumerable<EntityState> Entities => Snapshot.Entities;
         public IEnumerable<string> Toasts => Events.OfType<ToastEvent>().Select(e => e.Text);
@@ -48,9 +52,11 @@ namespace LongNight.Rules.Tests
 
         public void Send(ServerMessage message)
         {
+            Arrived?.Invoke(message);
             switch (message)
             {
                 case WelcomeMessage m: Id = m.Id; Token = m.Token; _sequence = 0; break;
+                case TownMessage m: Towns.Add(m.State); break;
                 case SnapshotMessage m: Snapshot = m; break;
                 case EventsMessage m: Events.AddRange(m.Events); break;
                 case RefusedMessage m: Refused = m.Reason; break;

@@ -39,7 +39,7 @@ namespace LongNight.Rules
         public TownFolk(GameServer world, List<ServerPlayer> players, uint seed)
         {
             _world = world; _map = world.Map; _physics = world.Physics; _players = players;
-            _plan = TownPlan.Of(_map); _grid = _plan.Grid; _tables = _plan.Timetables;
+            _plan = TownPlan.Of(_map).WithPeople(); _grid = _plan.Grid; _tables = _plan.Timetables;
             _random = new Rng(unchecked(seed * 1664525u + 1013904223u));
             State = new TownState(_plan.Lamps.Count, _plan.Houses.Count, _plan.Stalls.Count, Enum.GetValues(typeof(ShopId)).Length);
             _walkers = new Walker[_tables.Count];

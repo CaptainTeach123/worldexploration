@@ -47,7 +47,7 @@ namespace LongNight.Rules
 
         /// <summary>What was gathered has grown back at the same hour of the next day.</summary>
         public double GrowsBackAfter { get; private set; }
-        /// <summary>Weather lasts at least and at most this long, so that a day sees four to eight kinds of it.</summary>
+        /// <summary>Weather lasts at least and at most this long, so that it changes about five times a day.</summary>
         public double WeatherLeast { get; private set; }
         public double WeatherMost { get; private set; }
         /// <summary>The first change of a new world.</summary>
