@@ -2,8 +2,8 @@ import type { MeshBuilder, V2, V3 } from '@nocturne/engine/renderer/meshBuilder'
 import { range, type Rng } from '@tln/shared/math';
 import type { Placement } from '@tln/game/world/types';
 import { candles } from '../../../apps/client/src/kit/church';
-import { archPath, bed, blocks, buttress, corbels, gableRoof, gapOf, gargoyle, grow, hood, iron, masonry, parapet, pinnacle, rect, reveal, shift, soffit, stoneTone, string, tracery, type Tone } from '../../../apps/client/src/kit/gothic';
-import { board, ivy, lanternHead, oak, wood } from '../../../apps/client/src/kit/house';
+import { archPath, bed, blocks, buttress, corbels, gableRoof, gapOf, gargoyle, grow, hood, iron, masonry, parapet, pinnacle, rect, reveal, shift, soffit, stoneTone, string, tracery } from '../../../apps/client/src/kit/gothic';
+import { board, lanternHead, oak, wood } from '../../../apps/client/src/kit/house';
 import { chain, spike } from '../dressing/kit/iron';
 import { figure } from '../dressing/kit/mourning';
 
@@ -16,6 +16,8 @@ type Build = (b: MeshBuilder, r: Rng, pl: Placement) => void;
 const TAU = Math.PI * 2, HIP = 0.88;
 /** Height of the lanterns below the bridges. The light itself burns a little higher. */
 export const LANTERN = 3.35;
+/** The shafts below the ends of the eight: how far from the middle of the bridge, and up to where. */
+export const SHAFTS: [deep: number, top: number][] = [[0.24, 3.24], [0.86, 3.2], [0.42, 3.2], [0.22, 3.2], [0.52, 3.2], [0.8, 3.44], [0.46, 3.2], [0.78, 3.2]];
 const stone = (b: MeshBuilder, r: Rng, k = 1): MeshBuilder => { b.uvShift = [r() * 9, r() * 9]; return b.mat(b.close ? 'dressed' : 'ashlar').tint(...stoneTone(r, k, 0.6)); };
 const both = (b: MeshBuilder, f: () => void): void => { for (const q of [0, Math.PI]) { b.push().rotY(q); f(); b.pop(); } };
 
@@ -26,6 +28,11 @@ const flatArch = (w: number, spring: number, rise: number, n = 10): V2[] => Arra
 function own(b: MeshBuilder, f: () => void): void {
   const bufs = (b as unknown as { bufs: Map<string, unknown> }).bufs, kept = bufs.get('leaf_ivy'), mine = bufs.get('leaf_span'); bufs.delete('leaf_ivy'); if (mine) bufs.set('leaf_ivy', mine);
   f(); const made = bufs.get('leaf_ivy'); bufs.delete('leaf_ivy'); if (made) bufs.set('leaf_span', made); if (kept) bufs.set('leaf_ivy', kept); b.mat('dressed');
+}
+/** Leaves out triangles that lie in the wall behind a thing, with all three corners where `hidden` holds. */
+function sparing(b: MeshBuilder, hidden: (x: number, y: number, z: number) => boolean, f: () => void): void {
+  const bufs = (b as unknown as { bufs: Map<string, { p: number[]; i: number[] }> }).bufs, had = new Map([...bufs].map(([k, q]) => [k, q.i.length])); f();
+  for (const [k, q] of bufs) { const from = had.get(k) ?? 0, kept: number[] = []; for (let i = from; i < q.i.length; i += 3) { const t = q.i.slice(i, i + 3); if (!t.every((v) => hidden(q.p[v * 3], q.p[v * 3 + 1], q.p[v * 3 + 2]))) kept.push(...t); } q.i.length = from; for (const v of kept) q.i.push(v); }
 }
 /** Moss and small leaves that spill over an edge along local X at height `y`. */
 function spill(b: MeshBuilder, r: Rng, x0: number, x1: number, y: number, z: number, n: number): void {
@@ -68,7 +75,7 @@ function coping(b: MeshBuilder, r: Rng, x0: number, x1: number, y: (x: number) =
 function niche(b: MeshBuilder, r: Rng, y: number, z: number, k = 1, lit = true): void {
   b.push().move(0, y, z).scale(k); const w = 0.62, h = 1.25;
   for (let i = 0; i < 3; i++) stone(b, r, 0.9 - i * 0.06).box(0, -0.16 * (i + 1), 0.2 - i * 0.05, w + 0.1 - i * 0.18, 0.155, 0.46 - i * 0.12, 0.035, false);
-  b.mat(b.close ? 'block' : 'ashlar', 0.34).extrude(shift(archPath(w, h + 0.1, 1.05, 4), 0, 0), [], 0, 0.02, { back: false }); for (const s of [-1, 1]) { stone(b, r, 1.02).box(s * (w / 2 + 0.03), 0, 0.3, 0.09, h * 0.72, 0.1, 0.02, false); pinnacle(b, s * (w / 2 + 0.03), h * 0.72, 0.3, 0.12, 0.72); }
+  b.mat(b.close ? 'block' : 'ashlar', 0.34).extrude(shift(archPath(w, h + 0.1, 1.05, 4), 0, 0), [], 0, 0.02, { back: false }); for (const s of [-1, 1]) { stone(b, r, 1.02).box(s * (w / 2 + 0.03), 0, 0.27, 0.09, h * 0.72, 0.1, 0.02, false); pinnacle(b, s * (w / 2 + 0.03), h * 0.72, 0.3, 0.12, 0.72); }
   stone(b, r, 1.05).moulding(shift(archPath(w, h * 0.98, 1.05, 4), 0, 0), 0.09, 0.02, 0.36); stone(b, r, 1.08).prism([[-w / 2 - 0.1, h * 0.86], [w / 2 + 0.1, h * 0.86], [0, h * 1.62]], 0.04, 0.33, 0.03, { sides: true });
   pinnacle(b, 0, h * 1.45, 0.18, 0.16, 0.8); b.push().move(0, 0.02, 0.17); figure(b, r, 0.98, Math.floor(r() * 3)); b.pop();
   if (lit) { b.push().move(0.2, 0, 0.36).scale(0.55); candles(b, 0, 0, 0, r, 4); b.pop(); } b.pop(); b.uvShift = [0, 0];
@@ -89,7 +96,7 @@ const SPANS: ((b: MeshBuilder, r: Rng, L: number) => void)[] = [
     for (const s of [-1, 1]) { b.push(); if (s < 0) b.rotY(Math.PI); const flip = (p: V2[]): V2[] => (s < 0 ? p.map(([x, y]): V2 => [-x, y]).reverse() : p), run = flip(inner), top = (x: number): number => back(s * x); masonry(b, r, { x0: -H, x1: H, y0: 4, y1: 7, z: T / 2, gaps: [gapOf(run, 0.24)], top: (x) => top(x) - 0.12, course: [0.24, 0.36], long: [0.4, 0.8], shade: 0.95 }); blocks(b, r, run, 0.3, T / 2 - 0.1, T / 2 + 0.05, { len: 0.34, bevel: 0.022, tie: 0.18 }); b.pop(); }
     soffit(b, r, inner, -T / 2 + 0.03, T / 2 - 0.03, 0.4, 0.9); coping(b, r, -H, H, back, T + 0.18, 0.17);
     // Cresting: a row of pierced trefoils that throws lace on the street, and three pinnacles.
-    const n = Math.round(L / 0.62); for (let i = 0; i < n; i++) { const x = -H + 0.4 + ((L - 0.8) * (i + 0.5)) / n, y = back(x) + 0.13; b.mat(b.close ? 'block' : 'ashlar', 1.05); b.push().move(x, y, 0); b.moulding(shift(archPath(0.5, 0.62, 1.05, 3), 0, 0), 0.085, -0.07, 0.07); both(b, () => b.moulding([[-0.12, 0.2], [0, 0.34], [0.12, 0.2], [0, 0.06]], 0.045, -0.03, 0.05, true)); b.lathe(0, 0, [[0.05, 0.62], [0.085, 0.69], [0.03, 0.75], [0, 0.84]], 5); b.pop(); }
+    const n = Math.round(L / 0.62); for (let i = 0; i < n; i++) { const x = -H + 0.4 + ((L - 0.8) * (i + 0.5)) / n, y = back(x) + 0.13; b.mat(b.close ? 'block' : 'ashlar', 1.05); b.push().move(x, y, 0); b.moulding(shift(archPath(0.43, 0.62, 1.05, 3), 0, 0), 0.075, -0.07, 0.07); both(b, () => b.moulding([[-0.12, 0.2], [0, 0.34], [0.12, 0.2], [0, 0.06]], 0.045, 0, 0.05, true)); b.lathe(0, 0, [[0.05, 0.62], [0.085, 0.69], [0.03, 0.75], [0, 0.84]], 5); b.pop(); }
     for (const x of [-H + 0.55, 0.4, H - 0.55]) pinnacle(b, x, back(x) - 0.1, 0, 0.42, 1.9);
     if (b.close) both(b, () => { gargoyle(b, -H * 0.42, back(-H * 0.42) - 0.42, T / 2, 0.62); }); spill(b, r, -H + 0.2, H - 0.2, 5.7, T / 2, 7); crow(b, 1.7, back(1.7) + 0.95, 0, 0.6); crow(b, -2.1, back(-2.1) + 0.95, 0, 2.4);
     for (const s of [-1, 1]) for (let k = 0; k < 3; k++) stone(b, r, 0.92).box(s * (H - 0.17 + k * 0.05), 3.74 + (s > 0 ? 0.55 : 0) - 0.26 * k, 0, 0.44 - k * 0.12, 0.25, T * 0.94, 0.04, false); b.uvShift = [0, 0];
@@ -97,7 +104,7 @@ const SPANS: ((b: MeshBuilder, r: Rng, L: number) => void)[] = [
   // 1: covered bridge, timber over a stone arch, with a steep roof of slate and three lancets on either side.
   (b, r, L) => {
     const T = 2.4, H = L / 2; vault(b, r, { L, T, spring: 3.95, rise: 0.62, top: () => 4.95 }); string(b, -H, H, 4.86, T / 2, 1.1); b.push().rotY(Math.PI); string(b, -H, H, 4.86, T / 2, 1.1); b.pop();
-    const y0 = 5.05, y1 = 6.15; b.mat('dark').box(0, y0, 0, L, y1 - y0, T - 0.5);
+    const y0 = 5.05, y1 = 6.15; b.mat('dark').box(0, y0, 0, L - 0.7, y1 - y0, T - 0.5);
     both(b, () => {
       const wins = [-H * 0.55, 0, H * 0.55], lit = [0.05, 1.15, 0.02];
       b.push().move(0, 0, T / 2 - 0.06); bed(b, 'plaster', 0.8, rect(-H, y0, H, y1), wins.map((x) => shift(archPath(0.62, 0.86, 1.1, 4), x, y0 + 0.14)), -0.16, 0); if (b.close) b.mat('plaster').tint(0.62, 0.58, 0.5).extrude(rect(-H, y0, H, y1), wins.map((x) => shift(archPath(0.86, 1, 1.1, 4), x, y0 + 0.1)), -0.03, 0.004, { back: false, edges: false });
@@ -111,7 +118,7 @@ const SPANS: ((b: MeshBuilder, r: Rng, L: number) => void)[] = [
     ends(b, r, L - 0.02, T - 0.06, 4.9, y1, 1.2);
     // A cresting of iron along the ridge, a hatch that somebody left open, moss and a nest.
     spike(b, 1.2); for (let i = 0; i < 17; i++) { const x = -H + 0.7 + ((L - 1.4) * i) / 16; b.lathe(x, 0, [[0.014, 7.4], [0.014, 7.66], [0.05, 7.72], [0.014, 7.78], [0, 7.92]], 4, false); if (i < 16 && b.close) b.tube(Array.from({ length: 6 }, (_, k): V3 => { const a = Math.PI * (k / 5); return [x + 0.29 * (1 - Math.cos(a)) * ((L - 1.4) / 16 / 0.58), 7.44 + Math.sin(a) * 0.17, 0]; }), Array(6).fill(0.011) as number[], 4); }
-    b.push().move(-2.1, 6.72, 0.72).rotX(0.84); wood(b, oak(r, 0.55)).box(0, 0, 0, 0.74, 0.06, 0.74, 0.01, false); b.mat('dark').box(0, 0.055, 0, 0.56, 0.012, 0.56); b.push().move(0, 0.06, -0.33).rotX(-1.05); wood(b, oak(r, 0.8)).box(0, 0, 0.32, 0.66, 0.045, 0.64, 0.01, false); b.pop().pop();
+    b.push().move(-2.1, 6.72, 0.72).rotX(0.84); wood(b, oak(r, 0.55)).box(0, 0, 0, 0.74, 0.06, 0.74, 0.01, false); b.mat('dark').box(0, 0.055, 0, 0.56, 0.018, 0.56); b.push().move(0, 0.06, -0.33).rotX(-1.05); wood(b, oak(r, 0.8)).box(0, 0, 0.32, 0.66, 0.045, 0.64, 0.01, false); b.pop().pop();
     roost(b, r, 2.3, 7.36, 0.12); crow(b, 1.6, 7.45, 0, 1.4); for (const s of [-1, 1]) { b.push(); if (s < 0) b.rotY(Math.PI); spill(b, r, -H + 0.3, H - 0.3, 5.0, T / 2 + 0.08, 6); b.pop(); }
   },
   // 2: pointed arch of stone on the way to the square. Four beasts, a lantern below the crown.
@@ -130,7 +137,7 @@ const SPANS: ((b: MeshBuilder, r: Rng, L: number) => void)[] = [
     coping(b, r, -H, 0, back, T + 0.18); coping(b, r, 0, H, back, T + 0.18);
     for (const s of [-1, 1]) for (let i = 1; i < 7; i++) { const x = (s * H * i) / 7, y = back(x) + 0.12; b.mat(b.close ? 'dressed' : 'ashlar', 1.05).tube([[x, y, 0], [x - s * 0.02, y + 0.16, 0], [x + s * 0.12, y + 0.3, 0], [x + s * 0.24, y + 0.26, 0]], [0.07, 0.085, 0.075, 0.03], b.close ? 6 : 4, { cap: true }); }
     // The boss hangs below the crown, and carries the spire.
-    stone(b, r, 1.05).lathe(0, 0, [[0.03, 4.4], [0.14, 4.48], [0.1, 4.56], [0.3, 4.76], [0.5, 5.02], [0.52, 5.3], [0.62, 5.42], [0.62, 6.5]], 8, false, Math.PI / 8); for (let q = 0; q < 4; q++) { b.push().rotY((q * Math.PI) / 2); hood(b, 0, 5.5, 0.5, 0.92, 0.57, 1, 0.07); b.mat('dark').extrude(shift(archPath(0.46, 0.86, 1.05, 3), 0, 5.5), [], 0.56, 0.575, { back: false }); pinnacle(b, 0.5, 6.2, 0.5, 0.2, 1.15); b.pop(); }
+    stone(b, r, 1.05).lathe(0, 0, [[0.03, 4.4], [0.14, 4.48], [0.1, 4.56], [0.3, 4.76], [0.5, 5.02], [0.52, 5.3], [0.62, 5.42], [0.62, 6.5]], 8, false, Math.PI / 8); for (let q = 0; q < 4; q++) { b.push().rotY((q * Math.PI) / 2); hood(b, 0, 5.5, 0.5, 0.92, 0.57, 1, 0.07); b.mat('dark').extrude(shift(archPath(0.46, 0.86, 1.05, 3), 0, 5.5), [], 0.56, 0.592, { back: false }); pinnacle(b, 0.5, 6.2, 0.5, 0.2, 1.15); b.pop(); }
     pinnacle(b, 0, 6.4, 0, 0.72, 3.0); spill(b, r, -H + 0.2, -0.8, 5.7, T / 2 + 0.05, 4); spill(b, r, 0.8, H - 0.2, 5.7, T / 2 + 0.05, 4); for (const s of [-1, 1]) for (let k = 0; k < 3; k++) stone(b, r, 0.95).box(s * (H - 0.17 + k * 0.05), 3.7 - 0.26 * k, 0, 0.44 - k * 0.12, 0.25, T * 0.94, 0.04, false); b.uvShift = [0, 0];
   },
   // 4: arch with a shrine room above it. A light burns there for whoever walks below.
@@ -164,7 +171,7 @@ const SPANS: ((b: MeshBuilder, r: Rng, L: number) => void)[] = [
   },
   // 7: stone passage with barred windows, from one house of the sick to the other.
   (b, r, L) => {
-    const H = L / 2, T = 2.2, y1 = 6.35; vault(b, r, { L, T, spring: 3.95, rise: 0.55, top: () => 4.85 }); b.mat('dark').box(0, 4.9, 0, L, y1 - 4.95, T - 0.6);
+    const H = L / 2, T = 2.2, y1 = 6.35; vault(b, r, { L, T, spring: 3.95, rise: 0.55, top: () => 4.85 }); b.mat('dark').box(0, 4.9, 0, L - 0.7, y1 - 4.95, T - 0.6);
     both(b, () => { const wins = [-H * 0.6, -H * 0.2, H * 0.2, H * 0.6], holes = wins.map((x) => shift(archPath(0.46, 0.78, 1.1, 4), x, 5.2)); bed(b, 'ashlar', 0.85, rect(-H, 4.85, H, y1), holes.map((h) => (b.close ? grow(h, 0.06) : h)), T / 2 - 0.2, T / 2, { edges: false }); const gaps = wins.map((x, i) => lancet(b, r, x, 5.2, 0.46, 0.78, T / 2, i === 1 ? 0.5 : 0.02)); masonry(b, r, { x0: -H, x1: H, y0: 4.86, y1, z: T / 2, gaps, course: [0.22, 0.32], long: [0.35, 0.8], shade: 0.86 }); spike(b, 1); for (const x of wins) { for (const e of [-0.12, 0, 0.12]) b.box(x + e, 5.18, T / 2 + 0.05, 0.022, 0.8, 0.022); for (const y of [5.4, 5.68]) b.box(x, y, T / 2 + 0.05, 0.5, 0.025, 0.03); } string(b, -H, H, 4.82, T / 2, 1); corbels(b, -H, H, 4.84, T / 2, 0.7, 0.8); if (b.close) for (const s of [-1, 1]) gargoyle(b, s * H * 0.8, 6.0, T / 2, 0.55); spill(b, r, -H + 0.2, H - 0.2, 4.9, T / 2 + 0.1, 5); });
     ends(b, r, L - 0.02, T - 0.06, 4.8, y1, 0.7);
     // Slabs of stone for a roof, laid like the lid of a chest.
@@ -175,6 +182,9 @@ const SPANS: ((b: MeshBuilder, r: Rng, L: number) => void)[] = [
 export const STREETS: Record<string, Build> = {
   span: (b, r, pl) => {
     const v = pl.p!.v, crown = [5.3, 4.55, 5.35, 4.42, 4.8, 4.36, 5.15, 4.45][v]; SPANS[v](b, r, pl.p!.len);
+    // Slender shafts stand below the brackets, so that the end in the near row still rests on something when its house has sunk.
+    const [deep, foot] = SHAFTS[v], H = pl.p!.len / 2; b.grimeBase = 0;
+    for (const s of [-1, 1]) for (const z of [-deep, deep]) stone(b, r, 0.98).lathe(s * (H - 0.08), z, [[0.17, 0], [0.17, 0.2], [0.12, 0.28], [0.085, 0.36], [0.085, 1.62], [0.125, 1.67], [0.125, 1.74], [0.085, 1.8], [0.085, foot - 0.3], [0.11, foot - 0.26], [0.1, foot - 0.2], [0.17, foot - 0.05], [0.17, foot]], b.close ? 8 : 5); b.grimeBase = null; b.uvShift = [0, 0];
     // Each carries the lantern that a chain across the street held before.
     chain(b, [0, crown, 0], [0, LANTERN + 0.95, 0], 0, 0.07); lanternHead(b, 0, LANTERN, 0, 1.25);
   },
@@ -183,7 +193,7 @@ export const STREETS: Record<string, Build> = {
     const R = 1.25, N = 8, ap = R * Math.cos(Math.PI / N), side = 2 * R * Math.sin(Math.PI / N), H = 8.4; b.grimeBase = 0;
     for (let q = 0; q < N; q++) {
       b.push().rotY((q * TAU) / N); const z = ap, slits = [1.7 + (q % 4) * 0.62, 5.2 + (q % 4) * 0.62].filter((_, i) => (q + i) % 2 === 0), holes = slits.map((y) => rect(-0.08, y, 0.08, y + 0.72));
-      bed(b, 'ashlar', 0.95, rect(-side / 2, 0, side / 2, H), holes, z - 0.22, z, { back: false, edges: false }); for (const y of slits) b.mat('pane').tint(0.7, 0.7, 0.7).quad([-0.08, y, z - 0.18], [0.08, y, z - 0.18], [0.08, y + 0.72, z - 0.18], [-0.08, y + 0.72, z - 0.18]);
+      bed(b, 'ashlar', 0.95, rect(-side / 2, 0, side / 2, H), b.close ? slits.map((y) => rect(-0.12, y - 0.03, 0.12, y + 0.76)) : holes, z - 0.22, z, { back: false, edges: false }); for (const y of slits) b.mat('pane').tint(0.7, 0.7, 0.7).quad([-0.08, y, z - 0.18], [0.08, y, z - 0.18], [0.08, y + 0.72, z - 0.18], [-0.08, y + 0.72, z - 0.18]);
       const gaps = slits.map((y) => { const p = rect(-0.08, y, 0.08, y + 0.72); return { x: 0, y0: y - 0.1, y1: y + 0.84, half: () => 0.2, p }; }); for (const g of gaps) for (const [x, y, w, h] of [[-0.14, g.y0 + 0.1, 0.12, 0.74], [0.14, g.y0 + 0.1, 0.12, 0.74], [0, g.y0 - 0.02, 0.42, 0.12], [0, g.y0 + 0.83, 0.42, 0.14]]) stone(b, r, 1.12).box(x, y, z - 0.06, w - 0.008, h - 0.008, 0.2, 0.02, false);
       if (q !== 4) { masonry(b, r, { x0: -side / 2 + 0.02, x1: side / 2 - 0.02, y0: 0.72, y1: H, z, gaps, course: [0.3, 0.42], long: [0.32, 0.6] }); if (b.close) for (let k = 0; k < 2; k++) stone(b, r, 0.9).box(((k - 0.5) * side) / 2, 0, z + 0.02, side / 2 - 0.01, 0.7, 0.16, 0.05); string(b, -side / 2 - 0.03, side / 2 + 0.03, 3.72, z, 0.85); string(b, -side / 2 - 0.03, side / 2 + 0.03, H - 0.2, z, 1.2); corbels(b, -side / 2, side / 2, H - 0.18, z, 0.45, 0.8); }
       // Shafts on the corners, so that each edge catches the light.
@@ -196,7 +206,7 @@ export const STREETS: Record<string, Build> = {
   },
   /** Buttress against a front with set-offs, a small gable and a spout. Local +Z looks at the street. */
   pier: (b, r, pl) => {
-    b.grimeBase = 0; b.push().rotY(-Math.PI / 2); buttress(b, 3.7, 1.0, 0.8, pl.seed); b.pop(); b.push().move(0, 2.55, 0); for (const s of [-1, 1]) stone(b, r, 1).box(s * 0.36, 0, 0.62, 0.1, 0.62, 0.1, 0.02); stone(b, r, 1.08).prism([[-0.46, 0.6], [0.46, 0.6], [0, 1.4]], 0.2, 0.68, 0.03, { sides: true }); pinnacle(b, 0, 1.12, 0.42, 0.22, 1.1); b.pop();
+    b.grimeBase = 0; sparing(b, (x, y, z) => Math.abs(z) < 0.004 || Math.abs(y - 1.2233) < 0.002 || Math.abs(y - 2.4567) < 0.002, () => { b.push().rotY(-Math.PI / 2); buttress(b, 3.7, 1.0, 0.8, pl.seed); b.pop(); }); b.push().move(0, 2.55, 0); for (const s of [-1, 1]) stone(b, r, 1).box(s * 0.36, 0, 0.62, 0.1, 0.62, 0.1, 0.02); stone(b, r, 1.08).prism([[-0.46, 0.6], [0.46, 0.6], [0, 1.4]], 0.2, 0.68, 0.03, { sides: true }); pinnacle(b, 0, 1.12, 0.42, 0.22, 1.1); b.pop();
     if (b.close) gargoyle(b, 0, 3.2, 0.42, 0.62); else b.mat('ashlar', 0.8).box(0, 3.2, 0.8, 0.14, 0.16, 0.6); b.mat(b.close ? 'dressed' : 'ashlar', 0.5).quad([-0.39, HIP, 0.98], [0.39, HIP, 0.98], [0.39, HIP, 0.02], [-0.39, HIP, 0.02]); b.grimeBase = null;
   },
   /** Bay window of the first floor on carved brackets. Local +Z looks at the street, z = 0 is the front. */
@@ -206,7 +216,7 @@ export const STREETS: Record<string, Build> = {
     // Five courses step out of the wall, each a little further and carved along its edge.
     for (let i = 0; i < 5; i++) { const k0 = 0.2 + i * 0.17, k1 = k0 + 0.13, a = plan(y0 - 0.8 + i * 0.16, k0), c = plan(y0 - 0.8 + (i + 1) * 0.16 - 0.012, k1); stone(b, r, 0.82 + i * 0.06); for (let k = 0; k < 3; k++) b.quad(a[k], a[k + 1], c[k + 1], c[k]); b.poly([...c].reverse()); }
     for (const [y, h, k] of [[y0, 0.14, 1.06], [y1 - 0.12, 0.16, 1.06]] as const) { stone(b, r, 1.08); const lo = plan(y, k), hi = plan(y + h, k); for (let i = 0; i < 3; i++) b.quad(lo[i], lo[i + 1], hi[i + 1], hi[i]); b.poly([...hi]); b.poly([...lo].reverse()); }
-    for (const [a, c] of sides) { const L = Math.hypot(c[0] - a[0], c[1] - a[1]), t = Math.atan2(-(c[1] - a[1]), c[0] - a[0]), n = L > 1 ? 2 : 1; b.push().move((a[0] + c[0]) / 2, 0, (a[1] + c[1]) / 2).rotY(t); const p = Array.from({ length: n }, (_, i) => shift(archPath((L - 0.16) / n - 0.1, 1.42, 1.05, 4), -L / 2 + 0.08 + ((L - 0.16) / n) * (i + 0.5), y0 + 0.3)); bed(b, 'ashlar', 1.02, rect(-L / 2, y0 + 0.12, L / 2, y1 - 0.1), p, -0.12, 0, { edges: false }); if (b.close) { b.mat('dressed', 0.98).extrude(rect(-L / 2, y0 + 0.12, L / 2, y1 - 0.1), p, -0.05, 0.002, { back: false, edges: false }); for (const h of p) b.moulding(h, 0.05, -0.04, 0.035); } for (const h of p) { b.mat('pane').tint(lit, lit, lit).extrude(h, [], -0.1, -0.085, { back: false, edges: false }); } iron(b, 0.5); for (let k = 1; k < 4; k++) b.box(0, y0 + 0.3 + k * 0.34, -0.07, L - 0.2, 0.013, 0.013); b.pop(); }
+    for (const [a, c] of sides) { const L = Math.hypot(c[0] - a[0], c[1] - a[1]), t = Math.atan2(-(c[1] - a[1]), c[0] - a[0]), n = L > 1 ? 2 : 1; b.push().move((a[0] + c[0]) / 2, 0, (a[1] + c[1]) / 2).rotY(t); const p = Array.from({ length: n }, (_, i) => shift(archPath((L - 0.16) / n - 0.1, 1.42, 1.05, 4), -L / 2 + 0.08 + ((L - 0.16) / n) * (i + 0.5), y0 + 0.3)); bed(b, 'ashlar', 1.02, rect(-L / 2, y0 + 0.12, L / 2, y1 - 0.1), b.close ? p.map((h) => shift(grow(h, 0.018), 0, -0.02)) : p, -0.12, 0, { edges: false }); if (b.close) { b.mat('dressed', 0.98).extrude(rect(-L / 2, y0 + 0.12, L / 2, y1 - 0.1), p.map((h) => shift(grow(h, 0.012), 0, -0.012)), -0.05, 0.002, { back: false, edges: false }); for (const h of p) b.moulding(h, 0.042, -0.04, 0.035); } for (const h of p) { b.mat('pane').tint(lit, lit, lit).extrude(h, [], -0.1, -0.085, { back: false, edges: false }); } iron(b, 0.5); for (let k = 1; k < 4; k++) b.box(0, y0 + 0.3 + k * 0.34, -0.07, L - 0.2, 0.013, 0.013); b.pop(); }
     for (const [x, z] of [[-f, D], [f, D]]) b.mat(b.close ? 'dressed' : 'ashlar', 1.12).lathe(x, z, [[0.06, y0 + 0.1], [0.06, y1 - 0.1]], b.close ? 7 : 4);
     // A half cone of slates with a finial, and a row of small teeth below it.
     const apex: V3 = [0, y1 + 1.05, 0.02], rows = b.close ? 6 : 1; for (let i = 0; i < rows; i++) { const at = (t: number, k: number, lip: number): V3 => { const p = plan(y1 + 0.03, 1.14)[k]; return [p[0] + (apex[0] - p[0]) * t, p[1] + (apex[1] - p[1]) * t + lip, p[2] + (apex[2] - p[2]) * t]; }; for (let k = 0; k < 3; k++) { b.mat('slate').tint(0.76 + r() * 0.16, 0.8 + r() * 0.16, 0.9 + r() * 0.14).quad(at(i / rows, k, 0.03), at(i / rows, k + 1, 0.03), at((i + 1) / rows, k + 1, 0), at((i + 1) / rows, k, 0)); } } pinnacle(b, 0, y1 + 0.85, 0.12, 0.14, 0.8); b.uvShift = [0, 0];

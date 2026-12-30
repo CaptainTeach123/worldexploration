@@ -37,13 +37,13 @@ void NightCutaway(FragInputs input, PositionInputs posInput)
         bool house = _Lid > 0.5;
         float2 middle = pivot.xz;
         bool sinks = kind == LN_ARCH || kind == LN_PIER || kind == LN_STAIR, leans = false;
-        if (!house && _Body < 0.5 && (kind == 0 || kind == LN_HANGS || sinks))
+        if (!house && _Body < 0.5 && (kind == 0 || kind == LN_HANGS || kind == LN_STAGE || sinks))
         {
             // What hangs on a front sinks at the same moment as the house, whose middle lies five metres behind it.
             if (NightInside(pivot.xz, front) < 1.4) middle -= front * 5;
             // Above every head hangs only what belongs to the wall behind it, and a person who walks by a wall does not.
             leans = NightInside(pivot.xz - front * (kind == 0 && pivot.y < _LN_CutFocus.y + 1.5 ? 0.4 : 1.3), front) > 0;
-            house = leans && !sinks;
+            house = leans && !sinks && kind != LN_STAGE;
         }
 
         if (_Lid > 0.5)
@@ -71,7 +71,8 @@ void NightCutaway(FragInputs input, PositionInputs posInput)
         else if (kind > 0)
         {
             float hides = NightHides(kind, pivot);
-            // What carries its own weight sinks to a stump with a cap of stone, also together with the house against which it leans. All else fades.
+            // What carries its own weight sinks to a stump with a cap of stone, also together with the house against which it leans. All else fades,
+            // and a scaffold does so with the front that it was built for.
             if (leans) hides = max(hides, NightSunk(middle, front));
             if (kind == LN_HANGS)
             {

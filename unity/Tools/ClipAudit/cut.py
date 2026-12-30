@@ -9,7 +9,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[3]; GAME = ROOT / 'unity/Assets/LongNight'
 _cut, _surface, _windows, _camera = ((GAME / f).read_text(encoding='utf8') for f in ('Shaders/NightCut.hlsl', 'Shaders/NightSurface.hlsl', 'Game/Detail/TownWindows.cs', 'Game/World/Cutaway.cs'))
-BOXES = np.array([[float(v) for v in m.split(',')] for m in re.findall(r'^\s+float4\(([^)]*)\),', _cut, re.M)]); HANGS = int(re.search(r'LN_HANGS (\d+)', _cut)[1])
+BOXES = np.array([[float(v) for v in m.split(',')] for m in re.findall(r'^\s+float4\(([^)]*)\),', _cut, re.M)]); HANGS, STAGE = (int(re.search(n + r' (\d+)', _cut)[1]) for n in ('LN_HANGS', 'LN_STAGE'))
 _one = lambda name, text: float(re.search(name + r' = ([\d.]+)f?', text)[1]); HIP, OPEN, ASIDE, BODY = (_one(n, _cut) for n in ('LN_HIP', 'LN_OPEN', 'LN_ASIDE', 'LN_BODY')); REACH, SEAM = _one('Reach', _windows), _one('Seam', _windows)
 RADIUS, INDOORS = _one('Radius', _camera), _one('RadiusInside', _camera); SINKS = tuple(int(re.search(n + r' (\d+)', _cut)[1]) for n in ('LN_ARCH', 'LN_PIER', 'LN_STAIR')); TREES = ('bark', 'leaf_oak', 'leaf_bough', 'leaf_pine', 'leaf_beard', 'leaf_twig')
 assert len(BOXES) == 16
@@ -62,7 +62,7 @@ class View:
 
     def belongs(self, kind, p):
         """The front of the house to which a thing is fixed, or None."""
-        if kind not in (0, HANGS, *SINKS): return None
+        if kind not in (0, HANGS, STAGE, *SINKS): return None
         _, f = self.homes.inside(p[0], p[2]); f = np.asarray(f, 'f8'); k = 1.3 if kind or p[1] > self.focus[1] + 1.5 else 0.4
         if not f.any(): return None
         d, f = self.homes.inside(p[0] - f[0] * k, p[2] - f[1] * k); return np.asarray(f, 'f8') if d > 0 else None
@@ -71,6 +71,7 @@ class View:
         """What happens to one thing: ('house', sunk, front), ('fades', share), ('sinks', share) or ('tube', wide)."""
         front = None if tree else self.belongs(kind, p); back = 5.0 if front is not None and self.homes.inside(p[0], p[2])[0] < 1.4 else 0.0
         if kind in SINKS: return 'sinks', max(self.hides(kind, p, yaw, size), self.sunk(p[0] - front[0] * back, p[2] - front[1] * back, front) if front is not None else 0)
+        if kind == STAGE: return 'fades', max(self.hides(kind, p, yaw, size), self.sunk(p[0] - front[0] * back, p[2] - front[1] * back, front) if front is not None else 0)
         if front is not None: return 'house', self.sunk(p[0] - front[0] * back, p[2] - front[1] * back, front), front
         if kind == HANGS:
             v = self.focus - self.cam; t = float((np.asarray(p, 'f8') - self.cam) @ v / (v @ v)); miss = float(np.linalg.norm(np.asarray(p, 'f8') - self.cam - v * t))

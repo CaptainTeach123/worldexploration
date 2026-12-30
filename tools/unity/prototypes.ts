@@ -4,7 +4,7 @@ import { level } from './dressing/level';
 import { STREWN } from './dressing/build';
 import { detailed, type Detail } from './detail/plan';
 import { DETAIL_INDIVIDUALS } from './detail/solids';
-import { streets } from './streets/plan';
+import { ORDER, streets } from './streets/plan';
 
 /**
  * How many individuals of each loose prop are exported. The browser game builds every single one from its own seed.
@@ -28,9 +28,11 @@ export function scene(): Scene {
   // Both worlds are built by the same code in the same order, so what is left of the first is the start of the second.
   kept.forEach((p, i) => { if (map.settlements[i].kind !== p.kind || map.settlements[i].seed !== p.seed) throw new Error('The dressed world no longer begins with the bare one'); });
   const items = [...map.settlements, ...dressing.flat.filter((p) => !STREWN[p.kind])].filter((p) => !TREES.includes(p.kind)), used = new Set<string>(), twin = new Map<Placement, Placement>(kept.map((p, i) => [p, map.settlements[i]]));
-  for (const p of [...bare.settlements, ...items.slice(kept.filter((q) => !TREES.includes(q.kind)).length)]) {
-    if (TREES.includes(p.kind)) continue;
-    const mine = twin.get(p) ?? p, here = p !== mine || !bare.settlements.includes(p);
+  // What the streets took away still counts, or everything after it would get the mesh of its neighbour.
+  dressing.solid.forEach((p, i) => twin.set(p, map.settlements[kept.length + i])); const before = new Set([...ORDER.solid, ...ORDER.flat]), old = new Set(bare.settlements), alive = new Set(items);
+  for (const p of [...bare.settlements, ...ORDER.solid, ...ORDER.flat, ...dressing.solid.filter((q) => !before.has(q)), ...dressing.flat.filter((q) => !before.has(q))]) {
+    if (TREES.includes(p.kind) || STREWN[p.kind]) continue;
+    const mine = twin.get(p) ?? p, here = old.has(p) ? p !== mine : alive.has(mine);
     if (SCULPTED.includes(p.kind)) { name.set(mine, p.kind); continue; }
     const limit = INDIVIDUALS[p.kind] ?? Infinity, key = `${p.kind}|${JSON.stringify(Object.entries(p.p ?? {}).map(([k, v]) => [k, Math.round(v * 1000) / 1000]).sort())}|${limit === Infinity ? `${p.seed}|${p.tag ?? ''}` : ''}`;
     let f = families.get(key); if (!f) families.set(key, (f = { made: [], seen: 0 }));

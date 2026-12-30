@@ -23,7 +23,7 @@ static const float4 NightBoxes[LN_BOXES] =
     float4(2.9, 2.9, 0, 2.6),       // 7  terrace, wagon, tent
     float4(0.7, 1.3, 0, 4.8),       // 8  pier against a front. Sinks
     float4(10.5, 0.4, 2.6, 7.4),    // 9  chain across a street or the square
-    float4(2.4, 1.7, 0, 5.2),       // 10 scaffold
+    float4(2.4, 1.7, 0, 5.2),       // 10 scaffold. Goes with the house against which it was built
     float4(5.0, 0.3, -1.7, 0.2),    // 11 washing on a line. Its origin is the line
     float4(5.4, 1.7, 4.2, 8.9),     // 12 bridge or arch over a street, with a metre more on top for the foot of the picture
     float4(0.45, 0.45, -0.9, 0.1),  // 13 sign or lantern. Its origin is the hinge
@@ -33,6 +33,7 @@ static const float4 NightBoxes[LN_BOXES] =
 #define LN_HANGS 13
 #define LN_ARCH 3
 #define LN_PIER 8
+#define LN_STAGE 10
 #define LN_STAIR 14
 
 static const float LN_HIP = 0.9;    // metres above the feet at which walls end

@@ -2,7 +2,7 @@ import type { LightSpot, Placement } from '@tln/game/world/types';
 import { placementId } from '@tln/game/world/worldMap';
 import type { Detail } from '../detail/plan';
 import { before, front } from '../detail/front';
-import { HOMES, LANTERN } from './kit';
+import { HOMES, LANTERN, SHAFTS } from './kit';
 
 /*
  * The streets of the city, laid over the dressing and the detail once both are done: bridges that cross them, stairs and piers
@@ -74,18 +74,26 @@ export function streets(d: Detail): Detail {
   for (const s of SPANS) clear((p) => (Math.abs(s.x) < 1 ? inMain(p.x, p.z) && Math.abs(p.z - s.z) < 4.6 : inSide(p.x, p.z) && Math.abs(p.x - s.x) < 4.6), new Set(['washing']));
   for (const [x, z] of STAIRS) { clear((p) => Math.hypot(p.x - x, p.z - z) < 1.95); clear((p) => Math.hypot(p.x - x, p.z - z) < 1.75, FIXED); } for (const [x, z, yaw] of PIERS) clear((p) => Math.hypot(p.x - x - Math.sin(yaw) * 0.5, p.z - z - Math.cos(yaw) * 0.5) < 1.25); for (const [x, z] of PIERS) clear((p) => Math.hypot(p.x - x, p.z - z) < 1.05, FIXED); for (const [x, z] of CORNERS) clear((p) => Math.hypot(p.x - x, p.z - z) < 1.1);
 
+  // Room for the shafts that carry them.
+  for (const s of SPANS) for (const e of [-1, 1]) for (const f of [-1, 1]) { const k = f * SHAFTS[s.v][0], [x, z] = Math.abs(s.x) < 1 ? [e * 5.37, s.z + k] : [s.x + k, s.z + e * 3.95], at = (r: number) => (p: Placement): boolean => Math.hypot(p.x - x, p.z - z) < r; clear(at(0.7), FIXED); clear(at(0.55)); }
+  // The water below spouts and bridges is in World/Terrain/streets.png, so that the setts show through it.
   // --- Across ------------------------------------------------------------------------------------------------------------
   for (const s of SPANS) {
     const main = Math.abs(s.x) < 1, yaw = main ? 0 : HP; flat('span', s.x, 0, s.z, yaw, 40 + s.v, { v: s.v, len: main ? 10.9 : 8.05 }); flat('sluice', s.x, 0, s.z, yaw, 7, { len: main ? 6.4 : 3.6 });
-    for (const e of [-1, 1]) d.tools.mark('water', main ? e * 2.4 : s.x + 0.4, main ? s.z + 0.5 : -3 + e * 1.4, 1.5);
   }
   flat('teeth', 0, 0.02, -62, 0, 3);
   // --- Out of the fronts -----------------------------------------------------------------------------------------------------
   STAIRS.forEach(([x, z, yaw, n], i) => { solid('stair', x, z, yaw, 11 + (i % 2), { n }); if (n) { const s = Math.sin(yaw), c = Math.cos(yaw); glow(x + s * 1.5, 2.5, z + c * 1.5); d.tools.mark('wax', x + s * 1.75, z + c * 1.75, 0.9); } });
-  PIERS.forEach(([x, z, yaw], i) => { solid('pier', x, z, yaw, 21 + (i % 2)); d.tools.mark('water', x + Math.sin(yaw) * 1.6, z + Math.cos(yaw) * 1.6, 1.3); });
+  PIERS.forEach(([x, z, yaw], i) => { solid('pier', x, z, yaw, 21 + (i % 2)); });
   for (const [x, z, yaw] of CORNERS) { solid('corner', x, z, yaw, 31); glow(x + Math.sin(yaw) * 0.4, 2.55, z + Math.cos(yaw) * 0.4); d.tools.mark('wax', x + Math.sin(yaw) * 0.7, z + Math.cos(yaw) * 0.7, 1.2); }
   const bays = new Map<Placement, number>();
-  for (const [x, z] of ORIELS) { const h = found(x, z), f = front(h), reach = (lx: number): number => Math.max(-f.half + 1.3, Math.min(f.half - 1.3, lx)), room = (lx: number): boolean => { const [a, c] = before(h, lx, 0); return STAIRS.every((s) => Math.hypot(s[0] - a, s[1] - c) > 2.9) && SPANS.every((s) => (Math.abs(s.x) < 1 ? Math.abs(s.z - c) : Math.abs(s.x - a) + (Math.abs(a) < 30 ? 9 : 0)) > 2.6); } = before(h, lx, 0); bays.set(h, lx); flat('oriel', ox, h.y - ground(ox, oz), oz, h.yaw, 51, { d: Math.round((0.9 + f.out) * 100) / 100 }); }
+  for (const [x, z] of ORIELS) {
+    // Over the window that is furthest from the door, unless stairs or a bridge are in the way there.
+    const h = found(x, z), f = front(h), reach = (lx: number): number => Math.max(-f.half + 1.3, Math.min(f.half - 1.3, lx)), room = (lx: number): number => { const [a, c] = before(h, lx, 0); return Math.min(...STAIRS.map((s) => Math.hypot(s[0] - a, s[1] - c) - 2.75), ...SPANS.map((s) => (inMain(s.x, s.z) === inMain(a < 0 ? a + 1 : a - 1, c) ? (Math.abs(s.x) < 1 ? Math.abs(s.z - c) : Math.abs(s.x - a)) - 2.5 : 9))); };
+    const places = [...[...f.windows].sort((a, b) => Math.abs(b.x - f.x) - Math.abs(a.x - f.x)).map((w) => reach(w.x)), reach(-f.x), 0, reach(9), reach(-9)], lx = places.find((q) => room(q) > 0) ?? places.sort((a, b) => room(b) - room(a))[0], [ox, oz] = before(h, lx, 0); bays.set(h, lx);
+    if (process.env.STREETS_LOG) console.log(`oriel ${x}, ${z}: ${lx.toFixed(2)}, room ${room(lx).toFixed(2)}`);
+    flat('oriel', ox, h.y - ground(ox, oz), oz, h.yaw, 51, { d: Math.round((0.9 + f.out) * 100) / 100 });
+  }
   // Iron over the pavement, one arm for each front of the far rows, at the end that is free.
   let arm = 0; const hung = d.flat.filter((p) => ['bracket', 'downpipe', 'ladder', 'board'].includes(p.kind)), busy = [...STAIRS, ...PIERS] as [number, number, number, number?][];
   for (const h of houses) {
