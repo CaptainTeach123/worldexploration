@@ -31,6 +31,7 @@ namespace LongNight.Rules
             if (p.IsUp)
             {
                 Rest(p, b);
+                StepMending(p);
                 p.Owed.Step(p.Health, Now, Dt);
                 StepBelly(p, speed);
             }
@@ -87,7 +88,7 @@ namespace LongNight.Rules
             ServerPlayer? q = FindPlayer(p.Reviving);
             if (q == null || q.IsUp || GameMath.Distance(b.X, b.Z, q.Body.X, q.Body.Z) > 2.8 || speed > 1) { p.Reviving = 0; return; }
             p.ReviveTime += Dt;
-            if (p.ReviveTime < _charms.RaiseTime(p)) return;
+            if (p.ReviveTime < _charms.RaiseTime(p, q)) return;
             p.Reviving = 0;
             StandUp(q, _charms.RaiseHealth(p), p);
         }

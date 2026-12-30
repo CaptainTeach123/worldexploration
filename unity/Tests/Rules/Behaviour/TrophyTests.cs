@@ -162,7 +162,7 @@ namespace LongNight.Rules.Tests
         public void KettleFeedsAllWhenOneEats()
         {
             Scene t = Wearing(TrophyId.HoundCook);
-            t.Q.Health = 30; t.Q.Food = 20; t.P.Food = 20; t.A.Dev("give stew", 1);
+            t.A.Dev("hush"); t.Q.Health = 30; t.Q.Food = 20; t.P.Food = 20; t.A.Dev("give stew", 1);
             int before = t.P.Pack[ItemId.Stew];
             t.A.Send(new UseMessage(ItemId.Stew)); t.S.Run(0.1);
             Assert.That(t.Q.Health, Is.GreaterThan(80)); Assert.That(t.Q.Food, Is.GreaterThan(90));
@@ -288,7 +288,7 @@ namespace LongNight.Rules.Tests
         public void HoodHidesWhoeverStandsStillForAWhile()
         {
             Scene t = Wearing(TrophyId.VoiceFarmer);
-            t.Other.Dev("road", 4000); t.S.Run(0.2, () => t.A.Move(1, 0));
+            t.Other.Dev("road", 4000); t.S.Run(0.2, () => t.A.Move(1, 0)); t.S.Run(0.5, () => t.A.Move(0, 0));
             // They stood still before the test began.
             t.P.Charm.SeenUntil = 0;
             Assert.That(Fight.Quarry(t.B), Is.Not.Null);

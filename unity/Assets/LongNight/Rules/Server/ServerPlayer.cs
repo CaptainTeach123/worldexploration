@@ -50,6 +50,10 @@ namespace LongNight.Rules
         public double SilverUntil { get; set; }
         public double LastHurt { get; set; } = -99;
         public double DownSince { get; set; }
+        /// <summary>Since the last dawn.</summary>
+        public int TimesFallen { get; set; }
+        /// <summary>Health that a bandage or a meal will still give, if nothing strikes them.</summary>
+        public double Mending { get; set; }
         /// <summary>Health that they could still win back.</summary>
         public OwedHealth Owed;
         /// <summary>Where the present stroke began. A lunge may carry them past what it was aimed at.</summary>

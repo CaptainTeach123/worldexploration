@@ -79,6 +79,8 @@ namespace LongNight.Rules
         public const double WardDuration = 420;
         public const double BleedOut = 60;
         public const double ReviveTime = 3.5;
+        /// <summary>Health per second from bandages and food while a beast is near.</summary>
+        public const double MendRate = 9;
         /// <summary>Health of somebody who was helped up.</summary>
         public const double RaisedHealth = 35;
     }
@@ -96,8 +98,6 @@ namespace LongNight.Rules
         /// <summary>Seconds before a beast that broke off comes back, and how often it does so in one night.</summary>
         public const double BackLeast = 45, BackMost = 90;
         public const int Returns = 2;
-        /// <summary>Health for each hunter beyond the first, as a share of what one faces. Its blows never grow.</summary>
-        public const double PerHunter = 1.0;
         /// <summary>Share of its health that a beast wins back by the next night, and each time it breaks off. This is the price of running.</summary>
         public const double Mends = 0.4, Breath = 0.12;
         /// <summary>Whoever stood within this many metres for this share of the fight has taken part in it.</summary>
@@ -106,12 +106,9 @@ namespace LongNight.Rules
         public const double SecondManner = 0.6, LastManner = 0.25, TurnTime = 2.8;
         /// <summary>Further away than this for a few seconds, and it has lost you.</summary>
         public const double LoseAt = 52, LoseAfter = 5;
-        /// <summary>Something that will not cross a fire or a ring of salt waits this long before it goes home.</summary>
-        public const double Patience = 75;
         /// <summary>Seconds for which somebody who dropped out of a fight is still in it.</summary>
         public const double Ghost = 30;
 
-        public static double HealthFor(int hunters) => 1 + PerHunter * (GameMath.Clamp(hunters, 1, Simulation.MaxPlayers) - 1);
         public static int MannerAt(double health) => health <= LastManner ? 2 : health <= SecondManner ? 1 : 0;
     }
 
@@ -120,6 +117,8 @@ namespace LongNight.Rules
     {
         /// <summary>Seconds of dying when nobody is left who could help. With a companion on their feet it is <see cref="Survival.BleedOut"/>.</summary>
         public const double Alone = 5;
+        /// <summary>Whoever falls again before dawn has less time each time, and takes longer to raise.</summary>
+        public const double LessTime = 15, LeastTime = 20, LongerRaise = 1.5, LongestRaise = 8;
         /// <summary>A newcomer joins a company on the road this many metres behind the last of them.</summary>
         public const double ArriveFrom = 60, ArriveTo = 120;
         /// <summary>Older graves sink into the ground when there are more than this.</summary>

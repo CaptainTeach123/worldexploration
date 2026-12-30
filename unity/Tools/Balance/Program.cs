@@ -35,7 +35,7 @@ namespace LongNight.Balance
 
         private static void Table(string title, Temper temper, CallingId[][] teams, List<CreatureKind> beasts, int rounds)
         {
-            Console.WriteLine($"\n{title} ({rounds} fights each)\n{"",-8}{"",-32}{"won",6}{"away",6}{"s won",7}{"s all",7}{"left",6}{"dead",6}{"falls",7}{"lost hp",9}{"ripostes",10}  hits by move");
+            Console.WriteLine($"\n{title} ({rounds} fights each)\n{"",-8}{"",-32}{"won",6}{"ran",6}{"away",6}{"s won",7}{"s all",7}{"left",6}{"dead",6}{"falls",7}{"lost hp",9}{"ripostes",10}  hits by move");
             var all = new List<Outcome>();
             foreach (CreatureKind k in beasts)
             {
@@ -58,7 +58,7 @@ namespace LongNight.Balance
             List<Outcome> won = all.Where(o => o.Won).ToList(), lost = all.Where(o => !o.Won).ToList();
             static double Mean(IEnumerable<double> v) => v.DefaultIfEmpty(0).Average();
             string hits = string.Join(", ", all.SelectMany(o => o.Hits).GroupBy(h => h.Key).OrderByDescending(g => g.Sum(h => h.Value)).Take(7).Select(g => $"{g.Key[(g.Key.IndexOf('_') + 1)..]} {g.Sum(h => h.Value) / (double)all.Count:F1}"));
-            Console.WriteLine($"{beast,-8}{team,-32}{won.Count * 100.0 / all.Count,5:F0}%{all.Count(o => o.Escaped) * 100.0 / all.Count,5:F0}%{Mean(won.Select(o => o.Seconds)),7:F0}{Mean(all.Select(o => o.Seconds)),7:F0}{Mean(lost.Select(o => o.Left)) * 100,5:F0}%"
+            Console.WriteLine($"{beast,-8}{team,-32}{won.Count * 100.0 / all.Count,5:F0}%{all.Count(o => o.Ran) * 100.0 / all.Count,5:F0}%{all.Count(o => o.Escaped) * 100.0 / all.Count,5:F0}%{Mean(won.Select(o => o.Seconds)),7:F0}{Mean(all.Select(o => o.Seconds)),7:F0}{Mean(lost.Select(o => o.Left)) * 100,5:F0}%"
                 + $"{Mean(all.Select(o => (double)o.Dead)),6:F1}{Mean(all.Select(o => (double)o.Falls)),7:F1}{Mean(all.Select(o => o.Taken)),9:F0}{Mean(all.Select(o => (double)o.Ripostes)),10:F1}  {hits}");
         }
     }

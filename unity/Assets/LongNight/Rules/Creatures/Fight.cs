@@ -50,7 +50,7 @@ namespace LongNight.Rules
                 b.Meet();
                 b.Move = null;
                 // It hesitates less the more there are of them.
-                b.Timer = b.Species.Pace[b.Manner] * b.World.Random.Range(0.7, 1.3) / (1 + 0.16 * (b.Crowd - 1));
+                b.Timer = b.Species.Pace[b.Manner] * b.World.Random.Range(0.7, 1.3) / (1 + 0.3 * (b.Crowd - 1));
                 b.Kept = Math.Max(0, b.Kept - 1);
             },
             FaceDown);
@@ -230,7 +230,7 @@ namespace LongNight.Rules
             {
                 b.Kept += dt;
                 Prowl(b, p, bar.Value, dt);
-                if (b.Kept > Hunting.Patience) return Leave;
+                if (b.Kept > b.Species.Patience) return Leave;
                 if (!b.Species.ReachesOverBarriers) return null;
             }
             // It only strikes at what it can see. Otherwise it walks round whatever stands between.

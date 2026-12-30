@@ -21,13 +21,22 @@ namespace LongNight.Rules
 
         public CreatureKind Kind { get; }
         public string Name { get; }
-        /// <summary>Against one hunter. See <see cref="Hunting.HealthFor"/>.</summary>
+        /// <summary>Against one hunter.</summary>
         public double Health { get; }
         public double Radius { get; }
         public double Height { get; }
         public Senses Senses { get; }
 
+        /// <summary>
+        /// Health against so many hunters. It grows by more than one share for each, because a company opens it far more
+        /// often, and least for those whose blows find everybody at once. Its blows never grow.
+        /// </summary>
+        public double HealthAgainst(int hunters) => hunters <= 1 ? Health : Health * Company[Math.Min(hunters, Simulation.MaxPlayers) - 2];
+
         // --- In a fight ---
+
+        /// <summary>Health against two, three and four hunters, as a share of what one faces. Measured with Tools/Balance.</summary>
+        internal double[] Company = { 2, 3, 4 };
 
         /// <summary>Speed close by and over open ground.</summary>
         internal double Walk, Run;
@@ -41,6 +50,8 @@ namespace LongNight.Rules
         internal SoundCue Cry, HurtCry;
         /// <summary>Wakes without being seen, and shows itself later.</summary>
         internal virtual bool StartsUnseen => false;
+        /// <summary>Seconds for which it waits outside a fire or a ring of salt before it goes.</summary>
+        internal double Patience = 45;
         /// <summary>Still strikes from outside whatever bars its way.</summary>
         internal virtual bool ReachesOverBarriers => false;
         /// <summary>What it does after a change of manner.</summary>

@@ -70,7 +70,7 @@ namespace LongNight.Rules
             return new SelfState(Whole(v, "id"), Long(v, "ack"), body, weapons, pack)
             {
                 Health = Number(v, "hp"), Oil = Number(v, "oil"), LanternLit = Flag(v, "lantern"), Food = Number(v, "food"), Sated = Whole(v, "sated"), Cooking = v["cooking"]?.AsNumber,
-                Owed = Number(v, "owed"), TimeLeft = v["ebb"]?.AsNumber, Trophies = SaveJson.ReadTrophies(v["trophies"]), Worn = worn, Rites = rites,
+                Owed = Number(v, "owed"), Mending = Number(v, "mend"), TimeLeft = v["ebb"]?.AsNumber, Trophies = SaveJson.ReadTrophies(v["trophies"]), Worn = worn, Rites = rites,
                 IsSpared = Flag(v, "spared"), IsOverlooked = Flag(v, "lost"), IsUnderPact = Flag(v, "pact"), Tracks = v["tracks"] is JsonValue tracks ? ReadPoints(tracks) : null,
             };
         }

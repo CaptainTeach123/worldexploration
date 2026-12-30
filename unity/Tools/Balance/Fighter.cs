@@ -72,7 +72,9 @@ namespace LongNight.Balance
             WeaponId weapon = _calling == CallingId.Soldier ? WeaponId.Sword : _calling == CallingId.Farmer ? WeaponId.Axe : WeaponId.Spear;
             if (Array.IndexOf(p.Weapons, weapon) < 0) p.Weapons = p.Weapons.Append(weapon).ToArray();
             p.Body.Weapon = weapon; p.Health = 100; p.Food = 80;
-            p.Pack[ItemId.Bandage] = 4; p.Pack[ItemId.Bread] = 2; p.Pack[ItemId.Wood] = 6;
+            p.Pack[ItemId.Bandage] = _calling == CallingId.Merchant ? 6 : 4; p.Pack[ItemId.Bread] = 2; p.Pack[ItemId.Wood] = 6;
+            // A merchant carries half as much again, a farmer has gathered on the way, and a cook has cooked.
+            if (_calling == CallingId.Farmer) p.Pack[ItemId.Yarrow] = 5;
             if (_calling == CallingId.Cook) { p.Pack[ItemId.Broth] = 2; p.Pack[ItemId.Stew] = 1; }
             if (!_temper.Lore) return;
             (ItemId item, int count) = beast == CreatureKind.Hound ? (ItemId.Silver, 2) : beast == CreatureKind.Marrow ? (ItemId.Salt, 3) : beast == CreatureKind.Warden ? (ItemId.Rowan, 3) : (ItemId.Bell, 1);
@@ -254,8 +256,8 @@ namespace LongNight.Balance
 
         private ItemId? Healing(in EntityState noticed, double d)
         {
-            if (_now!.Self.Health >= 50 || d < 3.5 || _now.Telegraphs.Count > 0) return null;
-            foreach (ItemId i in new[] { ItemId.Broth, ItemId.Stew, ItemId.Bandage, ItemId.Bread }) if (_now.Self.Pack[i] > 0) return i;
+            if (_now!.Self.Health + _now.Self.Mending >= 55 || d < 3.5 || _now.Telegraphs.Count > 0) return null;
+            foreach (ItemId i in new[] { ItemId.Broth, ItemId.Stew, ItemId.Bandage, ItemId.Yarrow, ItemId.Bread }) if (_now.Self.Pack[i] > 0) return i;
             return null;
         }
 
@@ -284,7 +286,7 @@ namespace LongNight.Balance
         /// <summary>Each beast lets go of something else.</summary>
         private bool Flee(Body me, in EntityState foe, double d, double yaw)
         {
-            if (!HasFled && (_now!.Self.Health >= _temper.FleeBelow || _now.Self.Pack[ItemId.Bandage] > 0)) return false;
+            if (!HasFled && (_now!.Self.Health >= _temper.FleeBelow || _now.Self.Pack[ItemId.Bandage] > 1)) return false;
             if (!HasFled) { HasFled = true; _nextItem = 0; }
             double now = _now!.TimeMs / 1000.0;
             CreatureKind kind = KindOf(foe);

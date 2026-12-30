@@ -24,6 +24,6 @@ namespace LongNight.Balance
         public static readonly Temper Practised = new Temper { FirstSlip = 0.08, Slip = 0.06, Greed = 0.02, Timing = 0.045 };
         public static readonly Temper Careless = new Temper { Reaction = 0.4, FirstSlip = 0.5, Slip = 0.4, Lore = false, Reserve = 8, Greed = 0.45, Timing = 0.1 };
         /// <summary>Fights as the careful do, and runs when it goes badly.</summary>
-        public static readonly Temper Wary = new Temper { FleeBelow = 45 };
+        public static readonly Temper Wary = new Temper { FleeBelow = 60 };
     }
 }

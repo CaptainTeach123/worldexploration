@@ -151,7 +151,7 @@ namespace LongNight.Rules
         private void Hurt(ServerPlayer p, double damage)
         {
             if (!p.IsUp) return;
-            p.LastHurt = Now; p.Reviving = 0; p.Cooking = null;
+            p.LastHurt = Now; p.Reviving = 0; p.Cooking = null; p.Mending = 0;
             double kept = damage >= p.Health ? _charms.Spare(p) : 0;
             if (kept > 0) { p.Health = kept; return; }
             p.Health -= damage;
