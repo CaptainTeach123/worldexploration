@@ -2,6 +2,7 @@
 #define LONG_NIGHT_SURFACE
 
 #include "NightCommon.hlsl"
+#include "NightDetail.hlsl"
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Cutaway: what stands between the camera and the player opens softly, and a roof is lifted while the player is under
@@ -79,7 +80,7 @@ float NightSnow(float3 p)
 void NightWeather(FragInputs input, float3 p, float height, float porous, float puddles, float wetHere, inout SurfaceData s, inout float3 normalTS)
 {
     float3 face = input.tangentToWorld[2];
-    float up = saturate(face.y), wet = saturate(_LN_Weather.x + wetHere) * saturate(0.35 + up);
+    float up = saturate(face.y), wet = NightDrying(_LN_Weather.x + wetHere, height, up) * saturate(0.35 + up);
     float soak = wet * porous;
     s.baseColor *= lerp(1, 0.46, soak);
     s.perceptualSmoothness = lerp(s.perceptualSmoothness, max(s.perceptualSmoothness, 0.62 + 0.16 * height), soak);
@@ -95,7 +96,9 @@ void NightWeather(FragInputs input, float3 p, float height, float porous, float 
     NightFlatten(water * 0.94, normalTS);
     NightTilt(input, NightRipples(p.xz) * max(water, wet * 0.35 * up), normalTS);
 
+    NightMicro(input, p, s, normalTS);
     float3 n = NightNormal(input, normalTS);
+    NightRime(p, n, height, s);
     float fall = NightSnow(p), lie = saturate((n.y * 1.25 + (hollow.g - 0.5) * 0.7 + fall * 1.5 - 1.75) * 3.2) * saturate(fall * 2.5) * (1 - water);
     s.baseColor = lerp(s.baseColor, float3(0.60, 0.65, 0.72), lie);
     s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.34, lie);
@@ -251,9 +254,10 @@ void NightGlow(FragInputs input, float2 uv, SurfaceData s, inout BuiltinData b)
         float2 q = float2(uv.x + uv.y, uv.x - uv.y) * 5, cell = floor(q), e = abs(frac(q) - 0.5);
         float lead = smoothstep(0.44, 0.47, max(e.x, e.y)), h = frac(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453);
         float waver = 0.92 + 0.08 * sin(_LN_Light.z * 2.3 + p.x + p.z);
-        light *= input.color.r * _LN_Light.y * (1 - lead) * lerp(0.55, 1.1, h) * waver;
+        float3 n = input.tangentToWorld[2];
+        light *= NightRoom(p, n, normalize(input.positionRWS), uv, 1 - lead) * input.color.r * _LN_Light.y * NightHome(p, n) * lerp(0.75, 1.1, h) * waver;
     }
-    else if (_Glow < 2.5) light *= s.baseColor * input.color.r * _LN_Light.y;
+    else if (_Glow < 2.5) light *= s.baseColor * input.color.r * _LN_Light.y * NightHome(p, input.tangentToWorld[2]);
     else if (_Glow < 3.5) light *= input.color.rgb * (0.86 + 0.28 * NightNoise(float2(_LN_Light.z * 0.37 + p.x, p.z)).r);
     else { float e = NightNoise(p.xz * 1.7 + p.y + _LN_Light.z * 0.02).r; light *= e * e * e; }
     b.emissiveColor += light;

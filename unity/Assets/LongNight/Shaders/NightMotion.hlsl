@@ -6,7 +6,18 @@
 // Wind. Vertex alpha says how far a vertex may move: 0 at the root, 1 at the tip.
 void ApplyVertexModification(AttributesMesh input, float3 normalWS, inout float3 positionRWS, float3 timeParameters)
 {
-    if (_Sway <= 0) return;
+    if (_Sway < 0)
+    {
+        // Things that hang: the whole mesh swings about its origin, which lies at the hinge. No two keep the same time.
+        float3 hinge = GetAbsolutePositionWS(TransformObjectToWorld(float3(0, 0, 0))), arm = GetAbsolutePositionWS(positionRWS) - hinge;
+        float s = timeParameters.x, own = dot(hinge.xz, float2(1.7, 2.3)), force = 0.18 + _LN_Weather.w;
+        float push = SAMPLE_TEXTURE2D_LOD(_LN_Noise, s_linear_repeat_sampler, hinge.xz * 0.012 + float2(0.031, 0.017) * s, 0).r;
+        float2 turn = -_Sway * input.color.a * force * (float2(0.8, 0.6) * (push - 0.25) + float2(0.75, -0.35) * sin(s * 2.1 + own) * (0.35 + push) + float2(0.2, 0.5) * sin(s * 2.9 + own * 1.3) * 0.4);
+        positionRWS.xz += turn * -arm.y;
+        positionRWS.y += dot(turn, turn) * -arm.y * 0.5;
+        return;
+    }
+    if (_Sway == 0) return;
     float3 p = GetAbsolutePositionWS(positionRWS);
     float t = timeParameters.x, wind = 0.25 + _LN_Weather.w;
     float gust = SAMPLE_TEXTURE2D_LOD(_LN_Noise, s_linear_repeat_sampler, p.xz * 0.012 + float2(0.031, 0.017) * t, 0).r;

@@ -1,0 +1,229 @@
+"""
+Pictures of a place at several times of day, drawn with Cycles from the exported files and the curve of World/day.json, at the
+camera of the game. Fog, mist, exposure and grade are worked out afterwards from the depth, close to what HDRP does.
+    python tools/unity/detail/picture.py <folder> <name> x,z [turn] [distance] [minutes ...]
+Minutes are those of the twelve-minute day. SIZE, SAMPLES and CUT=0 (no cutaway) come from the environment. The light is kept in .npz files, so that
+    python tools/unity/detail/picture.py <folder> again <file.npz ...>
+tries another fog or grade within seconds.
+"""
+import json, math, os, sys, zlib
+import numpy as np
+from PIL import Image
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lnm
+from lnm import BASE
+from day import Day, towards
+
+day = Day()
+
+
+def finish(file, minute, rgb, P, eye, floor, lights):
+    """What HDRP does after the surfaces are lit: fog, mist, glow, exposure and grade."""
+    from PIL import ImageFilter
+    H, W = rgb.shape[:2]; cycle = minute / 12 % 1; v = day.all(cycle); sun, moon = day.path('sun', cycle), day.path('moon', cycle); lit = sun if sun[2] * v['sunLux'] > moon[2] * v['moonLux'] else moon; E, tint = (sun[2] * v['sunLux'], v['sunColor']) if lit is sun else (moon[2] * v['moonLux'], v['moonColor']); q = towards(lit[0], max(lit[1], 5)); scale = 2 ** v['ev'] * 1.2
+    rng = np.random.default_rng(4); soft = np.asarray(Image.fromarray((rng.random((24, 24)) * 255).astype('u1')).resize((512, 512), Image.BICUBIC)) / 255; noise = lambda x, z, s: soft[np.floor(z * s * 21).astype(int) % 512, np.floor(x * s * 21).astype(int) % 512]
+    # Height fog and ground mist, with the glow of lamps in it.
+    ux, uy, uz = -P[..., 0], P[..., 2], -P[..., 1]; far = (np.abs(P).sum(-1) < 1e-6); D = np.stack([ux - eye[0], uy - eye[1], uz - eye[2]], -1); L = np.linalg.norm(D, axis=-1); L[far] = 120; D /= np.maximum(L, 1e-3)[..., None]; sigma = 1 / v['fogMetres']; optical = sigma * L * 0.8; gy = floor; reach = np.maximum(0.15, -D[..., 1]); deep = np.clip(gy + v['mistHeight'] - uy, 0, v['mistHeight']); swirl = 0.35 + 1.3 * (0.6 * noise(ux + minute * 3, uz, 0.05) + 0.4 * noise(ux, uz + minute * 5, 0.16)) ** 2; low = v['mist'] * deep / reach * 0.011 * swirl; tr = np.exp(-(optical + low)); key_dir = np.array(q); cosang = (D * key_dir).sum(-1); ph = 0.25 / math.pi * (1 - 0.3 ** 2) / (1.09 - 0.6 * cosang) ** 1.5; amb = np.array(v['skyMiddle']) * v['skyNits']; inscatter = np.array(v['fogColor']) * (amb * 0.34 + np.array(tint) * (E * ph * 0.8 * min(1, 2.2 * math.sin(math.radians(lit[1]))))[..., None]); rgb = rgb * tr[..., None] + inscatter * (1 - tr[..., None])
+    for row in lights:
+        I0 = row[6]
+        if I0 < 0.5: continue
+        o = row[:3] - np.array(eye); b = (D * o).sum(-1); near_ = np.sqrt(np.maximum((o * o).sum() - b * b, 0.02)); rgb += (I0 / (4 * math.pi) * (sigma + v['mist'] * 0.02) / near_ * (np.arctan((L - b) / near_) - np.arctan(-b / near_)))[..., None] * row[3:6] * 0.8
+    # Exposure, bloom, grade and the filmic curve.
+    x = rgb / scale; small = Image.fromarray(np.clip(np.maximum(x - 0.9, 0).mean(-1) * 40, 0, 255).astype('u1'))
+    halo = np.asarray(small.filter(ImageFilter.GaussianBlur(W / 90))) / 40.0 + np.asarray(small.filter(ImageFilter.GaussianBlur(W / 28))) / 40.0; x = x + halo[..., None] * np.array([1, 0.62, 0.3]) * 0.22
+    lum = (x * [0.2126, 0.7152, 0.0722]).sum(-1, keepdims=True); x = np.maximum(lum + (x - lum) * (1 + v['saturation'] / 100), 0); sh = np.exp(-lum * 9); x = x * (np.array(v['shadowTint']) * sh + np.array(v['lightTint']) * (1 - sh)); x = 0.18 * (np.maximum(x, 1e-6) / 0.18) ** (1 + v['contrast'] / 100); x = np.clip(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0, 1); yy, xx = np.mgrid[0:H, 0:W]; x *= (1 - 0.32 * np.clip(np.hypot((xx - W / 2) / W, (yy - H / 2) / H) * 1.5 - 0.35, 0, 1) ** 1.2)[..., None]
+    Image.fromarray((np.where(x < 0.0031308, x * 12.92, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - 0.055) * 255).clip(0, 255).astype('u1')).save(file + '.jpg', quality=90); print('wrote', file + '.jpg', flush=True)
+
+
+if sys.argv[2] == 'again':
+    for f in sys.argv[3:]: d = np.load(f); finish(f[:-4], float(f[:-4].rsplit('_', 1)[1]), *[d[k].astype('f8') if d[k].ndim else float(d[k]) for k in ('rgb', 'P', 'eye', 'floor', 'lights')])
+    sys.exit()
+import bpy
+import OpenEXR
+from mathutils import Matrix, Quaternion, Vector
+
+OUT, NAME = os.path.abspath(sys.argv[1]), sys.argv[2]; os.makedirs(OUT, exist_ok=True); FX, FZ = map(float, sys.argv[3].split(',')); TURN = math.radians(float(sys.argv[4]) if len(sys.argv) > 4 else -45); DIST = float(sys.argv[5]) if len(sys.argv) > 5 else 18; TIMES = [float(a) for a in sys.argv[6:]] or [0.5, 3.5, 6.35, 9.5]
+SAMPLES = int(os.environ.get('SAMPLES', 12)); W, H = map(int, os.environ.get('SIZE', '1120x630').split('x')); LAMPS = float(os.environ.get('LAMPS', 5)); CUT = os.environ.get('CUT', '1') == '1'
+bpy.ops.wm.read_factory_settings(use_empty=True); scene = bpy.context.scene; MATS = lnm.materials(); CAT = {c['name']: c for c in lnm.catalog()}
+to = lambda p: Vector((-p[0], -p[2], p[1])); spin = lambda deg: Quaternion((0, 0, 1), -math.radians(deg)); read = lambda f: json.loads((BASE / 'World' / f).read_text())
+made, images, meshes, knobs = {}, {}, {}, {}
+
+
+def knob(t, name, colour=False):
+    """A value that changes with the time of day, shared by all materials."""
+    n = t.nodes.new('ShaderNodeRGB' if colour else 'ShaderNodeValue'); knobs.setdefault(name, []).append(n.outputs[0]); return n.outputs[0]
+
+
+def image(path, data=False):
+    if path not in images: i = bpy.data.images.load(str(BASE / 'Art' / path)); i.colorspace_settings.name = 'Non-Color' if data else 'sRGB'; i.alpha_mode = 'CHANNEL_PACKED'; images[path] = i
+    return images[path]
+
+
+def calc(t, op, a, b=None, c=None):
+    n = t.nodes.new('ShaderNodeMath'); n.operation = op
+    for k, v in enumerate((a, b, c)):
+        if v is None: continue
+        if hasattr(v, 'links'): t.links.new(v, n.inputs[k])
+        else: n.inputs[k].default_value = v
+    return n.outputs[0]
+
+
+def times(t, a, b, op='MULTIPLY'):
+    n = t.nodes.new('ShaderNodeVectorMath'); n.operation = op
+    for k, v in enumerate((a, b)):
+        if hasattr(v, 'links'): t.links.new(v, n.inputs[k])
+        else: n.inputs[k].default_value = v if not isinstance(v, (int, float)) else (v,) * 3
+    return n.outputs[0]
+
+
+def blend(t, k, a, b):
+    n = t.nodes.new('ShaderNodeMixRGB'); t.links.new(k, n.inputs[0])
+    for i, v in ((1, a), (2, b)):
+        if hasattr(v, 'links'): t.links.new(v, n.inputs[i])
+        else: n.inputs[i].default_value = (*v, 1)
+    return n.outputs[0]
+
+
+def weather(t, col, rough, porous):
+    """Wet stone after the night, and rime on what faces the sky, as in NightWeather."""
+    g = t.nodes.new('ShaderNodeNewGeometry'); s = t.nodes.new('ShaderNodeSeparateXYZ'); t.links.new(g.outputs['Normal'], s.inputs[0]); up = calc(t, 'MAXIMUM', s.outputs[2], 0); nz = t.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 1.3; nz.inputs['Detail'].default_value = 5; t.links.new(g.outputs['Position'], nz.inputs['Vector'])
+    wet = calc(t, 'MULTIPLY', knob(t, 'wet'), calc(t, 'MULTIPLY', calc(t, 'ADD', calc(t, 'MULTIPLY', up, 0.65), 0.35), porous)); col = times(t, col, calc(t, 'SUBTRACT', 1, calc(t, 'MULTIPLY', wet, 0.5))); rough = calc(t, 'MULTIPLY', rough, calc(t, 'SUBTRACT', 1, calc(t, 'MULTIPLY', wet, 0.5)))
+    lie = calc(t, 'MINIMUM', calc(t, 'MAXIMUM', calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', calc(t, 'ADD', calc(t, 'MULTIPLY', knob(t, 'frost'), 0.55), calc(t, 'MULTIPLY', up, calc(t, 'MULTIPLY', nz.outputs[0], 0.8))), 0.78), 2.4), 0), 0.5); col = blend(t, lie, col, (0.5, 0.56, 0.62)); return col, rough
+
+
+def material(name):
+    if name in made: return made[name]
+    d = MATS['materials'][name]; m = bpy.data.materials.new(name); made[name] = m; m.use_nodes = True; t = m.node_tree; N, L = t.nodes, t.links; N.clear(); out = N.new('ShaderNodeOutputMaterial'); b = N.new('ShaderNodeBsdfPrincipled'); last = b.outputs[0]
+    k = 1 / d.get('tile', 1) if d.get('uvInMetres') else 1; uv = times(t, N.new('ShaderNodeUVMap').outputs[0], (k, k, 1)); col = N.new('ShaderNodeVertexColor'); col.layer_name = 'Col'
+    def tex(key, data): q = N.new('ShaderNodeTexImage'); q.image = image(d[key], data); L.new(uv, q.inputs[0]); return q
+    if d['kind'] == 'glass':
+        # Leaded panes, lit from a room behind.
+        b.inputs['Base Color'].default_value = (0.02, 0.02, 0.022, 1); b.inputs['Roughness'].default_value = 0.16; glow = times(t, tuple(d.get('glow', [0.9, 0.5, 0.25])), knob(t, 'windows')); u2 = N.new('ShaderNodeSeparateXYZ'); L.new(uv, u2.inputs[0]); a, c = calc(t, 'MULTIPLY', calc(t, 'ADD', u2.outputs[0], u2.outputs[1]), 5), calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', u2.outputs[0], u2.outputs[1]), 5); e = lambda v: calc(t, 'ABSOLUTE', calc(t, 'SUBTRACT', calc(t, 'FRACT', v), 0.5)); lead = calc(t, 'LESS_THAN', calc(t, 'MAXIMUM', e(a), e(c)), 0.455); red = N.new('ShaderNodeSeparateColor'); L.new(col.outputs[0], red.inputs[0]); glow = times(t, glow, calc(t, 'MULTIPLY', lead, red.outputs[0]))
+        if d.get('base'): glow = times(t, glow, tex('base', False).outputs[0])
+        L.new(glow, b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1
+    elif d.get('base'):
+        q = tex('base', False); c = q.outputs[0]
+        if d.get('vertexColour'): c = times(t, c, col.outputs[0])
+        if d.get('tint'): c = times(t, c, tuple(d['tint']))
+        rough = d['roughness']
+        if d.get('normal'): n = N.new('ShaderNodeNormalMap'); L.new(tex('normal', True).outputs[0], n.inputs[1]); L.new(n.outputs[0], b.inputs['Normal'])
+        if d.get('mask'): q2 = tex('mask', True); s = N.new('ShaderNodeSeparateColor'); L.new(q2.outputs[0], s.inputs[0]); rough = calc(t, 'SUBTRACT', 1, q2.outputs[1]); L.new(calc(t, 'MULTIPLY', s.outputs[0], d.get('metallic', 0)), b.inputs['Metallic'])
+        c, rough = weather(t, c, rough, d.get('porous') or 0.25); L.new(c, b.inputs['Base Color']); L.new(rough, b.inputs['Roughness'])
+        if d['kind'] == 'foliage': mix = N.new('ShaderNodeMixShader'); L.new(calc(t, 'GREATER_THAN', q.outputs[1], d['alphaCutoff']), mix.inputs[0]); L.new(N.new('ShaderNodeBsdfTransparent').outputs[0], mix.inputs[1]); L.new(last, mix.inputs[2]); last = mix.outputs[0]
+    elif d['kind'] == 'beam': last = N.new('ShaderNodeBsdfTransparent').outputs[0]
+    else:
+        c = d.get('color', [0.1] * 3); b.inputs['Base Color'].default_value = (*[min(1, v) for v in c], 1); b.inputs['Roughness'].default_value = d.get('roughness', 1)
+        if d.get('vertexColour') and d['kind'] != 'unlit': L.new(times(t, col.outputs[0], tuple(c)), b.inputs['Base Color'])
+        if d['kind'] == 'unlit': e = N.new('ShaderNodeEmission'); e.inputs[0].default_value = (*c, 1); L.new(knob(t, 'flame'), e.inputs[1]); last = e.outputs[0]
+        elif name == 'ember': L.new(times(t, (1, 0.22, 0.04), calc(t, 'MULTIPLY', knob(t, 'flame'), 0.35)), b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1
+    if not d.get('doubleSided') and d['kind'] not in ('beam', 'unlit'):
+        # Seen from behind these faces vanish in the game.
+        g = N.new('ShaderNodeNewGeometry'); lp = N.new('ShaderNodeLightPath'); mix = N.new('ShaderNodeMixShader'); L.new(calc(t, 'MULTIPLY', g.outputs['Backfacing'], lp.outputs['Is Camera Ray']), mix.inputs[0]); L.new(last, mix.inputs[1]); L.new(N.new('ShaderNodeBsdfTransparent').outputs[0], mix.inputs[2]); last = mix.outputs[0]
+    L.new(last, out.inputs[0]); return m
+
+
+def fill(me, P, F, uv=None, col=None):
+    n = len(F); me.vertices.add(len(P)); me.vertices.foreach_set('co', np.asarray(P).astype('f4').ravel()); me.loops.add(n * 3); me.loops.foreach_set('vertex_index', np.asarray(F).astype('i4').ravel()); me.polygons.add(n); me.polygons.foreach_set('loop_start', np.arange(0, n * 3, 3, dtype='i4')); me.polygons.foreach_set('loop_total', np.full(n, 3, 'i4'))
+    if uv is not None: me.uv_layers.new(name='UVMap').data.foreach_set('uv', uv[np.asarray(F).ravel()].astype('f4').ravel())
+    if col is not None: a = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', col.astype('f4').ravel())
+    me.update(calc_edges=True); me.polygons.foreach_set('use_smooth', np.ones(n, bool))
+
+
+def mesh(name, level):
+    c = CAT[name]; level = min(level, len(c['lods']) - 1); key = (name, level)
+    if key not in meshes:
+        _, lods = lnm.read(BASE / 'Art/Meshes' / c['file']); m = lods[level]; me = bpy.data.meshes.new(f'{name}:{level}'); F = m.i[:, [0, 2, 1]]; fill(me, np.column_stack([-m.p[:, 0], -m.p[:, 2], m.p[:, 1]]), F, m.uv, m.c); me.normals_split_custom_set_from_vertices(np.column_stack([-m.n[:, 0], -m.n[:, 2], m.n[:, 1]]).tolist()); kind = np.zeros(len(F), 'i4')
+        for k, p in enumerate(m.parts): me.materials.append(material(p['material'])); kind[p['indexStart'] // 3:(p['indexStart'] + p['indexCount']) // 3] = k
+        me.polygons.foreach_set('material_index', kind); meshes[key] = me
+    return meshes[key]
+
+
+def place(me, p=(0, 0, 0), yaw=0, s=(1, 1, 1), tilt=None):
+    o = bpy.data.objects.new(me.name, me); q = spin(yaw)
+    if tilt: q = Vector((0, 0, 1)).rotation_difference(to((tilt[0], 1, tilt[1])).normalized()) @ q
+    o.matrix_world = Matrix.LocRotScale(to(p), q, Vector((s[0], s[2], s[1]))); bpy.context.collection.objects.link(o); return o
+
+
+# --- The place ---------------------------------------------------------------------------------------------------------
+w = read('world.json'); T = w['terrain']; ox, oz = T['origin']; S = T['tile']; cache = {}
+def tile(x, z):
+    k = (int((x - ox) // S), int((z - oz) // S))
+    if k not in cache: cache[k] = (np.frombuffer((BASE / 'World' / f'Terrain/height_{k[0]}_{k[1]:02}.bytes').read_bytes(), '<u2').reshape(S + 1, S + 1) / 65535 * T['heightSpan'] + T['heightBase'], np.asarray(Image.open(BASE / 'World' / f'Terrain/ground_{k[0]}_{k[1]:02}.png')) / 255)
+    return k, cache[k]
+def height(x, z): k, (h, _) = tile(x, z); return h[int(z - oz - k[1] * S), int(x - ox - k[0] * S)]
+floor = height(FX, FZ); PITCH = math.radians(42); at = (FX, floor + 1.0, FZ); back = (math.sin(TURN) * math.cos(PITCH), math.sin(PITCH), math.cos(TURN) * math.cos(PITCH)); eye = tuple(at[i] + back[i] * DIST for i in range(3)); R = DIST * 1.5 + 4
+c = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); bpy.context.collection.objects.link(c); scene.camera = c; c.location = to(eye); c.rotation_euler = (to(at) - to(eye)).to_track_quat('-Z', 'Y').to_euler(); c.data.sensor_fit = 'VERTICAL'; c.data.angle = math.radians(26); c.data.clip_end = 900; bpy.context.view_layer.update(); view = c.matrix_world.inverted()
+half = math.tan(math.radians(13)); wide = half * W / H
+def seen(p, r):
+    """Whether a thing can be in the picture. Things that stand outside may still throw a shadow into it, so they are kept to a third of the way."""
+    v = view @ to(p); return -v.z + r > 1 and abs(v.x) < -v.z * wide + r and abs(v.y) < -v.z * half + r
+near = lambda p: math.dist(p, eye); lod = lambda n, d: next((i for i, l in enumerate(CAT[n]['lods']) if d < l['until']), None); count = 0
+n = int(R + 14) * 2; X, Z = np.meshgrid(np.arange(int(FX) - n // 2, int(FX) - n // 2 + n + 1), np.arange(int(FZ) - n // 2, int(FZ) - n // 2 + n + 1)); h = np.zeros(X.shape); g = np.zeros((*X.shape, 4))
+for j in range(n + 1):
+    for i in range(n + 1): k, (a, b) = tile(X[j, i], Z[j, i]); u, v = X[j, i] - ox - k[0] * S, Z[j, i] - oz - k[1] * S; h[j, i] = a[v, u]; g[j, i] = b[S - 1 - v, u]
+idx = np.arange((n + 1) ** 2).reshape(n + 1, n + 1); a, b, cc, d = (q.ravel() for q in (idx[:-1, :-1], idx[:-1, 1:], idx[1:, :-1], idx[1:, 1:])); me = bpy.data.meshes.new('ground'); fill(me, np.column_stack([-X.ravel(), -Z.ravel(), h.ravel()]), np.vstack([np.column_stack([a, b, cc]), np.column_stack([b, d, cc])]), np.column_stack([X.ravel(), Z.ravel()]), g.reshape(-1, 4))
+m = bpy.data.materials.new('ground'); m.use_nodes = True; t = m.node_tree; bs = t.nodes['Principled BSDF']; uv = t.nodes.new('ShaderNodeUVMap').outputs[0]; vc = t.nodes.new('ShaderNodeVertexColor'); vc.layer_name = 'Col'; sep = t.nodes.new('ShaderNodeSeparateColor'); t.links.new(vc.outputs[0], sep.inputs[0]); cur = nrm = rgh = None
+for l, ch in zip(MATS['terrain']['layers'][:4], [None, 1, 0, 2]):
+    s = times(t, uv, 1 / l['tile']); tx = []
+    for key in ('base', 'normal', 'mask'): q = t.nodes.new('ShaderNodeTexImage'); q.image = image(l[key], key != 'base'); t.links.new(s, q.inputs[0]); tx.append(q)
+    if cur is None: cur, nrm, rgh = tx[0].outputs[0], tx[1].outputs[0], tx[2].outputs[1]; continue
+    r = t.nodes.new('ShaderNodeMapRange'); r.inputs[1].default_value, r.inputs[2].default_value = l['from'], l['to']; t.links.new(sep.outputs[ch], r.inputs[0]); cur = blend(t, r.outputs[0], cur, tx[0].outputs[0]); nrm = blend(t, r.outputs[0], nrm, tx[1].outputs[0]); rgh = blend(t, r.outputs[0], rgh, tx[2].outputs[1])
+sr = t.nodes.new('ShaderNodeSeparateColor'); t.links.new(rgh, sr.inputs[0]); cur, rgh = weather(t, times(t, cur, (0.86, 0.9, 0.96)), calc(t, 'SUBTRACT', 1, sr.outputs[0]), 0.85); t.links.new(cur, bs.inputs['Base Color']); t.links.new(rgh, bs.inputs['Roughness']); nm = t.nodes.new('ShaderNodeNormalMap'); t.links.new(nrm, nm.inputs[1]); t.links.new(nm.outputs[0], bs.inputs['Normal']); me.materials.append(m); place(me)
+for p in read('placements.json')['placements']:
+    size = CAT[p['mesh']]['size']; r = max(size) * p['scale'] * 0.7; mid = (p['position'][0], p['position'][1] + size[1] / 2, p['position'][2])
+    if not seen(mid, r + (min(9, size[1]) if size[1] > 2 else 0.4)): continue
+    k = lod(p['mesh'], max(0, near(p['position']) - max(size) / 2))
+    if k is not None: place(mesh(p['mesh'], k), p['position'], p['yaw'], (p['scale'],) * 3); count += 1
+I = read('instances.json'); tr = np.fromfile(BASE / 'World/trees.bytes', dtype=[('p', '<f4', 3), ('yaw', '<f4'), ('s', '<f4'), ('h', '<f4'), ('mesh', '<u2'), ('tint', '<u2')])
+for q in tr[np.hypot(tr['p'][:, 0] - FX, tr['p'][:, 2] - FZ) < R + 6]:
+    if seen(tuple(q['p']), 9): name = I['trees']['meshes'][q['mesh']]; place(mesh(name, lod(name, near(q['p'])) or 0), q['p'], q['yaw'], (q['s'], q['h'], q['s'])); count += 1
+(kx, kz), _ = tile(FX, FZ); f = BASE / 'World' / f'Undergrowth/plants_{kx}_{kz:02}.bytes'
+if f.exists():
+    d = zlib.decompress(f.read_bytes(), -15); n = len(d) // 14; u = np.frombuffer(d[:10 * n], '<u2').reshape(5, n).astype('f8'); sl = np.frombuffer(d[10 * n:12 * n], 'i1').reshape(2, n) / 100; ms = np.frombuffer(d[12 * n:13 * n], 'u1'); x = ox + (kx + u[0] / 65535) * S; z = oz + (kz + u[2] / 65535) * S; y = u[1] / 65535 * T['heightSpan'] + T['heightBase']
+    for i in np.flatnonzero(np.hypot(x - FX, z - FZ) < R):
+        if not seen((x[i], y[i], z[i]), 0.6): continue
+        q = I['undergrowth']['meshes'][ms[i]]; k = lod(q, max(0, near((x[i], y[i], z[i])) - 8))
+        if k is not None: place(mesh(q, k), (x[i], y[i], z[i]), u[3, i] / 65535 * 360, (u[4, i] / 1000,) * 3, tilt=tuple(sl[:, i]) if sl[:, i].any() else None); count += 1
+
+DETAIL = read('detail.json')
+def marks(key, list_, upright):
+    K = MATS[key]; m = bpy.data.materials.new(key); m.use_nodes = True; t = m.node_tree; b = t.nodes['Principled BSDF']; q = t.nodes.new('ShaderNodeTexImage'); q.image = image(K['base']); col, rough = weather(t, q.outputs[0], 0.75, 0.5); t.links.new(col, b.inputs['Base Color']); t.links.new(rough, b.inputs['Roughness']); t.links.new(q.outputs[1], b.inputs['Alpha']); n = K['across']
+    for i, k in enumerate(list_):
+        if not seen(k['position'], 2): continue
+        u, v = k['picture'] % n / n, 1 - (k['picture'] // n) / n; a, l = k['size'][0] / 2, k['size'][1] / 2; me = bpy.data.meshes.new(key); P = [(-a, 0, -l), (a, 0, -l), (a, 0, l), (-a, 0, l)] if upright else [(-a, -l, 0), (a, -l, 0), (a, l, 0), (-a, l, 0)]; fill(me, np.array(P), np.array([(0, 1, 2), (0, 2, 3)]), np.array([(u, v - 1 / n), (u + 1 / n, v - 1 / n), (u + 1 / n, v), (u, v)])); me.materials.append(m); y = math.radians(k['yaw']); off = 0.055 + (i % 7) * 0.001 if upright else 0; place(me, (k['position'][0] + math.sin(y) * off, k['position'][1] + (0 if upright else 0.03 + (i % 40) * 0.0004), k['position'][2] + math.cos(y) * off), k['yaw'])
+marks('marks', read('marks.json')['marks'], False); marks('wallMarks', DETAIL['walls'], True)
+for p in w['people']:
+    if not seen(p['position'], 2) or os.environ.get('PEOPLE') == '0': continue
+    look = p['look']; who = 'guard' if look in (1, 5, 6) else 'townswoman' if look in (2, 9) or (look >= 20 and look % 5 in (1, 3)) else 'townsman'; old = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=str(BASE / f'Art/Characters/{who}.fbx'), use_anim=False); new = [o for o in bpy.data.objects if o not in old]; rig = next(o for o in new if o.type == 'ARMATURE')
+    for o in new:
+        if o.type == 'MESH':
+            for s in o.material_slots: s.material = material(s.material.name.split('.')[0])
+    rig.matrix_world = Matrix.LocRotScale(to(p['position']), spin(p['yaw']), Vector((1, 1, 1))) @ rig.matrix_world
+lamps = []
+for l in read('lights.json')['lights'] + [{**r, 'kind': 'candle', 'always': True} for r in DETAIL['rooms']]:
+    if not seen(l['position'], l['radius']): continue
+    p = bpy.data.objects.new('L', bpy.data.lights.new('L', 'POINT')); p.data.shadow_soft_size = 0.07; p.data.color = l['color']; p.location = to(l['position']); bpy.context.collection.objects.link(p); lamps.append((l, p))
+if CUT:
+    V, F = to(eye), to(at); ax = F - V
+    for m in [m for m in bpy.data.materials if m.use_nodes and m.name not in ('ground', 'marks')]:
+        t = m.node_tree; o = next(q for q in t.nodes if q.type == 'OUTPUT_MATERIAL'); src = o.inputs[0].links[0].from_socket; g = t.nodes.new('ShaderNodeNewGeometry'); s = times(t, g.outputs['Position'], tuple(V), 'SUBTRACT'); dt = t.nodes.new('ShaderNodeVectorMath'); dt.operation = 'DOT_PRODUCT'; t.links.new(s, dt.inputs[0]); dt.inputs[1].default_value = ax / ax.dot(ax); pr = t.nodes.new('ShaderNodeVectorMath'); pr.operation = 'SCALE'; pr.inputs[0].default_value = ax; t.links.new(dt.outputs['Value'], pr.inputs['Scale']); df = t.nodes.new('ShaderNodeVectorMath'); df.operation = 'DISTANCE'; t.links.new(s, df.inputs[0]); t.links.new(pr.outputs[0], df.inputs[1]); sz = t.nodes.new('ShaderNodeSeparateXYZ'); t.links.new(g.outputs['Position'], sz.inputs[0]); acc = t.nodes.new('ShaderNodeLightPath').outputs['Is Camera Ray']
+        for k in (calc(t, 'LESS_THAN', df.outputs['Value'], 2.6), calc(t, 'LESS_THAN', dt.outputs['Value'], 0.95), calc(t, 'GREATER_THAN', sz.outputs[2], at[1] + 1.4)): acc = calc(t, 'MULTIPLY', acc, k)
+        mx = t.nodes.new('ShaderNodeMixShader'); t.links.new(acc, mx.inputs[0]); t.links.new(src, mx.inputs[1]); t.links.new(t.nodes.new('ShaderNodeBsdfTransparent').outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], o.inputs[0])
+print(count, 'objects', len(lamps), 'lamps', flush=True)
+
+# --- The time ----------------------------------------------------------------------------------------------------------
+cy = scene.cycles; scene.render.engine = 'CYCLES'; cy.samples = SAMPLES; cy.use_denoising = True; cy.max_bounces = 3; cy.diffuse_bounces = 1; cy.glossy_bounces = 1; cy.transparent_max_bounces = 12; cy.device = 'CPU'; cy.sample_clamp_indirect = 40; scene.render.threads_mode = 'FIXED'; scene.render.threads = int(os.environ.get('THREADS', 3)); scene.render.resolution_x, scene.render.resolution_y = W, H; scene.view_layers[0].use_pass_position = True; scene.render.image_settings.media_type = 'MULTI_LAYER_IMAGE'; scene.render.image_settings.file_format = 'OPEN_EXR_MULTILAYER'
+world = bpy.data.worlds.new('W'); scene.world = world; world.use_nodes = True; t = world.node_tree; bg = t.nodes['Background']; g = t.nodes.new('ShaderNodeTexCoord'); s = t.nodes.new('ShaderNodeSeparateXYZ'); t.links.new(g.outputs['Generated'], s.inputs[0]); ramp = t.nodes.new('ShaderNodeValToRGB'); t.links.new(calc(t, 'MAXIMUM', s.outputs[2], 0), ramp.inputs[0]); t.links.new(ramp.outputs[0], bg.inputs[0]); ramp.color_ramp.elements.new(0.4); key = bpy.data.objects.new('Key', bpy.data.lights.new('Key', 'SUN')); key.data.angle = math.radians(1.2); bpy.context.collection.objects.link(key)
+
+for minute in TIMES:
+    cycle = minute / 12 % 1; v = day.all(cycle); sun, moon = day.path('sun', cycle), day.path('moon', cycle); lit = sun if sun[2] * v['sunLux'] > moon[2] * v['moonLux'] else moon; E, tint = (sun[2] * v['sunLux'], v['sunColor']) if lit is sun else (moon[2] * v['moonLux'], v['moonColor'])
+    stage = lambda a, b: min(1, max(0, (cycle - day.when(a)) / max(1e-6, day.when(b) - day.when(a)))); wd, ld = __import__('day').DATA['windows'], __import__('day').DATA['lamps']; win = stage(wd['from'], wd['to']) * (1 - 0.7 * stage(wd['outFrom'], wd['outTo'])) if cycle > 0.3 else 0.12 * (1 - cycle / 0.05 if cycle < 0.05 else 0); lamp = stage(ld['from'], ld['to']) if cycle > 0.3 else 1 - stage(ld['outFrom'], ld['outTo'])
+    key.data.energy = E; key.data.color = tint; q = towards(lit[0], max(lit[1], 5)); key.rotation_euler = to(q).to_track_quat('Z', 'Y').to_euler(); bg.inputs[1].default_value = v['skyNits']
+    for e, (pos_, name) in zip(ramp.color_ramp.elements, ((0, 'skyLow'), (0.4, 'skyMiddle'), (1, 'skyTop'))): e.position = pos_; e.color = (*v[name], 1)
+    scale = 2 ** v['ev'] * 1.2
+    for name, val in (('wet', min(1, 0.25 + v['dew'] * 0.6 + (0.25 if cycle > 0.6 else 0))), ('frost', v['frost'] * 0.75), ('windows', win * 7.5), ('flame', 26 if cycle > 0.5 or cycle < 0.05 else 60)):
+        for s in knobs.get(name, []): s.default_value = val
+    for l, p in lamps: k = 1 if l.get('always') or l['kind'] in ('candle', 'torch', 'forge') else lamp; p.data.energy = l['intensity'] * LAMPS * 4 * math.pi * k
+    file = f'{OUT}/{NAME}_{minute:05.2f}'; scene.render.filepath = file + '.exr'; bpy.ops.render.render(write_still=True)
+    ex = {k: c for part in OpenEXR.File(file + '.exr', separate_channels=True).parts for k, c in part.channels.items()}; get = lambda layer, cs: np.stack([ex[next(k for k in ex if f'{layer}.{c}' in k)].pixels for c in cs], -1).astype('f8'); rgb = get('Combined', 'RGB'); P = get('Position', 'XYZ'); os.remove(file + '.exr')
+    lights = np.array([[*l['position'], *l['color'], p.data.energy / (4 * math.pi)] for l, p in lamps] or np.zeros((0, 7))); np.savez_compressed(file + '.npz', rgb=rgb.astype('f4'), P=P.astype('f4'), eye=eye, floor=floor, lights=lights); finish(file, minute, rgb, P, eye, floor, lights)

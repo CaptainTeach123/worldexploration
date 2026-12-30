@@ -1,4 +1,5 @@
 import { collidersFor } from '@tln/game/world/colliders';
+import { DETAIL_BOXES, DETAIL_ROUND, isDetail } from '../detail/solids';
 import { toWorld, type Collider, type Placement } from '@tln/game/world/types';
 
 /** Solids of the dressing. Rules/World/Solids.cs repeats these numbers, and DressingTests.cs compares the two. */
@@ -14,10 +15,10 @@ export const FLAT = new Set(['slabs', 'gutter', 'wheelway', 'court', 'mend', 'ro
 
 export function solidsFor(pl: Placement): Collider[] {
   if (FLAT.has(pl.kind)) return [];
-  const { x, y, z, yaw, scale: k } = pl, c = ROUND[pl.kind], p = pl.p ?? {};
+  const { x, y, z, yaw, scale: k } = pl, c = ROUND[pl.kind] ?? DETAIL_ROUND[pl.kind], p = pl.p ?? {};
   if (c) return [{ t: 'cyl', x, y: y + c[1] * k, z, r: c[0] * k, hh: c[1] * k }];
   const at = (b: Box): Collider => { const [wx, wz] = toWorld(x, z, yaw, b[0] * k, b[2] * k); return { t: 'box', x: wx, y: y + b[1] * k, z: wz, hx: b[3] * k, hy: b[4] * k, hz: b[5] * k, yaw: yaw + (b[6] ?? 0) }; };
-  if (BOXES[pl.kind]) return BOXES[pl.kind].map(at);
+  const boxes: Box[] | undefined = BOXES[pl.kind] ?? DETAIL_BOXES[pl.kind]; if (boxes) return boxes.map(at); if (isDetail(pl.kind)) return [];
   switch (pl.kind) {
     case 'terrace': return [at([0, p.h / 2, 0, p.w / 2 + 0.06, p.h / 2, p.d / 2 + 0.06])];
     case 'bed': return [at([0, 0.2, 0, p.w / 2, 0.2, p.d / 2])];

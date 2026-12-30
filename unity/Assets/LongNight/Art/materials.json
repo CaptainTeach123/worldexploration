@@ -11,6 +11,10 @@
    15
   ]
  },
+ "wallMarks": {
+  "base": "Textures/Decals/wall_base.png",
+  "across": 4
+ },
  "materials": {
   "ashlar": {
    "kind": "surface",
@@ -414,6 +418,96 @@
    "roughness": 0.09,
    "metallic": 0
   },
+  "linen": {
+   "kind": "surface",
+   "base": "Textures/Surfaces/cloth_base.jpg",
+   "normal": "Textures/Surfaces/cloth_normal.jpg",
+   "mask": "Textures/Surfaces/cloth_mask.png",
+   "height": "Textures/Surfaces/cloth_height.jpg",
+   "tile": 1,
+   "uvInMetres": true,
+   "vertexColour": true,
+   "castShadows": true,
+   "doubleSided": true,
+   "metallic": 0,
+   "roughness": 1,
+   "normalStrength": 1,
+   "tint": [1,1,1],
+   "porous": 0.6,
+   "sway": 0.16
+  },
+  "stream": {
+   "kind": "plain",
+   "vertexColour": true,
+   "castShadows": false,
+   "color": [0.0065,0.0075,0.0085],
+   "roughness": 0.06,
+   "metallic": 0,
+   "flow": 0.55
+  },
+  "glaze": {
+   "kind": "plain",
+   "vertexColour": true,
+   "castShadows": false,
+   "color": [0.0195,0.0225,0.0255],
+   "roughness": 0.14,
+   "metallic": 0
+  },
+  "hang_iron": {
+   "kind": "surface",
+   "base": "Textures/Surfaces/iron_base.jpg",
+   "normal": "Textures/Surfaces/iron_normal.jpg",
+   "mask": "Textures/Surfaces/iron_mask.png",
+   "height": "Textures/Surfaces/iron_height.jpg",
+   "tile": 1.2,
+   "uvInMetres": true,
+   "vertexColour": true,
+   "castShadows": true,
+   "doubleSided": false,
+   "metallic": 0.75,
+   "roughness": 0.8,
+   "normalStrength": 1,
+   "tint": [1,1,1],
+   "porous": 0.4,
+   "sway": -0.16
+  },
+  "hang_board": {
+   "kind": "surface",
+   "base": "Textures/Surfaces/hewn_base.jpg",
+   "normal": "Textures/Surfaces/hewn_normal.jpg",
+   "mask": "Textures/Surfaces/hewn_mask.png",
+   "height": "Textures/Surfaces/hewn_height.jpg",
+   "tile": 1.1,
+   "uvInMetres": true,
+   "vertexColour": true,
+   "castShadows": true,
+   "doubleSided": false,
+   "metallic": 0,
+   "roughness": 1,
+   "normalStrength": 1,
+   "tint": [1,1,1],
+   "moss": 0.12,
+   "porous": 0.6,
+   "sway": -0.16
+  },
+  "hang_cloth": {
+   "kind": "surface",
+   "base": "Textures/Surfaces/cloth_base.jpg",
+   "normal": "Textures/Surfaces/cloth_normal.jpg",
+   "mask": "Textures/Surfaces/cloth_mask.png",
+   "height": "Textures/Surfaces/cloth_height.jpg",
+   "tile": 1,
+   "uvInMetres": true,
+   "vertexColour": true,
+   "castShadows": true,
+   "doubleSided": true,
+   "metallic": 0,
+   "roughness": 1,
+   "normalStrength": 1,
+   "tint": [1,1,1],
+   "porous": 0.6,
+   "sway": -0.16
+  },
   "leaf_oak": {
    "kind": "foliage",
    "base": "Textures/Foliage/leaf_oak_base.png",
@@ -640,6 +734,53 @@
    "emissive": [1,0.22,0.04],
    "emissiveStrength": 14,
    "emission": "noise cubed"
+  },
+  "hang_wax": {
+   "kind": "plain",
+   "vertexColour": true,
+   "castShadows": false,
+   "color": [0.5841,0.4793,0.2831],
+   "roughness": 0.6,
+   "metallic": 0,
+   "emissive": [0.0423,0.0116,0.0024],
+   "emissiveStrength": 0.6,
+   "sway": -0.16
+  },
+  "hang_flame": {
+   "kind": "unlit",
+   "vertexColour": true,
+   "castShadows": false,
+   "color": [1,0.55,0.2],
+   "strength": 2.6,
+   "flicker": 0.18,
+   "sway": -0.16
+  },
+  "hang_leaf": {
+   "kind": "foliage",
+   "base": "Textures/Foliage/leaf_bramble_base.png",
+   "normal": "Textures/Foliage/leaf_bramble_normal.jpg",
+   "uvInMetres": false,
+   "vertexColour": true,
+   "castShadows": true,
+   "doubleSided": true,
+   "metallic": 0,
+   "roughness": 0.8,
+   "alphaCutoff": 0.4,
+   "sway": -0.16,
+   "instanceTint": true
+  },
+  "web": {
+   "kind": "foliage",
+   "base": "Textures/Foliage/web_base.png",
+   "uvInMetres": false,
+   "vertexColour": true,
+   "castShadows": false,
+   "doubleSided": true,
+   "metallic": 0,
+   "roughness": 0.4,
+   "alphaCutoff": 0.32,
+   "sway": 0.03,
+   "instanceTint": false
   },
   "beam": {
    "kind": "beam",
