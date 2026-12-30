@@ -43,6 +43,8 @@ namespace LongNight.Motion
             ["professor"] = new Style { Paces = Scholar, Stands = new[] { "stand", "stand2" }, Hem = 0.75f },
             ["hunter"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" }, Hem = 0.15f }, ["guard"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" } },
             ["townsman"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" } }, ["townswoman"] = new Style { Paces = Woman, Hem = 0.8f },
+            // The Murmurs walk as they did when they were alive, a little too slowly.
+            ["murmur_shroud"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" }, Hem = 0.35f }, ["murmur_drowned"] = new Style { Paces = Woman, Stands = new[] { "stand", "stand2" }, Hem = 0.45f },
             ["voice"] = new Style { Glide = true, Beast = "voice" }, ["marrow"] = new Style { Glide = true, Beast = "marrow", Weight = 1.4f },
             ["warden"] = new Style { Paces = new[] { new Pace("orc", 1.2f), new Pace("orc", 2.4f), new Pace("orc", 5f, 1.25f) }, Beast = "warden", Weight = 2.6f }, ["saint"] = new Style { Paces = new[] { new Pace("walk_ponder", 1.6f, 0.8f), new Pace("walk", 2.6f, 0.95f), new Pace("stride", 5f, 1) }, Beast = "saint", Holds = "crook", Hem = 0.5f, Weight = 2 },
         };

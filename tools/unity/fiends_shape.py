@@ -3,6 +3,8 @@ What is measured on the bodies of the small demons: where their joints lie, whic
 their pictures are mended. Used by fiends.py. Joints are written in the numbers of the source files (x left, y backwards, z up),
 as they are read off there, and place() takes them to the space of the FBX file: metres, +Y up, facing +Z, left is +X.
 """
+import heapq, json
+from pathlib import Path
 import numpy as np
 
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
@@ -109,10 +111,131 @@ def mend_ribling(raw, tone):
     x, y, z = raw.T; high = np.interp(y, [-.8434, -.825, -.775, -.6985], [.499, .530, .586, .6316]); low = np.interp(y, [-.837, -.779, -.7378, -.694], [.491, .530, .561, .6047]); v, extra = eyes(raw, tone, *EYES, np.array([0, .05, -.01])); extra['Pale'] = ramp(z, low - .002, low + .003) * ramp(-z, -high - .002, -high + .003) * ramp(-y, .690, .700) * ramp(y, -.850, -.843); return v, extra
 
 
+# --- The Murmurs: people, with the skeleton of people --------------------------------------------------------------------------
+
+def person(hips, waist, belly, chest, neck, head, shoulder, elbow, wrist, palm, hip, knee, ankle, ball):
+    """Joints on the left side as measured, and mirrored about the middle of the body unless a pair is given."""
+    two = lambda p: p if isinstance(p[0], tuple) else (p, (2 * hips[0] - p[0], p[1], p[2])); mid = {'Hips': hips, 'Spine02': waist, 'Spine01': belly, 'Spine': chest, 'neck': neck, 'Head': head}
+    for i, s in enumerate(('Left', 'Right')):
+        a = two(shoulder)[i]; mid[s + 'Shoulder'] = (hips[0] + (a[0] - hips[0]) * .22, a[1], a[2] + .005)
+        for n, p in (('Arm', shoulder), ('ForeArm', elbow), ('Hand', wrist), ('palm', palm), ('UpLeg', hip), ('Leg', knee), ('Foot', ankle), ('ToeBase', ball)): mid[s + n] = two(p)[i]
+    return mid
+
+
+SHROUD = person((.008, .045, .150), (.008, .045, .275), (.008, .042, .400), (.008, .035, .530), (.006, .025, .640), (.005, .005, .735), ((.190, .030, .555), (-.180, .030, .540)), ((.312, .030, .335), (-.300, .030, .318)), ((.452, -.060, .105), (-.448, -.070, .090)), ((.515, -.108, .000), (-.508, -.112, -.020)), ((.095, .040, .050), (-.080, .040, .050)), ((.090, .025, -.430), (-.073, .025, -.430)), ((.082, .042, -.862), (-.066, .042, -.862)), ((.094, -.080, -.930), (-.078, -.080, -.930)))
+DROWNED = person((0, .030, .140), (0, .025, .265), (0, .022, .390), (0, .030, .530), (0, .030, .650), (0, .010, .738), (.168, .035, .588), (.272, .042, .300), (.350, -.010, .088), (.405, -.045, -.025), (.085, .030, .040), (.075, .020, -.440), (.066, .030, -.862), (.076, -.080, -.930))
+CHILD = {'Hips': 'Spine02', 'Spine02': 'Spine01', 'Spine01': 'Spine', 'Spine': 'neck', 'neck': 'Head', **{s + a: s + b for s in ('Left', 'Right') for a, b in (('Shoulder', 'Arm'), ('Arm', 'ForeArm'), ('ForeArm', 'Hand'), ('Hand', 'palm'), ('UpLeg', 'Leg'), ('Leg', 'Foot'), ('Foot', 'ToeBase'))}}
+
+
+def turn(q): x, y, z, w = q; return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+def quaternion(R): w = np.sqrt(max(1e-9, 1 + np.trace(R))) / 2; q = np.array([(R[2, 1] - R[1, 2]) / (4 * w), (R[0, 2] - R[2, 0]) / (4 * w), (R[1, 0] - R[0, 1]) / (4 * w), w]) if w > .1 else other(R); return [float(v) for v in q / np.linalg.norm(q)]
+
+
+def other(R):
+    i = int(np.argmax(np.diag(R))); j, k = (i + 1) % 3, (i + 2) % 3; s = 2 * np.sqrt(max(1e-12, 1 + R[i, i] - R[j, j] - R[k, k])); q = np.zeros(4); q[i] = s / 4; q[j] = (R[j, i] + R[i, j]) / s; q[k] = (R[k, i] + R[i, k]) / s; q[3] = (R[k, j] - R[j, k]) / s; return q
+
+
+def arc(a, b): a, b = unit(a), unit(b); v = np.cross(a, b); c = a @ b; K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]); return np.eye(3) + K + K @ K / (1 + c)
+
+
+def people(d, at):
+    """The axes of every joint, taken from the hunter and turned with the bone: the recorded motion holds turns, and means the same by them for everybody."""
+    rigs = json.loads((Path(__file__).resolve().parents[2] / 'unity/Assets/LongNight/Art/Characters/rigs.json').read_text()); J = rigs['hunter']['joints'][:22]; name = [j[0] for j in J]; out, last = [], {}
+    for n, up, x, y, z, a, b, c, w in J:
+        R = turn((a, -b, -c, w)); axis = R[:, 1]; p = place(at[n], d)
+        if n in CHILD: last[n] = arc(axis, place(at[CHILD[n]], d) - p)
+        else: last[n] = last[n.replace('ToeBase', 'Foot')] if n.endswith('ToeBase') else np.eye(3)
+        if n.endswith('ToeBase'): f = last[n] @ axis; last[n] = arc(axis, np.array([f[0], 0, f[2]]))
+        out.append({'name': n, 'parent': name[up] if up >= 0 else None, 'p': [float(v) for v in p], 'q': quaternion(last[n] @ R)})
+    return out
+
+
+def along(P, F, seeds):
+    """Distance over the surface."""
+    E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1), axis=0); near = [[] for _ in P]
+    for (a, b), l in zip(E.tolist(), np.linalg.norm(P[E[:, 0]] - P[E[:, 1]], axis=1).tolist()): near[a].append((b, l)); near[b].append((a, l))
+    far = np.full(len(P), 9.0); far[seeds] = 0; q = [(0.0, int(i)) for i in seeds]
+    while q:
+        l, i = heapq.heappop(q)
+        if l > far[i]: continue
+        for k, e in near[i]:
+            if l + e < far[k]: far[k] = l + e; heapq.heappush(q, (l + e, k))
+    return far
+
+
+def back(P, d): s, o = d['scale'], d['origin']; return np.stack([P[:, 0] / s + o[0], o[1] - P[:, 2] / s, P[:, 1] / s + o[2]], 1)
+
+
+def skin_person(d, P, F):
+    """Warmth for the body, then the cloth of cloth.py over it. An arm is what is reached from its hand before its shoulder: so its rags are its own, and the robe beside it is not."""
+    from cloth import dress
+    at = d['joints']; joints = people(d, at); names = [j['name'] for j in joints]; i = names.index; p = {n: place(q, d) for n, q in at.items()}; v = back(P, d); x, y, z = v.T; mid = at['Hips'][0]; may, arm = {}, {}
+    for s, side in (('Left', 1), ('Right', -1)):
+        hand = np.flatnonzero((to_segment(P, p[s + 'Hand'], p[s + 'palm']) < .05) & ((x - mid) * side > .3)); far = along(P, F, hand); reach = np.linalg.norm(p[s + 'Hand'] - p[s + 'ForeArm']) + np.linalg.norm(p[s + 'ForeArm'] - p[s + 'Arm']); arm[s] = far < reach * d.get('arm', .97); half = (x - mid) * side
+        may[i(s + 'Hand')] = may[i(s + 'ForeArm')] = arm[s]; may[i(s + 'Arm')] = arm[s] | (z > .30) & (half > .14); may[i(s + 'Shoulder')] = (z > .42) & (half > .02) & ~(arm[s] & (half > at[s + 'Arm'][0] * side + .03))
+        may[i(s + 'UpLeg')] = may[i(s + 'Leg')] = (z < .10) & (half > -.005) & ~arm[s]; may[i(s + 'Foot')] = (z < -.78) & (half > 0); may[i(s + 'ToeBase')] = (z < -.88) & (half > 0) & (y < at[s + 'ToeBase'][1] + .05)
+    body = ~(arm['Left'] & (x - mid > .22) | arm['Right'] & (mid - x > .22))
+    for n in ('Hips', 'Spine02', 'Spine01', 'Spine'): may[i(n)] = body & (z < .66)
+    may[i('neck')] = body & (z > .52); may[i('Head')] = z > .66
+    end = {'Head': place((at['Head'][0], at['Head'][1] - .01, .92), d), 'LeftToeBase': p['LeftToeBase'] + [0, 0, .05], 'RightToeBase': p['RightToeBase'] + [0, 0, .05]}; bones = [(i(n), p[n], end.get(n) if n in end else p[CHILD[n]]) for n in names]; bones[i('Spine')] = (i('Spine'), p['Spine'], (p['Spine'] + 2 * p['neck']) / 3)
+    for s in ('Left', 'Right'): bones[i(s + 'Hand')] = (i(s + 'Hand'), p[s + 'Hand'], p[s + 'Hand'] + (p[s + 'palm'] - p[s + 'Hand']) * 1.8)
+    # Under the robe a leg is what the way up from the foot reaches straight. The robe is reached only round its hem.
+    leg = np.zeros(len(P), bool)
+    for s in ('Left', 'Right'): far = along(P, F, np.flatnonzero((to_segment(P, p[s + 'Foot'], p[s + 'ToeBase']) < .06) & may[i(s + 'Foot')] & (z < -.80))); near = np.minimum(to_segment(P, p[s + 'UpLeg'], p[s + 'Leg']) / d['thick'][0], to_segment(P, p[s + 'Leg'], p[s + 'Foot']) / d['thick'][1]); leg |= (near < 1) & (far < 1.12 * np.linalg.norm(P - p[s + 'Foot'], axis=1) + .02)
+    leg |= z < -.87; part = np.where(leg, 'leg', np.where(arm['Left'] | arm['Right'], 'arm', 'robe')).astype('U8')
+    if 'hair' in d: part[d['hair'](v)] = 'hair'
+    for n in names:
+        if n.endswith('Leg'): may[i(n)] = may[i(n)] & leg  # The robe hangs from the hips and never from a thigh.
+    W = warm(P, F, bones, may, 5.0); J = np.argsort(-W, axis=1, kind='stable')[:, :4].astype('u2'); w = np.take_along_axis(W, J.astype(int), 1); w /= w.sum(1, keepdims=True); joints, J, w, chains = dress(d['name'], {'joints': joints, 'height': d['height'], 'part': part}, P, J, w.astype('f4'), F)
+    X = np.zeros((len(P), len(joints)))
+    for c in range(4): np.add.at(X, (np.arange(len(P)), J[:, c]), w[:, c])
+    loose = np.array([not any(k in j['name'] for k in ('Left', 'Right', 'Hips', 'Spine', 'neck', 'Head')) for j in joints]); some = X[:, loose].sum(1) > .05; X = even(X, F, some, 5); return joints, X, chains
+
+
+def even(W, F, some, times):
+    """Neighbours on the cloth hang from much the same threads, or a fold would be pulled apart between two of them."""
+    E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1), axis=0); count = np.maximum(np.bincount(E.ravel(), minlength=len(W)), 1)[:, None]
+    for _ in range(times): a = np.zeros_like(W); np.add.at(a, E[:, 0], W[E[:, 1]]); np.add.at(a, E[:, 1], W[E[:, 0]]); W = np.where(some[:, None], .5 * W + .5 * a / count, W)
+    return W
+
+
+def ball(raw, c, r): return np.linalg.norm(raw - c, axis=1) < r
+
+
+def mend_shroud(raw, tone):
+    x, y, z = raw.T; lum = tone.mean(1); face = y < np.interp(z, [.70, .80, .90], [-.02, -.04, -.06]); glow = np.zeros(len(raw)); dark = glow.copy()
+    for c in (np.array([-.024, 0, .826]), np.array([.035, 0, .826])):
+        m = (np.hypot(x - c[0], z - c[2]) < .02) & face; e = m & (lum > np.quantile(lum[m], .90)); q = np.median(raw[e], 0); print('    eye', q.round(3), lum[e].mean().round(2)); r = np.linalg.norm(raw - q, axis=1); glow = np.maximum(glow, (.25 * np.exp(-(r / .0085) ** 4) + .75 * np.exp(-(r / .0048) ** 2)) * ramp(lum, .25, .5)); dark = np.maximum(dark, .75 * np.exp(-(r / .026) ** 2) * (1 - ramp(lum, .35, .5)))
+    skin = np.maximum.reduce([((np.abs(x) < .065) & (z > .66) & (z < .89) & face & (y < -.0)).astype(float), (np.abs(x) > .425) * (z < .2) * 1., (z < -.55) & (np.abs(np.abs(x - .008) - .078) < .05) & (y > -.02) | (z < -.84)]); return raw, {'Dark': dark, 'Glow': glow, 'Skin': skin}
+
+
+def mend_drowned(raw, tone):
+    """One eye looks out between the strands and the other one through them. Light stands in the cracks of the skin, and the teeth are teeth."""
+    x, y, z = raw.T; lum = tone.mean(1); teeth = (np.abs(x + .008) < .045) & (y < -.078) & (z > .732) & (z < .782); glow = .15 * ramp(lum, .36, .60) * ~teeth * (z < .70) * ((z > .22) | (np.abs(x) > .235) | (np.hypot(np.abs(x) - .072, y - .02) < .06)); dark = np.zeros(len(raw))
+    for c, k in ((np.array([.036, 0, .824]), 1.0), (np.array([-.030, 0, .821]), .55)):
+        m = (np.hypot(x - c[0], z - c[2]) < .016) & (y < -.05); e = m & (lum > np.quantile(lum[m], .93)); q = np.median(raw[e], 0); print('    eye', q.round(3), lum[e].mean().round(2)); r = np.linalg.norm(raw - q, axis=1); glow = np.maximum(glow, k * (.25 * np.exp(-(r / .0085) ** 4) + .75 * np.exp(-(r / .0048) ** 2)) * ramp(lum, .25, .5)); dark = np.maximum(dark, .7 * np.exp(-(r / .024) ** 2) * (1 - ramp(lum, .3, .45)))
+    line = np.minimum(np.hypot(x - .072, y - .025 + .02 * (z + .4)), np.hypot(x + .072, y - .025 + .02 * (z + .4))); skin = (z > .19) | (np.abs(x) > .235) & (z > -.32) & (z < .2) | (z < -.87) | (line < .055) & (z < .0); return raw, {'Dark': dark, 'Glow': glow, 'Skin': skin.astype(float), 'Pale': teeth * ramp(lum, .16, .34)}
+
+
+def keep_person(v): x, y, z = v.T; return np.clip(1.0 * ((z > .69) & (z < .90) & (np.abs(x) < .075) & (y < 0)) + .5 * ((np.abs(x) > .34) & (z < .16)) + .25 * (z < -.86), 0, 1)
+
+
+def paint_shroud(m, blur):
+    c = m['colour']; l = c.mean(-1, keepdims=True); ao = blur(m['hollow'][..., :1], 1.2); skin = blur(m['skin'][..., :1], 6); fine = l - blur(l, 7); c = np.clip(c * (.60 + .28 * skin) + fine * (.75 + .5 * skin), 0, 1) * (.30 + .70 * ao); c *= 1 - m['dark'][..., :1]; smooth = np.clip(.15 + .12 * skin + fine * .8, .06, .4) * (.5 + .5 * ao); return c, np.concatenate([np.zeros_like(ao), ao, 1 - skin, smooth], 2), np.clip(m['glow'][..., :1] * 1.04 - .04, 0, 1)
+
+
+def paint_drowned(m, blur):
+    c = m['colour']; l = c.mean(-1, keepdims=True); ao = blur(m['hollow'][..., :1], 1.2); skin = blur(m['skin'][..., :1], 4); tooth = m['pale'][..., :1]; fine = l - blur(l, 7); c = np.clip(c * .62 + fine * .95, 0, 1) * (.32 + .68 * ao); c *= 1 - m['dark'][..., :1]; c = c * (1 - tooth) + np.array([.66, .62, .52]) * (.45 + .75 * l) * tooth
+    smooth = np.clip(.14 + .15 * skin + fine * .8 + .15 * tooth, .06, .45) * (.5 + .5 * ao); g = np.clip(m['glow'][..., :1] * 1.03 - .03, 0, 1); return c, np.concatenate([np.zeros_like(ao), ao, 1 - skin, smooth], 2), g * (.6 + .4 * ramp(g, .16, .3))
+
+
 # --- All of them ------------------------------------------------------------------------------------------------------------
 
 DEMONS = {
     'ribling': dict(kind='beast', file='ribling.reshaped.blend', scale=1.10, origin=(0, .036, 0), height=1.2244, faces=13500, far=(5000, 1700), care=1.0, mend=mend_ribling, keep=keep_ribling, measures=lambda d, P, F, W, joints: {'hull': hull(joints, P, W)}, paint=paint_ribling, skin=skin_ribling),
+    'murmur_shroud': dict(kind='person', name='murmur_shroud', file='murmur_shroud.glb', scale=.979, origin=(.008, .030, -.950), height=1.86, thick=(.085, .058), faces=14000, far=(5000, 1700), joints=SHROUD, mend=mend_shroud, keep=keep_person, measures=lambda d, P, F, W, joints: {'hull': hull(joints, P, W, 10), 'limbs': [.080, .050, .060, .045], 'legs': [[0.0, 0.0, .080], [0.0, 0.0, .080], [0.0, 0.0, .050], [0.0, 0.0, .050]]}, paint=paint_shroud, skin=skin_person),
+    'murmur_drowned': dict(kind='person', name='murmur_drowned', file='murmur_drowned.glb', scale=.947, origin=(0, .030, -.952), height=1.80, thick=(.085, .056), faces=14000, far=(5000, 1700), joints=DROWNED, mend=mend_drowned, keep=keep_person, hair=lambda v: (np.abs(v[:, 0]) < .125) & (v[:, 1] > .050) & (v[:, 2] > .26) & (v[:, 2] < .70),
+        measures=lambda d, P, F, W, joints: {'hull': hull(joints, P, W, 10), 'limbs': [.075, .048, .045, .034], 'legs': [[0.0, 0.0, .075], [0.0, 0.0, .075], [0.0, 0.0, .048], [0.0, 0.0, .048]]}, paint=paint_drowned, skin=skin_person),
 }
 
 

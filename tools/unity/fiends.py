@@ -58,9 +58,20 @@ def reduce(full, raw, d, name):
     for v in np.unique(np.round(k, 2)): group.add(np.flatnonzero(np.round(k, 2) == v).tolist(), 1 - 0.8 * float(v), 'REPLACE')  # A weight of nothing would forbid it altogether.
     m = g.modifiers.new('less', 'DECIMATE'); m.ratio = d['faces'] / len(g.data.polygons); m.vertex_group = 'keep'; m.vertex_group_factor = d.get('care', 1.0); bpy.ops.object.select_all(action='DESELECT'); g.select_set(True); bpy.context.view_layer.objects.active = g; bpy.ops.object.modifier_apply(modifier='less')
     g.vertex_groups.clear()
-    for a in [a.name for a in g.data.attributes if a.name in ('Dark', 'Glow', 'Pale', 'keep')]: g.data.attributes.remove(g.data.attributes[a])
+    for a in [a.name for a in g.data.attributes if a.name in ('Dark', 'Glow', 'Pale', 'Skin', 'keep')]: g.data.attributes.remove(g.data.attributes[a])
     while g.data.uv_layers: g.data.uv_layers.remove(g.data.uv_layers[0])
-    g.data.uv_layers.new(name='UV'); g.data.shade_smooth(); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.uv.smart_project(angle_limit=np.radians(66), island_margin=0.003, area_weight=0.6); bpy.ops.object.mode_set(mode='OBJECT'); return g
+    g.data.uv_layers.new(name='UV'); g.data.shade_smooth(); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.uv.smart_project(angle_limit=np.radians(66), island_margin=0.003, area_weight=0.6); bpy.ops.object.mode_set(mode='OBJECT'); room(g.data, d)
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method='FRACTION', margin=0.003); bpy.ops.object.mode_set(mode='OBJECT'); return g
+
+
+def room(m, d):
+    """Faces and hands get more of the picture than a yard of cloth does."""
+    n = len(m.loops); uv = np.empty(n * 2, 'f4'); m.uv_layers.active.data.foreach_get('uv', uv); uv = uv.reshape(-1, 2).astype(float); v = np.empty(n, 'i4'); m.loops.foreach_get('vertex_index', v); key = np.unique(np.c_[v, np.round(uv * 1e5)], axis=0, return_inverse=True)[1].reshape(-1, 3); p = np.arange(key.max() + 1); E = np.concatenate([key[:, [0, 1]], key[:, [1, 2]]])
+    while True:
+        q = p.copy(); np.minimum.at(q, E[:, 0], p[E[:, 1]]); np.minimum.at(q, E[:, 1], p[E[:, 0]]); q = q[q]
+        if (q == p).all(): break
+        p = q
+    keep = d['keep'](S.back(points(m), d))[v]; own = np.unique(p[key.reshape(-1)], return_inverse=True)[1]; count = np.bincount(own); mean = np.stack([np.bincount(own, uv[:, k]) / count for k in (0, 1)], 1); big = 1 + d.get('room', 1.0) * np.bincount(own, keep) / count; uv = mean[own] + (uv - mean[own]) * big[own][:, None]; m.uv_layers.active.data.foreach_set('uv', uv.astype('f4').ravel())
 
 
 def bake(full, g, colour, name, d):
@@ -79,7 +90,7 @@ def bake(full, g, colour, name, d):
         bpy.ops.object.select_all(action='DESELECT'); full.select_set(True); g.select_set(True); bpy.context.view_layer.objects.active = g; bpy.ops.object.bake(type=kind); a = np.empty(SIZE * SIZE * 4, 'f4'); i.pixels.foreach_get(a); out[key] = a.reshape(SIZE, SIZE, 4)[::-1, :, :3].copy()
     scene.world = scene.world or bpy.data.worlds.new('w'); scene.world.light_settings.distance = d.get('hollow', 0.12)
     one('EMIT', 'colour', colour, data=False); one('NORMAL', 'normal'); one('AO', 'hollow', samples=48)
-    for k in ('Dark', 'Glow', 'Pale'): one('EMIT', k.lower(), attr(k))
+    for k in ('Dark', 'Glow', 'Pale', 'Skin'): one('EMIT', k.lower(), attr(k))
     return out
 
 

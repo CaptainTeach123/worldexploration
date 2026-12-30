@@ -41,6 +41,8 @@ CLOTH = {
     'voice': [dict(COAT, name='Shroud', chains=10, rows=4, top=1.50, bottom=0.30, flesh=0.075, stiff=12, drag=2.2, heavy=0.8), dict(SLEEVE, name='RagL', bone=('LeftArm', 'LeftForeArm'), chains=3, rows=2, flesh=0.075), dict(SLEEVE, name='RagR', bone=('RightArm', 'RightForeArm'), chains=3, rows=2, flesh=0.075)],
     'marrow': [dict(COAT, name='Gown', chains=12, rows=4, top=1.95, bottom=0.04, flesh=0.05, soft=0.05, stiff=10, drag=2.4, heavy=0.8), dict(kind='ring', parent='Spine', limb='arm', name='Hair', chains=9, rows=3, top=2.62, bottom=1.86, flesh=0.12, soft=0.06, stiff=14, drag=2.4, heavy=0.7, share=0.8),
         dict(SLEEVE, name='RagL', bone=('LeftArm', 'LeftForeArm'), chains=3, rows=2, flesh=0.10), dict(SLEEVE, name='RagR', bone=('RightArm', 'RightForeArm'), chains=3, rows=2, flesh=0.10)],
+    'murmur_shroud': [dict(COAT, seam='apart', part=('robe',), name='Robe', chains=10, rows=4, top=1.04, bottom=0.27, flesh=0.075, stiff=16, drag=2.6, heavy=0.7), dict(CAPE, name='Cape', chains=8, rows=1, top=1.49, bottom=1.31, flesh=0.075, share=0.55), dict(SLEEVE, name='RagL', bone=('LeftArm', 'LeftHand'), chains=4, rows=2, flesh=0.050, part=('arm',)), dict(SLEEVE, name='RagR', bone=('RightArm', 'RightHand'), chains=4, rows=2, flesh=0.050, part=('arm',))],
+    'murmur_drowned': [dict(COAT, seam='apart', part=('robe',), name='Skirt', chains=10, rows=4, top=1.02, bottom=0.26, flesh=0.070, stiff=18, drag=2.8, heavy=0.7), dict(BAG, part=('hair',), parent='neck', name='Hair', pivot=(0, 1.50, -0.055), over=1.40, tip=0.24, stiff=60, drag=5, heavy=0.6), dict(SLEEVE, name='RagL', bone=('LeftArm', 'LeftHand'), chains=3, rows=2, flesh=0.045, part=('arm',)), dict(SLEEVE, name='RagR', bone=('RightArm', 'RightHand'), chains=3, rows=2, flesh=0.045, part=('arm',))],
     'saint': [dict(COAT, name='Robe', chains=12, rows=4, top=2.42, bottom=0.05, flesh=0.13, soft=0.08, stiff=10, drag=2.6, heavy=0.8), dict(CAPE, name='Hood', chains=8, rows=1, top=3.05, bottom=2.62, flesh=0.16, soft=0.08, share=0.6, stiff=40),
         dict(SLEEVE, name='SleeveL', bone=('LeftArm', 'LeftHand'), chains=4, rows=2, flesh=0.15), dict(SLEEVE, name='SleeveR', bone=('RightArm', 'RightHand'), chains=4, rows=2, flesh=0.15)],
 }
@@ -159,7 +161,7 @@ class Dresser:
         d, _ = to_segment(P, a, self.at[elbow]); e, _ = to_segment(P, self.at[elbow], b) if s['bone'][1].endswith('Hand') else (d, 0); d = np.minimum(d, e); n, R = s['chains'], s['rows']
         t = np.clip((P[:, 0] - a[0]) / (b[0] - a[0]), 0, 1); along = np.where(t < 0.5, 0, 1); full = s['bone'][1].endswith('Hand'); mid = self.at[elbow]; k = (mid[0] - a[0]) / (b[0] - a[0]) if full else 1
         line = lambda t: np.where(t[:, None] < k, a + (mid - a) * (t / k)[:, None], mid + (b - mid) * ((t - k) / max(1 - k, 1e-6))[:, None]) if full else a + (b - a) * t[:, None]
-        L = line(t); under = L[:, 1] - P[:, 1]; mine = self.share_of([s['bone'][0], elbow]); c = ramp(d, s['flesh'], s['flesh'] + s['soft']) * (under > 0) * (P[:, 0] * side > a[0] * side - 0.02 * self.tall) * ramp(mine, 0.2, 0.6); use = c > 0.5
+        L = line(t); under = L[:, 1] - P[:, 1]; mine = self.share_of([s['bone'][0], elbow]); c = ramp(d, s['flesh'], s['flesh'] + s['soft']) * (under > 0) * (P[:, 0] * side > a[0] * side - 0.02 * self.tall) * ramp(mine, 0.2, 0.6) * self.of(s); use = c > 0.5
         if use.sum() < 12: print('   ', self.name, s['name'], 'has no loose cloth'); return 0
         ids, depth = [], []
         for i in range(n):
@@ -204,7 +206,8 @@ def fingers(q):
 def dress(name, d, position, joint, weight, index):
     """New joints, skin and chains for one character. Characters without a row in the table keep their own joints."""
     if name == 'hound': return d['joints'], joint, weight, []
-    q = Dresser(name, d, position, joint, weight, index); sane(q)
+    q = Dresser(name, d, position, joint, weight, index)
+    if not name.startswith('murmur'): sane(q)  # Theirs come from fiends_shape.py, which knows a sleeve from the robe beside it.
     if name != 'warden': fingers(q)
     for s in CLOTH.get(name, []): print('   ', name, s['name'], getattr(q, s['kind'])(s), 'vertices')
     J, W = q.finish(); return q.joints, J, W, q.chains

@@ -44,6 +44,38 @@ namespace LongNight.Motion.Tests
             foreach (Joint j in own.Joints) { Assert.That(j.Rotation.W, Is.EqualTo(1).Within(1e-5f), j.Name); if (j.Name.EndsWith("L")) Assert.That(j.Position.X, Is.LessThan(0), j.Name); if (j.Name.EndsWith("R")) Assert.That(j.Position.X, Is.GreaterThan(0), j.Name); }
         }
 
+        /// <summary>The Murmurs are people: every recorded step and every key pose of a person has to fit them.</summary>
+        [TestCaseSource(nameof(Shades))]
+        public void AMurmurHasTheBonesOfAPerson(string kind)
+        {
+            Skeleton man = Library.Rigs["hunter"], own = Library.Rigs[kind]; int n = Library.Clips[0].Joints.Length; Assert.That(own.Joints.Take(n).Select(j => (j.Name, j.Parent)), Is.EqualTo(man.Joints.Take(n).Select(j => (j.Name, j.Parent))));
+            foreach (string hand in new[] { "HandFingers", "HandTips", "HandThumb" }) foreach (string side in new[] { "Left", "Right" }) own.Of(side + hand);
+            for (int i = 1; i < n; i++) { Joint a = own.Joints[own.Joints[i].Parent], b = own.Joints[i]; if (a.Name is "Hips" or "Spine" && b.Name is not ("Spine02" or "neck")) continue; Assert.That(Vector3.Dot(Vector3.Transform(Vector3.UnitY, a.Rotation), Vector3.Normalize(b.Position - a.Position)), Is.GreaterThan(0.98f), $"{a.Name} does not point at {b.Name}"); }
+            Assert.That(own.HipHeight / own.Height, Is.InRange(0.52f, 0.62f)); Assert.That(own.Chains.Select(c => c.Group).Distinct().Count(), Is.GreaterThanOrEqualTo(3));
+        }
+
+        [Test]
+        public void AMurmurStandsOnItsFeet([ValueSource(nameof(Shades))] string kind, [Values("go 1.7@0 4", "go 3.4@0 4", "go 0.7@0 4", "wait 0.6, go 3.4@0 0.8, wait 0.8, go 3.4@120 0.7, wait 1")] string script)
+        {
+            foreach (float fps in new[] { 30f, 60f, 144f }) { var stage = new Stage(kind); var w = new Watch(); stage.Run(script, 1 / fps, w.Feet); Assert.That(w.Slide, Is.LessThan(0.046f), $"{fps}: slides, {w.SlideAt}"); Assert.That(w.Float, Is.LessThan(0.042f), $"{fps}: floats, {w.FloatAt}"); }
+        }
+
+        [TestCaseSource(nameof(Shades))]
+        public void AMurmurNeverPopsAndLiesOnTheGround(string kind)
+        {
+            const float Dt = 1 / 120f; var w = new Watch(); var s = new Stage(kind); s.Run("wait 1, go 1.5@0 1.5, go 5.5@0 1, wait 0.6, stagger, wait 0.6, dodge@0, wait 1, down 2, wait 2, dead 4", Dt, q => w.Smooth(q, Dt, "Hips", "Spine", "Head", "LeftHand", "RightHand", "LeftForeArm", "RightForeArm", "LeftLeg", "RightLeg")); TestContext.WriteLine($"{w.Jump:0.00}: {w.JumpAt}"); Assert.That(w.Jump, Is.LessThan(16f), w.JumpAt);
+            // Its claws are longer than the fingers for which the falls were recorded. Their tips dig into the earth, and are left out here with the rags.
+            float low = Lowest(s, n => !n.StartsWith("Rob") && !n.StartsWith("Skirt") && !n.StartsWith("Rag") && !n.Contains("Finger") && !n.EndsWith("Tips")); Assert.That(low, Is.InRange(-0.06f, 0.06f)); Assert.That(Lowest(s, n => n == "Head"), Is.LessThan(0.15f));
+        }
+
+        [TestCaseSource(nameof(Shades))]
+        public void TheRagsStayOnTheBody(string kind)
+        {
+            var s = new Stage(kind); float worst = 0; Skeleton k = Library.Rigs[kind]; s.Run("wait 1, go 5.7@0 1.5, go 5.7@180 1, wait 1, dodge@90, wait 1", 1 / 60f, q => { Solver b = q.Figure.Bones; foreach (ChainInfo c in k.Chains) { int from = k.Joints[c.Joints[0]].Parent; foreach (int j in c.Joints) { Assert.That(float.IsFinite(b.P[j].X + b.R[j].W), kind); worst = Math.Max(worst, (b.P[j] - b.P[from]).Length() - (k.Joints[j].Position - k.Joints[from].Position).Length()); } } }); // From the bone they hang on: an arm may well be lifted.
+            TestContext.WriteLine($"{kind}: {worst / k.Height:0.00}");
+            Assert.That(worst / k.Height, Is.LessThan(0.3f), kind);
+        }
+
         [TestCase("act walk 4 1.2")] [TestCase("act walk 4 3")] [TestCase("act run 4 6.6")]
         public void ItsPawsHoldTheGround(string script)
         {
