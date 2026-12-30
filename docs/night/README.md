@@ -18,7 +18,7 @@ Packs of Riblings and Murmurs, and now and then a Reeve, hunt at night. Bodies a
 | What the shades say | `tools/unity/taunts.txt`, then `python tools/unity/taunts.py`. A recording called `taunt_<moment>_<n>` is found by its name. Until there are any, the words are only shown |
 | Whole nights between bots | `unity/Tools/Balance`, `-- night 40 walk apart press` |
 
-**Measured, 40 nights a row, bots:** all of a careful company of four live in 100, 100, 80 and 72 of 100 nights in steps I to IV, and of a careless one in 100, 98, 82 and 32. Alone it is 100, 100, 75, 75 and 90, 95, 40, 15. Give or take 7. Since then badly hurt hunters go in first, which may cost a few of them. A kept fire holds every small one off in steps I to III, as planned: the Snuffers of stage 3 are to bank it.
+**Measured, 40 nights a row, bots:** all of a careful company of four live in 100, 100, 80 and 72 of 100 nights in steps I to IV, and of a careless one in 100, 98, 82 and 32. Alone it is 100, 100, 75, 75 and 90, 95, 40, 15. Give or take 7. This is with hunters who go in first when they are badly hurt. A kept fire holds every small one off in steps I to III, as planned: the Snuffers of stage 3 are to bank it.
 
 **How they part a company.** Four that lean on the one whom they want only pin them beside their friend. So while a friend is near, up to three hold that friend back and two lean on the chosen one. Two careless people were then further than 5 m apart for 7.0 of 20 seconds, against 3.4 when nobody pressed. It parts them, and does not make the night deadlier: those who press do not strike.
 
