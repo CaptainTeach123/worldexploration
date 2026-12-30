@@ -10,17 +10,35 @@ import type { WeaponId } from '@tln/shared/protocol';
 import { lanternHead } from '../kit/house';
 import { TILES, type Library } from '../view/library';
 import { Hound } from './hound';
-import { Humanoid, type HumanoidStyle } from './humanoid';
+import { Humanoid, type GaitDef, type HumanoidStyle } from './humanoid';
 
 /** Visual state of a character for one frame. Derived from replicated or predicted state. */
-export interface ActorState { x: number; y: number; z: number; yaw: number; speed: number; act: string; actT: number; lantern: boolean; weapon?: WeaponId; crouch?: boolean }
-export interface Actor { readonly root: THREE.Object3D; update(s: ActorState, dt: number, ground: ((x: number, z: number) => number) | null): void; /** World position of a carried light, if any. */ lamp(out: THREE.Vector3): boolean; dispose(): void }
+export interface ActorState { x: number; y: number; z: number; yaw: number; speed: number; act: string; actT: number; lantern: boolean; weapon?: WeaponId; crouch?: boolean;
+  /** Velocity in the world, when known. Legs follow it, while the body faces `yaw`. */
+  vx?: number; vz?: number;
+  /** Danger is near, so weapons are drawn. */
+  alert?: boolean;
+  /** Seconds since a blow landed. */
+  struck?: number;
+  /** Health from 0 to 1, for a flinch when it falls. */
+  hp?: number;
+  talk?: boolean; airborne?: boolean;
+  /** A point to look at, or a direction in the world with its pitch. */
+  look?: readonly [number, number]; gaze?: number; gazeUp?: number;
+  /** Tilt of the ground underneath, for a body that lies on it. */
+  slope?: readonly [number, number];
+  /** 0 is near and complete. 1 has no foot placement and half the rate. 2 is a figure in the distance. */
+  lod?: number }
+export interface Actor { readonly root: THREE.Object3D; update(s: ActorState, dt: number, ground: ((x: number, z: number) => number) | null): void; /** World position of a carried light, if any. */ lamp(out: THREE.Vector3): boolean; /** Forget the last frame, after time out of sight. */ wake(): void; dispose(): void }
 
 const MODELS = ['hunter', 'townsman', 'townswoman', 'guard', 'voice', 'warden', 'hound'] as const;
 type Model = (typeof MODELS)[number];
+const MAN: GaitDef[] = [{ clip: 'walk', at: 0.62 }, { clip: 'stride', at: 1.45 }, { clip: 'jog', at: 3.1, stride: 0.82 }, { clip: 'sprint', at: 5.5 }];
+/** A long skirt allows shorter steps, and more of them. */
+const WOMAN: GaitDef[] = [{ clip: 'walkw', at: 1.0, stride: 0.86 }, { clip: 'walkw', at: 1.7, stride: 0.95 }, { clip: 'jog', at: 3.1, stride: 0.6 }, { clip: 'jog', at: 5.5, stride: 0.68 }];
 export const STYLES: Record<Exclude<Model, 'hound'>, HumanoidStyle> = {
-  hunter: { height: 1.82, walk: 'walk', run: 'run', sprint: 'sprint', tone: 1.75 }, townsman: { height: 1.76, walk: 'walk', run: 'run', sprint: 'sprint', tone: 0.42 }, townswoman: { height: 1.66, walk: 'walk', run: 'run', sprint: 'sprint', tone: 0.55 },
-  guard: { height: 1.84, walk: 'walk', run: 'run', sprint: 'sprint', tone: 0.8 }, voice: { height: 2.35, walk: 'mummy', run: 'frank', sprint: 'run', tone: 0.75 }, warden: { height: 5.6, walk: 'orc', run: 'orc', sprint: 'orc', tone: 1.1 },
+  hunter: { height: 1.82, gaits: MAN, stand: ['stand', 'stand2'], girth: [0.112, 0.098, 0.12], tone: 1.75 }, townsman: { height: 1.76, gaits: MAN, stand: ['stand', 'stand2'], girth: [0.105, 0.092, 0.1], tone: 0.42 }, townswoman: { height: 1.66, gaits: WOMAN, stand: ['stand'], girth: [0.1, 0.09, 0.15], hem: 0.8, tone: 0.55 },
+  guard: { height: 1.84, gaits: MAN, stand: ['stand', 'stand2'], girth: [0.112, 0.1, 0.112], tone: 0.8 }, voice: { height: 2.35, gaits: [], stand: ['stand'], girth: [0.09, 0.08, 0.11], glide: true, tone: 0.75 }, warden: { height: 5.6, gaits: [{ clip: 'orc', at: 0.5 }, { clip: 'orc', at: 1 }], stand: ['stand'], girth: [0.14, 0.11, 0.14], heavy: true, tone: 1.1 },
 };
 
 /** Each calling is known by its outline: mail and helmet, hood and purse, tunic, apron. */
@@ -71,7 +89,7 @@ export class Cast {
       });
       this.models.set(m, g.scene);
     })]);
-    this.motion = new MotionLibrary(file, SkeletonUtils.clone(this.models.get('hunter')!));
+    this.motion = new MotionLibrary(file);
     for (const w of ['sword', 'spear', 'axe', 'crossbow', 'knife', 'lantern'] as const) this.gear.set(w, this.buildGear(w));
   }
   private readonly skins: { m: { roughness: number; color: THREE.Color }; r: number; c: THREE.Color }[] = [];
@@ -81,10 +99,19 @@ export class Cast {
   spawn(kind: string, look = 0, cls: ClassId = 'merchant'): Actor {
     if (kind === 'hound') return new Hound(this.models.get('hound')!);
     const m = (kind === 'npc' ? (look === 5 || look === 6 || look === 1 ? 'guard' : [2, 9].includes(look) || (look >= 20 && look % 5 === 1) || (look >= 20 && look % 5 === 3) ? 'townswoman' : 'townsman') : kind === 'player' ? CALLING[cls] : kind) as Exclude<Model, 'hound'>;
-    const o = SkeletonUtils.clone(this.models.get(m)!);
-    if (kind === 'npc') { const h = ((look * 47) % 17) / 17, t = STYLES[m].tone * (0.75 + h * 0.5); o.traverse((c) => { if (c instanceof THREE.Mesh) { const mt = (c.material as THREE.MeshStandardMaterial).clone(); mt.color.setRGB(t * (0.9 + 0.25 * ((look * 31) % 7) / 7), t, t * (0.8 + 0.35 * ((look * 13) % 5) / 5)); c.material = mt; } });
-    if (kind === 'npc' && this.skins.length < 400) o.traverse((c) => { if (c instanceof THREE.Mesh) this.track(c.material as THREE.MeshStandardMaterial); }); }
-    return new Humanoid(o, STYLES[m], this.motion, (n) => this.gear.get(n)!.clone());
+    const o = SkeletonUtils.clone(this.models.get(m)!), seed = kind === 'npc' ? ((look * 0.618) % 1 + 1) % 1 : Math.random();
+    if (kind === 'npc') { const c = this.cloth(m, look); o.traverse((q) => { if (q instanceof THREE.Mesh) q.material = c; }); }
+    return new Humanoid(o, STYLES[m], this.motion, (n) => this.gear.get(n)!.clone(), seed);
+  }
+  private readonly cloths = new Map<string, THREE.Material>();
+  /** Six dyes for each model. Townsfolk share them, so that a crowd costs a few materials instead of one each. */
+  private cloth(m: Exclude<Model, 'hound'>, look: number): THREE.Material {
+    const n = ((look * 47) % 17) % 6, k = `${m}${n}`; let c = this.cloths.get(k);
+    if (!c) {
+      let src: THREE.MeshStandardMaterial | null = null; this.models.get(m)!.traverse((o) => { if (o instanceof THREE.Mesh) src ??= o.material as THREE.MeshStandardMaterial; });
+      const mt = src!.clone(), t = STYLES[m].tone * (0.78 + 0.44 * (n / 5)); mt.color.setRGB(t * (0.9 + 0.25 * ((n * 5) % 7) / 7), t, t * (0.8 + 0.35 * ((n * 3) % 5) / 5)); mt.roughness = this.skins.find((q) => q.m === src)?.r ?? mt.roughness; this.track(mt); this.cloths.set(k, (c = mt));
+    }
+    return c;
   }
 
   private buildGear(name: string): THREE.Group {
@@ -93,9 +120,9 @@ export class Cast {
     else if (name === 'spear') { b.mat('timber', 0.8).tube([[0, -0.85, 0], [0, 0.2, 0], [0, 1.15, 0]], [0.016, 0.018, 0.015], 7); b.mat('steel').poly([[-0.045, 1.24, 0.004], [0.045, 1.24, 0.004], [0, 1.5, 0]]).poly([[0.045, 1.24, -0.004], [-0.045, 1.24, -0.004], [0, 1.5, 0]]).poly([[0.045, 1.24, 0.004], [-0.045, 1.24, 0.004], [0, 1.12, 0.012]]).poly([[-0.045, 1.24, -0.004], [0.045, 1.24, -0.004], [0, 1.12, -0.012]]); b.mat('iron').box(0, 1.08, 0, 0.17, 0.025, 0.025); }
     else if (name === 'axe') { b.mat('timber', 0.8).tube([[0, -0.25, 0], [0, 0.2, 0.01], [0, 0.62, 0]], [0.017, 0.016, 0.018], 7); b.mat('steel').extrude([[-0.03, 0.5], [0.05, 0.5], [0.19, 0.42], [0.21, 0.55], [0.18, 0.68], [0.05, 0.61], [-0.03, 0.61]], [], -0.012, 0.012); }
     else if (name === 'knife') { b.mat('steel').box(0, 0.07, 0, 0.034, 0.24, 0.008, 0.003, false).poly([[-0.017, 0.31, 0.003], [0.017, 0.31, 0.003], [0.012, 0.4, 0]]).poly([[0.017, 0.31, -0.003], [-0.017, 0.31, -0.003], [0.012, 0.4, 0]]); b.mat('iron').box(0, 0.05, 0, 0.062, 0.018, 0.024, 0.005, false); b.mat('timber', 0.6).lathe(0, 0, [[0, -0.07], [0.017, -0.065], [0.013, 0], [0.015, 0.05]], 8); }
-    else if (name === 'crossbow') { b.mat('timber', 0.75).box(0, -0.22, 0, 0.045, 0.72, 0.06, 0.01, false); b.mat('iron').tube([[-0.36, 0.3, 0], [-0.2, 0.42, 0], [0, 0.46, 0], [0.2, 0.42, 0], [0.36, 0.3, 0]], [0.01, 0.017, 0.02, 0.017, 0.01], 6); b.mat('cloth', 0.8).beam([-0.36, 0.3, 0], [0, 0.12, 0.03], 0.006).beam([0.36, 0.3, 0], [0, 0.12, 0.03], 0.006); }
+    else if (name === 'crossbow') { b.push().move(0, 0.22, 0); b.mat('timber', 0.75).box(0, -0.22, 0, 0.045, 0.72, 0.06, 0.01, false); b.mat('iron').tube([[-0.36, 0.3, 0], [-0.2, 0.42, 0], [0, 0.46, 0], [0.2, 0.42, 0], [0.36, 0.3, 0]], [0.01, 0.017, 0.02, 0.017, 0.01], 6); b.mat('cloth', 0.8).beam([-0.36, 0.3, 0], [0, 0.12, 0.03], 0.006).beam([0.36, 0.3, 0], [0, 0.12, 0.03], 0.006); b.pop(); }
     else { b.mat('iron').tube([[0, 0, 0], [0, -0.05, 0], [0, -0.08, 0]], [0.006, 0.006, 0.006], 5); b.push().move(0, -0.42, 0); lanternHead(b, 0, 0, 0, 0.5); b.pop(); }
-    for (const [m, geo] of b.build()) { const mesh = new THREE.Mesh(geo, this.lib.get(m)); mesh.castShadow = name !== 'lantern'; mesh.frustumCulled = false; g.add(mesh); }
+    for (const [m, geo] of b.build()) { const mesh = new THREE.Mesh(geo, this.lib.get(m)); mesh.castShadow = name !== 'lantern'; g.add(mesh); }
     return g;
   }
 }
