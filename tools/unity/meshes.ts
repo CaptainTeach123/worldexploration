@@ -18,7 +18,7 @@ import { produce, type GeoRequest } from '../../apps/client/src/view/geometryWor
 import { TILES, type Library } from '../../apps/client/src/view/library';
 import { buildThing } from '../../apps/client/src/view/things';
 import { ART, borrow, json, put, SOURCE, writeMesh, type Part } from './lib';
-import { build, STREWN } from './dressing/build';
+import { build, REPLACED, STREWN } from './dressing/build';
 import { scene } from './prototypes';
 
 const { VARIANTS, TURN } = borrow('apps/client/src/view/flora.ts', 'const VARIANTS', 'const WHITE', ['VARIANTS', 'TURN']) as { VARIANTS: Record<string, number>; TURN: Record<string, number[][]> };
@@ -45,10 +45,10 @@ const { list } = scene(), BIG = ['house', 'church', 'forge', 'cottage', 'gatehou
 const DRESSING = 'statue coffins deadcart carriage vigil terrace urn crosses cairn fallen barricade wheelpole gibbet lychlamp lowwall rail yardgate bier kneeler bed cage censer cistern obelisk notice chainrow slabs gutter wheelway mend rosette court'.split(' ');
 const old = partly ? (JSON.parse(readFileSync(`${out}catalog.json`, 'utf8')) as { meshes: { name: string; group: string; file: string }[] }).meshes : [];
 if (partly) {
-  for (const c of old) if (DRESSING.includes(c.name.replace(/_\d+$/, '')) || STREWN[c.name.replace(/_\d+$/, '')] || ((c.group === 'Props' || c.group === 'Buildings') && c.name !== 'portcullis' && !list.has(c.name))) rmSync(out + c.file, { force: true }); else catalog.push(c);
+  for (const c of old) if ([...DRESSING, ...REPLACED].includes(c.name.replace(/_\d+$/, '')) || STREWN[c.name.replace(/_\d+$/, '')] || ((c.group === 'Props' || c.group === 'Buildings') && c.name !== 'portcullis' && !list.has(c.name))) rmSync(out + c.file, { force: true }); else catalog.push(c);
 }
 for (const [name, p] of list) {
-  if (partly && old.some((c) => c.name === name) && !DRESSING.includes(p.kind)) continue;
+  if (partly && old.some((c) => c.name === name) && ![...DRESSING, ...REPLACED].includes(p.kind)) continue;
   const made = ([2, 1, 0] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; build(b, p); return { parts: parts(b), marks: b.marks }; }), big = BIG.includes(p.kind);
   save(big ? 'Buildings' : DRESSING.includes(p.kind) ? 'Dressing' : 'Props', name, made.map((m) => m.parts), big ? [78, 170, 750] : [40, 110, 260], made[0].marks, { kind: p.kind });
 }
