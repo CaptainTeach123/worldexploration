@@ -14,7 +14,7 @@ namespace LongNight.Rules
         private const int SaveEvery = Simulation.TickRate * 30;
 
         private readonly IPersistence? _persistence;
-        private readonly bool _devCommands;
+        private readonly bool _devCommands, _gathersEvents;
         private readonly Rng _random;
         private readonly Pace _pace;
         private readonly WeatherSystem _weather;
@@ -42,7 +42,7 @@ namespace LongNight.Rules
             _weather = new WeatherSystem(_pace);
             Physics = options.Physics?.Invoke(map) ?? new PlainPhysics(map);
             _random = new Rng(options.Seed);
-            _devCommands = options.AllowDevCommands;
+            _devCommands = options.AllowDevCommands; _gathersEvents = options.GathersEvents;
             _persistence = options.Persistence;
             _huntRandom = new Rng(unchecked(options.Seed * 2654435761u + 97));
             _charms = new Charms(this);
@@ -115,7 +115,7 @@ namespace LongNight.Rules
             StepTown();
             StepThings();
             _things.RemoveMarked();
-            if (TickCount % Simulation.SnapshotEvery == 0) Broadcast();
+            if (TickCount % Simulation.SnapshotEvery == 0) Broadcast(); else if (!_gathersEvents) TellEvents();
             if (TickCount % SaveEvery == 0) SaveAll();
         }
 
@@ -181,7 +181,6 @@ namespace LongNight.Rules
 
         private void StepTown()
         {
-            // Events wait for the next snapshot, so a line may be heard here twice. That changes nothing.
             foreach (QueuedEvent e in _events)
                 if (e.Event is SayEvent say && _peopleById.TryGetValue(say.Speaker, out Townsperson? speaker)) _town.Speak(speaker, say.Text.Length, Now);
             _town.Step(Dt, Now, TickCount, Clock);

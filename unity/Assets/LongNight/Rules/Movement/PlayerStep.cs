@@ -11,7 +11,7 @@ namespace LongNight.Rules
     {
         /// <summary>Seconds for which a net pulls.</summary>
         internal const double DragTime = 0.5;
-        private const double Dt = Simulation.Step;
+        private const double Dt = Simulation.Step, StaggerTime = 0.45;
 
         public static void Run(Body b, in InputCommand command, IPhysics physics)
         {
@@ -42,6 +42,27 @@ namespace LongNight.Rules
             else b.Grounded = grounded;
         }
 
+        /// <summary>
+        /// Which of dodge, light and heavy the next step would act on, if they were pressed. A client keeps a press for a
+        /// moment until its button is among these, so that nobody has to hit the first frame that allows it.
+        /// </summary>
+        public static Buttons Accepts(Body b)
+        {
+            const Buttons strokes = Buttons.Light | Buttons.Heavy;
+            Buttons leap = b.Grounded ? Buttons.Dodge : Buttons.None, all = b.Grounded ? leap | strokes : Buttons.None;
+            if (b.Action == ActionId.Move || b.Action == ActionId.Block) return all;
+            // The step moves the clock on before it looks.
+            double time = b.ActionTime + Dt;
+            Weapon weapon = Weapons.Get(b.Weapon);
+            if (weapon.AttackFor(b.Action) is Attack attack)
+            {
+                if (time >= attack.Length) return all;
+                double past = (time - attack.Windup - attack.Active) / attack.Recover;
+                return (past > Exchange.DodgeCuts ? leap : Buttons.None) | (past > Exchange.StrokeCuts && !weapon.Ranged && b.Action != ActionId.Heavy ? strokes : Buttons.None);
+            }
+            return (b.Action == ActionId.Dodge && time >= Moving.DodgeTime) || (b.Action == ActionId.Stagger && time >= StaggerTime) ? all : Buttons.None;
+        }
+
         private static void Breathe(Body b)
         {
             b.StaminaDelay = Math.Max(0, b.StaminaDelay - Dt);
@@ -67,7 +88,7 @@ namespace LongNight.Rules
                 if (b.ActionTime >= attack.Length) b.Begin(ActionId.Move);
             }
             else if (b.Action == ActionId.Dodge && b.ActionTime >= Moving.DodgeTime) b.Begin(ActionId.Move);
-            else if (b.Action == ActionId.Stagger && b.ActionTime >= 0.45) b.Begin(ActionId.Move);
+            else if (b.Action == ActionId.Stagger && b.ActionTime >= StaggerTime) b.Begin(ActionId.Move);
             else if (b.Action == ActionId.Drag && b.ActionTime >= DragTime) b.Begin(ActionId.Stagger);
         }
 

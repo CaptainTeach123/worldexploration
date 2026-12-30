@@ -71,6 +71,7 @@ namespace LongNight.Play
             _picture = new Picture(_stage.Root);
             _groundAt = p => tools.World.Surface(p, out _);
             _session.Controls = Controls;
+            _session.IsUrgent = IsUrgent;
             _session.Happened += Hear;
             _session.Left += _stage.Remove;
             tools.Sound.Occlusion = Hidden;

@@ -21,6 +21,7 @@ namespace LongNight.Play
             bool begins = act != _lastAct || (act == ActionId.Dodge && b!.ActionTime < _lastDodge);
             _lastAct = act;
             _lastDodge = act == ActionId.Dodge ? (float)b!.ActionTime : 0;
+            if (_isBreathless) { _isBreathless = false; _t.Interface.Hud.Breathless(); _t.Sound.Play("refuse"); }
             bool ranged = b != null && Weapons.Get(b.Weapon).Ranged;
             if (begins && up)
             {

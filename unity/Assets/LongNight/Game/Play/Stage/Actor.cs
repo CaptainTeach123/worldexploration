@@ -63,16 +63,29 @@ namespace LongNight.Play
         public void Show(in ActorFrame f, Stage stage, float dt)
         {
             double shown = Clock.Show(f.act, f.actTime, dt, out double bodyTime);
-            Position = f.position; Act = f.act; ActTime = (float)shown;
+            Position = Rest(f.position, dt); Act = f.act; ActTime = (float)shown;
             var state = new CharacterState
             {
-                position = f.position, yaw = f.yaw, velocity = f.velocity, act = f.act, actTime = (float)shown, weapon = f.weapon?.Name() ?? "",
+                position = Position, yaw = f.yaw, velocity = f.velocity, act = f.act, actTime = (float)shown, weapon = f.weapon?.Name() ?? "",
                 lantern = f.lantern, alert = f.alert, talking = f.talking, crouching = f.crouching, health = f.health, lookAt = f.lookAt,
             };
             _view.Show(state, (float)bodyTime);
             StepLamp(f, dt);
             StepTrail(f);
             if (f.act != "dodge" && f.act != "down" && f.act != "dead") Tread(f, stage, dt);
+        }
+
+        private Vector3 _heldBack;
+
+        /// <summary>
+        /// Two bodies that are held by a blow stay where they met. A sliding figure in a still pose would take the weight out
+        /// of it. Afterwards they make up for the way within a moment.
+        /// </summary>
+        private Vector3 Rest(Vector3 to, float dt)
+        {
+            if (Clock.IsHeld) { Vector3 back = Position - to; _heldBack = back.sqrMagnitude < 1 ? back : Vector3.zero; }
+            else _heldBack = _heldBack.sqrMagnitude < 0.0001f ? Vector3.zero : _heldBack * Mathf.Exp(-dt * 14);
+            return to + _heldBack;
         }
 
         public void Struck(Vector3 from, float strength) => (_view as IBodyView)?.Struck(from, strength);

@@ -20,5 +20,7 @@ namespace LongNight.Rules
         internal Func<GameServer, List<ServerPlayer>, Rng, ITown>? Town { get; set; }
         /// <summary>Makes the physics. Null uses <see cref="PlainPhysics"/>.</summary>
         public Func<WorldMap, IPhysics>? Physics { get; set; }
+        /// <summary>Tells what happens only together with snapshots, as the browser version did. For its recordings.</summary>
+        internal bool GathersEvents { get; set; }
     }
 }

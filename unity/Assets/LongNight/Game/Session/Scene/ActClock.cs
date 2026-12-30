@@ -15,6 +15,9 @@ namespace LongNight.Session
         private double _behind, _held;
         private string _act = "";
 
+        /// <summary>What the player asks for with a button. Such an act is never kept waiting, not even by a blow that has just landed.</summary>
+        private static bool IsWilled(string act) => act == "dodge" || act == "light1" || act == "light2" || act == "heavy" || act == "block";
+
         /// <summary>Holds still for some seconds.</summary>
         public void Hold(double seconds) => _held = Math.Max(_held, seconds);
         public bool IsHeld => _held > 0;
@@ -23,7 +26,7 @@ namespace LongNight.Session
         public double Show(string act, double time, double dt, out double bodyTime)
         {
             // A new act begins at its beginning, whatever was held before.
-            if (act != _act) { _act = act; _behind = Math.Min(_behind, 0.05); }
+            if (act != _act) { _act = act; _behind = Math.Min(_behind, 0.05); if (IsWilled(act)) _held = _behind = 0; }
             if (_held > 0)
             {
                 double still = Math.Min(dt, _held);

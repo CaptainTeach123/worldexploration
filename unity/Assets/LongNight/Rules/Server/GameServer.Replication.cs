@@ -18,7 +18,7 @@ namespace LongNight.Rules
         private readonly List<EntityState>[] _shownOnlyTo = { new List<EntityState>(), new List<EntityState>(), new List<EntityState>(), new List<EntityState>() };
         private readonly List<GameEvent> _heard = new List<GameEvent>();
 
-        /// <summary>An event waiting for the next snapshot, and who should hear of it.</summary>
+        /// <summary>An event waiting for the end of the tick, and who should hear of it.</summary>
         private readonly struct QueuedEvent
         {
             public readonly GameEvent Event;
@@ -73,10 +73,22 @@ namespace LongNight.Rules
                 IClientLink? link = p.Connection?.Link;
                 if (link == null) continue;
                 link.Send(new SnapshotMessage(TickCount, timeMs, DescribeSelf(p), EntitiesNear(p), world, quest, party, telegraphs));
+                TellOfTown(p, link);
+            }
+            TellEvents();
+        }
+
+        /// <summary>What has happened is told in the tick in which it happens. A blow must be heard and felt when it lands, and not with the next snapshot.</summary>
+        private void TellEvents()
+        {
+            if (_events.Count == 0) return;
+            foreach (ServerPlayer p in _players)
+            {
+                IClientLink? link = p.Connection?.Link;
+                if (link == null) continue;
                 _heard.Clear();
                 foreach (QueuedEvent e in _events) if (e.Reaches(p)) _heard.Add(e.Event);
                 if (_heard.Count > 0) link.Send(new EventsMessage(_heard.ToArray()));
-                TellOfTown(p, link);
             }
             _events.Clear();
         }

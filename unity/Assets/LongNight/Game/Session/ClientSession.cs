@@ -24,21 +24,32 @@ namespace LongNight.Session
 
         private IServerLink _link;
         private readonly IPhysics _physics;
-        private readonly Playback _playback = new Playback(Simulation.InterpolationDelayMs);
+        private readonly Playback _playback;
         private readonly Dictionary<int, Remote> _remotes = new Dictionary<int, Remote>();
         private readonly List<int> _gone = new List<int>();
         private readonly List<GroundPoint> _focus = new List<GroundPoint> { default };
         private Prediction? _prediction;
+        /// <summary>The body one step ago, and where it was a step before that.</summary>
         private Body _before = new Body();
-        private double _offX, _offY, _offZ, _accumulated, _now, _snapshotAt, _drawnYaw;
+        private DrawnPose _earlier;
+        /// <summary>Time that still has to be stepped. Below zero after a step that was taken early.</summary>
+        private double _accumulated;
+        private double _offX, _offY, _offZ, _now, _snapshotAt, _drawnYaw, _actTime;
+        private ActionId _act;
         private long _sequence;
         private bool _gateOpen = true, _toldEnded;
 
         /// <param name="physics">Must be of the same kind as the server's, with a map of its own.</param>
-        public ClientSession(IServerLink link, WorldMap map, IPhysics physics) { _link = link; Map = map; _physics = physics; }
+        public ClientSession(IServerLink link, WorldMap map, IPhysics physics) { _link = link; Map = map; _physics = physics; _playback = new Playback(link is NetClient ? Simulation.InterpolationDelayMs : Simulation.LocalDelayMs); }
 
         /// <summary>Asked once for every step of the simulation.</summary>
         public Func<Intent> Controls { get; set; } = () => default;
+
+        /// <summary>
+        /// Asked once a frame: whether the player has just pressed something that the next step would act on. That step is
+        /// then taken in this very frame, and the one after it later, so that no more steps are taken than time allows.
+        /// </summary>
+        public Func<bool> IsUrgent { get; set; } = () => false;
 
         public event Action<GameEvent>? Happened;
         /// <summary>The token to keep for the next visit.</summary>
@@ -71,6 +82,11 @@ namespace LongNight.Session
         public Prediction? Prediction => _prediction;
         /// <summary>Where to draw the player.</summary>
         public DrawnPose View { get; private set; }
+        /// <summary>
+        /// Seconds since the player's own act began, for the picture. It runs with every frame, while the simulation moves in
+        /// steps, and is ahead of it by a frame when the act begins: that is when the picture will be seen.
+        /// </summary>
+        public double ActTime => _actTime;
         /// <summary>Server time of what is drawn, in milliseconds.</summary>
         public double DrawnTime { get; private set; }
         /// <summary>Seconds since the newest snapshot came in, and no more than a few of them are usually apart.</summary>
@@ -107,6 +123,7 @@ namespace LongNight.Session
             if (_prediction == null) { if (IsDead) DrawOthers(real); return; }
 
             _accumulated = Math.Min(_accumulated + dt, Dt * 5);
+            if (_accumulated < Dt && _accumulated >= 0 && dt > 0 && IsUrgent()) { _accumulated -= Dt; Step(); }
             while (_accumulated >= Dt) { _accumulated -= Dt; Step(); }
             _focus[0] = new GroundPoint(_prediction.Body.X, _prediction.Body.Z);
             _physics.Focus(_focus, 1);
@@ -127,6 +144,7 @@ namespace LongNight.Session
             // Rounded before use, so that both ends run exactly the same numbers and fewer bytes travel.
             var command = new InputCommand(++_sequence, GameMath.RoundTo(want.MoveX, 1000), GameMath.RoundTo(want.MoveZ, 1000),
                 GameMath.RoundTo(GameMath.WrapAngle(want.Yaw), 1000), want.Buttons);
+            _earlier = new DrawnPose(_before.X, _before.Y, _before.Z, _before.Yaw);
             _before = _prediction!.Body.Copy();
             _prediction.Apply(command);
             Send(new InputMessage(command));
@@ -179,20 +197,23 @@ namespace LongNight.Session
                 _focus[0] = new GroundPoint(truth.X, truth.Z);
                 _physics.Focus(_focus);
                 _prediction = new Prediction(_physics, truth);
-                _before = truth.Copy();
+                Stand(truth);
                 _offX = _offY = _offZ = 0;
                 View = new DrawnPose(truth.X, truth.Y, truth.Z, truth.Yaw);
                 _drawnYaw = truth.Yaw;
                 return;
             }
-            if (m.Self.Health <= 0) { _prediction.Accept(truth); _before = truth.Copy(); return; }
+            if (m.Self.Health <= 0) { _prediction.Accept(truth); Stand(truth); return; }
             Body had = _prediction.Body;
             if (GameMath.Distance(truth.X, truth.Z, had.X, had.Z) > 12) { _focus[0] = new GroundPoint(truth.X, truth.Z); _physics.Focus(_focus); }
             _prediction.Reconcile(truth, m.Self.Acknowledged);
             Body now = _prediction.Body;
             if (_prediction.Error < Teleport) { _offX += had.X - now.X; _offY += had.Y - now.Y; _offZ += had.Z - now.Z; }
-            else { _offX = _offY = _offZ = 0; _before = now.Copy(); }
+            else { _offX = _offY = _offZ = 0; Stand(now); }
         }
+
+        /// <summary>Nothing is drawn between here and where they were before.</summary>
+        private void Stand(Body b) { _before = b.Copy(); _earlier = new DrawnPose(b.X, b.Y, b.Z, b.Yaw); }
 
         private void TakeOther(in EntityState e, SnapshotMessage m)
         {
@@ -208,15 +229,30 @@ namespace LongNight.Session
 
         private void DrawSelf(double dt)
         {
-            Body p = _prediction!.Body, q = _before;
+            Body p = _prediction!.Body, b = _before;
             double fade = Math.Exp(-dt * 12), t = _accumulated / Dt;
             _offX *= fade; _offY *= fade; _offZ *= fade;
-            if (GameMath.Distance(p.X, p.Z, q.X, q.Z) > 2) t = 1;
-            double y = GameMath.Lerp(q.Y, p.Y, t) + _offY;
+            var now = new DrawnPose(p.X, p.Y, p.Z, p.Yaw);
+            var before = new DrawnPose(b.X, b.Y, b.Z, b.Yaw);
+            DrawnPose at = GameMath.Distance(p.X, p.Z, b.X, b.Z) > 2 ? now : t < 0 ? DrawnPose.Between(_earlier, before, 1 + t) : DrawnPose.Between(before, now, t);
+            double y = at.Y + _offY;
             // Steps and kerbs are smoothed, falls and leaps are not.
             double drawnY = Math.Abs(View.Y - p.Y) > 2 ? y : View.Y + (y - View.Y) * (1 - Math.Exp(-22 * dt));
-            _drawnYaw = GameMath.DampAngle(_drawnYaw, q.Yaw + GameMath.WrapAngle(p.Yaw - q.Yaw) * t, 24, dt);
-            View = new DrawnPose(GameMath.Lerp(q.X, p.X, t) + _offX, drawnY, GameMath.Lerp(q.Z, p.Z, t) + _offZ, _drawnYaw);
+            // A blow is aimed when it begins, and the body turns into it at once.
+            bool strikes = Weapons.Get(p.Weapon).AttackFor(p.Action) != null;
+            _drawnYaw = GameMath.DampAngle(_drawnYaw, strikes ? p.Yaw : at.Yaw, strikes ? 45 : 24, dt);
+            View = new DrawnPose(at.X + _offX, drawnY, at.Z + _offZ, _drawnYaw);
+            RunAct(p, dt);
+        }
+
+        private void RunAct(Body p, double dt)
+        {
+            double truth = p.ActionTime + _accumulated;
+            if (p.Action != _act || truth < _actTime - 0.15) { _act = p.Action; _actTime = Math.Max(truth, dt); return; }
+            // Back to the time of the simulation gently, long before a blow lands.
+            _actTime += dt;
+            double off = truth - _actTime;
+            _actTime = Math.Abs(off) > 0.15 ? Math.Max(0, truth) : _actTime + GameMath.Clamp(off, -0.3 * dt, 0.5 * dt);
         }
 
         private void DrawOthers(double real)

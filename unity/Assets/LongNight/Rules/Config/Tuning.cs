@@ -11,6 +11,8 @@ namespace LongNight.Rules
         public const int SnapshotEvery = 2;
         /// <summary>Other people and creatures are drawn this far in the past.</summary>
         public const int InterpolationDelayMs = 140;
+        /// <summary>The same in a world on this PC, where no snapshot is ever late: a little more than from one to the next.</summary>
+        public const int LocalDelayMs = 80;
         /// <summary>Most commands used in one tick, so that a burst cannot become extra speed.</summary>
         public const int MaxInputsPerTick = 3;
         public const int InputBudgetMax = 12;

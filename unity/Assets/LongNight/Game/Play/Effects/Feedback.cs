@@ -45,7 +45,7 @@ namespace LongNight.Play
                 case HitResult.Parry:
                     _stage.Specks.Throw(Speck.Spark, at, -along * 2.4f + Vector3.up * 2, 4, 34, 0.045f, 0.55f);
                     Hold(target, by, 0.13f);
-                    _camera.Kick(-along * 0.25f); _camera.Shake(0.4f);
+                    _camera.Kick(-along * 0.25f); _camera.Shake(0.4f); _camera.Punch(0.7f);
                     break;
                 default:
                     _stage.Specks.Throw(Speck.Dust, at, along * 0.6f + Vector3.up * 0.4f, 0.5f, 7, 0.4f, 0.8f);
@@ -61,7 +61,8 @@ namespace LongNight.Play
             else if (me) _input.Rumble(0.35f, e.Result == HitResult.Parry ? 1 : 0.5f, 0.14f);
             else if (mine)
             {
-                _camera.Shake(0.12f + weight * 0.25f); _camera.Kick(along * (0.06f + weight * 0.16f));
+                _camera.Shake(0.12f + weight * 0.25f); _camera.Kick(along * (0.06f + weight * 0.2f));
+                if (e.Result == HitResult.Riposte || weight > 0.5f) _camera.Punch(0.25f + weight * 0.5f);
                 _input.Rumble(0.15f + weight * 0.5f, 0.35f, 0.09f + weight * 0.08f);
             }
         }
@@ -79,7 +80,7 @@ namespace LongNight.Play
             else if (kind == EntityKind.Voice) _stage.Specks.Throw(Speck.Dust, at, along * 1.4f + Vector3.up, 1, 16, 0.5f, 1.2f);
             else if (kind == EntityKind.Marrow) { _stage.Specks.Throw(Speck.Splash, at, along * 3 + Vector3.up * 1.6f, 1.5f, drops, 0.045f, 0.7f); Blood(at, along, drops / 3, weight * 0.6f); }
             else Blood(at, along, drops, weight);
-            Hold(target, by, 0.045f + weight * (beast ? 0.075f : 0.05f));
+            Hold(target, by, 0.045f + weight * (beast ? 0.09f : 0.05f));
         }
 
         private void Blood(Vector3 at, Vector3 along, int drops, float weight)
