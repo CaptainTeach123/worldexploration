@@ -4,12 +4,12 @@ import { CHUNK, type Collider, type Placement } from '@tln/game/world/types';
 import { WorldMap } from '@tln/game/world/worldMap';
 import { OpenSky } from './openSky';
 import { buildPortcullis, buildProp } from '../kit/props';
-import { buildTree, buildTuft } from '../kit/trees';
+import { buildRock, buildTree, buildTuft } from '../kit/trees';
 
 export type GeoRequest =
   | { id: number; t: 'static'; ox: number; oz: number; fine: boolean; list: Placement[]; tiles: Record<string, number> }
   | { id: number; t: 'terrain'; cx: number; cz: number; n: number }
-  | { id: number; t: 'proto'; kind: string; seed: number; detail: 0 | 1; tiles: Record<string, number> };
+  | { id: number; t: 'proto'; kind: string; seed: number; detail: number; tiles: Record<string, number> };
 export interface GeoPart { mat: string; attrs: Record<string, { a: Float32Array; n: number }>; index: Uint32Array }
 export interface Mark { name: string; x: number; y: number; z: number }
 export interface GeoReply { id: number; parts: GeoPart[]; marks: Mark[] }
@@ -81,8 +81,9 @@ export function produce(q: GeoRequest): GeoReply {
   if (q.t === 'static') b.fine = q.fine;
   if (q.t === 'static') for (const p of q.list) { b.reset().move(p.x - q.ox, p.y, p.z - q.oz).rotY(p.yaw).scale(p.scale); buildProp(b, p); }
   else if (q.kind === 'portcullis') buildPortcullis(b);
-  else if (q.kind.startsWith('tuft_')) buildTuft(b, q.kind.slice(5) as 'grass');
+  else if (q.kind.startsWith('tuft_')) buildTuft(b, q.kind.slice(5), q.seed, q.detail);
   else if (['oak', 'oldoak', 'dead', 'pine', 'sapling'].includes(q.kind)) buildTree(b, q.kind, q.seed, q.detail);
+  else if (q.kind === 'rock') buildRock(b, q.seed, q.detail);
   else buildProp(b, { kind: q.kind, x: 0, y: 0, z: 0, yaw: 0, scale: 1, seed: q.seed });
   const parts = pack(b);
   if (q.t === 'static') {

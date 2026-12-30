@@ -15,6 +15,8 @@ const SURF: Record<string, SurfaceDef> = {
   iron: { tex: 'iron', tile: 1.2, metal: 0.75, porous: 0.4 }, steel: { tex: 'iron', tile: 1.2, metal: 1, rough: 0.55, porous: 0.2, tint: 0xffffff },
   cloth: { tex: 'cloth', tile: 1, porous: 0.6, doubleSided: true }, leather: { tex: 'leather', tile: 0.8, porous: 0.4, tint: 0x8a6a4c }, thatch: { tex: 'grass', tile: 1.1, porous: 0.7, tint: 0xc8a878, doubleSided: true },
 };
+// Trees and boulders place their own moss in vertex colour, so the shared moss layer only dusts them.
+SURF.bark.moss = 0.5; SURF.boulder = { tex: 'rock', tile: 2.6, moss: 0.16, porous: 0.8, normal: 1.25 };
 /** Texture repeat in metres for each material, as the mesh builder needs it. */
 export const TILES: Record<string, number> = { ...Object.fromEntries(Object.entries(SURF).map(([k, v]) => [k, v.tile])), stained: 2.2, pane: 1, wax: 1, flame: 1, ember: 1, dark: 1, beam: 1, leaf_oak: 1, leaf_ivy: 1, leaf_pine: 1, leaf_fern: 1, leaf_grass: 1 };
 
@@ -33,7 +35,7 @@ export class Library {
     if (SURF[key]) return surfaceMaterial(SURF[key], this.tex);
     if (key === 'terrain') return terrainMaterial(this.tex);
     if (key === 'stained' || key === 'pane') return paneMaterial(this.tex, key === 'stained');
-    if (key.startsWith('leaf_')) return foliageMaterial(key, this.tex, { sway: key === 'leaf_grass' ? 0.16 : key === 'leaf_fern' ? 0.09 : key === 'leaf_ivy' ? 0.05 : 0.2, cutoff: key === 'leaf_pine' ? 0.35 : 0.42, tint: key === 'leaf_oak' ? 0xccdf7e : key === 'leaf_grass' ? 0xb8b880 : 0xb4cc92 });
+    if (key.startsWith('leaf_')) return foliageMaterial(key, this.tex, { sway: ({ leaf_grass: 0.16, leaf_fern: 0.08, leaf_ivy: 0.05, leaf_litter: 0, leaf_bramble: 0.06, leaf_twig: 0.12 } as Record<string, number>)[key] ?? 0.2, cutoff: 0.4 });
     const flat = (o: THREE.MeshStandardMaterialParameters): THREE.Material => new THREE.MeshStandardNodeMaterial(o);
     if (key === 'wax') return flat({ color: 0xc9b891, roughness: 0.6, emissive: 0x3a1c08, emissiveIntensity: 0.6 });
     if (key === 'dark') return flat({ color: 0x050506, roughness: 0.9 });

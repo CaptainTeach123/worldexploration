@@ -175,6 +175,10 @@ export class MeshBuilder {
     return this;
   }
 
+  /** Raw vertices and faces, for organic shapes that work out their own normals. Uses the current material and tint. */
+  point(p: V3, n: V3, u: number, v: number, sway = 0): number { this.sway = sway; const k = this.vert(p, n, u, v); this.sway = 0; return k; }
+  face(a: number, b: number, c: number): this { this.b.i.push(a, b, c); return this; }
+
   /** Crossed or single foliage card whose normals point away from a centre, for soft crown shading. */
   card(x: number, y: number, z: number, w: number, h: number, yaw: number, pitch: number, centre: V3, sway0 = 0, sway1 = 1): this {
     const e = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')), pts: [number, number, number, number, number][] = [[-w / 2, 0, 0, 0, sway0], [w / 2, 0, 1, 0, sway0], [w / 2, h, 1, 1, sway1], [-w / 2, h, 0, 1, sway1]], ids: number[] = [];

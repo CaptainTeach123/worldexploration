@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, Break, cameraPosition, color, dFdx, dFdy, dot, faceDirection, float, Fn, hash, If, instanceIndex, Loop, mix, mrt, normalMap, normalView, normalWorld, normalWorldGeometry, positionLocal, positionView, positionWorld, roughness, sin, smoothstep, specularF90, texture, uv, vec2, vec3, vec4, vertexColor } from 'three/tsl';
+import { attribute, Break, cameraPosition, color, dFdx, dFdy, diffuseColor, dot, faceDirection, float, Fn, hash, If, instanceIndex, Loop, mix, mrt, normalMap, normalView, normalWorld, normalWorldGeometry, positionLocal, positionView, positionViewDirection, positionWorld, roughness, sin, smoothstep, specularF90, texture, uv, vec2, vec3, vec4, vertexColor } from 'three/tsl';
 import { env, features, noiseTexture } from './env';
 
 /* TSL node types are deep generics that slow the compiler and add little safety here. */
@@ -208,25 +208,37 @@ export function terrainMaterial(tex: TextureSource): THREE.MeshStandardNodeMater
   return m;
 }
 
-/** Alpha-tested leaves with wind and a cheap translucency term. Works with InstancedMesh. */
+/** A leaf is thin: light that strikes the far side comes through warmer and greener, most strongly towards the source. */
+class ThinLeafLighting extends (THREE as N).PhysicalLightingModel {
+  direct(input: N, builder: N): void {
+    super.direct(input, builder);
+    const L: N = input.lightDirection, through: N = dot(positionViewDirection as N, L.negate()).max(0).pow(5).mul(0.85).add(dot(normalView as N, L.negate()).max(0).mul(0.42));
+    input.reflectedLight.directDiffuse.addAssign((diffuseColor as N).rgb.mul(vec3(1.35, 1.2, 0.45)).mul(input.lightColor).mul(through.mul(0.318)));
+  }
+}
+class LeafMaterial extends MatteStandardMaterial { override setupLightingModel(): N { return new ThinLeafLighting(); } }
+
+/** Alpha-tested leaves with wind and light passing through. Works with InstancedMesh, whose instance colour tints each plant. */
 export function foliageMaterial(name: string, tex: TextureSource, o: { sway: number; bend?: boolean; tint?: number; cutoff?: number }): THREE.MeshStandardNodeMaterial {
-  const m = new MatteStandardMaterial({ side: THREE.DoubleSide });
-  const t = tex(name), c: N = texture(t.c, uv()), seed: N = hash(instanceIndex);
-  const vary: N = seed.mul(0.5).add(0.72);
-  const sn: N = snowCover(positionWorld, normalWorldGeometry.y, 0.28).mul(0.85).toVar();
-  m.colorNode = mix(c.rgb.mul(vertexColor().rgb).mul(vary).mul(color(o.tint ?? 0xffffff)), SNOW, sn);
-  m.opacityNode = c.a; m.alphaTest = o.cutoff ?? 0.42;
-  m.roughnessNode = float(0.86).sub(env.wet.mul(0.34)); m.metalnessNode = float(0);
+  const m = new LeafMaterial({ side: THREE.DoubleSide });
+  // Reading slightly finer levels than usual keeps the gaps between leaves open. Multisampled coverage hides the shimmer.
+  const t = tex(name), c: N = (texture(t.c, uv()) as N).bias(-0.6), at: N = positionWorld;
+  const vary: N = (texture(noiseTexture(), at.xz.mul(0.13).add(at.y.mul(0.09))) as N).r.mul(0.5).add(0.75);
+  const sn: N = snowCover(at, normalWorldGeometry.y, 0.28).mul(0.85).toVar();
+  m.colorNode = mix(c.rgb.mul(vertexColor().rgb).mul(vary).mul(color(o.tint ?? 0xffffff)).mul(float(1).sub((env.wet as N).mul(0.2))), SNOW, sn);
+  // Averaging alpha down the mip chain fattens dense sprays into solid plates and erases thin twigs. These factors, measured from the baked cards, keep the share of each card that is covered the same at every level.
+  const px: N = uv().mul(1024), level: N = dFdx(px).length().max(0.01).mul(dFdy(px).length().max(0.01)).log2().mul(0.5).sub(0.6).clamp(0, 7);
+  m.opacityNode = c.a.mul(name === 'leaf_twig' ? smoothstep(2, 6, level).mul(0.5).add(1) : float(1).sub(smoothstep(0, 2.2, level).mul(name === 'leaf_pine' ? 0.27 : 0.15))); m.alphaTest = o.cutoff ?? 0.42; m.alphaToCoverage = true;
+  m.roughnessNode = float(0.8).sub(env.wet.mul(0.34)); m.metalnessNode = float(0);
   // Undo the back-face flip: leaves are lit by the shape of the crown rather than by each card.
   m.normalNode = normalView.mul(faceDirection as N);
-  const thin: N = smoothstep(0.2, 1, dot(positionWorld.sub(cameraPosition).normalize(), env.sunDir as N).max(0));
-  m.emissiveNode = c.rgb.mul(vertexColor().rgb).mul(env.sunColor as N).mul(thin.mul(0.12));
   // Vertex colour alpha is unavailable, so sway weight travels in its own attribute.
   // Gusts cross the land as moving fronts, so that a wood bows in waves instead of trembling in place.
+  // positionLocal already holds the placed instance, so phase follows the ground and survives re-bucketing.
   const front: N = (texture(noiseTexture(), positionLocal.xz.mul(0.009).sub(vec2((env.time as N).mul(0.045), (env.time as N).mul(0.018)))) as N).level(0).r, push: N = smoothstep(0.4, 0.72, front).mul(1.7).add(0.35);
-  const k: N = attribute('sway', 'float'), ph: N = seed.mul(20);
-  const gust: N = sin((env.time as N).mul(1.3).add(ph).add(positionLocal.x.mul(0.4))).mul(0.6).add(sin((env.time as N).mul(3.7).add(ph.mul(1.7)).add(positionLocal.z.mul(1.3))).mul(0.3));
-  m.positionNode = positionLocal.add(vec3(gust.add(push.sub(0.35).mul(1.1)), gust.mul(0.25).sub(push.mul(0.12)), gust.mul(0.7).add(push.sub(0.35).mul(0.45))).mul(push).mul(k).mul(env.wind as N).mul(o.sway));
+  const k: N = attribute('sway', 'float'), T: N = env.time;
+  const gust: N = sin(T.mul(1.3).add(positionLocal.x.mul(0.4)).add(positionLocal.z.mul(0.23))).mul(0.6).add(sin(T.mul(3.7).add(positionLocal.z.mul(1.3)).add(positionLocal.y.mul(0.9))).mul(0.3)), flutter: N = sin(T.mul(9).add(positionLocal.x.mul(3.1)).add(positionLocal.y.mul(4.3))).mul(0.07);
+  m.positionNode = positionLocal.add(vec3(gust.add(push.sub(0.35).mul(1.1)), gust.mul(0.25).sub(push.mul(0.12)).add(flutter), gust.mul(0.7).add(push.sub(0.35).mul(0.45))).mul(push).mul(k).mul(env.wind as N).mul(o.sway));
   return m;
 }
 
