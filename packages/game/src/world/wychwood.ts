@@ -79,6 +79,8 @@ export function buildWychwood(t: Terrain): Settlement & { pois: Poi[]; territori
   const terr = (id: string, creature: Territory['creature'], s: number, off: number, radius: number): Territory => ({ id, creature, ...pickXZ(at(s, off)), radius });
   const territories: Territory[] = [
     terr('hound_edge', 'hound', 1500, 60, 520), terr('hound_marrow', 'hound', 2950, -60, 460), terr('hound_pass', 'hound', 5050, 60, 480),
+    // A steady traveller meets nightfall between here and the crag, so the moor must be inhabited.
+    terr('hound_moor', 'hound', 5850, -50, 620), terr('hound_crag', 'hound', 6500, 50, 420), terr('voice_moor', 'voice', 6050, 60, 640),
     terr('warden_stones', 'warden', 3650, 45, 210), terr('warden_deep', 'warden', 2250, -70, 170),
     terr('voice_cottage', 'voice', 1750, 60, 380), terr('voice_chapel', 'voice', 4300, 70, 520),
   ];

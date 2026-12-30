@@ -35,11 +35,18 @@ export class WorldMap {
       { id: 'abbey', name: "Saint Veyr's Abbey", x: t.abbey.x, z: t.abbey.z, radius: 46, s: t.road.length },
     ];
     this.territories = wood.territories; this.clues = wood.clues; this.gather = wood.gather;
-    for (const p of this.settlements) {
-      const k = chunkKey(Math.floor(p.x / CHUNK), Math.floor(p.z / CHUNK));
-      const l = this.fixed.get(k);
-      if (l) l.push(p); else this.fixed.set(k, [p]);
-    }
+    for (const p of this.settlements) this.file(p);
+  }
+  private file(p: Placement): void {
+    const k = chunkKey(Math.floor(p.x / CHUNK), Math.floor(p.z / CHUNK)), l = this.fixed.get(k);
+    if (l) l.push(p); else this.fixed.set(k, [p]);
+  }
+  /** Used by Nocturne Studio. Caches that depend on placements are dropped. */
+  addPlacement(p: Placement): void { this.settlements.push(p); this.file(p); this.scatterCache.clear(); this.colliderCache.clear(); }
+  removePlacement(p: Placement): void {
+    const i = this.settlements.indexOf(p); if (i >= 0) this.settlements.splice(i, 1);
+    for (const l of this.fixed.values()) { const j = l.indexOf(p); if (j >= 0) l.splice(j, 1); }
+    this.scatterCache.clear(); this.colliderCache.clear();
   }
 
   height(x: number, z: number): number { return this.terrain.height(x, z); }

@@ -24,8 +24,8 @@ export interface AtmosphereInput {
 }
 interface Key { top: number; hor: number; sun: number; sunI: number; amb: number; ground: number; ambI: number; fog: number }
 const DAY: Key = { top: 0x66798a, hor: 0x9ea399, sun: 0xffdcae, sunI: 4.2, amb: 0xadafa8, ground: 0x6a5d49, ambI: 1.3, fog: 0.0034 };
-const DUSK: Key = { top: 0x35384c, hor: 0x86706a, sun: 0xff9a58, sunI: 2.6, amb: 0x7a7896, ground: 0x3c3029, ambI: 0.95, fog: 0.0052 };
-const NIGHT: Key = { top: 0x06080d, hor: 0x151b20, sun: 0xa6bccf, sunI: 0.6, amb: 0x465463, ground: 0x1c1b18, ambI: 0.85, fog: 0.007 };
+const DUSK: Key = { top: 0x35384c, hor: 0x86706a, sun: 0xff9a58, sunI: 2.6, amb: 0x807a88, ground: 0x43362e, ambI: 0.95, fog: 0.0052 };
+const NIGHT: Key = { top: 0x06080d, hor: 0x151b20, sun: 0xa6bccf, sunI: 0.6, amb: 0x465463, ground: 0x23221f, ambI: 1.6, fog: 0.007 };
 
 /** Sky dome, sun or moon, ambient light and analytic height fog, all driven by one description of the weather. */
 export class Atmosphere {
@@ -121,7 +121,7 @@ export class Atmosphere {
     u.fogBase.value = lerp(u.fogBase.value, i.baseY, 1 - Math.exp(-dt * 1.5));
     u.mist.value = clamp(0.02 + n * 0.5 + d * 0.38 + i.mist * 0.45) * (1 - i.indoor);
     u.windows.value = lerp(0.12, 2.6, clamp(n + d * 0.8));
-    this.exposure = lerp(this.exposure, lerp(lerp(1.15, 1.6, n), 1.25, d) * (1 + i.indoor * lerp(0.7, 0.15, n)), 1 - Math.exp(-dt * 1.2));
+    this.exposure = lerp(this.exposure, lerp(lerp(1.42, 1.6, n), 1.4, d) * (1 + i.indoor * lerp(0.7, 0.15, n)), 1 - Math.exp(-dt * 1.2));
 
     // Snap the shadow frustum to whole texels, so that shadows do not crawl as the camera moves.
     const s = this.key.shadow, texel = (this.range * 2) / s.mapSize.x, dir = u.sunDir.value;

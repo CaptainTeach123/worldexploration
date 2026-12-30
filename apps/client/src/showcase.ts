@@ -22,7 +22,7 @@ export function shots(map: WorldMap): Record<string, Shot> {
     gate_outside: { cam: [7, 2.4, -172], look: [0, 9, -118], t: T, weather: 'overcast', ground: true },
     road_day: along(1700, 26, 2, 2.6, D, 'mist'), road_night: { ...along(1240, 26, 1.9, 2.2, N, 'mist', 0, 0.7), lantern: true },
     bridge_dusk: { ...along(2940, 60, 3.4, 1, T, 'overcast', 13), fov: 58 },
-    chapel_night: { ...poi('chapel', 17, 21, 2.6, 4, N, 'clear'), lantern: true }, stones_dusk: poi('stones', 14, 16, 2.2, 3.5, T, 'mist'), cottage_day: poi('cottage', 11, 11, 2, 2.4, D, 'overcast'),
+    chapel_night: { ...poi('chapel', 17, 21, 2.6, 4, N, 'clear'), lantern: true }, stones_dusk: poi('stones', -13, 9, 2.2, 3.5, T, 'mist'), cottage_day: poi('cottage', 11, 11, 2, 2.4, D, 'overcast'),
     abbey_far: { ...along(map.terrain.road.length - 330, 200, 3.5, 24, 0.4, 'overcast', 6), fov: 48 }, abbey_court: { cam: [ab.x + 5, 2.4, ab.z + 37], look: [ab.x - 1, 11, ab.z], t: T, weather: 'clear', ground: true, fov: 64 },
     lineup: { cam: [0.5, 1.9, -11.5], look: [0.5, 1.15, -20], t: D, weather: 'overcast', ground: true, fov: 50, actors: [
       { kind: 'player', at: [-3.2, -17], yaw: 0, act: 'move', t: 0, weapon: 'sword', lantern: true }, { kind: 'player', at: [-1.7, -17], yaw: 0.5, act: 'light1', t: 0.26, weapon: 'sword' }, { kind: 'player', at: [0, -17], yaw: 0.9, act: 'move', t: 0, speed: 3.4, weapon: 'spear' }, { kind: 'npc', look: 5, at: [1.5, -17], yaw: 0, act: 'move', t: 0 },

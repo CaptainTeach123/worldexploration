@@ -102,7 +102,7 @@ const KIT: Record<string, Build> = {
     b.grimeBase = 0; b.mat('ashlar', 0.95).extrude(rect(-10, 0, 10, 14), [archPath(5.2, 6.4, 1.02, 9)], -4, 4); b.grimeBase = null; for (const q of [0, Math.PI]) { b.push().rotY(q); b.mat('ashlar'); hood(b, 0, 0, 5.2, 6.4, 4, 4, 0.28); for (const s of [-1, 1]) { b.lathe(s * 7.4, 4, [[2.5, 0], [2.25, 2], [2.2, 2.3], [2.2, 14.5], [2.55, 15.3], [2.55, 16.6]], 12, false); for (const y of [4, 8, 12]) { b.mat('dark').box(s * 7.4, y, 6.18, 0.16, 1.5, 0.08); b.mat('ashlar'); } b.mat('slate').lathe(s * 7.4, 4, [[2.5, 16.4], [2.1, 17.4], [0.08, 24]], 12, false); b.mat('iron').lathe(s * 7.4, 4, [[0.06, 23.8], [0.15, 24.2], [0, 26]], 5); b.mat('ashlar'); } b.moulding(shift(archPath(2.4, 3, 1.02), 0, 8.6), -0.2, 4, 4.3); b.push().move(0, 8.6, 4.05); mourner(b, 0, 0, 0.1, 1.35, 0); b.pop(); b.box(0, 7.9, 4.2, 9.8, 0.35, 0.6, 0.1).box(0, 12.6, 4.2, 9.8, 0.35, 0.6, 0.1); crenels(b, -5.2, 5.2, 14, 3.9); for (const s of [-1, 1]) wallLantern(b, s * 3.35, 3, 4.1); b.pop(); }
   },
 };
-export const hasKit = (kind: string): boolean => kind in KIT;
+export const PREFABS: readonly string[] = Object.keys(KIT);
 /** Append the geometry of a placement to a builder that is already positioned. */
 export function buildProp(b: MeshBuilder, pl: Placement): void { KIT[pl.kind]?.(b, makeRng(pl.seed), pl); void parapet; }
 /** Portcullis, modelled apart from the gatehouse because it moves. Origin at the threshold. */

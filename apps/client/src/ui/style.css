@@ -23,13 +23,13 @@
 .bar{height:7px;background:#0009;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;width:100%;transform-origin:left}
 .hp i{background:linear-gradient(#b9493a,#7d241b)}.st i{background:linear-gradient(#a7a27f,#68654c)}.oil i{background:linear-gradient(#e6a257,#9a5c1f)}.bar.oil{height:3px}
 .arm{color:var(--dim);font-size:16px}
-.belt{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:min(560px,52vw)}
-.belt button{background:#0008;border:0;padding:5px 9px;font-size:15px;line-height:1.2;cursor:pointer;text-align:left;min-width:66px}
-.belt b{color:var(--ember);font-weight:600;margin-right:4px}.belt .none{opacity:.38}
-.dial{position:absolute;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:172px;text-align:center;font-size:15px;color:var(--dim)}
+.belt{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:min(460px,46vw)}
+.belt button{background:#0008;border:0;padding:4px 8px;font-size:15px;line-height:1.2;cursor:pointer;text-align:left}
+.belt b{color:var(--ember);font-weight:600;margin-right:4px}.belt .none{display:none}
+.dial{position:absolute;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:172px;text-align:center;font-size:16px;color:var(--bone)}
 .dial svg{display:block;width:100%}
 .prompt{position:absolute;left:50%;bottom:23%;transform:translateX(-50%);font-size:20px;white-space:nowrap}.prompt kbd{font:600 15px 'Cormorant Garamond';color:var(--ink);background:var(--bone);padding:1px 8px;margin-right:9px;text-shadow:none}
-.say{position:absolute;left:50%;bottom:11%;transform:translateX(-50%);width:min(640px,86vw);text-align:center;font-size:21px;transition:opacity .5s}.say em{display:block;font:italic 400 17px 'IM Fell English';color:var(--ember)}
+.say{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);width:min(640px,86vw);text-align:center;font-size:21px;transition:opacity .5s}.say em{display:block;font:italic 400 17px 'IM Fell English';color:var(--ember)}
 .toasts{position:absolute;left:var(--edge);top:max(16px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:3px;max-width:44vw}.toasts div{animation:fade 6s forwards;font-size:17px}
 @keyframes fade{0%{opacity:0}6%,78%{opacity:1}100%{opacity:0}}
 .quest{position:absolute;left:0;right:0;top:19%;text-align:center;padding:0 20px;transition:opacity 1.4s}.quest h2{font:400 clamp(30px,5vw,52px)/1.1 'IM Fell English';margin:0 0 6px}.quest p{margin:0 auto;max-width:32em;color:#d3c7ad}

@@ -1,0 +1,19 @@
+# Asset pipeline
+
+| Asset | Source | Command |
+|---|---|---|
+| Surface and leaf textures | Baked from code, `tools/bake-textures.ts` | `npm run bake [-- name]` |
+| Architecture, props, trees | Procedural kit, `apps/client/src/kit`, built in workers | none |
+| Characters | Generated with Meshy from original prompts, remeshed, rigged | `npm run import-models -- <folder>` |
+| Motion | Meshy animation library, on the same rig | included in the import |
+| Sounds and voices | Generated with ElevenLabs from original prompts | files in `assets/audio` |
+
+**Importer.** Reads `<name>.rig.glb` or `<name>.low.glb`, plus `anim.<clip>.glb`. It writes meshopt-compressed models with WebP textures and one `motion.json` of quantised clips, and refuses models over 25,000 triangles. Any Blender export that uses the same joint names works too.
+
+**Texture sets.** `_c.webp` is colour with cavity shading. `_n.webp` packs the normal in RG and roughness in B.
+
+**Motion.** `MotionLibrary` measures each clip's stride speed and moment of contact when it loads, so feet match ground speed and blades land inside the server's active window without hand-tuning.
+
+**The Hound** has no humanoid rig. `autoSkin` binds its mesh to a skeleton defined in `characters/hound.ts`, and its gaits are procedural.
+
+**Generated content.** Characters: hunter, townsman, townswoman, guard, voice, warden, hound. Sounds: 19 effects made with `eleven_text_to_sound_v3`. Voice lines: 5, using the voices Callum and Edward with `eleven_v4`. Check the terms of both services for your plan before a commercial release.

@@ -519,7 +519,7 @@ export class GameServer implements BeastWorld {
     if (EXPEDITION[this.stage]?.on !== key) return;
     this.stage++;
     const q = EXPEDITION[this.stage];
-    for (const p of this.players.values()) { if (q.reward) this.gain(p, 'coin', q.reward); this.toast(p, q.title); }
+    if (q.reward) for (const p of this.players.values()) { this.gain(p, 'coin', q.reward); this.toast(p, `${q.reward} coin`); }
   }
 
   // --- Replication --------------------------------------------------------------------------

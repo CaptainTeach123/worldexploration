@@ -57,8 +57,9 @@ export const SURVIVAL = {
   lanternOilMax: 100,
   /** Oil per second. A full lantern lasts a little less than one night. */
   lanternBurn: 100 / (13 * 60),
-  fireFuelPerWood: 75,
-  fireFuelMax: 420,
+  /** Tuned with tools/soak.ts: a full pack of wood lasts from dusk to dawn in dry weather, and not in rain. */
+  fireFuelPerWood: 112,
+  fireFuelMax: 560,
   fireStartWood: 3,
   fireRadius: 9,
   wardRadius: 5.5,

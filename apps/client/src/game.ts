@@ -72,7 +72,7 @@ export class Game {
     if (v) return v;
     v = { kind: e.k, step: 0, last: { x: e.x, y: e.y, z: e.z, yaw: e.yaw, speed: 0, act: e.a, actT: 0, lantern: false } };
     if (e.k === 'player' || e.k === 'npc' || MONSTER.has(e.k)) { v.actor = this.cast.spawn(e.k, e.v ?? 0); this.stage.renderer.scene.add(v.actor.root); } else { v.thing = buildThing(this.stage.lib, e.k, e.n ?? '', e.id); v.thing.position.set(e.x, e.y, e.z); v.thing.rotation.y = e.yaw; this.stage.renderer.scene.add(v.thing); }
-    if (e.k === 'fire') v.light = this.stage.pool.add({ x: e.x, y: e.y + 0.75, z: e.z, g: 0.48, b: 0.15, intensity: 60, radius: 21, flicker: 0.3, priority: 12, air: 0.8 });
+    if (e.k === 'fire') v.light = this.stage.pool.add({ x: e.x, y: e.y + 0.75, z: e.z, g: 0.48, b: 0.15, intensity: 26, radius: 20, flicker: 0.3, priority: 12, air: 0.28 });
     if (e.k === 'clue') v.light = this.stage.pool.add({ x: e.x, y: e.y + 0.6, z: e.z, intensity: 4, radius: 5, flicker: 0.2, air: 0.6 });
     this.views.set(e.id, v);
     return v;
@@ -100,7 +100,7 @@ export class Game {
     for (const [id, r] of s.remotes) {
       const e = r.state, v = this.viewOf(e);
       if (v.actor) { this.pose(v, { x: r.pose.x, y: r.pose.y, z: r.pose.z, yaw: r.pose.yaw, speed: e.s ?? 0, act: e.a, actT: now / 1000 - r.actStart, lantern: !!e.l && e.k === 'player', weapon: e.k === 'player' ? e.w : undefined }, dt, onDeck || Math.hypot(r.pose.x - s.view.x, r.pose.z - s.view.z) > 30 ? null : ground, false); if (MONSTER.has(e.k)) near = Math.min(near, Math.hypot(r.pose.x - s.view.x, r.pose.z - s.view.z) - (e.k === 'warden' ? 10 : 0)); }
-      else if (v.thing) { v.thing.position.set(r.pose.x, r.pose.y, r.pose.z); if (e.k === 'fire') { const k = clamp((e.l ?? 0) * 2.4, 0, 1); v.light!.on = k > 0; v.light!.intensity = 22 + 44 * k; if (k > 0) { stage.world.fires.push({ x: e.x, y: e.y + 0.12, z: e.z, s: 0.65 + 0.5 * k }); if (Math.random() < dt * 7) this.specks.burst(e.x, e.y + 0.5, e.z, 1, 'ember'); } this.audio?.loop(`f${id}`, 'fire', e.x, e.y + 0.4, e.z, k > 0 ? 0.9 : 0); } }
+      else if (v.thing) { v.thing.position.set(r.pose.x, r.pose.y, r.pose.z); if (e.k === 'fire') { const k = clamp((e.l ?? 0) * 2.4, 0, 1); v.light!.on = k > 0; v.light!.intensity = 9 + 19 * k; if (k > 0) { stage.world.fires.push({ x: e.x, y: e.y + 0.12, z: e.z, s: 0.65 + 0.5 * k }); if (Math.random() < dt * 7) this.specks.burst(e.x, e.y + 0.5, e.z, 1, 'ember'); } this.audio?.loop(`f${id}`, 'fire', e.x, e.y + 0.4, e.z, k > 0 ? 0.9 : 0); } }
     }
     for (const [id, v] of this.views) if (!s.remotes.has(id)) this.drop(id, v);
     this.specks.update(dt);
@@ -108,7 +108,7 @@ export class Game {
     // Interaction.
     this.target = null; let bd = 3.3;
     if (self.hp > 0) for (const r of s.remotes.values()) { const e = r.state; if (!(e.k === 'npc' || e.k === 'clue' || e.k === 'gather' || e.k === 'fire' || (e.k === 'player' && (e.hp ?? 1) <= 0))) continue; const dx = r.pose.x - s.view.x, dz = r.pose.z - s.view.z, d = Math.hypot(dx, dz) - (d2(dx, dz, this.yaw) ? 0.7 : 0); if (d < bd) { bd = d; this.target = e; } }
-    this.hud.setPrompt(this.target && !this.hud.open ? promptFor(this.target) : null);
+    this.hud.setPrompt(this.target && !this.hud.open && !this.hud.speaking ? promptFor(this.target) : null);
     this.keys();
 
     this.camera(dt, self.hp > 0 ? 1.55 : 0.7);

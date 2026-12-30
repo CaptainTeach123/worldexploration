@@ -120,10 +120,21 @@ export class Beast {
     }
     return { x: this.home.x, z: this.home.z };
   }
+  /**
+   * Somewhere to go next. Travellers inside the territory draw its creature towards them, but only
+   * to a cautious distance: what happens then is up to its senses.
+   */
+  roam(near: number): { x: number; z: number } {
+    const p = this.w.prey.find((q) => !q.safe && !q.down && Math.hypot(q.x - this.home.x, q.z - this.home.z) < this.home.radius);
+    if (p && this.w.rng() < 0.35 + this.w.menace * 0.4) {
+      for (let i = 0; i < 8; i++) { const a = this.w.rng() * 6.283, d = 38 + this.w.rng() * 40, x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d; if (this.canStand(x, z)) return { x, z }; }
+    }
+    return this.wanderPoint(near);
+  }
   /** Far from every player only the abstract position is simulated. */
   drift(dt: number): void {
-    if (!this.goal || this.distTo(this.goal) < 3) this.goal = this.wanderPoint(90);
-    const d = this.distTo(this.goal) || 1, s = Math.min(d, 1.6 * dt);
+    if (!this.goal || this.distTo(this.goal) < 3) this.goal = this.roam(90);
+    const d = this.distTo(this.goal) || 1, s = Math.min(d, (this.def.kind === 'hound' ? 4.6 : 2.4) * dt);
     this.x += ((this.goal.x - this.x) / d) * s; this.z += ((this.goal.z - this.z) / d) * s; this.y = this.w.obstacles.ground(this.x, this.z);
   }
 }

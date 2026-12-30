@@ -62,6 +62,12 @@ describe('night', () => {
     for (const b of s.debugBeasts()) if (!b.asleep) expect(map.isSanctuary(b.x, b.z)).toBe(false);
     dev(a, 'time', 0.001); await run(s, 14); expect(s.debugBeasts().every((b) => b.asleep || b.fsm.state === 'rooted')).toBe(true);
   });
+  it('finds a traveller who is caught on the moor after dark', async () => {
+    // Regression: nightfall catches a steady walker near 6 km, where there were once no territories at all.
+    let noticed = 0;
+    for (let seed = 1; seed <= 4; seed++) { const s = await makeServer({ cycle: { daylight: 1, twilight: 0.5, night: 5000 }, seed }), a = await join(s, 'Late'); dev(a, 'road', 6000); await run(s, 240); if (a.events.some((e) => e.e === 'sound' && /howl|growl|voice/.test(e.s))) noticed++; }
+    expect(noticed).toBeGreaterThanOrEqual(2);
+  });
   it('never wakes a creature beside a player', async () => {
     for (let seed = 1; seed < 6; seed++) { const s = await makeServer({ cycle: { daylight: 1, twilight: 0.5, night: 100 }, seed }), a = await join(s, 'N'); dev(a, 'road', 1500); await run(s, 1.6); for (const b of s.debugBeasts()) if (!b.asleep) expect(Math.hypot(b.x - a.snap.self.x, b.z - a.snap.self.z)).toBeGreaterThan(50); }
   });

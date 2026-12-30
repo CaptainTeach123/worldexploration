@@ -17,7 +17,7 @@ export const voice: StateTable<Beast> = {
   drift: { parent: 'veil',
     enter: (b) => { b.play('drift'); b.hidden = true; b.target = 0; b.timer = 25 + b.w.rng() * 50; },
     tick: (b, dt) => {
-      if (!b.goal || b.moveTo(b.goal, 2.4, dt)) b.goal = b.wanderPoint();
+      if (!b.goal || b.moveTo(b.goal, 2.4, dt)) b.goal = b.roam(40);
       if (b.fsm.time < b.timer) return;
       const p = pickPrey(b);
       if (p && b.w.rng() < 0.35 + b.w.menace) { b.target = p.id; return 'lure'; }
@@ -41,7 +41,7 @@ export const voice: StateTable<Beast> = {
       const d = b.distTo(p);
       b.face(p, dt);
       if (b.fsm.time > b.timer) {
-        b.timer = b.fsm.time + 11 + b.w.rng() * 10; b.drive += 1;
+        b.timer = b.fsm.time + 15 + b.w.rng() * 15; b.drive += 1;
         // After a while it uses the name of someone the prey knows.
         const mates = b.w.prey.filter((q) => q.id !== p.id);
         if (b.drive >= 2 && mates.length) { const m = mates[Math.floor(b.w.rng() * mates.length)]; b.w.say(b, m.name, `${p.name}! Over here. I found something.`); b.w.sound('voice_hello', b.x, b.y + 1.6, b.z, 1); }
@@ -76,6 +76,6 @@ export const voice: StateTable<Beast> = {
   /** A true voice strips its shape and leaves it open to harm. */
   bared: { enter: (b) => { b.hidden = false; b.play('bared'); b.speed = 0; b.w.sound('shriek', b.x, b.y + 1.8, b.z, 0.9); }, tick: (b) => (b.fsm.time > 5 ? 'vanish' : undefined) },
   vanish: { enter: (b) => { b.play('vanish'); b.speed = 0; }, tick: (b) => (b.fsm.time > 1 ? 'spent' : undefined) },
-  spent: { parent: 'veil', enter: (b) => { b.hidden = true; b.target = 0; b.goal = null; }, tick: (b) => (b.fsm.time > 110 ? 'drift' : undefined) },
+  spent: { parent: 'veil', enter: (b) => { b.hidden = true; b.target = 0; b.goal = null; }, tick: (b) => (b.fsm.time > 170 ? 'drift' : undefined) },
   gone: { enter: (b) => { b.play('vanish'); }, tick: (b) => { if (b.fsm.time > 1) { b.hidden = true; b.asleep = true; } } },
 };

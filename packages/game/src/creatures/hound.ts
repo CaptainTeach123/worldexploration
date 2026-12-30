@@ -22,9 +22,9 @@ export const hound: StateTable<Beast> = {
     if (b.target && (!p || p.safe || p.down)) { b.target = 0; return 'prowl'; }
   } },
   prowl: { parent: 'wild',
-    enter: (b) => { b.play('walk'); b.goal = null; b.drive = Math.min(b.drive, 0.3); },
+    enter: (b) => { b.play('walk'); b.goal = null; b.timer = 0; b.drive = Math.min(b.drive, 0.3); },
     tick: (b, dt) => {
-      if (!b.goal || b.moveTo(b.goal, 2.1, dt)) b.goal = b.wanderPoint();
+      if (!b.goal || b.moveTo(b.goal, 3.1, dt) || b.fsm.time > b.timer) { b.goal = b.roam(40); b.timer = b.fsm.time + 14; }
       b.sense(dt);
       const m = b.mem.best();
       if (m && m.awareness > 0.35) { b.target = m.id; return 'stalk'; }
@@ -70,7 +70,8 @@ export const hound: StateTable<Beast> = {
     enter: (b) => { b.play('bite'); b.flag = false; b.speed = 0; },
     tick: (b, dt) => {
       const p = b.prey(), t = b.fsm.time;
-      if (p && t < 0.3) b.face(p, dt, 8);
+      // Keeps pace while it gathers itself, so that walking on is no defence. A dodge still is.
+      if (p && t < 0.3) { b.face(p, dt, 8); if (b.distTo(p) > 1.5) b.moveTo(p, Math.min(5, 2 + p.speed), dt, 1.4, 8); }
       if (t > 0.3 && t < 0.5) b.moveTo({ x: b.x + Math.sin(b.yaw) * 3, z: b.z + Math.cos(b.yaw) * 3 }, 6.5, dt, 0);
       if (!b.flag && t > 0.38) { b.flag = true; b.w.sound('bite', b.x, b.y + 0.8, b.z, 1); if (b.w.strike(b, 2.3, 0.9, 20) < 0) return 'reel'; }
       if (t > 0.95) { b.drive -= 0.28; return b.drive > 0.35 && b.w.rng() < 0.65 ? 'circle' : 'retreat'; }

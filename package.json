@@ -19,6 +19,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "bake": "tsx tools/bake-textures.ts",
+    "soak": "tsx tools/soak.ts",
     "import-models": "tsx tools/import-models.ts",
     "test:visual": "tsx tests/visual/run.ts",
     "test:e2e": "tsx tests/e2e/multiplayer.ts",

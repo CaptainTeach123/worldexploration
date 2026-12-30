@@ -53,6 +53,7 @@ export class Hud {
   setPrompt(t: string | null): void { this.prompt.classList.toggle('hidden', !t); if (t && this.prompt.dataset.t !== t) { this.prompt.dataset.t = t; this.prompt.replaceChildren(...(this.touch ? [] : [el('kbd', '', 'E')]), t); } }
   speak(name: string, text: string, now: number): void { this.say.replaceChildren(el('em', '', name), text); this.say.style.opacity = '1'; this.sayT = now + 2600 + text.length * 52; }
   toast(t: string): void { const d = el('div', '', t); this.toasts.append(d); setTimeout(() => d.remove(), 6000); while (this.toasts.children.length > 5) this.toasts.firstChild!.remove(); }
+  get speaking(): boolean { return this.say.style.opacity === '1'; }
   get open(): boolean { return !this.panel.classList.contains('hidden'); }
   close(): void { this.panel.classList.add('hidden'); this.onClose(); }
   private show(title: string, ...kids: Child[]): void { const x = el('button', 'go', 'Return'); x.onclick = () => this.close(); this.panel.replaceChildren(el('h2', '', title), ...kids, x); this.panel.classList.remove('hidden'); this.panel.scrollTop = 0; }

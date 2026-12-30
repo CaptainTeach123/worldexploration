@@ -15,6 +15,8 @@ import { compose, shots, type Shot } from './showcase';
 import { el } from './ui/hud';
 import { Stage } from './view/stage';
 
+/** Builds for hosts that block sockets leave out the multiplayer menu. Set VITE_SOLO=1. */
+const SOLO = import.meta.env.VITE_SOLO === '1';
 const q = new URLSearchParams(location.search), canvas = document.getElementById('view') as HTMLCanvasElement, ui = document.getElementById('ui')!;
 const scene = (await fetch('assets/scenes/world.json').then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined)) as SceneFile | undefined;
 const map = new WorldMap(scene), store = new KeyValueStore('the-long-night'), touch = q.has('touch') || matchMedia('(pointer: coarse)').matches;
@@ -70,7 +72,7 @@ async function title(): Promise<void> {
   name.value = recall('tln.name') ?? ''; name.placeholder = 'Traveller'; name.maxLength = 20; addr.value = recall('tln.server') ?? ''; addr.placeholder = 'ws://localhost:8787'; addr.autocapitalize = 'off'; addr.spellcheck = false;
   for (const p of ['low', 'medium', 'high', 'ultra']) { const o = el('option', '', p[0].toUpperCase() + p.slice(1)); o.value = p; o.selected = p === preset; qual.append(o); }
   qual.onchange = () => { remember('tln.quality', qual.value); location.reload(); };
-  const box = el('div', 'screen', el('h1', '', 'The Long Night'), el('p', 'ask', 'Where will you be when the sun sets?'), el('div', 'menu', field('Name', name), field('Server', addr), field('Detail', qual), solo, join), note);
+  const box = el('div', 'screen', el('h1', '', 'The Long Night'), el('p', 'ask', 'Where will you be when the sun sets?'), el('div', 'menu', field('Name', name), ...(SOLO ? [] : [field('Server', addr)]), field('Detail', qual), solo, ...(SOLO ? [] : [join])), note);
   ui.append(box); solo.disabled = join.disabled = true; note.textContent = 'Lighting the lamps…';
   progress = (k) => { note.textContent = `Lighting the lamps… ${Math.round(k * 100)}%`; };
   try {

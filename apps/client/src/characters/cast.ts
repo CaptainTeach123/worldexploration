@@ -16,7 +16,7 @@ export interface Actor { readonly root: THREE.Object3D; update(s: ActorState, dt
 const MODELS = ['hunter', 'townsman', 'townswoman', 'guard', 'voice', 'warden', 'hound'] as const;
 type Model = (typeof MODELS)[number];
 export const STYLES: Record<Exclude<Model, 'hound'>, HumanoidStyle> = {
-  hunter: { height: 1.82, walk: 'walk', run: 'run', sprint: 'sprint', tone: 0.95 }, townsman: { height: 1.76, walk: 'walk', run: 'run', sprint: 'sprint', tone: 0.42 }, townswoman: { height: 1.66, walk: 'walk', run: 'run', sprint: 'sprint', tone: 0.55 },
+  hunter: { height: 1.82, walk: 'walk', run: 'run', sprint: 'sprint', tone: 1.75 }, townsman: { height: 1.76, walk: 'walk', run: 'run', sprint: 'sprint', tone: 0.42 }, townswoman: { height: 1.66, walk: 'walk', run: 'run', sprint: 'sprint', tone: 0.55 },
   guard: { height: 1.84, walk: 'walk', run: 'run', sprint: 'sprint', tone: 0.8 }, voice: { height: 2.35, walk: 'mummy', run: 'frank', sprint: 'run', tone: 0.75 }, warden: { height: 5.6, walk: 'orc', run: 'orc', sprint: 'orc', tone: 1.1 },
 };
 

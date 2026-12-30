@@ -127,7 +127,7 @@ const MAT: Record<string, { fn: Fn; n: number }> = {
   } },
   mud: { n: 6, fn: (u, v) => {
     const f = F(u, v, 7, 6, 141), k = cell(u + (f - 0.5) * 0.05, v, 26, 26, 142, 1), peb = smoothstep(0.34, 0.16, k.a) * (k.id > 0.55 ? 1 : 0), fine = F(u, v, 60, 3, 143);
-    let c = mix(hex(0x2c241a), hex(0x4b3f30), f); c = mul(c, 0.8 + fine * 0.4); c = mix(c, mix(hex(0x5e594f), hex(0x77706299), 0.2), peb * 0.8);
+    let c = mix(hex(0x2c241a), hex(0x4b3f30), f); c = mul(c, 0.8 + fine * 0.4); c = mix(c, mix(hex(0x3f3a31), hex(0x5a5448), k.id), peb * 0.6);
     return { h: f * 0.65 + peb * 0.28 + fine * 0.08, c, r: lerp(0.62, 0.9, smoothstep(0.35, 0.6, f)) };
   } },
   grass: { n: 6, fn: (u, v) => {

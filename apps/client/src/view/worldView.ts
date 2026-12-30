@@ -67,6 +67,8 @@ export class WorldView {
       this.groups.set(`s${key}`, g); this.root.add(g);
     });
   }
+  /** Rebuild the static geometry of one chunk after an edit. */
+  rebuild(cx: number, cz: number): void { const key = `${cx},${cz}`; if (!this.statics.loaded.has(key)) return; this.drop(`s${key}`); this.loadStatics(cx, cz, key); }
   private river(): THREE.Mesh {
     const pos: number[] = [], idx: number[] = [], t = this.map.terrain;
     for (let i = 0; i <= 200; i++) { const x = -1000 + i * 10, z = t.riverLine(x); pos.push(x, t.riverY, z - 15, x, t.riverY, z + 15); if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }

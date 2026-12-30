@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, color, float, instanceIndex, mix, normalLocal, normalMap, normalWorldGeometry, positionLocal, positionWorld, sin, smoothstep, texture, uv, vec2, vec3, vertexColor, hash, dot, faceDirection, normalView } from 'three/tsl';
+import { attribute, cameraPosition, color, float, instanceIndex, mix, normalMap, normalWorldGeometry, positionLocal, positionWorld, sin, smoothstep, texture, uv, vec2, vec3, vertexColor, hash, dot, faceDirection, normalView, roughness, specularF90 } from 'three/tsl';
 import { env, noiseTexture } from './env';
 
 /* TSL node types are deep generics that slow the compiler and add little safety here. */
@@ -25,6 +25,18 @@ export interface SurfaceDef {
 }
 export type TextureSource = (name: string) => { c: THREE.Texture; n?: THREE.Texture };
 
+/**
+ * Standard material without the mirror-bright grazing edge on rough surfaces. Three reflects ambient
+ * light at full strength at grazing angles, but it cannot know that walls block that light, so rough
+ * paving would turn white with distance. Glossy surfaces such as puddles keep their true Fresnel edge.
+ */
+class MatteStandardMaterial extends THREE.MeshStandardNodeMaterial {
+  override setupSpecular(): void {
+    super.setupSpecular();
+    (specularF90 as N).assign(mix(0.12, 1, smoothstep(0.4, 0.12, roughness as N)));
+  }
+}
+
 /** Decode a two-channel normal and hand it to three's tangent-space path. */
 function decodeNormal(n: N, strength: N): N {
   const xy = n.rg.mul(2).sub(1).toVar();
@@ -34,7 +46,7 @@ function decodeNormal(n: N, strength: N): N {
 
 /** Shared weathering: macro variation, moss on ledges, rain and puddles. */
 export function surfaceMaterial(def: SurfaceDef, tex: TextureSource): THREE.MeshStandardNodeMaterial {
-  const m = new THREE.MeshStandardNodeMaterial();
+  const m = new MatteStandardMaterial();
   const t = tex(def.tex), nz = noiseTexture(), p: N = positionWorld;
   const c: N = texture(t.c, uv()), n: N = texture(t.n!, uv());
   const up: N = normalWorldGeometry.y;
@@ -68,7 +80,7 @@ export function surfaceMaterial(def: SurfaceDef, tex: TextureSource): THREE.Mesh
 
 /** Terrain blends grass, leaf litter, mud and rock by slope and by painted vertex weights. */
 export function terrainMaterial(tex: TextureSource): THREE.MeshStandardNodeMaterial {
-  const m = new THREE.MeshStandardNodeMaterial(), nz = noiseTexture(), p: N = positionWorld;
+  const m = new MatteStandardMaterial(), nz = noiseTexture(), p: N = positionWorld;
   const w: N = attribute('splat', 'vec4'); // r = track, g = litter, b = cobble, a = unused
   const u: N = p.xz, up: N = normalWorldGeometry.y;
   const s = (name: string, k: number): { c: N; n: N } => { const t = tex(name); return { c: texture(t.c, u.mul(k)), n: texture(t.n!, u.mul(k)) }; };
@@ -95,7 +107,7 @@ export function terrainMaterial(tex: TextureSource): THREE.MeshStandardNodeMater
 
 /** Alpha-tested leaves with wind and a cheap translucency term. Works with InstancedMesh. */
 export function foliageMaterial(name: string, tex: TextureSource, o: { sway: number; bend?: boolean; tint?: number; cutoff?: number }): THREE.MeshStandardNodeMaterial {
-  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
+  const m = new MatteStandardMaterial({ side: THREE.DoubleSide });
   const t = tex(name), c: N = texture(t.c, uv()), seed: N = hash(instanceIndex);
   const vary: N = seed.mul(0.5).add(0.72);
   m.colorNode = c.rgb.mul(vertexColor().rgb).mul(vary).mul(color(o.tint ?? 0xffffff));
@@ -109,7 +121,6 @@ export function foliageMaterial(name: string, tex: TextureSource, o: { sway: num
   const k: N = attribute('sway', 'float'), ph: N = seed.mul(20);
   const gust: N = sin((env.time as N).mul(1.3).add(ph).add(positionLocal.x.mul(0.4))).mul(0.6).add(sin((env.time as N).mul(3.7).add(ph.mul(1.7)).add(positionLocal.z.mul(1.3))).mul(0.3));
   m.positionNode = positionLocal.add(vec3(gust, gust.mul(0.25), gust.mul(0.7)).mul(k).mul(env.wind as N).mul(o.sway));
-  void normalLocal;
   return m;
 }
 

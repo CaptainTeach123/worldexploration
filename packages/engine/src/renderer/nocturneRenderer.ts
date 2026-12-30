@@ -73,7 +73,7 @@ export class NocturneRenderer {
       const sum: N = vec3(0).toVar();
       Loop(pool.count, ({ i }: { i: N }) => {
         const P: N = pool.posU.element(i), C: N = pool.colU.element(i);
-        const l: N = P.xyz.sub(eye), b: N = dot(l, dir), h: N = dot(l, l).sub(b.mul(b)).max(0.05).sqrt().toVar();
+        const l: N = P.xyz.sub(eye), b: N = dot(l, dir), h: N = dot(l, l).sub(b.mul(b)).max(0).add(0.22).sqrt().toVar();
         const s: N = atan(dist.sub(b).div(h)).add(atan(b.div(h))).div(h);
         sum.addAssign(C.rgb.mul(C.w).mul(s).mul(smoothstep(P.w, 0, h)).mul(exp(l.length().mul(-0.018))));
       });
