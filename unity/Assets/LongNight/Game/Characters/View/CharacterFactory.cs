@@ -69,10 +69,10 @@ namespace LongNight.Characters
             GameObject body = UnityEngine.Object.Instantiate(m!.prefab!); body.name = $"{kind} {seed}";
             var figure = Figures.Fiend(kind, model, seed, _rigs, _clips); BoneBinding? bones = BoneBinding.Make(body, figure.Bones, out string problem);
             if (bones == null) Tell($"{kind} stands still, because {problem}.");
-            var lights = new List<Renderer>();
+            var lights = new List<Renderer>(); var glow = new FiendLights(); float size = isOwn ? form.OwnSize : form.Size;
             foreach (SkinnedMeshRenderer r in body.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
-                r.renderingLayerMask |= 1u << 1; if (isOwn) continue;
+                r.renderingLayerMask |= 1u << 1; if (isOwn) { if (r.sharedMaterial != null) { (glow.Bright, glow.Dull) = Skins(r.sharedMaterial, form); r.sharedMaterial = glow.Bright; } continue; }
                 Material[] all = r.sharedMaterials; for (int i = 0; i < all.Length; i++) if (all[i] != null) all[i] = Blackened(all[i], kind, form.Tint);
                 r.sharedMaterials = all;
             }
@@ -85,7 +85,21 @@ namespace LongNight.Characters
                     eye.transform.position = head.position + body.transform.rotation * new Vector3(at.X, at.Y, at.Z); eye.transform.localScale = Vector3.one * form.EyeSize; eye.transform.SetParent(head, true);
                 }
             }
-            return new CharacterView(body, figure, bones, _ground, this, "", form.Size, false, seed, lights.ToArray());
+            glow.Eyes = lights.ToArray(); return new CharacterView(body, figure, bones, _ground, this, "", size, false, seed, glow);
+        }
+
+        private readonly Dictionary<string, (Material, Material)> _skins = new Dictionary<string, (Material, Material)>();
+
+        /// <summary>
+        /// Its own skin, half smoke if it is a shade, and the same with its lights out. One pair for each picture, however many of
+        /// them there are: the smoke needs no place of its own, so nothing is told to a material in any frame.
+        /// </summary>
+        private (Material Bright, Material Dull) Skins(Material plain, FiendForm form)
+        {
+            if (_skins.TryGetValue(plain.name, out (Material, Material) known) && known.Item1 != null) return known;
+            var bright = new Material(plain) { name = plain.name + " awake", hideFlags = HideFlags.DontSave }; if (form.Smoke > 0 && bright.HasProperty("_Shadow")) bright.SetFloat("_Shadow", form.Smoke);
+            var dull = new Material(bright) { name = plain.name + " out", hideFlags = HideFlags.DontSave }; if (dull.HasProperty("_EmissiveColor")) dull.SetColor("_EmissiveColor", Color.black);
+            return _skins[plain.name] = (bright, dull);
         }
 
         /// <summary>What is left of a picture when hardly any light comes back from it. One material for each body and kind.</summary>

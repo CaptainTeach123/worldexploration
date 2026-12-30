@@ -33,9 +33,9 @@ sealed class Gloom
     public (float Dark, Vector3 Light) Of(Vector3 p, Vector3 n, Vector3 back, bool face)
     {
         Vector3 q = p - At; float side = Math.Clamp((MathF.Abs(n.X) - MathF.Abs(n.Z)) * 2 + 0.5f, 0, 1), rise = Clock * 0.13f; Vector3 smoke = Vector3.Lerp(Noise(q.X * 1.9f, q.Y * 1.1f - rise), Noise(q.Z * 1.9f + 0.37f, q.Y * 1.1f - rise + 0.37f), side);
-        float ragged = Math.Clamp((smoke.X - 0.55f) * 1.1f + (Noise((q.X + q.Z) * 2.3f, (q.Y - q.Z * 0.6f) * 2.3f).Z - 0.5f) * 0.12f, -0.32f, 0.32f), over = -0.38f + (Height + 0.76f) * Share - q.Y + ragged, dark = Smooth(0, 0.05f, over), thin = Math.Clamp(1 - MathF.Abs(over - 0.010f) / 0.016f, 0, 1);
+        float ragged = Math.Clamp((smoke.X - 0.55f) * 1.1f + (Noise((q.X + q.Z) * 2.3f, (q.Y - q.Z * 0.6f) * 2.3f).Z - 0.5f) * 0.12f, -0.32f, 0.32f), over = Height > 0.01f ? -0.38f + (Height + 0.76f) * Share - q.Y + ragged : Share * 1.4f - 0.7f + ragged, dark = Smooth(0, 0.05f, over), thin = Math.Clamp(1 - MathF.Abs(over - 0.010f) / 0.016f, 0, 1);
         float seam = (thin * thin + 0.10f * MathF.Exp(-MathF.Abs(over) * 16)) * Math.Clamp((1 - Share) * 14, 0, 1), smoulder = Smooth(0.50f, 0.70f, smoke.Y), rim = MathF.Pow(1 - Math.Clamp(MathF.Abs(Vector3.Dot(n, back)), 0, 1), 4);
-        Vector3 light = new Vector3(0.33f, 0.10f, 0.86f) * (seam * 2.4f + dark * (rim * (0.05f + 0.85f * smoulder) + 0.010f * smoulder * 0.5f + 0.0012f)); if (face) light += (Glare(p, Left, Eye) + Glare(p, Right, Eye)) * Smooth(0.80f, 0.97f, Share); return (dark, light);
+        Vector3 light = new Vector3(0.33f, 0.10f, 0.86f) * (seam * 2.4f + dark * (rim * (0.05f + 0.85f * smoulder) + 0.010f * smoulder * 0.5f + 0.0012f)); if (Height <= 0.01f) { if (Eye > 0 && MathF.Min((p - Left).Length(), (p - Right).Length()) < Eye) light += new Vector3(3, 3.6f, 4.2f); } else if (face) light += (Glare(p, Left, Eye) + Glare(p, Right, Eye)) * Smooth(0.80f, 0.97f, Share); return (dark, light);
     }
 }
 
@@ -81,7 +81,7 @@ sealed class Picture
                 {
                     Vector2 q = s.Uv[k] * u + s.Uv[k + 1] * v + s.Uv[k + 2] * t; int tx = (int)(q.X * 512) & 511, ty = 511 - ((int)(q.Y * 512) & 511), o = (ty * 512 + tx) * 3; var col = new Vector3(s.Texture[o], s.Texture[o + 1], s.Texture[o + 2]) / 255 * s.Colour[k]; col = new Vector3(MathF.Pow(col.X, 0.8f), MathF.Pow(col.Y, 0.8f), MathF.Pow(col.Z, 0.8f)) + new Vector3(0.03f);
                     float lit = MathF.Max(0, Vector3.Dot(n, _light)) * Sun(a * u + b * v + c * t + n * 0.01f); _pixel[at] = col * (new Vector3(0.42f, 0.48f, 0.6f) * (0.65f + 0.35f * n.Y) + new Vector3(1.05f, 0.98f, 0.88f) * lit) * Light;
-                    if (g is not { Share: > 0 }) return; Vector3 at3 = a * u + b * v + c * t; (float dark, Vector3 glow) = g.Of(at3, n, _back, own); Vector3 Curve(Vector3 l, float e) => new Vector3(MathF.Pow(l.X, e), MathF.Pow(l.Y, e), MathF.Pow(l.Z, e));
+                    if (g == null || g.Share <= 0 && g.Height > 0.01f) return; Vector3 at3 = a * u + b * v + c * t; (float dark, Vector3 glow) = g.Of(at3, n, _back, own); Vector3 Curve(Vector3 l, float e) => new Vector3(MathF.Pow(l.X, e), MathF.Pow(l.Y, e), MathF.Pow(l.Z, e));
                     Vector3 stuff = new Vector3(s.Texture[o], s.Texture[o + 1], s.Texture[o + 2]) / 255; float grey = Vector3.Dot(Curve(stuff, 2.2f), new Vector3(0.21f, 0.72f, 0.07f)); Vector3 black = (grey * new Vector3(0.13f, 0.12f, 0.155f) + new Vector3(0.0060f, 0.0052f, 0.0078f)) * (0.35f + 1.3f * lit) * MathF.Pow(Light, 2.2f);
                     Vector3 sum = Vector3.Lerp(Curve(_pixel[at], 2.2f), black, dark) + glow; _pixel[at] = Curve(new Vector3(1 - MathF.Exp(-sum.X * 1.1f), 1 - MathF.Exp(-sum.Y * 1.1f), 1 - MathF.Exp(-sum.Z * 1.1f)), 1 / 2.2f);
                 }, band * _h / Bands, (band + 1) * _h / Bands);

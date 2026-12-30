@@ -42,8 +42,8 @@ namespace LongNight.Motion
         private static Blow Whisper()
         {
             Blow b = Base("murmur whispers"); b.Lands = 1.05f;
-            b.At(0).Hang(); b.At(0.4f).Still().Hips(0.02f, -0.02f, 0.05f).Hip(0.15f, 0).Chest(0.40f, -0.25f, 0.1f).Head(0.25f, -0.35f, -0.35f).Right(0.03f, 0.88f, 0.14f).Left(-0.14f, 0.42f, 0.10f).Elbows(0.5f, 0.1f); b.At(0.95f).Still().Hips(0.02f, -0.03f, 0.08f).Chest(0.46f, -0.28f, 0.12f).Head(0.3f, -0.4f, -0.45f);
-            b.At(1.1f).Head(0.2f, -0.35f, -0.5f).Right(0.02f, 0.87f, 0.18f); b.At(2.1f).Still().Head(0.22f, -0.3f, -0.4f); b.At(3).Hang(); return b;
+            b.At(0).Hang(); b.At(0.4f).Still().Hips(0.02f, -0.02f, 0.05f).Hip(0.15f, 0).Chest(0.40f, -0.25f, 0.1f).Head(0.25f, -0.35f, -0.35f).Right(0.09f, 0.77f, 0.15f).Left(-0.14f, 0.42f, 0.10f).Elbows(0.5f, 0.1f); b.At(0.95f).Still().Hips(0.02f, -0.03f, 0.08f).Chest(0.46f, -0.28f, 0.12f).Head(0.3f, -0.4f, -0.45f);
+            b.At(1.1f).Head(0.2f, -0.35f, -0.5f).Right(0.08f, 0.76f, 0.19f); b.At(2.1f).Still().Head(0.22f, -0.3f, -0.4f); b.At(3).Hang(); return b;
         }
 
         private static Blow Reel()

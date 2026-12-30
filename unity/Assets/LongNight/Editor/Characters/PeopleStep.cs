@@ -15,7 +15,7 @@ namespace LongNight.Editor.Characters
     /// <summary>Checks the imported models against the motion data, and makes prefabs, avatars and the library that the game loads.</summary>
     public static class PeopleStep
     {
-        [BuildStep(320, "Characters: people and beasts", Version = 5, Optional = true)]
+        [BuildStep(320, "Characters: people and beasts", Version = 6, Optional = true)]
         public static IEnumerator Run()
         {
             foreach (string folder in new[] { CharacterPaths.Prefabs, CharacterPaths.Avatars, Path.GetDirectoryName(CharacterPaths.Library)!.Replace('\\', '/') }) CharacterPaths.Make(folder);
@@ -56,6 +56,7 @@ namespace LongNight.Editor.Characters
                     r.updateWhenOffscreen = false; r.quality = SkinQuality.Bone4; r.skinnedMotionVectors = true; r.motionVectorGenerationMode = MotionVectorGenerationMode.Object; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; r.allowOcclusionWhenDynamic = false;
                     Transform frame = r.rootBone != null ? r.rootBone : r.transform; float size = rig.Height * 2.6f; Vector3 scale = frame.lossyScale; r.localBounds = new Bounds(frame.InverseTransformPoint(new Vector3(0, rig.Height * 0.5f, 0)), new Vector3(size / Mathf.Max(1e-4f, Mathf.Abs(scale.x)), size / Mathf.Max(1e-4f, Mathf.Abs(scale.y)), size / Mathf.Max(1e-4f, Mathf.Abs(scale.z))));
                 }
+                Levels(body, skins, rig.Height);
                 Figures.Make(kind, 1, new Dictionary<string, Skeleton> { [kind] = rig }, clips);
                 MakeAvatar(kind, body, avatars["characters"]?[kind], avatars["human"]);
                 GameObject prefab = PrefabUtility.SaveAsPrefabAsset(body, CharacterPaths.Prefabs + kind + ".prefab", out bool saved); if (!saved) throw new IOException($"{CharacterPaths.Prefabs}{kind}.prefab could not be written. Check that the project folder may be written to.");
@@ -63,6 +64,18 @@ namespace LongNight.Editor.Characters
                 return model;
             }
             finally { if (body != null) UnityEngine.Object.DestroyImmediate(body); }
+        }
+
+        /// <summary>
+        /// A demon comes in a swarm, and its file holds coarser copies of its mesh on the same bones. They take over with the distance, faded as
+        /// those of the houses are. At 1440p the first copy comes when the longest side of the body
+        /// takes less than a fifth of the height of the picture, and the last never goes. A Ribling is long and low: by its height alone it would always be the coarsest.
+        /// </summary>
+        private static void Levels(GameObject body, SkinnedMeshRenderer[] skins, float height)
+        {
+            if (skins.Length < 2) return; Array.Sort(skins, (a, b) => b.sharedMesh.vertexCount.CompareTo(a.sharedMesh.vertexCount)); var levels = new LOD[skins.Length];
+            for (int i = 0; i < levels.Length; i++) levels[i] = new LOD(i == levels.Length - 1 ? 0 : i == 0 ? 0.20f : 0.075f, new Renderer[] { skins[i] }) { fadeTransitionWidth = i == levels.Length - 1 ? 0 : 0.12f };
+            LODGroup group = body.AddComponent<LODGroup>(); group.fadeMode = LODFadeMode.CrossFade; group.animateCrossFading = false; group.SetLODs(levels); group.localReferencePoint = new Vector3(0, height * 0.5f, 0); Vector3 box = skins[0].sharedMesh.bounds.size; group.size = Mathf.Max(height, box.x, box.y, box.z);
         }
 
         private static string? Differs(GameObject body, Skeleton rig)

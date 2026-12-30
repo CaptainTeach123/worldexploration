@@ -40,6 +40,8 @@ namespace LongNight.Motion
             if (told) { _hurtFrom = own; _hurtHard = strength; _hurtAgo = 0; }
             if (_act == "block" && own.Z > 0) { _bruntSpeed += 5 + 9 * strength; return; }
             _flinchSpeed += Away(own) * (1.6f + 5.5f * strength) / _style.Weight;
+            // A shade is light: its whole body gives way, and one foot goes out behind it. Whatever it was about to do goes on.
+            if (told && _style.Falls && !Single.IsFall(_act) && _act != "stagger") _reel = new Reel { Strength = Turn.Clamp(0.4f + 0.4f * strength), Away = -own, Side = _count++ % 2 == 0 ? 1 : -1 };
             // The news of the blow and that of its effect may come in either order.
             if (_act == "stagger" && _actTime < 0.15f && told) Stagger();
             else if (Single.IsFall(_act) && _actTime < 0.15f && told && (_style.Beast == null || _style.Falls)) { _single = _act == "thrown" ? Single.Quickly(Fallen(), 0.68f) : Fallen(); _onBack = _single.OnBack; _count++; }

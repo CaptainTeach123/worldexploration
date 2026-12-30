@@ -57,6 +57,13 @@ namespace LongNight.Motion
             if (way < 0.9f) return strength > 0.85f ? Thrown : Ahead[n % Ahead.Length];
             return way > 2.2f ? Behind[n % Behind.Length] : Aside[n % Aside.Length];
         }
+        /// <summary>Four for a shade from every side, so that two with different numbers never die alike.</summary>
+        private static readonly Single[] ShadeAhead = { Ahead[0], Ahead[1], Ahead[2], Thrown }, ShadeHard = { Thrown, Ahead[1], Ahead[0], Ahead[2] }, ShadeBehind = { Behind[0], Behind[1], Aside[0], Ahead[2] }, ShadeAside = { Aside[0], Aside[1], Ahead[1], Behind[1] };
+        /// <param name="number">Which of its deaths, from 1.</param>
+        public static Single DeathOfShade(Vector3 from, float strength, int number)
+        {
+            float way = Math.Abs((float)Math.Atan2(from.X, from.Z)); Single[] all = way > 2.2f ? ShadeBehind : way >= 0.9f ? ShadeAside : strength > 0.85f ? ShadeHard : ShadeAhead; return all[(number - 1 & 0x7fffffff) % all.Length];
+        }
         /// <summary>Knocked off its feet, and up again before anybody would believe it.</summary>
         private static readonly Dictionary<Single, Single> Quick = new Dictionary<Single, Single>();
         public static Single Quickly(Single s, float seconds) { lock (Quick) return Quick.TryGetValue(s, out Single? q) ? q : Quick[s] = s.In(seconds); }

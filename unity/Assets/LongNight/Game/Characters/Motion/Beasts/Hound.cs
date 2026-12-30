@@ -8,7 +8,7 @@ namespace LongNight.Motion
     /// The hound on four legs. Paws are planted in the world and the legs reach for them, so nothing slides at any
     /// speed or on any slope, and the spine bends and straightens with each bound. Key poses lie over all of that.
     /// </summary>
-    public sealed class Hound : IFigure
+    public sealed partial class Hound : IFigure
     {
         private sealed class Leg
         {
@@ -36,11 +36,12 @@ namespace LongNight.Motion
             Leg Fore(string s, int side) { int paw = rig.Of("ForePaw" + s); return new Leg { Fore = true, Side = side, Up = rig.Of("ForeUpper" + s), Mid = rig.Of("ForeLower" + s), Foot = paw, Paw = paw, HomeX = side * 0.12f, HomeZ = 0.3f }; }
             Leg Hind(string s, int side) { int foot = rig.Of("HindFoot" + s), paw = rig.Of("HindPaw" + s); return new Leg { Side = side, Up = rig.Of("HindThigh" + s), Mid = rig.Of("HindShin" + s), Foot = foot, Paw = paw, HomeX = side * 0.15f, HomeZ = -0.5f, Shin = rig.Joints[foot].Position - rig.Joints[paw].Position }; }
             _legs = new[] { Fore("L", -1), Fore("R", 1), Hind("L", -1), Hind("R", 1) }; _hinges = new Hinge[4]; for (int i = 0; i < 4; i++) _hinges[i] = new Hinge(_legs[i].Fore ? _chest : _pelvis, _legs[i].Up, _legs[i].Mid, _legs[i].Foot);
+            if (rig.Name != "hound") Fit(rig);
         }
 
         public void Forget() { _born = false; _inertia.Forget(); _key = ""; foreach (Hinge h in _hinges) h.Forget(); }
         private float _toldOfBlow;
-        public void Hurt(Vector3 from, float strength) { if (from != Vector3.Zero) _toldOfBlow = 0.35f; Vector3 o = from == Vector3.Zero ? Vector3.UnitZ : Turn.Unit(Vector3.Transform(from, Turn.Yaw(-_yaw)), Vector3.UnitZ); _flinchSpeed += new Vector3(-o.Z * 0.6f, -o.X, o.X * 0.7f) * ((1.5f + 5 * strength) * (_isRibling ? 1.7f : 1)); }
+        public void Hurt(Vector3 from, float strength) { if (from != Vector3.Zero) _toldOfBlow = 0.35f; Vector3 o = from == Vector3.Zero ? Vector3.UnitZ : Turn.Unit(Vector3.Transform(from, Turn.Yaw(-_yaw)), Vector3.UnitZ); _flinchSpeed += new Vector3(-o.Z * 0.6f, -o.X, o.X * 0.7f) * ((1.5f + 5 * strength) * (_isRibling ? _fits ? 1.3f : 1.7f : 1)); }
 
         public void Update(in ActorFrame f, float dt, IGround? ground)
         {
@@ -49,7 +50,7 @@ namespace LongNight.Motion
             Vector3 way = f.Velocity; if (speed < 0.05f && Turn.Length(move.X, move.Z) / dt > 0.3f) { way = move / dt; speed = Turn.Length(way.X, way.Z); }
             _place = f.Place; _yaw = f.Yaw; Facing = f.Yaw; _speed = Turn.Damp(_speed, speed, speed > 9 ? 40 : 9, dt); float c = Turn.Cos(f.Yaw), s = Turn.Sin(f.Yaw), v = _speed;
 
-            Track? track = _isRibling ? RiblingActs.Of(act) : HoundActs.Of(act); Blow = track; bool runs = act == "press" || act == "hound_course" && track != null && f.ActTime > track.Warn && f.ActTime < track.Warn + track.Active; if (track != null) { track.Sample(f.ActTime, _v); Tremble(track, f.ActTime); if (!_isRibling) Pant(track, f.ActTime, isDead); } else Array.Clear(_v, 0, _v.Length);
+            Track? track = (_isRibling ? RiblingActs.Of(act) : null) ?? HoundActs.Of(act); Blow = track; bool runs = act == "press" || act == "hound_course" && track != null && f.ActTime > track.Warn && f.ActTime < track.Warn + track.Active; if (track != null) { track.Sample(f.ActTime, _v); Tremble(track, f.ActTime); if (!_isRibling) Pant(track, f.ActTime, isDead); } else Array.Clear(_v, 0, _v.Length);
             Vector3 body = At(Key.HipsAt), pelvis = At(Key.HipTurn), chest = At(Key.ChestTurn), head = At(Key.HeadTurn), neck = At(Key.RightAt), tail = At(Key.LeftAt);
 
             // So small a body gives way as a whole: ribs, hips and the nearer legs.
@@ -63,16 +64,17 @@ namespace LongNight.Motion
 
             // Trunk. Between blows it breathes, circles low, and never holds quite still.
             float beat = Turn.Sin(ph * 2 + 0.6f), bound = Turn.Sin(ph + 0.9f), breath = Turn.Sin(_t * 1.7f), sway = Turn.Sin(ph) * go * (1 - gallop), flex = Turn.Sin(ph - 0.5f), still = 1 - go, L = _low; for (int i = 0; i < _pose.Q.Length; i++) _pose.Q[i] = Quaternion.Identity;
-            float y = -L * 0.17f + (1 - gallop) * beat * 0.015f * go * (0.4f + trot * 0.8f) + gallop * bound * 0.063f + breath * 0.010f; Vector3 hip = _rest[_pelvis] + new Vector3(Turn.Wander(_t * 0.5f, _seed) * 0.02f * still, y + gb * 0.9f, 0) + body; _pose.Hip = hip / _height; float ribs = 1 + tail.Z * 0.5f;
+            float y = -L * (_isRibling && _fits ? 0.28f : 0.17f) + (1 - gallop) * beat * 0.015f * go * (0.4f + trot * 0.8f) + gallop * bound * 0.063f + breath * 0.010f; Vector3 hip = _rest[_pelvis] + new Vector3(Turn.Wander(_t * 0.5f, _seed) * 0.02f * still, y + gb * 0.9f, 0) + body; _pose.Hip = hip / _height; float ribs = 1 + tail.Z * 0.5f;
             // Under a third of its strength one of its hind legs no longer carries it.
             _lame = Turn.Damp(_lame, _isRibling && track == null && f.Health > 0 && f.Health < 0.34f ? 1 : 0, 5, dt); float drags = _lame * go * Math.Max(0, Turn.Sin(ph)); if (_lame > 0.001f) { pelvis += new Vector3(-0.16f, 0, 0.42f) * drags; chest += new Vector3(0.12f, 0, -0.14f) * drags; neck += new Vector3(0.35f, 0, 0) * drags; _pose.Hip -= new Vector3(0, 0.17f * drags, 0) / _height; }
-            Set(_pelvis, _slope + gallop * flex * 0.26f, -sway * 0.07f, _lean - sway * 0.03f); _pose.Q[_pelvis] = Turn.Euler(pelvis.X, pelvis.Y, pelvis.Z) * _pose.Q[_pelvis];
+            Set(_pelvis, _slope + gallop * flex * 0.26f - (_isRibling && _fits ? L * 0.20f : 0), -sway * 0.07f, _lean - sway * 0.03f); _pose.Q[_pelvis] = Turn.Euler(pelvis.X, pelvis.Y, pelvis.Z) * _pose.Q[_pelvis];
             Set(_spine, -gallop * Turn.Sin(ph) * 0.3f + chest.X * 0.5f + breath * 0.015f * ribs, sway * 0.07f + chest.Y * 0.5f, chest.Z * 0.5f); Set(_chest, -gallop * Turn.Sin(ph + 0.5f) * 0.2f + L * 0.06f + chest.X * 0.5f, sway * 0.07f + chest.Y * 0.5f, chest.Z * 0.5f);
             // The head stays level and low, and fixed on its prey.
             float level = -(_slope * 0.7f + gallop * (flex * 0.26f - Turn.Sin(ph) * 0.3f - Turn.Sin(ph + 0.5f) * 0.2f)) * 0.8f; Gaze(f, track != null, dt); float own = track == null ? 1 : 0;
             Set(_neck, level * 0.6f + own * (0.35f * L + 0.24f * go + gallop * 0.22f) + neck.X + breath * 0.02f + _gazeBend * 0.4f + _flinch.X, -0.12f - sway * 0.05f + neck.Y + _gazeTurn * 0.5f + _flinch.Y, neck.Z + _flinch.Z);
             Set(_head, level * 0.4f - own * (0.22f * L + 0.14f * go) + head.X + _gazeBend * 0.6f + _flinch.X * 0.4f, -0.42f * (1 - 0.5f * Turn.Clamp(Math.Abs(head.Y) + Math.Abs(neck.Y))) + head.Y + _gazeTurn * 0.5f, head.Z + own * Turn.Wander(_t * 0.7f, _seed + 2) * 0.12f * still);
             Set(_tail1, -0.1f + own * (gallop * (0.85f + bound * 0.15f) + L * 0.15f) + tail.X, Turn.Sin(_t * 1.3f) * 0.14f - sway * 0.12f + tail.Y, 0); Set(_tail2, own * gallop * 0.3f + tail.X * 0.35f, Turn.Sin(_t * 1.3f - 0.8f) * 0.22f - sway * 0.1f + tail.Y * 0.6f, 0);
+            if (_fits) Straighten(track, f.ActTime, head.Y, neck.Y);
             string key = track != null ? act : "free"; if (key != _key) { if (_key.Length > 0) _inertia.Start(_pose, track?.Blow.Ease ?? 0.3f); _key = key; } _inertia.Apply(_pose, dt); _s.Load(_pose);
 
             Paws(f, dt, move, turned, goes && !leaps && (track == null || runs), leaps, cut, tx, tz, half, duty, trot, gallop, v, _isRibling ? RiblingActs.Limp(act, f.ActTime) : isDead ? Turn.Smooth(0.7f, 1.8f, f.ActTime) : 0, _under);
@@ -140,16 +142,21 @@ namespace LongNight.Motion
             need = Turn.Clamp(need, 0, 0.32f) * (1 - limp); int n = Math.Max(1, (int)Math.Ceiling(dt / 0.006f)); float q = dt / n, w = need > _drop ? 50 : 16; for (int i = 0; i < n; i++) { _dropSpeed += ((need - _drop) * w * w - _dropSpeed * 2 * w) * q; _drop += _dropSpeed * q; } _s.Shift(new Vector3(0, -_drop, 0));
             if (_isRibling && Blow != null && Lowest() is float deep && deep < 0) _s.Shift(new Vector3(0, -deep, 0));
             if (limp > 0) _s.Shift(new Vector3(0, -Lowest() * limp, 0)); // The carcass lies on its flank, and the legs lie wherever that leaves them.
+            if (_fits && Blow != null) Settle(limp);
             foreach (Leg l in _legs)
             {
                 var to = new Vector3(l.At.X, 0.026f + ground(l.At.X, l.At.Y) + l.Lift, l.At.Y); if (limp > 0) to = Vector3.Lerp(to, Slack(l), limp); Vector3 root = _s.P[l.Up];
+                if (_fits && limp > 0) to.Y = Turn.Mix(to.Y, Math.Max(0.07f, to.Y * 0.25f), limp); // Dead legs lie down.
                 if (l.Fore) { _s.Reach(l.Up, l.Mid, l.Paw, to, new Vector3(0, 0, -1)); continue; }
                 // The hock leans with the leg, and folds while the paw is in the air.
                 float lean = Turn.Clamp((to.Z - root.Z - 0.06f) / 0.55f, -1), high = Turn.Clamp(l.Lift / 0.22f), a = (0.1f - lean * 0.5f + high * 0.75f + _low * 0.3f) * (1 - limp); Quaternion hock = Turn.Euler(a, 0, 0); if (limp > 0) hock = Turn.Blend(hock, _s.R[_pelvis], limp);
                 _s.Orient(l.Foot, hock); _s.Reach(l.Up, l.Mid, l.Foot, to + Vector3.Transform(l.Shin, hock), new Vector3(0, 0, 1)); _s.Orient(l.Foot, hock);
             }
+            if (_fits) Level(limp);
             foreach (Hinge h in _hinges) h.Calm(_s, dt);
+            if (_fits && limp > 0) { float deepest = Lowest(true); if (deepest < 0) _s.Shift(new Vector3(0, -deepest * Math.Min(1, limp * 2), 0)); } // The hinges may have turned a knee down again.
             Trail(_tail1, _s.P[_tail2] - _s.P[_tail1], 0.06f, ground); Trail(_tail2, Vector3.Transform(new Vector3(0.03f, -0.52f, -0.10f), _s.R[_tail2]), 0.03f, ground);
+            if (_fits) Muzzle(ground);
         }
         /// <summary>A tail that would go through the ground is laid along it.</summary>
         private void Trail(int joint, Vector3 bone, float above, Func<float, float, float> ground)
@@ -162,6 +169,7 @@ namespace LongNight.Motion
         private static readonly (Vector3 Low, Vector3 High)[] Flesh = { (new Vector3(-0.15f, -0.13f, -0.09f), new Vector3(0.13f, 0.19f, 0.32f)), (new Vector3(-0.21f, -0.27f, -0.10f), new Vector3(0.14f, 0.17f, 0.40f)), (new Vector3(-0.05f, -0.17f, -0.07f), new Vector3(0.20f, 0.14f, 0.28f)) };
         private float Lowest()
         {
+            if (_fits) { float own = Lowest(false); if (own < 8) return own; }
             float low = 9; for (int i = 0; i < 3; i++) { int j = i == 0 ? _pelvis : i == 1 ? _chest : _head; Vector3 up = Vector3.Transform(Vector3.UnitY, Quaternion.Conjugate(_s.R[j])), a = Flesh[i].Low * up, b = Flesh[i].High * up; low = Math.Min(low, _s.P[j].Y + (Math.Min(a.X, b.X) + Math.Min(a.Y, b.Y) + Math.Min(a.Z, b.Z)) * 0.82f); }
             return low;
         }

@@ -83,37 +83,37 @@ namespace LongNight.Motion
 
         private static void Reel()
         {
-            Blow b = New("reel", 0.12f); b.At(0).Rest(); b.At(0.6f).Body(0.14f, -0.14f, -0.26f).Pelvis(-0.2f, 0.4f, 0.3f).Chest(-0.1f, 0.5f, 0.35f).Neck(-0.3f, 0.9f, 0.5f).Head(-0.2f, 0.7f, 0.7f).Tail(-0.2f, -0.6f).Paws(0.26f, 0.05f, 0, -0.05f);
-            b.At(1.2f).Body(0.08f, -0.36f, -0.16f).Pelvis(0.05f, 0.1f, 0.15f).Chest(0.2f, 0.2f, 0.2f).Neck(0.8f, 0.2f).Head(0.2f, 0.2f, 0.3f).Paws(0, 0); b.At(3).Rest();
+            Blow b = New("reel", 0.14f); b.At(0).Rest(); b.At(0.9f).Body(0.14f, -0.14f, -0.26f).Pelvis(-0.2f, 0.3f, 0.3f).Chest(-0.1f, 0.35f, 0.35f).Neck(-0.3f, 0.7f, 0.5f).Head(-0.2f, 0.7f, 0.7f).Tail(-0.2f, -0.6f).Paws(0.26f, 0.05f, 0, -0.05f);
+            b.At(2.0f).Body(0.08f, -0.36f, -0.16f).Pelvis(0.05f, 0.1f, 0.15f).Chest(0.2f, 0.2f, 0.2f).Neck(0.8f, 0.2f).Head(0.2f, 0.2f, 0.3f).Paws(0, 0); b.At(3).Rest();
         }
 
-        private static void Stumble() { Blow b = New("stumble", 0.1f); b.At(0).Rest(); b.At(0.5f).Body(0.18f, -0.28f, 0).Pelvis(0.1f, 0, 0.45f).Chest(0.1f, 0.2f, 0.5f).Neck(0.2f, -0.3f, -0.4f).Head(0, 0, -0.5f).Tail(0.4f, 0.8f).Paws(0.2f, 0); b.At(1.5f).Body(0.06f, -0.3f, 0).Pelvis(0, 0, 0.1f).Chest(0.1f, 0).Paws(0, 0); b.At(3).Rest(); }
+        private static void Stumble() { Blow b = New("stumble", 0.14f); b.At(0).Rest(); b.At(0.8f).Body(0.18f, -0.28f, 0).Pelvis(0.1f, 0, 0.45f).Chest(0.1f, 0.2f, 0.5f).Neck(0.2f, -0.3f, -0.4f).Head(0, 0, -0.5f).Tail(0.4f, 0.8f).Paws(0.2f, 0); b.At(1.5f).Body(0.06f, -0.3f, 0).Pelvis(0, 0, 0.1f).Chest(0.1f, 0).Paws(0, 0); b.At(3).Rest(); }
 
         /// <summary>Off its feet, over its back, a moment on its side, and up again with its head where its tail was.</summary>
         private static void Thrown()
         {
-            Blow b = New("thrown", 0.05f); b.At(0).Rest(); b.At(0.35f).Body(0.05f, 0.02f, -0.1f).Pelvis(-0.3f, 0.3f, 1.2f).Chest(-0.2f, 0.2f, 0.4f).Neck(-0.4f, 0.4f, 0.3f).Head(-0.5f, 0.2f, 0.4f).Tail(1, 0.6f); b.At(0.7f).Body(0.10f, -0.45f, -0.05f).Pelvis(0.1f, 0.5f, 2.6f).Chest(0.25f, 0.1f, 0.3f).Neck(0.6f, 0.2f).Head(0.4f, 0, 0.3f);
+            Blow b = New("thrown", 0.08f); b.At(0).Rest(); b.At(0.45f).Body(0.05f, 0.02f, -0.1f).Pelvis(-0.3f, 0.3f, 1.2f).Chest(-0.2f, 0.2f, 0.4f).Neck(-0.4f, 0.4f, 0.3f).Head(-0.5f, 0.2f, 0.4f).Tail(1, 0.6f); b.At(0.7f).Body(0.10f, -0.45f, -0.05f).Pelvis(0.1f, 0.5f, 2.6f).Chest(0.25f, 0.1f, 0.3f).Neck(0.6f, 0.2f).Head(0.4f, 0, 0.3f);
             b.At(1.0f).Body(0.12f, -0.72f, 0).Pelvis(0.05f, 0.7f, 4.9f).Chest(0.1f, 0, 0.1f).Neck(0.2f).Head(0.1f, 0.2f); b.At(1.8f).Still().Body(0.12f, -0.74f, 0).Pelvis(0.05f, 0.7f, 5.0f); b.At(2.4f).Body(0.02f, -0.34f, 0.05f).Pelvis(0.15f, 0.3f, 6.1f).Chest(0.2f, 0).Neck(0.8f, -0.4f).Head(0.1f, -0.3f, -0.4f); b.At(3).Body(0, -0.12f, 0).Pelvis(0, 0, 6.2832f).Chest(0.05f, 0).Neck(0.35f).Head(-0.15f, 0).Tail(0.2f);
         }
 
         /// <summary>Cut down in its run: the forelegs go, and the rest of it comes over them.</summary>
         private static void Tumble()
         {
-            Blow b = New("dead_1", 0.05f); b.At(0).Rest(); b.At(0.4f).Body(0, -0.4f, 0.2f).Pelvis(0.7f, 0.1f, 0.2f).Chest(0.3f, 0, 0.2f).Neck(0.9f, 0.3f).Head(0.6f, 0.2f, 0.3f).Tail(1.2f); b.At(1.0f).Body(0.1f, -0.5f, 0.34f).Pelvis(0.5f, 0.3f, 1.1f).Chest(0.2f, 0.1f, 0.4f).Neck(0.6f, 0.5f).Head(0.3f, 0.3f);
+            Blow b = New("dead_1", 0.05f); b.At(0).Rest(); b.At(0.55f).Body(0, -0.4f, 0.2f).Pelvis(0.7f, 0.1f, 0.2f).Chest(0.3f, 0, 0.2f).Neck(0.9f, 0.3f).Head(0.6f, 0.2f, 0.3f).Tail(1.2f); b.At(1.0f).Body(0.1f, -0.5f, 0.34f).Pelvis(0.5f, 0.3f, 1.1f).Chest(0.2f, 0.1f, 0.4f).Neck(0.6f, 0.5f).Head(0.3f, 0.3f);
             b.At(2).Body(0.18f, -0.76f, 0.36f).Pelvis(0.04f, 0.4f, 1.45f).Chest(0.05f, 0.1f, 0.12f).Neck(0.3f, 0.2f).Head(0.2f, 0.2f, 0.1f).Tail(-0.2f, 0.4f); b.At(2.4f).Still();
         }
 
         /// <summary>Thrown back and folded up, as something that somebody has let go of.</summary>
         private static void Fold()
         {
-            Blow b = New("dead_2", 0.05f); b.At(0).Rest(); b.At(0.35f).Body(0, 0.10f, -0.3f).Pelvis(-0.9f, 0.2f, 0.5f).Chest(-0.4f, 0.2f, 0.2f).Neck(-0.8f, 0.4f).Head(-0.8f, 0.2f).Tail(1.3f, 0.3f, 1.4f); b.At(1).Body(-0.1f, -0.5f, -0.4f).Pelvis(-0.3f, 0.2f, 1.5f).Chest(0.5f, 0, 0.2f).Neck(0.9f).Head(0.6f, 0, 0.3f);
+            Blow b = New("dead_2", 0.08f); b.At(0).Rest(); b.At(0.45f).Body(0, 0.10f, -0.3f).Pelvis(-0.8f, 0.2f, 0.5f).Chest(-0.4f, 0.2f, 0.2f).Neck(-0.8f, 0.4f).Head(-0.8f, 0.2f).Tail(1.3f, 0.3f, 1.4f); b.At(1).Body(-0.1f, -0.5f, -0.4f).Pelvis(-0.3f, 0.2f, 1.5f).Chest(0.5f, 0, 0.2f).Neck(0.9f).Head(0.6f, 0, 0.3f);
             b.At(2).Body(-0.12f, -0.77f, -0.42f).Pelvis(0.05f, 0.1f, 1.62f).Chest(0.55f, 0.1f, 0.05f).Neck(0.8f, 0.1f).Head(0.7f, 0, 0.2f).Tail(0.1f, 0.6f, 0); b.At(2.4f).Still();
         }
 
         /// <summary>It goes a little way on its forelegs, towards the others, and then no further.</summary>
         private static void Crawl()
         {
-            Blow b = New("dead_3", 0.08f); b.At(0).Rest(); b.At(0.25f).Body(0, -0.42f, 0).Pelvis(-0.5f, 0, 0.2f).Chest(0.2f, 0).Neck(0.2f).Head(-0.3f, 0).Paws(0, 0.1f, 0, 0.2f); b.At(0.5f).Body(0, -0.46f, 0.1f).Neck(0.4f, 0.3f).Head(-0.2f, 0.2f, 0.2f).Paws(0.12f, 0, 0.25f, 0); b.At(0.75f).Body(0.02f, -0.47f, 0.2f).Neck(0.3f, -0.2f).Head(-0.3f, -0.2f, -0.2f).Paws(0, 0.12f, 0, 0.25f); b.At(1.0f).Still().Body(0.02f, -0.5f, 0.26f).Neck(-0.1f).Head(-0.6f, 0, 0.3f).Paws(0, 0);
+            Blow b = New("dead_3", 0.08f); b.At(0).Rest(); b.At(0.25f).Body(0, -0.60f, 0).Pelvis(-0.5f, 0, 0.2f).Chest(0.2f, 0).Neck(0.2f).Head(-0.3f, 0).Paws(0, 0.1f, 0, 0.2f); b.At(0.5f).Body(0, -0.64f, 0.1f).Neck(0.4f, 0.3f).Head(-0.2f, 0.2f, 0.2f).Paws(0.12f, 0, 0.25f, 0); b.At(0.75f).Body(0.02f, -0.63f, 0.2f).Neck(0.3f, -0.2f).Head(-0.3f, -0.2f, -0.2f).Paws(0, 0.12f, 0, 0.25f); b.At(1.0f).Still().Body(0.02f, -0.66f, 0.26f).Neck(-0.1f).Head(-0.6f, 0, 0.3f).Paws(0, 0);
             b.At(2).Body(0.16f, -0.76f, 0.28f).Pelvis(0.02f, 0.1f, 1.35f).Chest(0.05f, 0.05f, 0.1f).Neck(0.35f).Head(0.2f, 0, 0.2f).Tail(-0.2f, 0.3f); b.At(2.4f).Still();
         }
 

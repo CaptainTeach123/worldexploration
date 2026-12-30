@@ -101,6 +101,15 @@ namespace LongNight.Motion.Tests
             if (kind == "murmur") { var starts = new HashSet<string>(); for (int side = 0; side < 4; side++) for (int d = 1; d <= 4; d++) { var s = new Stage(kind, null, 0); s.Run("act still 0.5", Dt); s.Figure.Hurt(Vector3.Transform(Vector3.UnitZ, Turn.Yaw(side * Turn.Pi / 2 + s.Now.Yaw)), 0.5f); s.Run($"act dead_{d} 0.3", Dt); starts.Add(((Humanoid)s.Figure).Playing.Name); } Assert.That(starts.Count, Is.GreaterThanOrEqualTo(5), string.Join(", ", starts)); }
         }
 
+        /// <summary>The next to die takes another number (FiendShow.DeathOf), and another number is another death, from every side and by light and heavy blows.</summary>
+        [Test]
+        public void NoTwoShadesInARowDieAlike([Values(0, 1, 2, 3)] int side, [Values(0.5f, 0.95f)] float strength)
+        {
+            var falls = new List<string>();
+            for (int d = 1; d <= 4; d++) { var s = new Stage("murmur", null, 0); s.Run("act still 0.5", Dt); s.Figure.Hurt(Vector3.Transform(Vector3.UnitZ, Turn.Yaw(side * Turn.Pi / 2 + s.Now.Yaw)), strength); s.Run($"act dead_{d} 0.3", Dt); falls.Add(((Humanoid)s.Figure).Playing.Name); }
+            Assert.That(falls, Is.Unique);
+        }
+
         /// <summary>Under a third of its strength a small one sinks over one leg as it goes. Its feet stay on the ground.</summary>
         [TestCase("ribling")] [TestCase("murmur")]
         public void WhoeverIsNearlyDoneForLimps(string kind)

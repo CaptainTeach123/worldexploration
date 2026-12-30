@@ -70,7 +70,7 @@ import ufbx
 A = json.loads((BASE / 'Art/Characters/avatars.json').read_text()); M = json.loads((BASE / 'Art/Characters/motion.json').read_text()); v3 = lambda v: np.array([v.x, v.y, v.z])
 for n, d in A['characters'].items():
     s = ufbx.load_file(str(BASE / 'Art/Characters' / d['file'])); g = s.meshes[0]; p = np.array([v3(v) for v in g.vertices]); by = {q.name: q for q in s.nodes}; say(abs(s.settings.unit_meters - 1) < 1e-6 and v3(by['Armature'].local_transform.scale).max() == 1, f'{n} scale')
-    left = 'LeftHand' if n != 'hound' else 'ForePawL'; x = by[left].node_to_world; say(x.c3.x > 0, f'{n}: left must be +x in the file, which Unity turns to -x'); print(n, 'height', p[:, 1].max().round(3), 'triangles', g.num_triangles, 'materials', [q.name for q in s.materials], 'bones', len(s.skin_clusters)); say([q.name for q in s.materials] == d['materials'], f'{n} materials'); say(abs(p[:, 1].min()) < 0.03, f'{n} does not stand on the ground')
+    left = 'LeftHand' if d['rig'] == 'Humanoid' or n == 'crawler' else 'ForePawL'; x = by[left].node_to_world; say(x.c3.x > 0, f'{n}: left must be +x in the file, which Unity turns to -x'); print(n, 'height', p[:, 1].max().round(3), 'triangles', g.num_triangles, 'materials', [q.name for q in s.materials], 'bones', len(s.skin_clusters)); say([q.name for q in s.materials] == d['materials'], f'{n} materials'); say(abs(p[:, 1].min()) < 0.03, f'{n} does not stand on the ground')
 # Skeletons and clips as the motion system reads them must be those of the FBX files.
 RIGS = json.loads((BASE / 'Art/Characters/rigs.json').read_text()); say(set(RIGS) == set(A['characters']), 'rigs.json lists other characters than avatars.json')
 for n, d in RIGS.items():

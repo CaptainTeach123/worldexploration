@@ -10,6 +10,8 @@ namespace LongNight.Motion
         {
             if (FiendForm.Is(kind)) return Fiend(kind, FiendForm.Of(kind).Body(seed, rigs.ContainsKey, out _), seed, rigs, clips);
             Skeleton rig = rigs.TryGetValue(kind, out Skeleton? r) ? r : rigs["townsman"];
+            if (kind == "ribling") return new Hound(rig, seed);
+            if (kind == "crawler") return new Crawler(rig, seed);
             return kind == "hound" ? new Hound(rig, seed) : (IFigure)new Humanoid(rig, clips[0], Style.Of(rig.Name, seed), seed);
         }
 

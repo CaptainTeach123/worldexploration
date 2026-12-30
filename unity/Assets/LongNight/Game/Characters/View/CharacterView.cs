@@ -5,6 +5,13 @@ using UnityEngine;
 
 namespace LongNight.Characters
 {
+    /// <summary>What shines on a demon: the eyes that were set into its head, and its skin with and without the light in the picture. The skins are null while another body stands in.</summary>
+    internal sealed class FiendLights
+    {
+        public Renderer[] Eyes = System.Array.Empty<Renderer>();
+        public Material? Bright, Dull;
+    }
+
     /// <summary>One character in the scene: hands the state to the motion system and puts the result on the bones.</summary>
     public sealed class CharacterView : ICharacterView, IBodyView, IShadeView
     {
@@ -29,16 +36,16 @@ namespace LongNight.Characters
         private ActorFrame _frame; private Vector3 _at; private string? _prop; private float _step, _length; private bool _due; private System.Exception? _fault;
         private bool _wasSeen; private int _shown;
         /// <summary>Of a demon only. There are many of them, so they are worked out in every second frame from nearer on, and cast shadows only close by.</summary>
-        private readonly Renderer[]? _eyes; private readonly float _smallFrom; private bool _isVeiled, _casts = true;
+        private readonly FiendLights? _lights; private readonly float _smallFrom; private bool _isVeiled, _isDull, _casts = true;
         private const float ShadowFrom = 25;
         /// <summary>Made when somebody turns dark for the first time, which only the Professor does.</summary>
         private ShadowCoat? _coat;
         /// <summary>The shadow climbs a hand higher than her hat, because she raises her arms.</summary>
         private const float Reach = 1.32f;
 
-        internal CharacterView(GameObject body, IFigure figure, BoneBinding? bones, WorldGround ground, CharacterFactory factory, string always, float scale, bool townsfolk, int turn, Renderer[]? eyes = null)
+        internal CharacterView(GameObject body, IFigure figure, BoneBinding? bones, WorldGround ground, CharacterFactory factory, string always, float scale, bool townsfolk, int turn, FiendLights? lights = null)
         {
-            _eyes = eyes; _smallFrom = eyes != null ? 20 : HalfFrom;
+            _lights = lights; _smallFrom = lights != null ? 20 : HalfFrom;
             _townsfolk = townsfolk; _turn = turn;
             _scale = scale; _surface = scale == 1 ? (IGround)ground : new ScaledGround(ground, scale); if (figure is Humanoid h) h.Scale = scale; if (scale != 1) body.transform.localScale = new Vector3(scale, scale, scale);
            
@@ -68,7 +75,7 @@ namespace LongNight.Characters
             Transform? eye = _factory.Eye; float far = eye != null ? (eye.position - s.position).sqrMagnitude : 0; f.Far = far > FarAway * FarAway; f.Plain = _townsfolk && far > PlainFrom * PlainFrom;
             // Whoever is out of sight only changes place. The first frames are always played, because nothing has been drawn yet.
             bool seen = _shown < 3 || IsSeen(); if (seen && !_wasSeen) _figure.Forget(); _wasSeen = seen; if (_shown < 3) _shown++;
-            if (_eyes != null && _casts != far < ShadowFrom * ShadowFrom) { _casts = !_casts; foreach (SkinnedMeshRenderer r in _skins) r.shadowCastingMode = _casts ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off; }
+            if (_lights != null && _casts != far < ShadowFrom * ShadowFrom) { _casts = !_casts; foreach (SkinnedMeshRenderer r in _skins) r.shadowCastingMode = _casts ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off; }
             _step += dt; if (!seen || _bones == null) { _step = 0; _due = false; _body.transform.SetPositionAndRotation(s.position, Quaternion.Euler(0, f.Yaw * Mathf.Rad2Deg, 0)); return; }
             // Small in the distance, they are worked out in every second frame, one half of the crowd and then the other. Their place is that of every frame.
             _frame = f; _at = s.position; _prop = s.prop; _due = _shown < 3 || far < _smallFrom * _smallFrom || (Time.frameCount + _turn & 1) == 0;
@@ -111,9 +118,12 @@ namespace LongNight.Characters
 
         public void Veil(bool body, bool eyes)
         {
-            if (_eyes == null || _body == null) return;
+            if (_lights == null || _body == null) return;
             if (_isVeiled == body) { _isVeiled = !body; foreach (SkinnedMeshRenderer r in _skins) if (r != null) r.forceRenderingOff = _isVeiled; }
-            foreach (Renderer r in _eyes) if (r != null && r.enabled != eyes) r.enabled = eyes;
+            if (_isDull != eyes) return;
+            _isDull = !eyes; foreach (Renderer r in _lights.Eyes) if (r != null) r.enabled = eyes;
+            // What glows in its picture goes out with them. The two materials are shared by all of its kind.
+            if (_lights.Bright != null) foreach (SkinnedMeshRenderer r in _skins) if (r != null) r.sharedMaterial = eyes ? _lights.Bright : _lights.Dull;
         }
 
         public Vector3 Inside(float k) { Transform low = _bones != null ? _bones.Bone(0) : _body.transform; return Vector3.Lerp(low.position, Head.position, k); }

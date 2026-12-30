@@ -13,6 +13,7 @@ namespace LongNight.Characters
     public sealed class CharacterGallery : MonoBehaviour
     {
         private static readonly string[] Everybody = { "soldier", "merchant", "farmer", "cook", "professor", "townsman", "townswoman", "guard", "child", "hound", "warden", "marrow", "saint", "voice" };
+        private static readonly string[] Fiends = { "ribling", "murmur_shroud", "murmur_drowned", "crawler" };
         private static readonly string[] Weapons = { "", "sword", "axe", "knife", "spear", "crossbow" }, Acts = { "light1", "light2", "heavy", "block", "dodge", "stagger", "down", "dead" }, Hers = { "light1", "light2", "heavy", "block", "dodge", Arts.Cast, Arts.TurnShadow, Arts.TurnLight, "stagger", "kneel", "gather", "down", "dead" };
         private static readonly float[] Speeds = { 0, 1.3f, 1.7f, 3.4f, 5.7f };
 
@@ -30,7 +31,7 @@ namespace LongNight.Characters
 
         private static bool IsTown(string who) => who == "townsman" || who == "townswoman" || who == "guard" || who == "child";
         private bool IsScholar => _who == "professor";
-        private bool IsBeast => _who == "hound" || Style.Of(_who, 0).Beast != null;
+        private bool IsBeast => _who == "hound" || System.Array.IndexOf(Fiends, _who) >= 0 || Style.Of(_who, 0).Beast != null;
 
         private void Update()
         {
@@ -53,6 +54,7 @@ namespace LongNight.Characters
         {
             if (_factory == null) { GUI.Label(new Rect(20, 20, 700, 40), "The characters have not been built. Choose Long Night > Build Everything."); return; }
             _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.Width(200), GUILayout.Height(Screen.height)); GUILayout.Label("Who"); foreach (string w in Everybody) if (GUILayout.Toggle(_who == w, w, "Button") && _who != w) Bring(w);
+            foreach (string w in Fiends) if (GUILayout.Toggle(_who == w, w, "Button") && _who != w) Bring(w);
             if (!IsBeast) { GUILayout.Label("Weapon"); foreach (string w in Weapons) if (GUILayout.Toggle(_weapon == w, w == "" ? "none" : w, "Button")) _weapon = w; }
             if (IsTown(_who)) { GUILayout.Label("Carries"); if (GUILayout.Toggle(_prop == "", "nothing", "Button")) _prop = ""; foreach (string p in LongNight.Rules.TownProp.All) if (GUILayout.Toggle(_prop == p, p, "Button")) { _prop = p; _weapon = ""; _alert = false; } }
             GUILayout.Label("Speed"); foreach (float s in Speeds) if (GUILayout.Toggle(Mathf.Approximately(_speed, s), $"{s} m/s", "Button")) _speed = s; GUILayout.Label($"Direction {_way:0}"); _way = Mathf.Round(GUILayout.HorizontalSlider(_way, -180, 180) / 45) * 45;
@@ -65,7 +67,7 @@ namespace LongNight.Characters
         private IEnumerable<string> Moves()
         {
             if (IsTown(_who)) return LongNight.Rules.Pastime.All;
-            if (IsScholar) return Hers; if (!IsBeast) return Acts; var list = new List<string>(); foreach (string a in BeastTimes.Known) if (a.StartsWith(_who + "_")) list.Add(a); list.AddRange(new[] { "turn", "reel", "bow", "dead" }); return list;
+            if (IsScholar) return Hers; if (!IsBeast) return Acts; var list = new List<string>(); foreach (string a in BeastTimes.Known) if (a.StartsWith((_who == "crawler" ? "crawler" : _who.Split('_')[0]) + "_")) list.Add(a); list.AddRange(new[] { "turn", "reel", "bow", "dead" }); return list;
         }
     }
 }

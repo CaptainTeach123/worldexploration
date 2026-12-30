@@ -137,7 +137,7 @@ namespace LongNight.Motion
             if (act == "thrown_up") return Single.Quickly(_onBack ? Single.SitUp : Single.GetUp, 0.66f);
             if (act == "thrown") return Single.Quickly(Fallen(), 0.68f);
             if (!Single.IsDead(act)) return null;
-            char last = act[act.Length - 1]; return wasFlat && _single != null ? _single : Single.FallFrom(_hurtFrom, _hurtHard, char.IsDigit(last) ? last - '0' : _count);
+            char last = act[act.Length - 1]; return wasFlat && _single != null ? _single : Single.DeathOfShade(_hurtFrom, _hurtHard, char.IsDigit(last) ? last - '0' : 1 + _count);
         }
 
         private bool _onBack;
