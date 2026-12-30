@@ -19,8 +19,12 @@ namespace LongNight.Rules
         private readonly float[] _cost = new float[Width * Width], _estimate = new float[Width * Width];
         private readonly int[] _from = new int[Width * Width];
         private readonly bool[] _closed = new bool[Width * Width];
+        /// <summary>What is known of each cell in this search. Asking is dear, and each cell comes up from all sides.</summary>
+        private readonly Footing[] _footing = new Footing[Width * Width];
         private readonly List<int> _heap = new List<int>();
         private int _goalX, _goalZ;
+
+        private enum Footing : byte { Unknown, Open, Blocked }
 
         /// <summary>
         /// Fills <paramref name="path"/> with points from the start to the goal, or to the nearest place that can be
@@ -31,7 +35,7 @@ namespace LongNight.Rules
             path.Clear();
             double originX = startX - Reach * Cell, originZ = startZ - Reach * Cell;
             _goalX = ToCell((goalX - originX) / Cell); _goalZ = ToCell((goalZ - originZ) / Cell);
-            for (int i = 0; i < _cost.Length; i++) { _cost[i] = float.PositiveInfinity; _closed[i] = false; }
+            for (int i = 0; i < _cost.Length; i++) { _cost[i] = float.PositiveInfinity; _closed[i] = false; _footing[i] = Footing.Unknown; }
             _heap.Clear();
 
             int start = Reach * Width + Reach, goal = _goalZ * Width + _goalX, best = start;
@@ -53,10 +57,10 @@ namespace LongNight.Rules
                         int nx = x + dx, nz = z + dz;
                         if ((dx == 0 && dz == 0) || nx < 0 || nz < 0 || nx >= Width || nz >= Width) continue;
                         int j = nz * Width + nx;
-                        if (_closed[j] || isBlocked(originX + nx * Cell, originZ + nz * Cell)) continue;
+                        if (_closed[j] || IsBlocked(nx, nz)) continue;
                         bool diagonal = dx != 0 && dz != 0;
                         // Do not cut corners through obstacles.
-                        if (diagonal && (isBlocked(originX + nx * Cell, originZ + z * Cell) || isBlocked(originX + x * Cell, originZ + nz * Cell))) continue;
+                        if (diagonal && (IsBlocked(nx, z) || IsBlocked(x, nz))) continue;
                         double cost = _cost[i] + (diagonal ? 1.414 : 1);
                         if (!(cost < _cost[j])) continue;
                         _cost[j] = (float)cost; _from[j] = i; _estimate[j] = (float)(cost + Left(j));
@@ -66,6 +70,13 @@ namespace LongNight.Rules
             }
             for (int i = best; i != start; i = _from[i]) path.Add(new GroundPoint(originX + i % Width * Cell, originZ + i / Width * Cell));
             path.Reverse();
+
+            bool IsBlocked(int x, int z)
+            {
+                ref Footing known = ref _footing[z * Width + x];
+                if (known == Footing.Unknown) known = isBlocked(originX + x * Cell, originZ + z * Cell) ? Footing.Blocked : Footing.Open;
+                return known == Footing.Blocked;
+            }
         }
 
         /// <summary>Least distance left from a cell to the goal.</summary>

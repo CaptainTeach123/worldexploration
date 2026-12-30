@@ -12,11 +12,21 @@ namespace LongNight.Rules.Tests
     {
         private static readonly string Folder = Path.Combine(Path.GetDirectoryName(Here())!, "..", "Fixtures");
 
+        /// <summary>More recordings to play, made by tools/unity/fuzz-rules.ts. Null for none.</summary>
+        private static readonly string? Extra = Environment.GetEnvironmentVariable("LONGNIGHT_FUZZ");
+
         public static JsonElement Load(string name) => JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Folder, name + ".json"))).RootElement;
 
+        /// <summary>Paths of all recorded sessions, without the extension.</summary>
         public static IEnumerable<string> Runs()
         {
-            string[] files = Directory.GetFiles(Path.Combine(Folder, "Runs"), "*.json");
+            foreach (string name in RunsIn(Folder)) yield return "Runs/" + name;
+            if (Extra != null) foreach (string name in RunsIn(Extra)) yield return Path.Combine(Path.GetFullPath(Extra), "Runs", name);
+        }
+
+        private static IEnumerable<string> RunsIn(string folder)
+        {
+            string[] files = Directory.GetFiles(Path.Combine(folder, "Runs"), "*.json");
             Array.Sort(files, StringComparer.Ordinal);
             foreach (string file in files) yield return Path.GetFileNameWithoutExtension(file);
         }

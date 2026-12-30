@@ -1,12 +1,14 @@
 import { writeFileSync } from 'node:fs';
 
-export const FIXTURES = 'unity/Tests/Rules/Fixtures';
+const FIXTURES = 'unity/Tests/Rules/Fixtures';
+/** Where recordings go. Only fuzz-rules.ts writes anywhere else. */
+export const output = { folder: FIXTURES };
 
 /** One line for each entry at the top two levels, so that a change can be read in a diff. Numbers keep every digit. */
 export function write(name: string, data: Record<string, unknown>): void {
   const part = (v: unknown): string => (Array.isArray(v) && v.length && typeof v[0] === 'object' ? `[\n${v.map((x) => JSON.stringify(x)).join(',\n')}\n]` : JSON.stringify(v));
   const text = `{\n${Object.entries(data).filter(([, v]) => v !== undefined).map(([k, v]) => `${JSON.stringify(k)}: ${part(v)}`).join(',\n')}\n}\n`;
-  writeFileSync(`${FIXTURES}/${name}.json`, text);
+  writeFileSync(`${output.folder}/${name}.json`, text);
   console.log(`${name}.json ${(text.length / 1024).toFixed(0)} kB`);
 }
 

@@ -43,7 +43,7 @@ namespace LongNight.Rules
         {
             Solid[] walls = Near(x, z).Walls;
             for (int i = 0; i < walls.Length; i++) if (walls[i].Overlaps(x, z, radius)) return true;
-            return _map.Terrain.RiverDistance(x, z) < 8 && !_map.Terrain.Bridge.Covers(x, z);
+            return _map.Terrain.IsInRiver(x, z) && !_map.Terrain.Bridge.Covers(x, z);
         }
 
         public double GroundHeight(double x, double z) => _map.Terrain.Bridge.Covers(x, z) ? _map.Terrain.Bridge.Y : _map.Height(x, z);

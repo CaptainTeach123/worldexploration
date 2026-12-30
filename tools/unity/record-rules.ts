@@ -10,10 +10,10 @@ import { recordMaths, recordMessages, recordPrices, recordTables } from './recor
 import { recordMovement } from './record/movement';
 import { recordRuns } from './record/runs';
 import { recordWorld } from './record/world';
-import { FIXTURES } from './record/write';
+import { output } from './record/write';
 
-rmSync(FIXTURES, { recursive: true, force: true });
-mkdirSync(`${FIXTURES}/Runs`, { recursive: true });
+rmSync(output.folder, { recursive: true, force: true });
+mkdirSync(`${output.folder}/Runs`, { recursive: true });
 await initPhysics();
 const map = new WorldMap();
 recordMaths(); recordTables(map); recordPrices(); recordMessages();

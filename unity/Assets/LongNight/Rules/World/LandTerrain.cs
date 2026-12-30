@@ -28,6 +28,8 @@ namespace LongNight.Rules
         public const double RiverZ = -2150;
         public const double CityHeight = 24;
         public const double AbbeyHeight = 118;
+        /// <summary>The river bends 72 m either way at most, and its bed adds less than 9.</summary>
+        private const double RiverReach = 81;
         /// <summary>Distance between samples of the height of the road.</summary>
         private const double ProfileStep = 4;
 
@@ -62,6 +64,9 @@ namespace LongNight.Rules
 
         /// <summary>Distance from the middle of the river.</summary>
         public double RiverDistance(double x, double z) => Math.Abs(z - RiverLine(x)) * 0.92;
+
+        /// <summary>True where the water is too deep to stand. Quick everywhere else, because the river never strays far.</summary>
+        internal bool IsInRiver(double x, double z) => Math.Abs(z - RiverZ) < RiverReach && RiverDistance(x, z) < 8;
 
         public double Height(double x, double z)
         {

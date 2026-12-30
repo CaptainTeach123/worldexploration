@@ -14,7 +14,7 @@ namespace LongNight.Rules.Tests
     public sealed class RunTests
     {
         [TestCaseSource(typeof(Fixture), nameof(Fixture.Runs))]
-        public void RepeatsTheBrowserVersion(string name) => new Replay(Fixture.Load("Runs/" + name)).Play();
+        public void RepeatsTheBrowserVersion(string name) => new Replay(Fixture.Load(name)).Play();
 
         private sealed class Replay : IPersistence
         {
@@ -25,6 +25,7 @@ namespace LongNight.Rules.Tests
             private readonly JsonWriter _writer = new JsonWriter();
             private JsonElement.ArrayEnumerator _expected, _snapshots;
             private string? _savedWorld;
+            private readonly int _snapEvery;
             private int _tick;
 
             public Replay(JsonElement fixture)
@@ -32,6 +33,7 @@ namespace LongNight.Rules.Tests
                 _fixture = fixture;
                 JsonElement cycle = fixture.GetProperty("cycle");
                 Seed = (uint)fixture.I("seed");
+                _snapEvery = fixture.Maybe("snapEvery")?.GetInt32() ?? 300;
                 _server = new GameServer(World.Map, new GameServerOptions
                 {
                     Cycle = new DayCycle(cycle.D("daylight"), cycle.D("twilight"), cycle.D("night")), Seed = Seed, AllowDevCommands = true, Persistence = this, Physics = map => new FlatPhysics(map),
@@ -55,7 +57,7 @@ namespace LongNight.Rules.Tests
 
                 for (_tick = 0; _tick <= ticks; _tick++)
                 {
-                    for (; nextLog < log.GetArrayLength() && log[nextLog].I(0) == _tick; nextLog++) Pass(log[nextLog].I(1), log[nextLog][2]);
+                    for (; nextLog < log.GetArrayLength() && log[nextLog].I(0) == _tick; nextLog++) Pass(log[nextLog].I(1), log[nextLog][2], log[nextLog].GetArrayLength() > 3);
                     if (movesAt.TryGetValue(_tick, out List<JsonElement>? now)) foreach (JsonElement m in now) _clients[m.I(1)].Move(m);
                     if (_tick == ticks) break;
                     _server.Tick();
@@ -78,8 +80,14 @@ namespace LongNight.Rules.Tests
                 Fixture.AssertSame(_fixture.GetProperty("savedWorld"), Parse(_savedWorld!), "saved world");
             }
 
-            private void Pass(int client, JsonElement message)
+            private void Pass(int client, JsonElement message, bool refused)
             {
+                if (refused)
+                {
+                    Assert.That(ClientMessageJson.Read(message.GetRawText()), Is.Null, message.GetRawText());
+                    _clients[client].Connection.Receive(null);
+                    return;
+                }
                 switch (message.S("t"))
                 {
                     case "connect": _clients.Add(new Client(this, client)); break;
@@ -88,6 +96,7 @@ namespace LongNight.Rules.Tests
                     default:
                         ClientMessage? read = ClientMessageJson.Read(message.GetRawText());
                         Assert.That(read, Is.Not.Null, message.GetRawText());
+                        if (read is InputMessage input) _clients[client].Skip(input);
                         _clients[client].Connection.Receive(read);
                         break;
                 }
@@ -111,7 +120,7 @@ namespace LongNight.Rules.Tests
             /// <summary>Compares each message with the next recorded one, in order.</summary>
             private void Check(int client, ServerMessage message)
             {
-                if (message is SnapshotMessage s && s.Tick % 300 != 0) return;
+                if (message is SnapshotMessage s && s.Tick % _snapEvery != 0) return;
                 _writer.Clear();
                 ServerMessageJson.Write(message, _writer);
                 Check(ref message is SnapshotMessage ? ref _snapshots : ref _expected, client, Parse(_writer.ToString()));
@@ -144,6 +153,8 @@ namespace LongNight.Rules.Tests
                 public ClientConnection Connection { get; }
 
                 public void Send(ServerMessage message) => _replay.Check(_number, message);
+                /// <summary>Later moves carry on after commands that were sent in full.</summary>
+                public void Skip(InputMessage sent) { foreach (InputCommand c in sent.Commands) _sequence = Math.Max(_sequence, c.Sequence); }
                 public void Move(JsonElement m) => Connection.Receive(new InputMessage(new InputCommand(++_sequence, m.D(2), m.D(3), m.D(4), (Buttons)m.I(5))));
 
                 public void Close()

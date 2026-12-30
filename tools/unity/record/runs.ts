@@ -1,6 +1,6 @@
 import { clamp } from '@tln/shared/math';
 import type { DayCycleConfig } from '@tln/shared/config';
-import { BTN, PROTOCOL_VERSION, type ClassId, type EntityState, type GameEvent, type ServerMsg } from '@tln/shared/protocol';
+import { BTN, ClientMsg, ITEM_IDS, PROTOCOL_VERSION, type ClassId, type EntityState, type GameEvent, type ServerMsg } from '@tln/shared/protocol';
 import { GameServer, type CharacterSave, type ServerTransport, type WorldSave } from '@tln/game/sim/gameServer';
 import type { MoveFn } from '@tln/game/sim/movement';
 import type { Obstacles } from '@tln/game/sim/obstacles';
@@ -25,11 +25,18 @@ const flatMove = (o: Obstacles): MoveFn => (b, dx, dy, dz) => {
   b.y = Math.max(g, y); return false;
 };
 
-class Player {
-  id = 0; snap!: Snap; seq = 0; said: GameEvent[] = []; private last: number[] = [];
+export class Player {
+  id = 0; closed = false; snap!: Snap; seq = 0; said: GameEvent[] = []; private last: number[] = [];
   net: ServerTransport = { send: () => {}, onMessage: () => {}, onClose: () => {}, close: () => {} };
   constructor(readonly run: Run, readonly n: number, readonly name: string, readonly cls: ClassId, readonly token: string) {}
   send(m: object): void { this.run.log.push([this.run.tick, this.n, m]); this.net.onMessage(m as never); }
+  /** Sends anything at all, as it would arrive over a wire. The recording says when it must be refused. */
+  raw(m: object): void {
+    const wire = JSON.parse(JSON.stringify(m)) as { t?: string; cmds: { seq: number }[] }, good = ClientMsg.safeParse(wire).success;
+    this.run.log.push(good ? [this.run.tick, this.n, wire] : [this.run.tick, this.n, wire, 'refused']);
+    if (good && wire.t === 'input') this.seq = Math.max(this.seq, ...wire.cmds.map((c) => c.seq));
+    this.net.onMessage(wire as never);
+  }
   /** One command for this tick. Equal commands on ticks in a row are recorded once, with their number. */
   move(mx: number, mz: number, btn = 0, yaw = Math.atan2(mx, mz)): void {
     const [x, z, y] = [mx, mz, yaw].map((v) => +v.toFixed(3) + 0), { last, run: { tick, moves } } = this;
@@ -43,11 +50,11 @@ class Player {
   shop(): Shop { return this.said.filter((e) => e.e === 'shop').at(-1) as Shop; }
 }
 
-interface Options { cycle: DayCycleConfig; seed?: number; characters?: Record<string, CharacterSave>; world?: WorldSave }
+interface Options { cycle: DayCycleConfig; seed?: number; /** Ticks between snapshots kept in full. */ snapEvery?: number; characters?: Record<string, CharacterSave>; world?: WorldSave }
 const pause = (): Promise<void> => new Promise((r) => setImmediate(r));
 
 /** A real GameServer driven by a script. Keeps what went in, what came out, and hashes of all that is hidden. */
-class Run {
+export class Run {
   tick = 0; readonly log: unknown[] = []; readonly moves: number[][] = []; readonly players: Player[] = [];
   private readonly out: unknown[] = []; private readonly snaps: unknown[] = []; private readonly hashes: number[][] = [];
   private readonly saved: Record<string, CharacterSave> = {}; private savedWorld: WorldSave | null = null;
@@ -61,15 +68,15 @@ class Run {
     const move = flatMove(this.s.obstacles), rng = this.s.rng;
     Object.assign(this.s, { collision: { update: () => 0, setGate: () => {}, mover: () => ({ move, dispose: () => {} }) }, rng: () => { this.draws++; return rng(); } });
   }
-  async join(name: string, cls: ClassId, token = `${'0'.repeat(35)}${this.players.length + 1}`): Promise<Player> {
+  async join(name: string, cls: ClassId, token = String(this.players.length + 1).padStart(36, '0')): Promise<Player> {
     const p = new Player(this, this.players.length, name, cls, token); this.players.push(p);
     p.net.send = (m) => {
       const kept = JSON.parse(JSON.stringify(m)) as ServerMsg;
-      if (kept.t === 'snap') { p.snap = kept; if (this.s.tickNo % SNAP_EVERY === 0) this.snaps.push([this.tick, p.n, kept]); return; }
+      if (kept.t === 'snap') { p.snap = kept; if (this.s.tickNo % (this.o.snapEvery ?? SNAP_EVERY) === 0) this.snaps.push([this.tick, p.n, kept]); return; }
       if (kept.t === 'welcome') p.id = kept.id; if (kept.t === 'events') p.said.push(...kept.ev);
       this.out.push([this.tick, p.n, kept]);
     };
-    p.net.close = () => { this.out.push([this.tick, p.n, { t: 'closed' }]); p.net.onClose('closed'); };
+    p.net.close = () => { p.closed = true; this.out.push([this.tick, p.n, { t: 'closed' }]); p.net.onClose('closed'); };
     this.s.connect(p.net); this.log.push([this.tick, p.n, { t: 'connect' }]);
     p.send({ t: 'join', v: PROTOCOL_VERSION, name, cls, token }); await pause(); return p;
   }
@@ -85,25 +92,25 @@ class Run {
   async speak(p: Player, name: string): Promise<number> { const n = p.see((e) => e.n === name)!; await this.act(p, { t: 'interact', id: n.id }); return n.id; }
   /** Everything that the simulation keeps, in the order that StateHash.cs reads it. */
   private hash(): number {
-    const h = new Hash(), s = this.s, hidden = s as unknown as { npcs: { dense: { x: number; y: number; z: number; yaw: number; speed: number; wait: number; purse: number }[] }; things: { dense: { x: number; y: number; z: number; l?: number; amount?: number }[] } };
+    const h = new Hash(), s = this.s, hidden = s as unknown as { npcs: { dense: { x: number; y: number; z: number; yaw: number; speed: number; wait: number; purse: number; goal: { x: number; z: number } | null; spin: number; face: number; stuck: number; talk: number; to: number; inside: boolean }[] }; things: { dense: { x: number; y: number; z: number; l?: number; amount?: number }[] } };
     h.exact(s.now, s.clock.t, s.wet, s.menace);
-    for (const p of s.players.values()) { const { b } = p; h.exact(b.x, b.y, b.z, b.vx, b.vy, b.vz, b.st, b.stDelay, b.actT, b.yaw, p.hp, p.oil, p.food, p.sated).text(b.act); }
-    for (const b of s.debugBeasts()) h.exact(b.x, b.y, b.z, b.yaw, b.hp, b.speed, b.drive, b.timer, b.fsm.time).whole(b.target).text(b.fsm.state).text(b.anim);
-    for (const n of hidden.npcs.dense) h.exact(n.x, n.y, n.z, n.yaw, n.speed, n.wait, n.purse);
+    for (const p of s.players.values()) { const { b } = p; h.exact(b.x, b.y, b.z, b.vx, b.vy, b.vz, b.st, b.stDelay, b.actT, b.yaw, p.hp, p.oil, p.food, p.sated).text(b.act).whole(b.prevBtn).whole(b.grounded ? 1 : 0).whole(b.hungry ? 1 : 0).text(b.weapon).exact(b.dirX, b.dirZ, p.useT, p.silver, p.lastHurt, p.noiseT, p.pot?.t ?? 0).whole(p.ack).whole(p.budget).whole(p.queue.length).whole(p.revive?.target ?? 0); for (const i of ITEM_IDS) h.exact(p.inv[i] ?? 0); }
+    for (const b of s.debugBeasts()) h.exact(b.x, b.y, b.z, b.yaw, b.hp, b.speed, b.drive, b.timer, b.fsm.time).whole(b.target).text(b.fsm.state).text(b.anim).exact(b.animAt, b.goal?.x ?? 0, b.goal?.z ?? 0).whole((b.hidden ? 1 : 0) + (b.asleep ? 2 : 0) + (b.flag ? 4 : 0)), b.mem.seen.forEach((m, id) => h.whole(id).exact(m.x, m.z, m.t, m.awareness));
+    for (const n of hidden.npcs.dense) h.exact(n.x, n.y, n.z, n.yaw, n.speed, n.wait, n.purse, n.goal?.x ?? 0, n.goal?.z ?? 0, n.spin, n.face, n.stuck, n.talk).whole(n.to).whole(n.inside ? 1 : 0);
     for (const t of hidden.things.dense) h.exact(t.x, t.y, t.z, t.l ?? 0, t.amount ?? 0);
     return h.value;
   }
   finish(): void {
     this.s.saveAll();
-    write(`Runs/${this.name}`, { seed: this.o.seed ?? 1337, cycle: this.o.cycle, characters: this.o.characters, world: this.o.world, ticks: this.tick, log: this.log, moves: this.moves, hashes: this.hashes, out: this.out, snaps: this.snaps, saved: this.saved, savedWorld: this.savedWorld ?? undefined });
+    write(`Runs/${this.name}`, { seed: this.o.seed ?? 1337, cycle: this.o.cycle, characters: this.o.characters, world: this.o.world, snapEvery: this.o.snapEvery, ticks: this.tick, log: this.log, moves: this.moves, hashes: this.hashes, out: this.out, snaps: this.snaps, saved: this.saved, savedWorld: this.savedWorld ?? undefined });
   }
 }
 
-const NIGHT: DayCycleConfig = { daylight: 2, twilight: 1, night: 5000 }, LONG_DAY: DayCycleConfig = { daylight: 9000, twilight: 1, night: 1 }, INN: [number, number] = [-23.6, -14.5], BRAM = 'Bram of the Drowned Lantern';
+export const NIGHT: DayCycleConfig = { daylight: 2, twilight: 1, night: 5000 }, LONG_DAY: DayCycleConfig = { daylight: 9000, twilight: 1, night: 1 }, INN: [number, number] = [-23.6, -14.5], BRAM = 'Bram of the Drowned Lantern';
 const isBeast = (e: EntityState): boolean => e.k === 'hound' || e.k === 'voice' || e.k === 'warden';
 
 /** Walks north along the road and fights whatever comes close. */
-function travel(p: Player, map: WorldMap, k: number, lane: number, speed = 0): void {
+export function travel(p: Player, map: WorldMap, k: number, lane: number, speed = 0): void {
   if (!p.snap) return;
   const me = p.snap.self, foe = p.snap.ents.filter(isBeast).sort((a, b) => p.gap(a) - p.gap(b))[0], road = map.terrain.road;
   if (me.act === 'down') return;

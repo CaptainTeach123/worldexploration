@@ -12,6 +12,7 @@ namespace LongNight.Rules
     {
         private const double Radius = Moving.Radius, Height = Moving.Height;
         private const double Gap = 0.03;
+        /// <summary>Edges no higher than this above the feet are stepped on, in the air as well: a jump and a step clear the parapet of the bridge.</summary>
         private const double StepHeight = 0.42;
         /// <summary>How far the feet are pulled down to stay on falling ground.</summary>
         private const double Snap = 0.35;
@@ -34,8 +35,7 @@ namespace LongNight.Rules
 
         public bool Move(ref double x, ref double y, ref double z, double dx, double dy, double dz)
         {
-            bool stood = y - Support(x, y, z, StepHeight) < Touching;
-            double step = stood ? StepHeight : Touching;
+            bool stood = y - Support(x, y, z) < Touching;
             int strides = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(dx * dx + dz * dz) / Stride));
             double support = double.NegativeInfinity;
             for (int i = 0; i < strides; i++)
@@ -43,8 +43,8 @@ namespace LongNight.Rules
                 double mx = dx / strides, mz = dz / strides;
                 TurnAlongGround(x, y, z, ref mx, dy / strides, ref mz);
                 double nx = x + mx, nz = z + mz;
-                if (PushOut(ref nx, ref nz, y, step)) { x = nx; z = nz; }
-                support = Support(x, y, z, step);
+                if (PushOut(ref nx, ref nz, y)) { x = nx; z = nz; }
+                support = Support(x, y, z);
                 if (support > y) y = support;
             }
 
@@ -74,23 +74,23 @@ namespace LongNight.Rules
         private static double RestOn(in GroundLattice.Facet f) => f.Height + (Radius + Gap) * (Math.Sqrt(1 + f.RiseX * f.RiseX + f.RiseZ * f.RiseZ) - 1);
 
         /// <summary>Moves a point out of every wall. False when there is no room, and then the capsule must stay where it was.</summary>
-        private bool PushOut(ref double x, ref double z, double feet, double step)
+        private bool PushOut(ref double x, ref double z, double feet)
         {
             for (int attempt = 0; attempt < 6; attempt++)
             {
                 bool moved = false;
                 Solid[] walls = _index.Near(x, z).Walls;
-                for (int i = 0; i < walls.Length; i++) moved |= PushOut(walls[i], ref x, ref z, feet, step);
-                if (GateShut) moved |= PushOut(_gate, ref x, ref z, feet, step);
+                for (int i = 0; i < walls.Length; i++) moved |= PushOut(walls[i], ref x, ref z, feet);
+                if (GateShut) moved |= PushOut(_gate, ref x, ref z, feet);
                 if (!moved) return true;
             }
             return false;
         }
 
-        private static bool PushOut(in Solid s, ref double x, ref double z, double feet, double step)
+        private static bool PushOut(in Solid s, ref double x, ref double z, double feet)
         {
             double above = s.Top - feet;
-            if (above <= step || s.Bottom >= feet + Height) return false;
+            if (above <= StepHeight || s.Bottom >= feet + Height) return false;
             // The foot is round, so a low edge meets less than the full width.
             double keep = above >= Radius ? Radius + Gap : Math.Sqrt(Radius * Radius - (Radius - above) * (Radius - above)) + Gap;
             double dx = x - s.X, dz = z - s.Z;
@@ -121,7 +121,7 @@ namespace LongNight.Rules
         }
 
         /// <summary>Height at which the feet come to rest, on the ground or on something no higher than a step.</summary>
-        private double Support(double x, double feet, double z, double step)
+        private double Support(double x, double feet, double z)
         {
             double support = RestOn(_ground.At(x, z));
             double beside = Math.Sqrt(Radius * Radius - Feel * Feel) - Radius;
@@ -131,14 +131,14 @@ namespace LongNight.Rules
             support = Math.Max(support, _ground.Height(x, z - Feel) + beside);
 
             SolidIndex.Cell near = _index.Near(x, z);
-            for (int i = 0; i < near.Floors.Length; i++) support = Math.Max(support, StandOn(near.Floors[i], x, feet, z, step));
-            for (int i = 0; i < near.Walls.Length; i++) support = Math.Max(support, StandOn(near.Walls[i], x, feet, z, step));
+            for (int i = 0; i < near.Floors.Length; i++) support = Math.Max(support, StandOn(near.Floors[i], x, feet, z));
+            for (int i = 0; i < near.Walls.Length; i++) support = Math.Max(support, StandOn(near.Walls[i], x, feet, z));
             return support;
         }
 
-        private static double StandOn(in Solid s, double x, double feet, double z, double step)
+        private static double StandOn(in Solid s, double x, double feet, double z)
         {
-            if (s.Top > feet + step) return double.NegativeInfinity;
+            if (s.Top > feet + StepHeight) return double.NegativeInfinity;
             double dx = x - s.X, dz = z - s.Z, away2;
             if (s.Shape == SolidShape.Cylinder)
             {

@@ -57,6 +57,8 @@ namespace LongNight.Rules
             public double X, Z, Time, Awareness;
         }
 
+        internal IReadOnlyList<Trace> Traces => _traces;
+
         internal void Clear() => _traces.Clear();
 
         internal Trace? Of(int id)
