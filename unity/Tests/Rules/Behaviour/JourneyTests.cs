@@ -31,6 +31,7 @@ namespace LongNight.Rules.Tests
         [TestCase(CallingId.Merchant, 2u)]
         [TestCase(CallingId.Farmer, 3u)]
         [TestCase(CallingId.Cook, 4u)]
+        [TestCase(CallingId.Professor, 5u)]
         public void EveryCallingReachesTheAbbeyWithAFireEachNight(CallingId calling, uint seed)
         {
             Wayfarer w = Journey(calling, seed);

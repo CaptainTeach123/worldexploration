@@ -27,7 +27,7 @@ namespace LongNight.Editor.Characters
         }
         private static string FileOf(string name) => name == "crook" || name == "hammer" ? "" : (Array.IndexOf(Exported, name) >= 0 ? CharacterPaths.Gear : CharacterPaths.TownGear) + name + ".lnm";
 
-        [BuildStep(310, "Characters: weapons, tools and lamps", Version = 2, Optional = true)]
+        [BuildStep(310, "Characters: weapons, tools and lamps", Version = 3, Optional = true)]
         public static IEnumerator Run()
         {
             CharacterPaths.Make(CharacterPaths.Meshes); int done = 0; List<string> all = All();

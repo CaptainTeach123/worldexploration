@@ -50,6 +50,11 @@ namespace LongNight.Sound
             ["meal"] = new[] { new Layer("eat_drink") },
             ["beast_slain"] = new[] { new Layer("blow_tail", 1.4, 0.7), new Layer("bell_toll", 0.35, 0.8, 1.6) },
             ["quest"] = new[] { new Layer("ui_page"), new Layer("hand_bell", 0.2, 0.7, 0.3) },
+            // The craft of the Professor. The first is heard when she begins, the others when the server says so.
+            ["cast"] = new[] { new Layer("cloth_move", 1, 0.9), new Layer("gather", 0.5, 1.3, 0.1) },
+            ["spell"] = new[] { new Layer("hand_bell", 1.3, 1.6), new Layer("blow_tail", 0.8, 1.9), new Layer("step_leaves", 1.4, 1.25, 0.05) },
+            ["turn_shadow"] = new[] { new Layer("whoosh_heavy", 1.1, 0.5), new Layer("impact_shade", 1.3, 0.62, 0.35), new Layer("blow_tail", 1.3, 0.55, 0.5) },
+            ["turn_light"] = new[] { new Layer("whoosh_light", 1.6, 0.6), new Layer("hand_bell", 1.2, 0.95, 0.9), new Layer("step_leaves", 1.6, 1.1, 1) },
             ["refuse"] = new[] { new Layer("ui_move", 1.2, 0.6) },
         };
 

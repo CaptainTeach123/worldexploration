@@ -202,7 +202,7 @@ namespace LongNight.Rules
             bool telling = c.RiposteBy == by.Id && c.RiposteUntil > Now;
             if (telling) c.RiposteUntil = 0;
             double hide = c.Species.HurtBy(c, weapon, silvered);
-            double dealt = damage * by.Calling.Might * c.Openness * _charms.Dealt(by, c, hide) * (telling ? Exchange.Riposte * Math.Max(1, hide) : hide) * (c.States.Current == Fight.Turn ? 0.2 : 1);
+            double dealt = damage * by.Calling.Might * c.Openness * _charms.Dealt(by, c, hide) * (telling ? Exchange.Riposte * Math.Max(1, hide) : hide) * Bearing(c);
             c.Health -= dealt;
             by.Health += by.Owed.WinBack(damage);
             MusterOf(c).TookHand(by.Id);
@@ -214,6 +214,9 @@ namespace LongNight.Rules
             Fight.Wounded(c, stagger * Math.Max(0.4, hide));
             Provoke(c, by.Id);
         }
+
+        /// <summary>The share of any harm that reaches it. Hardly anything hurts it while it changes its manner.</summary>
+        private static double Bearing(Beast c) => c.States.Current == Fight.Turn ? 0.2 : 1;
 
         /// <summary>Struck on the way in, it comes at once. Shot at from behind a fire, it goes and waits in the dark.</summary>
         private void Provoke(Beast c, int by)

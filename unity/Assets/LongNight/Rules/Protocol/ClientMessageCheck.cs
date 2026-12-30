@@ -25,6 +25,8 @@ namespace LongNight.Rules
                 case HaggleMessage m: return m.Trader >= 0;
                 case CookMessage m: return IsKnown((int)m.Recipe, Names.Recipes.All.Count);
                 case GiveMessage m: return m.To >= 0 && IsKnown(m.Item);
+                case CastMessage m: return m.Target >= 0;
+                case AuraMessage m: return IsKnown((int)m.To, Names.Auras.All.Count);
                 case EquipMessage m: return IsKnown((int)m.Weapon, Names.Weapons.All.Count);
                 case WearMessage m: return AreValid(m);
                 case RiteMessage m: return m.Trophy == null || IsKnown((int)m.Trophy, Names.Trophies.All.Count);

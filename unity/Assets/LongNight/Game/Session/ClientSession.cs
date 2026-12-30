@@ -37,6 +37,8 @@ namespace LongNight.Session
         private double _offX, _offY, _offZ, _now, _snapshotAt, _drawnYaw, _actTime;
         private ActionId _act;
         private long _sequence;
+        /// <summary>Spells and changes of aura sent on this visit.</summary>
+        private int _asked;
         private bool _gateOpen = true, _toldEnded;
 
         /// <param name="physics">Must be of the same kind as the server's, with a map of its own.</param>
@@ -98,7 +100,7 @@ namespace LongNight.Session
 
         public void Join(string name, string? token, CallingId? calling)
         {
-            _sequence = 0; _prediction = null; _toldEnded = false;
+            _sequence = 0; _asked = 0; _prediction = null; _toldEnded = false;
             _link.Send(new JoinMessage(Protocol.Version, name, token, calling));
         }
 
@@ -110,7 +112,58 @@ namespace LongNight.Session
             Join(name, token, calling);
         }
 
-        public void Send(ClientMessage message) { if (_link.IsOpen) _link.Send(message); }
+        /// <summary>A spell or a change of aura is also begun in the predicted body, unless the server is sure to refuse it.</summary>
+        public void Send(ClientMessage message)
+        {
+            if (!_link.IsOpen) return;
+            if (message is CastMessage || message is AuraMessage) { _asked++; Foretell(message); }
+            _link.Send(message);
+        }
+
+        private void Foretell(ClientMessage message)
+        {
+            if (_prediction == null || Snapshot == null || Snapshot.Self.Health <= 0) return;
+            Body b = _prediction.Body;
+            if (message is CastMessage cast)
+            {
+                if (WhyNotCast(cast.Target) != null) return;
+                Patient q = PatientOf(cast.Target)!.Value;
+                _prediction.Begin(_asked, _sequence, ActionId.Cast, q.IsHerself ? b.Yaw : GameMath.Heading(q.X - b.X, q.Z - b.Z));
+            }
+            else if (message is AuraMessage aura && WhyNotTurn(aura.To) == null) _prediction.Begin(_asked, _sequence, Healer.ActOf(aura.To), b.Yaw);
+        }
+
+        /// <summary>What stops a Professor's spell from healing this player, as far as can be known here. Null when nothing does.</summary>
+        public string? WhyNotCast(int target)
+        {
+            if (_prediction == null || Snapshot == null) return "";
+            SelfState self = Snapshot.Self;
+            return Healer.WhyNotCast(_prediction.Body, self.Mana, self.SpellWait - SinceSnapshot, PatientOf(target), _physics);
+        }
+
+        /// <summary>Whether nothing stops it. This makes no words, so it may be asked in every frame.</summary>
+        public bool CanCast(int target)
+        {
+            if (_prediction == null || Snapshot == null) return false;
+            SelfState self = Snapshot.Self;
+            return Healer.CanCast(_prediction.Body, self.Mana, self.SpellWait - SinceSnapshot, PatientOf(target), _physics);
+        }
+
+        /// <summary>What stops a Professor from changing her aura, or null when nothing does.</summary>
+        public string? WhyNotTurn(AuraKind to)
+        {
+            if (_prediction == null || Snapshot == null) return "";
+            return Healer.WhyNotTurn(_prediction.Body, to, Snapshot.Self.Health, Snapshot.Self.AuraWait - SinceSnapshot);
+        }
+
+        private Patient? PatientOf(int target)
+        {
+            if (target == Id) return new Patient { IsHerself = true, Health = Snapshot!.Self.Health / Snapshot.Self.MaxHealth };
+            // The newest place, because that is where the server looks.
+            if (!_remotes.TryGetValue(target, out Remote? r) || r.State.Kind != EntityKind.Player) return null;
+            EntityState e = r.State;
+            return new Patient { Name = e.Name ?? "", X = e.X, Y = e.Y, Z = e.Z, Health = e.Health ?? 0 };
+        }
 
         /// <param name="now">Local time in seconds. It must never run backwards.</param>
         /// <param name="dt">Seconds since the last call, limited by the caller after a long stop.</param>
@@ -159,7 +212,7 @@ namespace LongNight.Session
                 case SnapshotMessage m: Take(m); break;
                 case EventsMessage m: for (int i = 0; i < m.Events.Count; i++) Tell(m.Events[i]); break;
                 case WelcomeMessage m:
-                    Id = m.Id; Cycle = m.Cycle; WildSeed = m.Wild; Lessons.Clear(); Lessons.AddRange(m.Journal.Lessons); _sequence = 0; _prediction = null; IsDead = false; Clear();
+                    Id = m.Id; Cycle = m.Cycle; WildSeed = m.Wild; Lessons.Clear(); Lessons.AddRange(m.Journal.Lessons); _sequence = 0; _asked = 0; _prediction = null; IsDead = false; Clear();
                     Joined?.Invoke(m.Token);
                     break;
                 case TownMessage m: Town = m.State; break;
@@ -206,7 +259,7 @@ namespace LongNight.Session
             if (m.Self.Health <= 0) { _prediction.Accept(truth); Stand(truth); return; }
             Body had = _prediction.Body;
             if (GameMath.Distance(truth.X, truth.Z, had.X, had.Z) > 12) { _focus[0] = new GroundPoint(truth.X, truth.Z); _physics.Focus(_focus); }
-            _prediction.Reconcile(truth, m.Self.Acknowledged);
+            _prediction.Reconcile(truth, m.Self.Acknowledged, m.Self.Answered);
             Body now = _prediction.Body;
             if (_prediction.Error < Teleport) { _offX += had.X - now.X; _offY += had.Y - now.Y; _offZ += had.Z - now.Z; }
             else { _offX = _offY = _offZ = 0; Stand(now); }

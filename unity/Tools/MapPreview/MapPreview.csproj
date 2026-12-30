@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Draws the map with the code of the game, without Unity. Run with: dotnet run -c Release (in this folder), and a folder for the pictures. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>annotations</Nullable>
+    <AssemblyName>MapPreview</AssemblyName>
+    <RootNamespace>LongNight.MapPreview</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Tests/Play/PlayLibrary/LongNight.Play.Logic.csproj" />
+    <ProjectReference Include="../../Tests/Rules/RulesLibrary/LongNight.Rules.csproj" />
+  </ItemGroup>
+</Project>

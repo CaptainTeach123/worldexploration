@@ -21,6 +21,7 @@ namespace LongNight.Interface
         public HudView Hud { get; private set; } = null!;
         public TitleView Title { get; private set; } = null!;
         public MomentView Moments { get; private set; } = null!;
+        public MapViews Maps { get; private set; } = null!;
         public PageContext Pages { get; } = new PageContext();
         /// <summary>The settings, in the order in which they are listed.</summary>
         public List<Option> Options { get; } = new List<Option>();
@@ -76,7 +77,9 @@ namespace LongNight.Interface
             all.Add(root);
 
             Hud = new HudView(root, a => KeyName(a));
+            Maps = new MapViews(Hud.Layer);
             Title = new TitleView(root);
+            Pages.KeyName = a => KeyName(a);
             _host = new PanelHost(root, () => Hud.LastWord);
             Moments = new MomentView(root, a => KeyName(a));
             _black = Ui.Box("layer");
@@ -93,6 +96,10 @@ namespace LongNight.Interface
 
         public void OpenJournal() => _host.Show(new JournalPage(Pages, Close));
         public void OpenPot() => _host.Show(new PotPage(Pages, Close));
+
+        public void OpenMap() { if (Maps.Context != null) _host.Show(new MapPage(Maps.Context, a => KeyName(a))); }
+        /// <summary>Moves the map about, while it is the open page.</summary>
+        public void SteerMap(Vector3 by, bool gamepad, float dt) => (_host.Open as MapPage)?.Steer(by, gamepad, dt);
 
         public void OpenSettings() => _host.Show(new SettingsPage(Options, () => SettingsClosed?.Invoke()));
 

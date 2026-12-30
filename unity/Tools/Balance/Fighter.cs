@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using LongNight.Rules;
+using Craft = LongNight.Rules.Healing;
 
 namespace LongNight.Balance
 {
@@ -71,11 +72,13 @@ namespace LongNight.Balance
             ServerPlayer p = _server.Players.Find(q => q.Id == Id)!;
             WeaponId weapon = _calling == CallingId.Soldier ? WeaponId.Sword : _calling == CallingId.Farmer ? WeaponId.Axe : WeaponId.Spear;
             if (Array.IndexOf(p.Weapons, weapon) < 0) p.Weapons = p.Weapons.Append(weapon).ToArray();
-            p.Body.Weapon = weapon; p.Health = 100; p.Food = 80;
+            p.Body.Weapon = weapon; p.Health = p.FullHealth; p.Food = 80;
             p.Pack[ItemId.Bandage] = _calling == CallingId.Merchant ? 6 : 4; p.Pack[ItemId.Bread] = 2; p.Pack[ItemId.Wood] = 6;
             // A merchant carries half as much again, a farmer has gathered on the way, and a cook has cooked.
             if (_calling == CallingId.Farmer) p.Pack[ItemId.Yarrow] = 5;
             if (_calling == CallingId.Cook) { p.Pack[ItemId.Broth] = 2; p.Pack[ItemId.Stew] = 1; }
+            // A professor has picked herbs on the way. Her strength is what the city gave her.
+            if (_calling == CallingId.Professor) { p.Pack[ItemId.Yarrow] = 4; p.Mana = p.Calling.Mana; }
             if (!_temper.Lore) return;
             (ItemId item, int count) = beast == CreatureKind.Hound ? (ItemId.Silver, 2) : beast == CreatureKind.Marrow ? (ItemId.Salt, 3) : beast == CreatureKind.Warden ? (ItemId.Rowan, 3) : (ItemId.Bell, 1);
             p.Pack[item] = count;
@@ -96,6 +99,7 @@ namespace LongNight.Balance
             if (AnswerBlows(me, yaw)) return;
             if (Flee(me, foe, d, yaw)) return;
             if (RaiseTheFallen(me, foe, noticed, d, yaw)) return;
+            if (_calling == CallingId.Professor && Practise(me, foe, noticed, d, yaw)) return;
             UseSomething(noticed, d, me);
             Fight(me, noticed, foe, d, yaw);
         }
@@ -244,6 +248,42 @@ namespace LongNight.Balance
             return false;
         }
 
+        /// <summary>
+        /// The craft of the Professor: heals whoever needs it most, and becomes her own shadow to finish what is nearly dead, while everybody is well.
+        /// True when it took this tick.
+        /// </summary>
+        private bool Practise(Body me, in EntityState foe, in EntityState noticed, double d, double yaw)
+        {
+            SelfState self = _now!.Self;
+            if (me.Action == ActionId.Cast || me.Action == ActionId.TurnShadow || me.Action == ActionId.TurnLight) { Act(yaw); return true; }
+            bool isHelpless = noticed.Animation == "reel" || noticed.Animation == "turn" || noticed.Animation == "bow", isBusy = foe.Target != Id && foe.Target != 0;
+            if (_now.Telegraphs.Count > 0 || me.Action != ActionId.Move || !(isHelpless || isBusy || d > 4)) return false;
+
+            double mine = self.Health / self.MaxHealth, worst = mine;
+            int patient = Id, underHand = 0;
+            foreach (PartyMember p in _now.Party)
+            {
+                if (p.Id == Id || p.Down) continue;
+                double away = GameMath.Distance(p.X, p.Z, me.X, me.Z);
+                if (away < 4.5 && p.Health < 0.7) underHand++;
+                if (away < 11 && p.Health < worst - 0.1) { worst = p.Health; patient = p.Id; }
+            }
+            bool canHeal = self.Mana >= Craft.SpellCost || self.Pack[ItemId.Yarrow] > 0;
+            if (self.Aura == AuraKind.Shadow)
+            {
+                bool isEnough = mine < 0.25 || (worst < 0.4 && canHeal) || d > 14;
+                if (!isEnough || self.AuraWait > 0) return false;
+                Say(new AuraMessage(AuraKind.Mending)); Act(yaw);
+                return true;
+            }
+            if (worst < 0.55 && self.Mana >= Craft.SpellCost && self.SpellWait == 0) { Say(new CastMessage(patient)); Act(yaw); return true; }
+            double now = _now.TimeMs / 1000.0;
+            if (now > _nextItem && self.Pack[ItemId.Yarrow] > 0 && underHand > 0) { _nextItem = now + 8; Say(new UseMessage(ItemId.Yarrow)); return false; }
+            if (isHelpless || foe.Health > 0.12 || mine < 0.5 || worst < 0.5 || self.AuraWait > 0 || d > 8) return false;
+            Say(new AuraMessage(AuraKind.Shadow)); Act(yaw);
+            return true;
+        }
+
         private void UseSomething(in EntityState noticed, double d, Body me)
         {
             double now = _now!.TimeMs / 1000.0;
@@ -256,7 +296,7 @@ namespace LongNight.Balance
 
         private ItemId? Healing(in EntityState noticed, double d)
         {
-            if (_now!.Self.Health + _now.Self.Mending >= 55 || d < 3.5 || _now.Telegraphs.Count > 0) return null;
+            if (_now!.Self.Health + _now.Self.Mending >= _temper.DressesBelow || d < 3.5 || _now.Telegraphs.Count > 0) return null;
             foreach (ItemId i in new[] { ItemId.Broth, ItemId.Stew, ItemId.Bandage, ItemId.Yarrow, ItemId.Bread }) if (_now.Self.Pack[i] > 0) return i;
             return null;
         }

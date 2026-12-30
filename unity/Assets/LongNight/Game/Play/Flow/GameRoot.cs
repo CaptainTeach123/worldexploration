@@ -127,7 +127,7 @@ namespace LongNight.Play
             InputReader i = _t.Input;
             string K(PlayAction a) => i.NameOf(a);
             if (i.Gamepad) return $"The left stick walks and the right one aims. {K(PlayAction.Light)} strikes, {K(PlayAction.Guard)} guards, {K(PlayAction.Dodge)} dodges, {K(PlayAction.Interact)} speaks and gathers.";
-            return $"{K(PlayAction.Forward)} {K(PlayAction.Left)} {K(PlayAction.Back)} {K(PlayAction.Right)} walk, and you look where the mouse points. {K(PlayAction.Light)} strikes, {K(PlayAction.Guard)} guards, {K(PlayAction.Dodge)} dodges. {K(PlayAction.Lantern)} lights the lantern, {K(PlayAction.Camp)} makes a fire, {K(PlayAction.Interact)} speaks and gathers, {K(PlayAction.Journal)} opens the journal and your pack.";
+            return $"{K(PlayAction.Forward)} {K(PlayAction.Left)} {K(PlayAction.Back)} {K(PlayAction.Right)} walk, and you look where the mouse points. {K(PlayAction.Light)} strikes, {K(PlayAction.Guard)} guards, {K(PlayAction.Dodge)} dodges. {K(PlayAction.Lantern)} lights the lantern, {K(PlayAction.Camp)} makes a fire, {K(PlayAction.Interact)} speaks and gathers, {K(PlayAction.Journal)} opens the journal and your pack, {K(PlayAction.Map)} the map, and {K(PlayAction.WayOut)} shows the way out.";
         }
 
         private async void Go(Way way)
@@ -232,7 +232,7 @@ namespace LongNight.Play
             InterfaceRoot ui = _t.Interface;
             ui.Title.Show(false);
             _title?.Dispose(); _title = null;
-            _visit = new Visit(_t, session, Leave, Quit);
+            _visit = new Visit(_t, session, _world, Leave, Quit);
             session.Died += Died;
             session.Closed += LostConnection;
             session.Joined += _ => { if (_visit != null && ui.Moments.IsDeathOpen) { _visit.Begin(); ui.Moments.HideDeath(); _t.Sound.Play("quest"); } };

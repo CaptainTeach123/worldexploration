@@ -22,6 +22,8 @@ namespace LongNight.Rules
         public ItemId Item;
         public int Amount;
         public double GrowsBackAt;
+        /// <summary>How many stand here again at every dawn. Zero for what grows back a day after it was taken.</summary>
+        public int AtDawn;
         /// <summary>Only this calling can see or take it.</summary>
         public CallingId? OnlyFor;
         /// <summary>Has been moved out of any trunk or wall.</summary>

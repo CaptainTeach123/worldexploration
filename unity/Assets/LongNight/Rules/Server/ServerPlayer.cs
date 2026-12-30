@@ -9,7 +9,11 @@ namespace LongNight.Rules
         private Inventory? _sharedPack;
         private int _sharedVersion = -1;
 
-        public ServerPlayer(int id, string token, string name, CallingId calling, Body body) { Id = id; Token = token; Name = name; CallingId = calling; Calling = Callings.Get(calling); Body = body; }
+        public ServerPlayer(int id, string token, string name, CallingId calling, Body body)
+        {
+            Id = id; Token = token; Name = name; CallingId = calling; Calling = Callings.Get(calling); Body = body;
+            Health = FullHealth; Mana = Calling.Mana;
+        }
 
         public int Id { get; }
         public string Token { get; }
@@ -22,7 +26,10 @@ namespace LongNight.Rules
         public bool IsHere => Connection != null;
 
         public Body Body { get; set; }
-        public double Health { get; set; } = 100;
+        public double Health { get; set; }
+        public double FullHealth => Calling.Health;
+        /// <summary>Health as a share of full health.</summary>
+        public double Share => Health / FullHealth;
         public bool IsUp => Health > 0;
         public double Oil { get; set; } = Survival.LanternOilMax;
         public bool LanternLit { get; set; }
@@ -75,6 +82,29 @@ namespace LongNight.Rules
         public int FarTrader { get; set; }
         public GroundPoint FarFrom { get; set; }
 
+        // The craft of the Professor.
+        public double Mana { get; set; }
+        /// <summary>She has been far enough outside the wall since the city filled her last.</summary>
+        public bool HasRoamed { get; set; }
+        /// <summary>Spells and changes of aura that wait for their place among the commands, and how many have been answered on this visit.</summary>
+        public Queue<AskedAct> Asked { get; } = new Queue<AskedAct>();
+        public int Answered { get; set; }
+        /// <summary>The player whom the present spell is for, and the last one whom a spell reached.</summary>
+        public int CastOn { get; set; }
+        public int LastHealed { get; set; }
+        public double SpellReadyAt { get; set; }
+        public double AuraReadyAt { get; set; }
+        /// <summary>What the shadow has taken from her since she became it.</summary>
+        public double ShadowTook { get; set; }
+        /// <summary>It has taken all that she can spare. It harms nothing more, and she turns back as soon as she is able to.</summary>
+        public bool IsSpent { get; set; }
+        /// <summary>Health that a spell and a herb will still give to this player.</summary>
+        public double Soothing { get; set; }
+        public double Herb { get; set; }
+
+        /// <summary>Whether this aura goes out from them now. Nothing goes out from the fallen or the absent.</summary>
+        public bool Casts(AuraKind kind) => CallingId == CallingId.Professor && Body.Aura == kind && IsUp && IsHere;
+
         // What they are busy with.
         /// <summary>The companion being raised, or 0.</summary>
         public int Reviving { get; set; }
@@ -107,5 +137,14 @@ namespace LongNight.Rules
         }
 
         public double DistanceTo(double x, double z) => GameMath.Distance(Body.X, Body.Z, x, z);
+    }
+
+    /// <summary>Something that a message asked a body to do, after the command with this sequence.</summary>
+    internal readonly struct AskedAct
+    {
+        public readonly long After;
+        public readonly ClientMessage Act;
+
+        public AskedAct(long after, ClientMessage act) { After = after; Act = act; }
     }
 }

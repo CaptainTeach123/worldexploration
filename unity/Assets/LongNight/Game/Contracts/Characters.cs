@@ -20,6 +20,8 @@ namespace LongNight.Contracts
         public bool lantern, alert, talking, crouching;
         /// <summary>0 to 1.</summary>
         public float health;
+        /// <summary>How far a Professor is the shadow of herself, 0 to 1. Always 0 for everybody else.</summary>
+        public float shadow;
         /// <summary>A point in the world that the character looks at.</summary>
         public Vector3 lookAt;
     }

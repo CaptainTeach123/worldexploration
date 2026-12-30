@@ -10,7 +10,7 @@ namespace LongNight.Motion.Tests
         [TestCase("face 0, strafe 1.7@90 2, strafe 1.7@-90 2")] [TestCase("face 0, strafe 1.7@180 2, strafe 1.7@135 2")] [TestCase("face 0, strafe 1.5@0 1, strafe 1.5@45 1, strafe 1.5@90 1, strafe 1.5@135 1, strafe 1.5@180 1, strafe 1.5@-135 1, strafe 1.5@-90 1, strafe 1.5@-45 1")]
         public void PlantedFeetStandStill(string script)
         {
-            foreach (string kind in new[] { "soldier", "merchant", "farmer", "cook", "hunter", "townsman", "townswoman", "guard" }) foreach (float fps in new[] { 30f, 60f, 144f })
+            foreach (string kind in new[] { "soldier", "merchant", "farmer", "cook", "professor", "hunter", "townsman", "townswoman", "guard" }) foreach (float fps in new[] { 30f, 60f, 144f })
             {
                 var stage = new Stage(kind); var w = new Watch(); stage.Run(script, 1 / fps, w.Feet);
                 Assert.That(w.Slide, Is.LessThan(0.046f), $"{kind} at {fps}: slides, {w.SlideAt}"); Assert.That(w.Float, Is.LessThan(0.042f), $"{kind} at {fps}: floats, {w.FloatAt}");

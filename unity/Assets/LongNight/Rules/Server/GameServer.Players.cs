@@ -32,7 +32,8 @@ namespace LongNight.Rules
             {
                 Rest(p, b);
                 StepMending(p);
-                p.Owed.Step(p.Health, Now, Dt);
+                StepCures(p);
+                p.Owed.Step(p.Health, Now, Dt, p.FullHealth);
                 StepBelly(p, speed);
             }
             _charms.Step(p);
@@ -44,12 +45,14 @@ namespace LongNight.Rules
         private void RunCommands(ServerPlayer p)
         {
             Body b = p.Body;
+            AnswerAsked(p);
             for (int n = 0; p.Commands.Count > 0 && n < Simulation.MaxInputsPerTick && p.InputBudget >= 1; n++)
             {
                 InputCommand c = p.Commands.Dequeue();
                 p.Acknowledged = c.Sequence; p.Held = c.Buttons; p.InputBudget--;
                 ActionId action = b.Action;
                 double time = b.ActionTime;
+                AuraKind aura = b.Aura;
                 PlayerStep.Run(b, c, Physics);
                 if (b.Action != action || b.ActionTime < time)
                 {
@@ -57,12 +60,15 @@ namespace LongNight.Rules
                     if (Weapons.Get(b.Weapon).AttackFor(b.Action) != null) PlaySound("swing", b.X, b.Y + 1.2, b.Z, 0.6);
                 }
                 Attack(p);
+                FollowActs(p, action, time, aura);
+                AnswerAsked(p);
             }
         }
 
         private void LieDown(ServerPlayer p)
         {
             if (p.Commands.Count > 0) { p.Acknowledged = p.LastQueued; p.Commands.Clear(); }
+            ForgetAsked(p);
             p.Body.ActionTime += Dt;
         }
 
@@ -78,8 +84,8 @@ namespace LongNight.Rules
         /// <summary>Slow healing by a fire or inside walls, for anyone who is not hungry and has not been hurt lately.</summary>
         private void Rest(ServerPlayer p, Body b)
         {
-            if (Now - p.LastHurt <= 8 || p.Health >= 100 || b.Hungry) return;
-            if (FireNear(b.X, b.Z, 5) != null || Map.IsSanctuary(b.X, b.Z)) p.Health = Math.Min(100, p.Health + _dayDt * 1.6);
+            if (Now - p.LastHurt <= 8 || p.Health >= p.FullHealth || b.Hungry || p.Casts(AuraKind.Shadow)) return;
+            if (FireNear(b.X, b.Z, 5) != null || Map.IsSanctuary(b.X, b.Z)) p.Health = Math.Min(p.FullHealth, p.Health + _dayDt * 1.6);
         }
 
         /// <summary>Helps a fallen companion up. Takes a while, and both must stay where they are.</summary>
@@ -96,7 +102,7 @@ namespace LongNight.Rules
         /// <summary>Somebody who had fallen is on their feet again.</summary>
         internal void StandUp(ServerPlayer q, double health, ServerPlayer by)
         {
-            q.Health = health; q.Body.Begin(ActionId.Move);
+            q.Health = Math.Min(q.FullHealth, health); q.Body.Begin(ActionId.Move);
             HasHelped(by);
             ToastAll($"{by.Name} pulls {q.Name} back to their feet.");
             Save(q);
@@ -105,6 +111,7 @@ namespace LongNight.Rules
         private void LookAround(ServerPlayer p, Body b)
         {
             SettleGatherSpots(b.X, b.Z);
+            ComeHome(p, b);
             Region region = Map.RegionAt(b.X, b.Z);
             if (region != p.Region)
             {

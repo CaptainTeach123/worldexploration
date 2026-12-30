@@ -91,6 +91,8 @@ namespace LongNight.Play
             switch (_kind)
             {
                 case EntityKind.Fire: Burn((float)(e.Light ?? 0), at, stage, dt); break;
+                // Only a Professor sees what this leaf is worth, and only she is shown it.
+                case EntityKind.Gather: if (_name == "yarrow" && stage.KnowsHerbs && Random.value < dt * 5) stage.Specks.Throw(Speck.Mote, at + Vector3.up * 0.25f, Vector3.up * 0.35f, 0.08f, 1, 0.045f, 1.9f, 0.35f); break;
                 case EntityKind.Clue: _glow?.Step(4.5f, 0.2f, dt); break;
                 case EntityKind.Echo: _glow?.Step(5, 0.5f, dt); if (Random.value < dt * 7) stage.Specks.Throw(Speck.Frost, at + Vector3.up, Vector3.up * 0.3f, 0.25f, 1, 0.05f, 1.4f, 0.7f); break;
                 case EntityKind.Sign: _glow?.Step(4, 0.35f, dt); if (_name == "marrow" && Random.value < dt * 2) stage.Specks.Throw(Speck.Splash, at + Vector3.up * 0.5f, Vector3.down, 0.1f, 1, 0.02f, 0.5f, 0.3f); break;

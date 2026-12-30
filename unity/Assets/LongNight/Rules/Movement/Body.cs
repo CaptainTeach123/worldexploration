@@ -7,6 +7,10 @@ namespace LongNight.Rules
         Move, Block, Light1, Light2, Heavy, Dodge, Stagger, Down, Dead,
         /// <summary>Pulled off their feet by a net.</summary>
         Drag,
+        /// <summary>A Professor heals somebody.</summary>
+        Cast,
+        /// <summary>She becomes the shadow of herself, or comes back out of it.</summary>
+        TurnShadow, TurnLight,
     }
 
     /// <summary>What trophies change in how a body moves and breathes. They travel in the body, so that both sides step alike.</summary>
@@ -46,6 +50,8 @@ namespace LongNight.Rules
         public CallingId Calling;
         public bool Hungry;
         public Boons Boons;
+        /// <summary>Only a Professor has one. It changes at the end of the act that changes it.</summary>
+        public AuraKind Aura;
 
         public Body() { }
 

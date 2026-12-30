@@ -65,6 +65,8 @@ namespace LongNight.Rules
             foreach (GatherSpot g in map.Gather) AddGatherSpot(g, _random.Next() * 6, null);
             foreach (GatherSpot g in Forage.Build(map)) AddGatherSpot(g, (g.X * 7 + g.Z) % 6.28, CallingId.Farmer);
             foreach (ClueSpot c in map.Clues) Place(EntityKind.Clue, c.X, c.Z).Clue = c.Id;
+            // After everything else, so that older saves still mean the same places.
+            foreach (GatherSpot g in map.Herbs) AddGatherSpot(g, (g.X * 7 + g.Z) % 6.28, CallingId.Professor).AtDawn = g.Count;
         }
 
         public WorldMap Map { get; }
@@ -108,6 +110,7 @@ namespace LongNight.Rules
             if (TickCount % 10 == 0) FocusOnPlayers(6);
             ForgetOldNoises();
             StepPlayers();
+            StepAuras();
             if (_hunts && TickCount % DirectorEvery == 0) Director.Step();
             LookAtPrey();
             StepBeasts();
@@ -122,11 +125,12 @@ namespace LongNight.Rules
 
         private int NextId() => ++_lastId;
 
-        private void AddGatherSpot(GatherSpot spot, double yaw, CallingId? onlyFor)
+        private Thing AddGatherSpot(GatherSpot spot, double yaw, CallingId? onlyFor)
         {
             Thing t = Place(EntityKind.Gather, spot.X, spot.Z);
             t.Item = spot.Item; t.Amount = spot.Count; t.Yaw = yaw; t.OnlyFor = onlyFor;
             _gatherSpots.Add(t);
+            return t;
         }
 
         /// <summary>Puts a new thing on the ground.</summary>
@@ -158,6 +162,7 @@ namespace LongNight.Rules
                 case DayPhase.Night: PlaySound("gate_call", 0, 30, -112, 1); SetGate(false); break;
                 case DayPhase.Day:
                     SetGate(true);
+                    foreach (Thing t in _gatherSpots) if (t.AtDawn > 0) t.Amount = t.AtDawn;
                     foreach (ServerPlayer p in _players) { p.TimesFallen = 0; if (p.IsUp && p.IsHere) p.Dawns++; }
                     ClearMusters();
                     break;

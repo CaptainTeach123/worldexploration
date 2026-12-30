@@ -115,6 +115,9 @@ namespace LongNight.Rules
             return GameMath.Lerp(_profile[i], _profile[i + 1], f - i);
         }
 
+        /// <summary>How far north of the middle of the river a place lies. Negative on the side of the city.</summary>
+        internal double BeyondRiver(double x, double z) => RiverLine(x) - z;
+
         private static double RiverLine(double x) => RiverZ + 46 * StableMath.Sin(x / 170 + 0.6) + 26 * StableMath.Sin(x / 61);
 
         /// <summary>The land before roads and settlements.</summary>

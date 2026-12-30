@@ -91,7 +91,7 @@ namespace LongNight.ClipAudit
                 double k = 1 - Math.Exp(-(_beast ? 6 : 14) / 30.0), to = Rule(Aim); _b.VelocityX += (Math.Sin(to) * speed - _b.VelocityX) * k; _b.VelocityZ += (Math.Cos(to) * speed - _b.VelocityZ) * k; _b.VelocityY = -1.5;
                 _b.Yaw = GameMath.DampAngle(_b.Yaw, to, _beast ? 6 : 11, 1 / 30.0); _floor.MoveCapsule(ref _b.X, ref _b.Y, ref _b.Z, _b.VelocityX / 30, -0.05, _b.VelocityZ / 30);
             }
-            string name = act ?? _b.Action switch { ActionId.Block => "block", ActionId.Light1 => "light1", ActionId.Light2 => "light2", ActionId.Heavy => "heavy", ActionId.Dodge => "dodge", ActionId.Stagger => "stagger", ActionId.Down => "down", ActionId.Dead => "dead", _ => "move" };
+            string name = act ?? _b.Action switch { ActionId.Block => "block", ActionId.Light1 => "light1", ActionId.Light2 => "light2", ActionId.Heavy => "heavy", ActionId.Dodge => "dodge", ActionId.Stagger => "stagger", ActionId.Cast => "cast", ActionId.TurnShadow => "turn_shadow", ActionId.TurnLight => "turn_light", ActionId.Down => "down", ActionId.Dead => "dead", _ => "move" };
             double time = act != null ? actTime : _b.ActionTime;
             for (int half = 1; half <= 2; half++)
             {

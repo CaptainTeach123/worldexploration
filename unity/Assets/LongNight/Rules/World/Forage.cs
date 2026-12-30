@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace LongNight.Rules
 {
-    /// <summary>Food and herbs along the way, which only farmers can find.</summary>
+    /// <summary>Food and herbs along the way, which only farmers can find, and the healing herbs of the Professor.</summary>
     public static class Forage
     {
         /// <summary>Always the same for the same map. It has its own random sequence, so that it moves nothing else.</summary>
@@ -24,6 +24,26 @@ namespace LongNight.Rules
                     ? roll < 0.5 ? ItemId.Mushroom : roll < 0.72 ? ItemId.Berries : ItemId.Yarrow
                     : roll < 0.36 ? ItemId.Yarrow : roll < 0.76 ? ItemId.Turnip : ItemId.Berries;
                 spots.Add(new GatherSpot(p.X, p.Z, item, 1 + random.Index(2)));
+            }
+            return spots;
+        }
+
+        /// <summary>
+        /// Healing herbs, further from the road and further apart than what a farmer finds, so that she has to leave the
+        /// others for a moment. Always the same for the same map, with a random sequence of their own.
+        /// </summary>
+        public static List<GatherSpot> Herbs(WorldMap map)
+        {
+            var random = new Rng(77031);
+            var spots = new List<GatherSpot>();
+            Road road = map.Terrain.Road;
+            for (double s = 190; s < road.Length - 140; s += random.Range(120, 230))
+            {
+                double distance = random.Range(9, 24), side = random.Next() < 0.5 ? -1 : 1;
+                int count = 1 + random.Index(2);
+                Wayside p = road.Beside(s, distance * side);
+                if (map.IsSanctuary(p.X, p.Z) || map.Terrain.RiverDistance(p.X, p.Z) < 14 || map.Terrain.Slope(p.X, p.Z) > 0.6) continue;
+                spots.Add(new GatherSpot(p.X, p.Z, ItemId.Yarrow, count));
             }
             return spots;
         }

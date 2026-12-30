@@ -33,17 +33,20 @@ namespace LongNight.Play
             {
                 if (input.ClosesPage) ui.Close();
                 else if (input.TurnsPage != 0) ui.TurnPage(input.TurnsPage);
+                ui.SteerMap(input.MapSteer, input.Gamepad, dt);
             }
             else if (!ui.IsBusy)
             {
                 if (input.Pressed(PlayAction.Pause)) ui.OpenPause(PlaceName, _leave, _quit);
                 else if (input.Pressed(PlayAction.Journal)) ui.OpenJournal();
+                else if (input.Pressed(PlayAction.Map)) ui.OpenMap();
                 else Act(input, dt);
             }
-            if (ui.IsBusy) { _intent.Clear(); return; }
+            if (ui.IsBusy) { _intent.Clear(); _wish = null; return; }
 
             GroundPoint? pointer = null;
             if (!input.Gamepad && _t.Camera.OnGround(input.Pointer, (float)_session.View.Y + 1, out Vector3 at)) pointer = Space.Ground(at);
+            _pointer = pointer;
             AimTarget? help = null;
             if (input.Gamepad && _t.Settings.Assists && _session.Body != null)
             {
@@ -68,6 +71,7 @@ namespace LongNight.Play
             if (Mathf.Abs(stick.y) > 0.3f) _t.Camera.Zoom(stick.y * dt * 14);
             if (input.Pressed(PlayAction.Debug)) _t.Settings.ToggleMeasure();
             if (self.Health <= 0) return;
+            if (input.Pressed(PlayAction.WayOut)) _ways.ToggleWayOut();
 
             if (input.Pressed(PlayAction.Interact) && _target != null)
             {
@@ -80,6 +84,7 @@ namespace LongNight.Play
             if (input.Pressed(PlayAction.Lantern)) { _session.Send(new LanternMessage()); _t.Sound.PlayLayer(new Layer("gear_rattle", 1.4, 1.2), _stage.Ear, 1); }
             if (input.Pressed(PlayAction.Camp)) { _session.Send(new CampMessage()); if (self.Pack[ItemId.Wood] >= Survival.FireStartWood) _stage.Busy("kneel", 1.6f); }
             if (input.Pressed(PlayAction.Rite)) _session.Send(new RiteMessage());
+            ReadCraft(input, self, dt);
             if (input.Pressed(PlayAction.Cook))
             {
                 if (self.Body.Calling == CallingId.Cook) _t.Interface.OpenPot();
@@ -103,6 +108,7 @@ namespace LongNight.Play
         {
             ItemId item = Belt.Order[place];
             if (self.Pack[item] <= 0) { _t.Sound.Play("refuse"); return; }
+            if (item == ItemId.Yarrow && IsProfessor) { ShareHerb(self); return; }
             _session.Send(new UseMessage(item));
             string cue = Items.Get(item).Food != null ? "meal" : item == ItemId.Salt ? "salt_pour" : item == ItemId.Bandage ? "cloth_move" : "gather";
             _t.Sound.Play(cue, _stage.Ear + Vector3.down * 0.6f);
