@@ -42,7 +42,7 @@ async function bake(name: string, p: Painter): Promise<void> {
   }
   // Downloads are budgeted by area: quality gives way until the file fits.
   const save = async (buf: Buffer, file: string, kb: number): Promise<void> => { for (let q = 88; ; q -= 5) { const o = await sharp(buf, raw).webp({ quality: q, smartSubsample: q > 60, effort: 5 }).toBuffer(); if (o.length < kb * 1024 || q < 45) { writeFileSync(OUT + file, o); console.log(`  ${file} q${q} ${(o.length / 1024).toFixed(0)} KB`); return; } } };
-  await save(c, `${name}_c.webp`, n > 1024 ? 620 : 190); await save(nm, `${name}_n.webp`, n > 1024 ? 860 : 340);
+  await save(c, `${name}_c.webp`, p.kb?.[0] ?? (n > 1024 ? 620 : 190)); await save(nm, `${name}_n.webp`, p.kb?.[1] ?? (n > 1024 ? 860 : 340));
   if (process.env.BAKE_PREVIEW) await sharp(lit, raw).png().toFile(`${process.env.BAKE_PREVIEW}/${name}.png`);
 }
 

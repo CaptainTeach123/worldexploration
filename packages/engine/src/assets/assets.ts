@@ -1,6 +1,15 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { features } from '../renderer/env';
+
+/** A 2048 px surface takes 22 MB of video memory, so the low preset, which draws at reduced resolution, gets a quarter of it. */
+function fit(img: HTMLImageElement): HTMLImageElement | HTMLCanvasElement {
+  const c = features.detail || img.width <= 1024 ? null : document.createElement('canvas'), g = c?.getContext('2d');
+  if (!c || !g) return img;
+  c.width = 1024; c.height = Math.round((img.height * 1024) / img.width); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
 
 /** Loads and caches textures and glTF models. Handles never change identity, so materials can be built before pixels arrive. */
 export class Assets {
@@ -19,7 +28,7 @@ export class Assets {
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.anisotropy;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     this.tex.set(path, t);
-    void this.track(new THREE.ImageLoader().loadAsync(this.base + path).then((img) => { t.image = img; t.needsUpdate = true; }));
+    void this.track(new THREE.ImageLoader().loadAsync(this.base + path).then((img) => { t.image = fit(img); t.needsUpdate = true; }));
     return t;
   }
   model(path: string): Promise<GLTF> {

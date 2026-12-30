@@ -16,6 +16,11 @@ export const field = (): Field => new Float32Array(N * N);
 const w = (i: number): number => i & (N - 1);
 /** Wrapped read. Shifting a noise field by a random offset gives every stone its own grain for the cost of one lookup. */
 export const at = (f: Field, x: number, y: number): number => f[w(y | 0) * N + w(x | 0)];
+/** Reads a field turned to its own angle about a stone's centre, so that no grain runs on from one stone to the next. */
+export function turned(f: Field, x: number, y: number, id: number, k: number, span = 6.28318): number {
+  const a = (hash2(id, k, 992) - 0.5) * span, c = Math.cos(a), s = Math.sin(a);
+  return sample(f, x * c - y * s + hash2(id, k, 993) * N, x * s + y * c + hash2(id, k, 994) * N);
+}
 export function sample(f: Field, x: number, y: number): number {
   const xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi, a = w(yi) * N, b = w(yi + 1) * N, c = w(xi), d = w(xi + 1);
   return lerp(lerp(f[a + c], f[a + d], u), lerp(f[b + c], f[b + d], u), v);
@@ -37,8 +42,10 @@ export function noise(fx: number, fy: number, oct: number, seed: number, o: Nois
   for (let q = 0; q < oct && Math.max(fx, fy) <= N; q++, fx *= 2, fy *= 2, a *= o.gain ?? 0.5) {
     const g = new Float32Array(fx * fy * 2), F = fx, G = fy;
     for (let j = 0; j < fy; j++) for (let i = 0; i < fx; i++) { const t = hash2(i, j, seed + q * 31) * 6.28318; g[(j * fx + i) * 2] = Math.cos(t); g[(j * fx + i) * 2 + 1] = Math.sin(t); }
+    // Octaves on one shared lattice all vanish at its nodes, which shows as a woven grid. A shift for each octave hides it.
+    const jx = hash2(q, 5, seed), jy = hash2(q, 6, seed);
     const one = (x: number, y: number): number => {
-      const xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi, x0 = ((xi % F) + F) % F, x1 = (x0 + 1) % F, y0 = (((yi % G) + G) % G) * F, y1 = ((((yi + 1) % G) + G) % G) * F;
+      x += jx; y += jy; const xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi, x0 = ((xi % F) + F) % F, x1 = (x0 + 1) % F, y0 = (((yi % G) + G) % G) * F, y1 = ((((yi + 1) % G) + G) % G) * F;
       const p = (c: number, dx: number, dy: number): number => g[c * 2] * dx + g[c * 2 + 1] * dy, s = u * u * u * (u * (u * 6 - 15) + 10), t = v * v * v * (v * (v * 6 - 15) + 10);
       return lerp(lerp(p(y0 + x0, u, v), p(y0 + x1, u - 1, v), s), lerp(p(y1 + x0, u, v - 1), p(y1 + x1, u - 1, v - 1), s), t);
     };
@@ -46,9 +53,9 @@ export function noise(fx: number, fy: number, oct: number, seed: number, o: Nois
     if (warp) { for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) put(i, one(((x + (o.wx ? o.wx[i] * k : 0)) / N) * F, ((y + (o.wy ? o.wy[i] * k : 0)) / N) * G)); continue; }
     // Without a warp every row shares its column weights, which is several times faster.
     const X0 = new Int32Array(N), X1 = new Int32Array(N), U = new Float32Array(N), SU = new Float32Array(N);
-    for (let x = 0; x < N; x++) { const q = (x / N) * F, i = Math.floor(q), u = q - i; X0[x] = i * 2; X1[x] = ((i + 1) % F) * 2; U[x] = u; SU[x] = u * u * u * (u * (u * 6 - 15) + 10); }
+    for (let x = 0; x < N; x++) { const q = (x / N) * F + jx, i = Math.floor(q), u = q - i; X0[x] = (i % F) * 2; X1[x] = ((i + 1) % F) * 2; U[x] = u; SU[x] = u * u * u * (u * (u * 6 - 15) + 10); }
     for (let y = 0, i = 0; y < N; y++) {
-      const q = (y / N) * G, j = Math.floor(q), v = q - j, t = v * v * v * (v * (v * 6 - 15) + 10), r0 = j * F * 2, r1 = ((j + 1) % G) * F * 2;
+      const q = (y / N) * G + jy, j = Math.floor(q), v = q - j, t = v * v * v * (v * (v * 6 - 15) + 10), r0 = (j % G) * F * 2, r1 = ((j + 1) % G) * F * 2;
       for (let x = 0; x < N; x++, i++) {
         const u = U[x], s = SU[x], A = r0 + X0[x], B = r0 + X1[x], C = r1 + X0[x], D = r1 + X1[x];
         const top = g[A] * u + g[A + 1] * v, tr = g[B] * (u - 1) + g[B + 1] * v, bl = g[C] * u + g[C + 1] * (v - 1), br = g[D] * (u - 1) + g[D + 1] * (v - 1), p = top + (tr - top) * s, z = p + (bl + (br - bl) * s - p) * t;
@@ -62,7 +69,9 @@ export function noise(fx: number, fy: number, oct: number, seed: number, o: Nois
 /** Grain without the lattice look of gradient noise: softened white noise, in standard units. */
 export function speck(size: number, seed: number): Field {
   const f = field(), o = field(), r = makeRng(seed); for (let i = 0; i < f.length; i++) f[i] = r();
-  const a = normalise(blur(f, size)), b = normalise(blur(blur(f, size * 2), size)); for (let i = 0; i < f.length; i++) o[i] = a[i] * 0.75 + b[i] * 0.65;
+  // One box blur leaves square, cloth-like grain, so each pass is a round kernel instead.
+  const tent = (g: Field): Field => { const q = field(); each((i, x, y) => { q[i] = at(g, x, y) * 4 + (at(g, x - 1, y) + at(g, x + 1, y) + at(g, x, y - 1) + at(g, x, y + 1)) * 2 + at(g, x - 1, y - 1) + at(g, x + 1, y - 1) + at(g, x - 1, y + 1) + at(g, x + 1, y + 1); }); return normalise(q); };
+  let a = tent(f); for (let k = 1; k < size; k++) a = tent(a); let b = a; for (let k = 0; k < size * 3; k++) b = tent(b); for (let i = 0; i < f.length; i++) o[i] = a[i] * 0.75 + b[i] * 0.65;
   return normalise(o);
 }
 export function blur(src: Field, r: number, ry = r): Field {
@@ -197,10 +206,10 @@ export function lichen(count: number, rMin: number, rMax: number, mask: Field, c
   }
   return out;
 }
-/** Thin wandering cracks where two noises meet. Returns 1 on the crack line. */
+/** Thin wandering cracks along the zero line of a noise. A second mask breaks the line up, so that it seldom closes into a loop. */
 export function cracks(f: number, seed: number, width: number, cut: number, maskF = 3): Field {
-  const n = noise(f, f, 5, seed, { gain: 0.55 }), m = noise(maskF, maskF, 3, seed + 9), o = field();
-  each((i, x, y) => { const g = Math.hypot(at(n, x + 1, y) - at(n, x - 1, y), at(n, x, y + 1) - at(n, x, y - 1)) / 2 + 1e-4; o[i] = smoothstep(width, width * 0.3, Math.abs(n[i]) / g) * smoothstep(cut, cut + 0.5, m[i]); });
+  const n = noise(f, f, 5, seed, { gain: 0.46 }), m = noise(maskF, maskF, 3, seed + 9), k = noise(f, f, 2, seed + 13), o = field();
+  each((i, x, y) => { const g = Math.hypot(at(n, x + 1, y) - at(n, x - 1, y), at(n, x, y + 1) - at(n, x, y - 1)) / 2 + 1e-4; o[i] = smoothstep(width, width * 0.3, Math.abs(n[i]) / g) * smoothstep(cut, cut + 0.5, m[i]) * smoothstep(-0.5, 0.4, k[i]); });
   return o;
 }
 
