@@ -16,7 +16,7 @@ namespace LongNight.Rules
     internal sealed partial class CrowdPlanner
     {
         /// <summary>How many should be in one picture at some seconds of the usual day, together with those who have a name.</summary>
-        private static readonly (double At, double Many)[] Wanted = { (0, 2.5), (12, 3.5), (40, 6), (60, 6.6), (150, 6.6), (200, 6.8), (235, 6.8), (310, 6.4), (332, 4), (350, 2.5), (375, 0.9), (395, 0.3), (415, 0) };
+        private static readonly (double At, double Many)[] Wanted = { (0, 2.5), (12, 3.5), (30, 6), (45, 6.8), (150, 6.8), (200, 7), (235, 7), (315, 6.6), (332, 4), (350, 2.5), (375, 0.9), (395, 0.3), (415, 0) };
         /// <summary>Of these, so many come out in the rain.</summary>
         private const double InRain = 0.62;
         private const int Bin = 5, Bins = 84;
@@ -31,7 +31,7 @@ namespace LongNight.Rules
         private readonly double[,] _out = new double[CrowdViews.All.Count, Bins], _hardy = new double[CrowdViews.All.Count, Bins];
         private bool _isMarket;
         /// <summary>Who is where in every five seconds, so that two of one look are not sent to the same corner.</summary>
-        private readonly List<GroundPoint>?[] _looks = new List<GroundPoint>?[Bins * Looks];
+        private readonly List<(GroundPoint At, int Washing)>?[] _looks = new List<(GroundPoint, int)>?[Bins * Looks];
         private const int Looks = 160;
         /// <summary>
         /// How many without a name are in the square in every five seconds. Most of those with a name are there as well, so nobody is added
@@ -79,7 +79,7 @@ namespace LongNight.Rules
             CrowdPlan plan = Begin(day, seed, cycle);
             TownAffair affair = TownDay.AffairOf(day);
             _isMarket = affair == TownAffair.Market;
-            Named(day); Physician(); Beg(); Gather(_isMarket ? 1.6 : 1.5); Mass(); Errands();
+            Named(day); Physician(); Beg(); Gather(2); Mass(); Errands();
             return Finish(plan);
         }
 
@@ -96,7 +96,7 @@ namespace LongNight.Rules
         private CrowdPlan Begin(int day, uint seed, DayCycle cycle)
         {
             _cycle = cycle; _random = new Rng(unchecked(seed * 2654435761u + (uint)day * 40503u + 77u));
-            _members.Clear(); _parties.Clear(); Array.Clear(_out, 0, _out.Length); Array.Clear(_hardy, 0, _hardy.Length); Array.Clear(_inSquare, 0, Bins); foreach (List<GroundPoint>? l in _looks) l?.Clear(); _worn.Clear(); Array.Clear(_asked, 0, 5); foreach (CrowdSpot s in _spots.All) s.Clear();
+            _members.Clear(); _parties.Clear(); Array.Clear(_out, 0, _out.Length); Array.Clear(_hardy, 0, _hardy.Length); Array.Clear(_inSquare, 0, Bins); foreach (List<(GroundPoint, int)>? l in _looks) l?.Clear(); _worn.Clear(); Array.Clear(_asked, 0, 5); foreach (CrowdSpot s in _spots.All) s.Clear();
             Residents();
             var plan = new CrowdPlan { Day = day };
             TownAffair affair = TownDay.AffairOf(day);
@@ -215,6 +215,16 @@ namespace LongNight.Rules
             return best;
         }
 
+        /// <summary>Many of the same ways are asked for again and again, also on other days, and nothing in the town moves.</summary>
+        private GroundPoint[]? Find(GroundPoint from, GroundPoint to)
+        {
+            (double, double, double, double) key = (from.X, from.Z, to.X, to.Z);
+            if (_found.TryGetValue(key, out GroundPoint[]? way)) return way;
+            if (_found.Count > 12000) _found.Clear();
+            return _found[key] = Grid.TryFind(from.X, from.Z, to, _path) ? _path.ToArray() : null;
+        }
+        private readonly Dictionary<(double, double, double, double), GroundPoint[]?> _found = new Dictionary<(double, double, double, double), GroundPoint[]?>();
+
         /// <summary>A way over open ground, out of one door and into another if there are any. Null when there is none.</summary>
         private CrowdWay? Way(GroundPoint from, GroundPoint to, int outOf = -1, int into = -1, IReadOnlyList<GroundPoint>? by = null)
         {
@@ -228,8 +238,8 @@ namespace LongNight.Rules
                 GroundPoint next = by != null && i < by.Count ? by[i] : end;
                 if (from.DistanceTo(next.X, next.Z) > 0.3)
                 {
-                    if (!Grid.TryFind(from.X, from.Z, next, _path)) return null;
-                    foreach (GroundPoint p in _path) if (_line[_line.Count - 1].DistanceTo(p.X, p.Z) > 0.05) _line.Add(p);
+                    if (Find(from, next) is not GroundPoint[] found) return null;
+                    foreach (GroundPoint p in found) if (_line[_line.Count - 1].DistanceTo(p.X, p.Z) > 0.05) _line.Add(p);
                 }
                 from = next;
             }
@@ -302,7 +312,7 @@ namespace LongNight.Rules
                 int b = (int)(t / Bin);
                 if (b >= Bins) return;
                 if (at.DistanceTo(3, -4) < 24) _inSquare[b] += many;
-                if (who != null) foreach (CrowdMember m in who.Members) (_looks[b * Looks + m.Look] ??= new List<GroundPoint>()).Add(at);
+                if (who != null) foreach (CrowdMember m in who.Members) (_looks[b * Looks + m.Look] ??= new List<(GroundPoint, int)>()).Add((at, m.Id % 5));
             }
         }
 
@@ -380,7 +390,7 @@ namespace LongNight.Rules
             {
                 if (_tried.Contains(v)) continue;
                 double miss = Missing(v, t, _out, 1);
-                if (miss <= 0.6) continue;
+                if (miss <= 0.4) continue;
                 miss /= 0.3 + CrowdViews.All[v].Share;
                 if (miss > worst) { worst = miss; where = v; }
             }
@@ -411,7 +421,7 @@ namespace LongNight.Rules
             if (near < 0) return false;
             double way = _town.Houses[near].Step.DistanceTo(mx, mz);
             _refused.Clear();
-            for (int parties = 0; parties < 4; parties++)
+            for (int parties = 0; parties < 6; parties++)
             {
                 Party? best = null;
                 double least = double.PositiveInfinity;
@@ -429,7 +439,7 @@ namespace LongNight.Rules
                 int door = best.Door;
                 if (door < 0 || best.FreeAt < t - ThroughYards) best.Door = parties == 0 ? near : DoorNear(mx, mz, t - 15);
                 if (best.Door < 0) { best.Door = door; return false; }
-                for (int tries = 0; tries < 2; tries++) if (TryErrand(best, view, t, parties < 2 ? 4 : parties < 3 ? 16 : 999)) return true;
+                for (int tries = 0; tries < 2; tries++) if (TryErrand(best, view, t, parties < 3 ? 4 : parties < 5 ? 12 : 40)) return true;
                 best.Door = door; _refused.Add(best);
             }
             return false;
@@ -459,7 +469,9 @@ namespace LongNight.Rules
                 CrowdSpot? s = null; double stays = _random.Range(14, 40);
                 if (isBrief) { foreach (CrowdSpot o in _spots.All) if (o.Kind == SpotKind.Doorstep && o.Door == door) s = o; }
                 else s = Choose(p, view, at, i == 0 ? t - 14 : now, speed, isHardy, out stays);
-                if (s == null || Way(at, s.At, i == 0 ? door : -1) is not CrowdWay w) { if (i == 0) return false; break; }
+                // What is known without looking for the way is asked first, because looking for it is what takes time.
+                if (s == null || (i == 0 && (t + stays + 30 > late || !s.IsFree(t - 3, t + stays + 2) || t - at.DistanceTo(s.At.X, s.At.Z) / speed - 1.2 < Math.Max(p.FreeAt, -30)))) { if (i == 0) return false; break; }
+                if (Way(at, s.At, i == 0 ? door : -1) is not CrowdWay w) { if (i == 0) return false; break; }
                 double takes = w.Length / speed + 1.2, there = i == 0 ? t : now + takes;
                 if (i == 0 && t - takes < Math.Max(p.FreeAt, -30)) return false;
                 if (there + stays + 30 > late || !s.IsFree(there - 3, there + stays + 2)) { if (i == 0) return false; break; }
@@ -502,28 +514,35 @@ namespace LongNight.Rules
 
         private int DoorIn(int view, double t, int not) => DoorNear(CrowdViews.All[view].X + _random.Range(-9, 9), CrowdViews.All[view].Z + _random.Range(-9, 9), t, not);
 
-        private bool Twins(Party p, GroundPoint at, int bin)
+        /// <summary>0 when nobody near looks like one of them, 1 when somebody has the same look, and 2 when it is in the same washing too.</summary>
+        private int Twins(Party p, GroundPoint at, int bin)
         {
+            int worst = 0;
             foreach (CrowdMember m in p.Members)
             {
-                List<GroundPoint>? all = _looks[bin * Looks + m.Look];
-                if (all != null) foreach (GroundPoint o in all) if (Math.Abs(o.X - at.X) <= 13 && Math.Abs(o.Z - at.Z) <= 13) return true;
+                List<(GroundPoint At, int Washing)>? all = _looks[bin * Looks + m.Look];
+                if (all == null) continue;
+                foreach ((GroundPoint o, int washing) in all) if (Math.Abs(o.X - at.X) <= 13 && Math.Abs(o.Z - at.Z) <= 13) { if (washing == m.Id % 5) return 2; worst = 1; }
             }
-            return false;
+            return worst;
         }
 
         /// <summary>For so many seconds of this walk and the stop after it somebody who looks the same is near.</summary>
         private double MeetsTwins(Party p, CrowdWay way, double start, double speed, double until)
         {
             double n = 0;
-            for (double t = Math.Max(0, start); t < until && t < Bins * Bin; t += Bin) if (Twins(p, way.At(Math.Min(way.Length, (t - start) * speed), out _), (int)(t / Bin))) n += Bin;
+            for (double t = Math.Max(0, start); t < until && t < Bins * Bin; t += Bin)
+            {
+                int k = Twins(p, way.At(Math.Min(way.Length, (t - start) * speed), out _), (int)(t / Bin));
+                n += k == 2 ? Bin * 12 : k * Bin;
+            }
             return n;
         }
 
         /// <summary>Somebody who looks the same is near there at the time.</summary>
         private bool HasTwin(Party p, GroundPoint at, double from, double to)
         {
-            for (int b = Math.Max(0, (int)(from / Bin)); b < Bins && b * Bin < to; b++) if (Twins(p, at, b)) return true;
+            for (int b = Math.Max(0, (int)(from / Bin)); b < Bins && b * Bin < to; b++) if (Twins(p, at, b) > 0) return true;
             return false;
         }
 

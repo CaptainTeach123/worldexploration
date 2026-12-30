@@ -66,7 +66,7 @@ def women():
     t = Thing(); sides = 24
     for lower in (0.0, 0.006): t.add('straw', *brim(sides, lower))
     crown = [(0.108, 0.118, 0.166, -0.004), (0.104, 0.114, 0.215, -0.004), (0.092, 0.102, 0.262, -0.004), (0.060, 0.068, 0.284, -0.004), (0.003, 0.003, 0.290, -0.004)]
-    for i in range(len(crown) - 1): shell(t, 'straw', crown[i:i + 2], ((1.75, 1.7, 1.5), (1.45, 1.4, 1.25))[i % 2], 20)
+    for i in range(len(crown) - 1): shell(t, 'straw', crown[i:i + 2], ((1.1, 1.05, 0.95), (0.9, 0.86, 0.78))[i % 2], 20)
     t.tube('leather', [(math.sin(a) * 0.110, 0.180, -0.004 + math.cos(a) * 0.120) for a in np.linspace(0, TAU, 21)], 0.0075, 6, across=(0, 1, 0), caps=False, colour=(0.8, 0.7, 0.7)); t.save('straw_hat')
 
 
@@ -77,7 +77,7 @@ def brim(sides, lower):
     w = sides + 1
     for r in range(len(rings) - 1):
         for k in range(sides): a = r * w + k; F += [(a, a + 1, a + w), (a + 1, a + w + 1, a + w)]
-    return P, N, U, F, (1.65, 1.6, 1.4)
+    return P, N, U, F, (1.05, 1.0, 0.9)
 
 
 def hands():

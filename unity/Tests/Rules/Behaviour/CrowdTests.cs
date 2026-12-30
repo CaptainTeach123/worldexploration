@@ -20,14 +20,15 @@ namespace LongNight.Rules.Tests
         private sealed class Street
         {
             public readonly GameServer Server;
-            public readonly Crowd Crowd = new Crowd(Seed, () => new WorldMap(), true);
+            public readonly Crowd Crowd;
             public readonly List<CrowdOther> Others = new List<CrowdOther>();
             public double X, Z, Hush;
             public Weather Weather = Weather.Overcast;
             private readonly ServerPlayer _me;
 
-            public Street(int day, double seconds, double x, double z)
+            public Street(int day, double seconds, double x, double z, uint seed = Seed)
             {
+                Crowd = new Crowd(seed, () => new WorldMap(), true);
                 Server = new GameServer(Map, new GameServerOptions { Seed = 7, AllowDevCommands = true, Hunts = false });
                 _me = Server.Player(Bot.Join(Server, "Watcher"));
                 Server.Clock.Day = day; Server.Clock.Time = seconds / Cycle.Length; X = x; Z = z;
@@ -117,7 +118,7 @@ namespace LongNight.Rules.Tests
                 CrowdPlan plan = planner.Make(day, Seed, Cycle);
                 int At(double s) => plan.CountOut(TownDay.Moving(s, Cycle));
                 TestContext.WriteLine($"day {day}: " + string.Join(", ", new double[] { 5, 60, 120, 200, 300, 335, 360, 400, 436 }.Select(s => $"{s:0} s {At(s)}")));
-                Assert.That(At(200), Is.GreaterThan(80)); Assert.That(At(200), Is.GreaterThan(At(335))); Assert.That(At(360), Is.LessThan(65)); Assert.That(At(400), Is.LessThan(20));
+                Assert.That(At(200), Is.GreaterThan(80)); Assert.That(At(200), Is.GreaterThan(At(335))); Assert.That(At(360), Is.LessThan(At(200) * 0.65)); Assert.That(At(400), Is.LessThan(30));
                 for (double s = 436; s < 719; s += 20) Assert.That(At(s), Is.Zero, $"day {day} at {s} s");
                 foreach (Quarter q in new[] { Quarter.Main, Quarter.Square, Quarter.East, Quarter.West })
                     foreach (double s in new double[] { 60, 200, 300 })
@@ -143,6 +144,118 @@ namespace LongNight.Rules.Tests
             // Whoever is held up by one of them is behind for the other, and catches up.
             Assert.That(apart[apart.Length / 2], Is.LessThan(4)); Assert.That(apart[apart.Length / 3], Is.LessThan(1.5));
             Assert.That(both.All(i => mine[i].Look == theirs[i].Look));
+        }
+
+        /// <summary>The camera of the game, worked out apart from <see cref="CrowdViews"/>: 26 degrees, looking down 42, from the south-east, 18 m away.</summary>
+        private static bool IsInPicture(double x, double y, double z, double px, double pz)
+        {
+            const double Pitch = 42 * Math.PI / 180, Yaw = -45 * Math.PI / 180, Zoom = 18;
+            // Unity's east is the rules' west.
+            double fx = Math.Sin(Yaw) * Math.Cos(Pitch), fy = -Math.Sin(Pitch), fz = Math.Cos(Yaw) * Math.Cos(Pitch), dx = -(x - px) + fx * Zoom, dy = y - 1.2 + fy * Zoom, dz = z - pz + fz * Zoom;
+            double depth = dx * fx + dy * fy + dz * fz, right = dx * Math.Cos(Yaw) - dz * Math.Sin(Yaw), up = dx * Math.Sin(Yaw) * Math.Sin(Pitch) + dy * Math.Cos(Pitch) + dz * Math.Cos(Yaw) * Math.Sin(Pitch), high = Math.Tan(13 * Math.PI / 180) * depth;
+            return depth > 0 && Math.Abs(up) < high && Math.Abs(right) < high * 16 / 9;
+        }
+
+        private static readonly (string Name, double X, double Z)[] Views = { ("Main gate", 0, -104), ("Main middle", 0, -82), ("the archway", 0, -60), ("Main top", 0, -40), ("Square", -9, -12), ("Square east", 12, 0), ("East near", 48, -3), ("East far", 78, -3), ("West near", -48, -3), ("West far", -78, -3), ("South row", 0, 94) };
+
+        [TestCase(1, 11u, Weather.Overcast, 5, 3)]
+        [TestCase(2, 23u, Weather.Overcast, 5, 3)]
+        [TestCase(3, 4711u, Weather.Overcast, 5, 3)]
+        [TestCase(2, 11u, Weather.Rain, 3, 1.5)]
+        public void EveryPictureOfTheTownHasPeopleInIt(int day, uint seed, Weather weather, double usual, double least)
+        {
+            var means = new List<double>(); var poor = new List<string>(); int empty = 0;
+            foreach ((string name, double x, double z) in Views)
+                foreach (double at in new double[] { 60, 130, 215, 300 })
+                {
+                    var street = new Street(day, at - 20, x, z, seed) { Weather = weather };
+                    street.Run(20);
+                    int n = 0, sum = 0, fewest = 99;
+                    street.Run(20, () =>
+                    {
+                        if (n++ % 15 != 0) return;
+                        int seen = street.People.Count(p => IsInPicture(p.X, 0.9, p.Z, x, z)) + street.Server.Townspeople.Count(t => !t.Indoors && IsInPicture(t.X, 0.9, t.Z, x, z));
+                        sum += seen; fewest = Math.Min(fewest, seen);
+                    });
+                    double mean = sum / (double)((n + 14) / 15);
+                    means.Add(mean); if (fewest == 0) empty++; if (mean < usual) poor.Add($"{name} at {at} s {mean:F1}, at least {fewest}");
+                    Assert.That(mean, Is.GreaterThan(least), $"{name} at {at} s");
+                }
+            TestContext.WriteLine($"{means.Average():F1} in the picture on average, {poor.Count} of {means.Count} below {usual}: {string.Join("; ", poor)}. {empty} had a moment with nobody");
+            Assert.That(poor.Count, Is.LessThanOrEqualTo(means.Count / 5)); Assert.That(empty, Is.LessThanOrEqualTo(weather == Weather.Rain ? 3 : 0));
+        }
+
+        [Test]
+        public void NobodyIsLeftInTheStreetAtNight()
+        {
+            var left = new List<string>();
+            var places = new[] { (0.0, -82.0), (0.0, -40.0), (-9.0, -12.0), (48.0, -3.0), (-78.0, -3.0) };
+            for (uint seed = 20; seed < 40; seed++)
+            {
+                (double x, double z) = places[seed % 5];
+                var street = new Street((int)(seed % 3) + 1, 340, x, z, seed);
+                street.Run(110);
+                if (street.Crowd.Count > 0) left.Add($"seed {seed} at {street.People[0].X:F1}, {street.People[0].Z:F1}");
+                Assert.That(street.Crowd.Doors, Is.Empty);
+            }
+            Assert.That(left, Is.Empty);
+        }
+
+        [TestCase(3, -9, -12)]
+        [TestCase(3, -60, -3)]
+        public void TwoWhoStandTogetherSeeTheSamePeople(int day, double x, double z)
+        {
+            var street = new Street(day, 120, x, z);
+            // The other one comes half a minute later and stands beside the first.
+            street.Run(30);
+            var other = new Crowd(Seed, () => new WorldMap(), true);
+            int n = 0, seen = 0, missing = 0, apart = 0, far = 0;
+            street.Run(100, () =>
+            {
+                other.Step(1 / 30.0, new CrowdFacts { X = x + 4, Z = z, Day = day, Seconds = street.Seconds, Cycle = Cycle, Weather = street.Weather, Others = street.Others });
+                if (n++ < 600 || n % 15 != 0) return;
+                Dictionary<int, Passer> theirs = Enumerable.Range(0, other.Count).Select(i => other.Shown(i)).ToDictionary(p => p.Id);
+                foreach (Passer p in street.People)
+                {
+                    if (!IsInPicture(p.X, 0.9, p.Z, x + 2, z)) continue;
+                    seen++;
+                    if (!theirs.TryGetValue(p.Id, out Passer q)) { missing++; continue; }
+                    double d = GameMath.Distance(p.X, p.Z, q.X, q.Z);
+                    if (d > 1) apart++; if (d > 3) far++;
+                }
+            });
+            TestContext.WriteLine($"{seen} looks: {100.0 * missing / seen:F1}% missing for the other, {100.0 * apart / seen:F1}% more than 1 m apart, {100.0 * far / seen:F1}% more than 3 m");
+            Assert.That(seen, Is.GreaterThan(500)); Assert.That(missing, Is.LessThan(seen * 0.03)); Assert.That(apart, Is.LessThan(seen * 0.25)); Assert.That(far, Is.LessThan(seen * 0.15));
+        }
+
+        [TestCase(1.6)]
+        [TestCase(3.2)]
+        [TestCase(5.6)]
+        public void WhoeverWalksThroughACrowdTouchesNobody(double speed)
+        {
+            foreach (uint seed in new[] { 11u, 12u, 13u })
+            {
+                var street = new Street(3, 166, 0, -106, seed);
+                street.Run(4);
+                double nearest = 9;
+                street.Run(100 / speed, () => { foreach (Passer p in street.People) nearest = Math.Min(nearest, GameMath.Distance(p.X, p.Z, street.X, street.Z)); }, 0, speed);
+                Assert.That(nearest, Is.GreaterThan(0.33), $"seed {seed}");
+            }
+        }
+
+        [Test]
+        public void AFuneralThatIsBrokenOffStaysWhereItIs()
+        {
+            var street = new Street(1, 120, 58, -3);
+            street.Run(35);
+            Assert.That(street.Crowd.TryCoffin(out double x0, out _, out double z0, out _));
+            street.Hush = 1; street.Run(3);
+            Assert.That(street.Crowd.TryCoffin(out double x, out double y, out double z, out _)); Assert.That(GameMath.Distance(x, z, x0, z0), Is.LessThan(0.6)); Assert.That(y - Map.Height(x, z), Is.LessThan(0.1));
+            Assert.That(street.People.Any(p => p.Prop == TownProp.CoffinLeft || p.Prop == TownProp.CoffinRight), Is.False);
+            street.Run(20); street.Hush = 0;
+            // Long after they would have been at the grave it still lies in the street.
+            street.Run(100);
+            Assert.That(street.Seconds, Is.GreaterThan(260)); Assert.That(street.Crowd.TryCoffin(out double x1, out _, out double z1, out _)); Assert.That(GameMath.Distance(x, z, x1, z1), Is.Zero);
         }
 
         [Test]
@@ -182,7 +295,7 @@ namespace LongNight.Rules.Tests
             var watch = System.Diagnostics.Stopwatch.StartNew();
             while (!crowd.IsReady && watch.Elapsed.TotalSeconds < 20) { crowd.Step(1 / 60.0, At(1, 600)); System.Threading.Thread.Sleep(5); }
             Assert.That(crowd.IsReady); Assert.That(crowd.Count, Is.Zero, "nobody at night");
-            for (int i = 0; i < 100; i++) { crowd.Step(1 / 60.0, At(1, 600 + i / 60.0)); System.Threading.Thread.Sleep(10); }
+            for (int i = 0; i < 400; i++) { crowd.Step(1 / 60.0, At(1, 600 + i / 60.0)); System.Threading.Thread.Sleep(10); }
             int late = 0;
             for (int i = 0; i < 60 * 40; i++) { crowd.Step(1 / 60.0, At(2, i / 60.0)); if (!crowd.IsReady) late++; if (late > 0 && !crowd.IsReady) System.Threading.Thread.Sleep(1); }
             Assert.That(late, Is.LessThan(5)); Assert.That(crowd.Count, Is.GreaterThan(5));

@@ -35,8 +35,8 @@ namespace LongNight.Rules
             }
             CrowdWay way = a.Flight ?? l.Way;
             if (IsTogether(a, l)) Spread(a);
-            bool isBehind = a.Leg < now || a.IsDetour;
-            double should = flees || isBehind ? way.Length : m.Along(l, _t), most = should - a.S > 3 ? Haste : 1.4, pace = flees ? _isAfraid ? 3.1 : 1.7 : Math.Min(2.7, l.Speed * GameMath.Clamp(1 + (should - a.S) * 0.35, 0.35, most));
+            // On another way to the same goal they are late or early by what is left of it.
+            double should = flees || a.Leg < now ? way.Length : m.Along(l, _t) + (a.IsDetour ? way.Length - l.Way.Length : 0), most = should - a.S > 3 ? Haste : 1.4, pace = flees ? _isAfraid ? 3.1 : 1.7 : Math.Min(2.7, l.Speed * GameMath.Clamp(1 + (should - a.S) * 0.35, 0.35, most));
             FindDoor(a, way);
             bool isInDoor = a.IsGhost || (!a.HasArrived && ((way.From >= 0 && a.S < Doorway) || (way.To >= 0 && a.S > way.Length - Doorway)));
             var aim = new Aim { Facing = a.Yaw };
@@ -49,6 +49,7 @@ namespace LongNight.Rules
             if (stands) a.StuckAt = _clock;
             if (isInDoor) { Pass(a, way, aim); a.MarkAt = _clock; return; }
             Reroute(a, l, aim.Pace);
+            Skirt(a, ref aim);
             GiveWay(a, ref aim);
             TurnAndPace(a, ref aim);
             Move(a, aim);
@@ -275,6 +276,51 @@ namespace LongNight.Rules
 
         // --- Steering, after the manner of TownFolk ---
 
+        /// <summary>
+        /// Looks for the direction nearest to the wanted one in which nobody stands, three metres ahead. Whoever sees a player in the middle of
+        /// the street goes round them in a curve, and does not stop in front of them first.
+        /// </summary>
+        private void Skirt(Agent a, ref Aim aim)
+        {
+            if (aim.Pace <= 0.1 || a.HasArrived || (a.M.IsSolemn && IsTogether(a, a.M.Legs[a.Leg]))) { a.Skirts = 0; return; }
+            double body = IsTogether(a, a.M.Legs[a.Leg]) ? a.M.Body : Body, reach = Math.Min(3, aim.Left - 0.25);
+            _standing.Clear();
+            foreach (Agent o in _shown)
+                if (o != a && o.IsShown && o.Speed < 0.2 && o.Leader != a && !IsBehindDoor(o) && (Math.Abs(o.X - a.CX) < 3.6 && Math.Abs(o.Z - a.CZ) < 3.6)) _standing.Add((o.X - a.CX, o.Z - a.CZ, body + (o.M.Party == a.M.Party ? 0.32 : 0.42)));
+            if (_now.Others != null)
+                for (int i = 0; i < _now.Others.Count; i++)
+                {
+                    CrowdOther o = _now.Others[i];
+                    if (o.VelocityX * o.VelocityX + o.VelocityZ * o.VelocityZ < 0.09 && Math.Abs(o.X - a.CX) < 3.6 && Math.Abs(o.Z - a.CZ) < 3.6) _standing.Add((o.X - a.CX, o.Z - a.CZ, body + 0.56));
+                }
+            if (_standing.Count == 0) { a.Skirts = 0; return; }
+            // The side they have chosen is tried first, so that nobody goes to and fro before somebody.
+            int side = a.Skirts < 0 ? -1 : 1;
+            for (int i = 0; i <= 14; i++)
+            {
+                double off = (i + 1) / 2 * 0.2 * (i % 2 == 1 ? side : -side);
+                if (!IsFreeAhead(a, aim.Facing + off, reach, off != 0)) continue;
+                a.Skirts = off; aim.Facing += off;
+                return;
+            }
+            a.Skirts = 0;
+        }
+        private readonly List<(double X, double Z, double Room)> _standing = new List<(double, double, double)>();
+
+        private bool IsFreeAhead(Agent a, double yaw, double reach, bool minds)
+        {
+            double fx = StableMath.Sin(yaw), fz = StableMath.Cos(yaw);
+            foreach ((double x, double z, double room) in _standing)
+            {
+                double ahead = x * fx + z * fz;
+                if (ahead <= 0 || ahead > reach) continue;
+                double side = Math.Abs(x * fz - z * fx);
+                // Whoever is already close to somebody only has to get away from them.
+                if (side < Math.Min(room, 0.96 * Math.Sqrt(x * x + z * z))) return false;
+            }
+            return !minds || (_grid.IsOpen(a.CX + fx * 0.8, a.CZ + fz * 0.8) && _grid.IsOpen(a.CX + fx * 1.6, a.CZ + fz * 1.6));
+        }
+
         private void GiveWay(Agent a, ref Aim aim)
         {
             double fx = StableMath.Sin(a.Yaw), fz = StableMath.Cos(a.Yaw), body = IsTogether(a, a.M.Legs[a.Leg]) ? a.M.Body : Body;
@@ -324,7 +370,7 @@ namespace LongNight.Rules
             double push = GameMath.Clamp((room - at * a.DodgeSide) / Math.Max(0.25, when - 0.1), 0, 1.5);
             aim.Hurry = true; aim.AsideX += sx * a.DodgeSide * push; aim.AsideZ += sz * a.DodgeSide * push;
         }
-        private const double Fast = 1.7;
+        private const double Fast = 1.25;
 
         private void Avoid(Agent a, double x, double z, double vx, double vz, double room, bool isStrong, double fx, double fz, ref Aim aim)
         {
@@ -333,7 +379,8 @@ namespace LongNight.Rules
             double d = StableMath.Hypot(dx, dz);
             if (d > LookAhead || d < 1e-4) return;
             double ahead = dx * fx + dz * fz, right = -dx * fz + dz * fx;
-            if (aim.Pace > 0 && ahead > 0 && Math.Abs(right) < room + 0.2 && aim.Left > d - 0.5)
+            // Those who stand are walked round in good time: see Skirt.
+            if (aim.Pace > 0 && vx * vx + vz * vz > 0.09 && ahead > 0 && Math.Abs(right) < room + 0.2 && aim.Left > d - 0.5)
             {
                 double closing = a.Speed - (vx * fx + vz * fz);
                 if (closing > 0.1 || d < 1)
@@ -362,10 +409,29 @@ namespace LongNight.Rules
         {
             double most = IsTogether(a, a.M.Legs[a.Leg]) ? 0.9 : 2.9, turn = GameMath.WrapAngle(aim.Facing - a.Yaw), rate = Math.Abs(turn) < 0.02 ? 0 : GameMath.Clamp(turn * 3.8, -most, most);
             a.TurnSpeed += (rate - a.TurnSpeed) * Math.Min(1, Fixed * 9);
-            a.Yaw = GameMath.WrapAngle(a.Yaw + a.TurnSpeed * Fixed);
+            double yaw = GameMath.WrapAngle(a.Yaw + a.TurnSpeed * Fixed);
+            if (CanTurn(a, yaw)) a.Yaw = yaw; else a.TurnSpeed = 0;
             aim.Pace *= GameMath.Clamp((StableMath.Cos(turn) - 0.35) / 0.5);
             a.Speed += GameMath.Clamp(aim.Pace - a.Speed, -2.4 * Fixed, (a.Flight != null ? 3 : 1.4) * Fixed);
             if (a.Speed < 0.02 && aim.Pace == 0) a.Speed = 0;
+        }
+
+        /// <summary>Two with something between them take room when they turn round. Neither may be swung into a wall or into somebody.</summary>
+        private bool CanTurn(Agent a, double yaw)
+        {
+            if (a.IsGhost || a.M.IsSolemn || Math.Abs(a.TurnSpeed) < 0.01 || !IsTogether(a, a.M.Legs[a.Leg])) return true;
+            double middle = a.M.Behind;
+            foreach (Agent o in _shown)
+            {
+                if ((o != a && o.Leader != a) || !o.IsShown) continue;
+                GroundPoint p = GroundPoint.FromLocal(a.CX, a.CZ, yaw, -o.M.Right * a.Spread, middle - o.M.Behind);
+                if (_solids.IsBlocked(p.X, p.Z, 0.25) && !_solids.IsBlocked(o.X, o.Z, 0.25)) return false;
+                foreach (Agent n in _shown) if (n.IsShown && n != a && n.Leader != a && IsCloser(o, p, n.X, n.Z)) return false;
+                if (_now.Others != null) for (int i = 0; i < _now.Others.Count; i++) if (IsCloser(o, p, _now.Others[i].X, _now.Others[i].Z)) return false;
+            }
+            return true;
+
+            bool IsCloser(Agent o, GroundPoint p, double x, double z) { double after = p.DistanceTo(x, z); return after < 0.48 && after < GameMath.Distance(o.X, o.Z, x, z); }
         }
 
         private void Move(Agent a, in Aim aim)
@@ -388,6 +454,7 @@ namespace LongNight.Rules
                 Stand(a);
                 a.Y = _solids.GroundHeight(a.X, a.Z);
             }
+            else if (IsTogether(a, a.M.Legs[a.Leg])) Stand(a);
             if (aim.Pace > 0.2 && a.Speed < 0.12) a.Held += Fixed; else if (a.Speed > 0.3) a.Held = 0;
         }
 
@@ -419,7 +486,7 @@ namespace LongNight.Rules
         private bool IsWall(Agent a, double dx, double dz)
         {
             foreach (Agent o in _shown)
-                if ((o == a || o.Leader == a) && o.IsShown && _solids.IsBlocked(o.X + dx, o.Z + dz, 0.3) && !_solids.IsBlocked(o.X, o.Z, 0.3)) return true;
+                if ((o == a || o.Leader == a) && o.IsShown && _solids.IsBlocked(o.X + dx, o.Z + dz, 0.3) && (!_solids.IsBlocked(o.X, o.Z, 0.3) || (_solids.IsBlocked(o.X + dx, o.Z + dz, 0.23) && !_solids.IsBlocked(o.X, o.Z, 0.23)))) return true;
             return false;
         }
 

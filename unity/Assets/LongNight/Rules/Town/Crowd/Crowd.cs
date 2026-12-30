@@ -54,7 +54,7 @@ namespace LongNight.Rules
     public sealed partial class Crowd
     {
         /// <summary>At most so many are drawn at once.</summary>
-        public const int Most = 60;
+        public const int Most = 64;
         /// <summary>The camera never sees as far as <see cref="Unseen"/>. Whoever is beyond <see cref="Gone"/> is forgotten.</summary>
         internal const double Unseen = 28, Outer = 36, Gone = 40;
         /// <summary>The corner of the picture when the camera is as far away as it goes, and the length of a shadow.</summary>
@@ -117,10 +117,14 @@ namespace LongNight.Rules
             /// <summary>Which way they step out of the line of somebody fast, and how long they keep to that.</summary>
             public int DodgeSide = 1;
             public double DodgeUntil;
+            /// <summary>By how much they bear off their way to get round those who stand in it.</summary>
+            public double Skirts;
             /// <summary>Where they were when they last got on, and since when they have not.</summary>
             public double StuckX, StuckZ, StuckAt;
             /// <summary>Nothing holds them up any more. For the few who would otherwise stand before a door for ever.</summary>
             public bool IsGhost;
+            /// <summary>Metres along the way where that began.</summary>
+            public double GhostAt;
             /// <summary>Lets go of whatever they carry together, and lowers it until this moment.</summary>
             public bool IsFree;
             public double LowersUntil;

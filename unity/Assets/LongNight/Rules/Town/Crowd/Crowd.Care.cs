@@ -61,8 +61,9 @@ namespace LongNight.Rules
         private void GetOn(Agent a)
         {
             bool isPair = IsTogether(a, a.M.Legs[a.Leg]), rests = !_isLate && (a.HasArrived || (a.Held <= 0 && !isPair));
-            if (rests || GameMath.Distance(a.CX, a.CZ, a.StuckX, a.StuckZ) > 0.5) { a.StuckAt = _clock; a.StuckX = a.CX; a.StuckZ = a.CZ; if (rests) a.IsGhost = false; return; }
+            if (rests || GameMath.Distance(a.CX, a.CZ, a.StuckX, a.StuckZ) > 0.5) { a.StuckAt = _clock; a.StuckX = a.CX; a.StuckZ = a.CZ; if (rests || (!_isLate && a.S > a.GhostAt + 2 && !_solids.IsBlocked(a.CX, a.CZ, Body) && !IsStoodOnByOthers(a, new GroundPoint(a.CX, a.CZ)))) a.IsGhost = false; return; }
             if (_clock - a.StuckAt < (_isLate ? 3 : 14) || (!_isLate && a.M.IsSolemn)) return;
+            if (!a.IsGhost) a.GhostAt = a.S;
             a.IsGhost = true;
             // A player who stands on the step does not have to be walked through. There are other houses.
             CrowdWay way = a.Flight ?? a.M.Legs[a.Leg].Way;
@@ -82,7 +83,7 @@ namespace LongNight.Rules
         private GroundPoint Round(Agent a, GroundPoint p, double yaw)
         {
             if (_now.Others == null) return p;
-            const double room = 0.75;
+            double room = IsTogether(a, a.M.Legs[a.Leg]) ? 1.35 : 0.75;
             double fx = StableMath.Sin(yaw), fz = StableMath.Cos(yaw);
             for (int i = 0; i < _now.Others.Count; i++)
             {

@@ -30,14 +30,14 @@ namespace LongNight.Characters
         /// </summary>
         private readonly struct Ease { public readonly float Plain, Loose, Half, Fewer, Fewest; public Ease(float plain, float loose, float half, float fewer, float fewest) { Plain = plain * plain; Loose = loose * loose; Half = half * half; Fewer = fewer; Fewest = fewest; } }
         private static readonly Ease Named = new Ease(32, 32, 45, 21, 32), InCrowd = new Ease(15, 25, 36, 15, 24);
-        private readonly Ease _ease; private readonly bool _nameless; private int _lod = -1; private bool _shades = true;
+        private readonly Ease _ease; private int _lod = -1; private bool _shades = true;
         private readonly bool _townsfolk; private readonly int _turn; private readonly GroundPatch _patch = new GroundPatch();
         private ActorFrame _frame; private Vector3 _at; private string? _prop; private float _step, _length; private bool _due; private System.Exception? _fault;
         private bool _wasSeen; private int _shown;
 
         internal CharacterView(GameObject body, IFigure figure, BoneBinding? bones, WorldGround ground, CharacterFactory factory, string always, float scale, bool townsfolk, int turn, bool nameless = false)
         {
-            _ease = nameless ? InCrowd : Named; _nameless = nameless;
+            _ease = nameless ? InCrowd : Named;
             _townsfolk = townsfolk; _turn = turn;
             _scale = scale; _surface = scale == 1 ? (IGround)ground : new ScaledGround(ground, scale); if (figure is Humanoid h) h.Scale = scale; if (scale != 1) body.transform.localScale = new Vector3(scale, scale, scale);
            
@@ -75,7 +75,7 @@ namespace LongNight.Characters
         }
 
         /// <summary>
-        /// Fewer triangles for whoever is small in the picture, and no shadow from those of the crowd who stand so far outside it that none can
+        /// Fewer triangles for whoever is small in the picture, and no shadow from those townsfolk who stand so far outside it that none can
         /// be seen. Players and beasts always have all of theirs. A little slack keeps it from going to and fro.
         /// </summary>
         private void Lighten(Vector3 at, float far)
@@ -83,7 +83,7 @@ namespace LongNight.Characters
             int lod = 0;
             if (_townsfolk) { float slack = 1.5f; lod = far > _ease.Fewest + (_lod >= 2 ? -slack : 0) ? 2 : far > _ease.Fewer + (_lod >= 1 ? -slack : 0) ? 1 : 0; } else _factory.StandsAt(at.y);
             bool shades = true;
-            if (_nameless) { Vector3 off = at - _factory.Middle; off.y = 0; shades = off.magnitude < _factory.Reach + (_shades ? 1.5f : 0); }
+            if (_townsfolk) { Vector3 off = at - _factory.Middle; off.y = 0; shades = off.magnitude < _factory.Reach + (_shades ? 1.5f : 0); }
             if (lod == _lod && shades == _shades) return; _lod = lod; _shades = shades;
             foreach (SkinnedMeshRenderer r in _skins) if (r != null) { r.forceMeshLod = (short)lod; r.shadowCastingMode = shades ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off; }
         }
