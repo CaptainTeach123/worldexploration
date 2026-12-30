@@ -3616,7 +3616,7 @@
   {"mesh":"shopsign_03","kind":"shopsign","position":[50.4819,27.55,0.94],"yaw":180,"scale":1,"id":"shopsign@-50.5,0.9","seed":904,"shape":{"v":4}},
   {"mesh":"shopawning_03","kind":"shopawning","position":[54.3574,26.67,0.9],"yaw":180,"scale":1,"id":"shopawning@-54.4,0.9","seed":904,"shape":{"v":4,"w":3.59}},
   {"mesh":"shoproom_05","kind":"shoproom","position":[-10.2573,24,-69.5702],"yaw":90,"scale":1,"id":"shoproom@10.3,-69.6","seed":905,"shape":{"v":5,"x0":-3.1,"x1":3.1,"z0":-1.7,"z1":4.437,"h":3,"w":7.1203,"d":9.7145,"wood":1}},
-  {"mesh":"shopsign_04","kind":"shopsign","position":[-5.34,27.55,-71.9132],"yaw":90,"scale":1,"id":"shopsign@5.3,-71.9","seed":905,"shape":{"v":5}},
+  {"mesh":"shopsign_04","kind":"shopsign","position":[-5.34,27.55,-72.7702],"yaw":90,"scale":1,"id":"shopsign@5.3,-72.8","seed":905,"shape":{"v":5}},
   {"mesh":"shopawning_04","kind":"shopawning","position":[-5.3,26.67,-68.1517],"yaw":90,"scale":1,"id":"shopawning@5.3,-68.2","seed":905,"shape":{"v":5,"w":3.36}},
   {"mesh":"shoproom_06","kind":"shoproom","position":[-68.6796,24,6.4515],"yaw":180,"scale":1,"id":"shoproom@68.7,6.5","seed":906,"shape":{"v":6,"x0":-4.2,"x1":2.3,"z0":-1.15,"z1":5.03,"h":3,"w":9.4275,"d":10.9029,"wood":0}},
   {"mesh":"shopsign_05","kind":"shopsign","position":[-71.1186,27.55,0.94],"yaw":180,"scale":1,"id":"shopsign@71.1,0.9","seed":906,"shape":{"v":6}},

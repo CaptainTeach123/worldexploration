@@ -291,7 +291,7 @@
   {"kind":"lamp","position":[25.05,27.05,10.073],"color":[1,0.62,0.28],"intensity":7,"radius":7,"flicker":0.07,"always":false},
   {"kind":"lamp","position":[25.05,27.05,-17.81],"color":[1,0.62,0.28],"intensity":7,"radius":7,"flicker":0.07,"always":false},
   {"kind":"lamp","position":[50.4819,27.05,-0.95],"color":[1,0.62,0.28],"intensity":7,"radius":7,"flicker":0.07,"always":false},
-  {"kind":"lamp","position":[-3.45,27.05,-71.9132],"color":[1,0.62,0.28],"intensity":7,"radius":7,"flicker":0.07,"always":false},
+  {"kind":"lamp","position":[-3.45,27.05,-72.7702],"color":[1,0.62,0.28],"intensity":7,"radius":7,"flicker":0.07,"always":false},
   {"kind":"lamp","position":[-71.1186,27.05,-0.95],"color":[1,0.62,0.28],"intensity":7,"radius":7,"flicker":0.07,"always":false},
   {"kind":"lamp","position":[23.4,27.8,11.6],"color":[1,0.62,0.28],"intensity":8,"radius":8,"flicker":0.07,"always":false},
   {"kind":"lamp","position":[23.4,27.8,-21.6],"color":[1,0.62,0.28],"intensity":8,"radius":8,"flicker":0.07,"always":false},
