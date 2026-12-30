@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
 import { initPhysics } from '@nocturne/engine/physics/physics';
 import { DEFAULT_CYCLE, MOVE } from '@tln/shared/config';
 import { CollisionWorld } from '@tln/game/sim/collision';
@@ -30,6 +31,12 @@ describe('world', () => {
     for (const n of npcDefs(map)) if (ob.blocked(n.x, n.z, 0.3)) bad.push(n.id);
     for (const c of map.clues) if (ob.blocked(c.x, c.z, 0.05)) bad.push(c.id);
     expect(bad).toEqual([]);
+  });
+  it('has a recording for every spoken line and every sound the simulation names', () => {
+    const missing: string[] = [], has = (n: string): void => { if (!existsSync(`assets/audio/${n}.mp3`)) missing.push(n); };
+    for (const n of npcDefs(map)) for (const [k, l] of [['d', n.lines.day], ['n', n.lines.night ?? []]] as const) l.forEach((_, i) => has(`say_${n.voice ?? n.id}_${k}${i}`));
+    for (const f of ['creatures/voice.ts', 'creatures/hound.ts', 'creatures/warden.ts', 'sim/gameServer.ts']) { const src = readFileSync(`packages/game/src/${f}`, 'utf8'); for (const m of src.matchAll(/sound\('(\w+)'|\['(voice_\w+)'/g)) has(m[1] ?? m[2]); }
+    expect(missing).toEqual([]);
   });
   it('gives physics the same ground as the analytic terrain', () => {
     const c = new CollisionWorld(map, 100);
