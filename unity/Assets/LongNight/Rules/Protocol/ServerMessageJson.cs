@@ -52,20 +52,31 @@ namespace LongNight.Rules
             w.Name("world").BeginObject();
             w.Field("t", m.World.Time); w.Field("day", m.World.Day); w.Field("weather", m.World.Weather.Name()); w.Field("wet", m.World.Wetness); w.Field("gate", m.World.GateOpen); w.Field("hush", m.World.Hush);
             w.EndObject();
-            w.Name("quest").BeginObject();
-            w.Field("stage", m.Quest.Stage); w.Field("title", m.Quest.Title); w.Field("text", m.Quest.Text); w.Optional("tx", m.Quest.Target?.X); w.Optional("tz", m.Quest.Target?.Z);
-            w.EndObject();
+            w.Name("quest"); Write(m.Quest, w);
             w.Name("party").BeginArray();
-            foreach (PartyMember p in m.Party)
-            {
-                w.BeginObject();
-                w.Field("id", p.Id); w.Field("name", p.Name); w.Field("cls", p.Calling.Name()); w.Field("hp", p.Health); w.Field("x", p.X); w.Field("z", p.Z); w.Field("down", p.Down);
-                w.EndObject();
-            }
+            foreach (PartyMember p in m.Party) Write(p, w);
             w.EndArray();
-            if (m.Telegraphs.Count == 0) return;
-            w.Name("tells").BeginArray();
-            foreach (TelegraphState t in m.Telegraphs) Write(t, w);
+            if (m.Telegraphs.Count > 0) { w.Name("tells"); Write(m.Telegraphs, w); }
+        }
+
+        internal static void Write(in QuestState q, JsonWriter w)
+        {
+            w.BeginObject();
+            w.Field("stage", q.Stage); w.Field("title", q.Title); w.Field("text", q.Text); w.Optional("tx", q.Target?.X); w.Optional("tz", q.Target?.Z);
+            w.EndObject();
+        }
+
+        private static void Write(in PartyMember p, JsonWriter w)
+        {
+            w.BeginObject();
+            w.Field("id", p.Id); w.Field("name", p.Name); w.Field("cls", p.Calling.Name()); w.Field("hp", p.Health); w.Field("x", p.X); w.Field("z", p.Z); w.Field("down", p.Down);
+            w.EndObject();
+        }
+
+        internal static void Write(IReadOnlyList<TelegraphState> blows, JsonWriter w)
+        {
+            w.BeginArray();
+            foreach (TelegraphState t in blows) Write(t, w);
             w.EndArray();
         }
 
@@ -92,11 +103,20 @@ namespace LongNight.Rules
             w.Field("x", b.X); w.Field("y", b.Y); w.Field("z", b.Z); w.Field("vx", b.VelocityX); w.Field("vy", b.VelocityY); w.Field("vz", b.VelocityZ);
             w.Field("hp", s.Health); w.Field("st", b.Stamina); w.Field("stDelay", b.StaminaDelay); w.Field("act", b.Action.Name()); w.Field("actT", b.ActionTime);
             w.Field("dirX", b.DodgeX); w.Field("dirZ", b.DodgeZ); w.Field("yaw", b.Yaw); w.Field("grounded", b.Grounded); w.Field("prevBtn", (int)b.Held);
-            w.Field("oil", s.Oil); w.Field("lantern", s.LanternLit); w.Field("cls", b.Calling.Name()); w.Field("food", s.Food); w.Field("sated", s.Sated); w.Field("hungry", b.Hungry);
+            w.Field("oil", s.Oil); w.Field("lantern", s.LanternLit); w.Field("cls", b.Calling.Name()); w.Field("food", s.Food); w.Field("hungry", b.Hungry);
             w.Optional("cooking", s.Cooking); w.Field("weapon", b.Weapon.Name());
+            w.Field("boon", (int)b.Boons); w.Field("owed", s.Owed); w.Field("mend", s.Mending); w.Optional("ebb", s.TimeLeft);
+            w.Field("spared", s.IsSpared); w.Field("lost", s.IsOverlooked); w.Field("pact", s.IsUnderPact);
+            WriteBelongings(s, w);
+            w.EndObject();
+        }
+
+        /// <summary>The part of a player that seldom changes, as fields of an object that is open. <see cref="SnapshotPacker"/> sends it by itself.</summary>
+        internal static void WriteBelongings(SelfState s, JsonWriter w)
+        {
+            w.Field("sated", s.Sated);
             w.Name("weapons"); SaveJson.Write(s.Weapons, w);
             w.Name("inv"); SaveJson.Write(s.Pack, w);
-            w.Field("boon", (int)b.Boons); w.Field("owed", s.Owed); w.Field("mend", s.Mending); w.Optional("ebb", s.TimeLeft);
             w.Name("trophies"); SaveJson.Write(s.Trophies, w);
             w.Name("worn").BeginArray();
             foreach (TrophyId id in s.Worn) w.Value(id.Name());
@@ -104,9 +124,7 @@ namespace LongNight.Rules
             w.Name("rites").BeginObject();
             foreach (RiteState r in s.Rites) w.Field(r.Id.Name(), r.Left);
             w.EndObject();
-            w.Field("spared", s.IsSpared); w.Field("lost", s.IsOverlooked); w.Field("pact", s.IsUnderPact);
             if (s.Tracks != null) { w.Name("tracks"); Write(s.Tracks, w); }
-            w.EndObject();
         }
 
         private static void Write(in EntityState e, JsonWriter w)

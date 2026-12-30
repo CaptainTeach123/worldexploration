@@ -44,11 +44,16 @@ namespace LongNight.Rules
         {
             if (v["self"] is not JsonValue self || v["world"] is not JsonValue w || v["quest"] is not JsonValue q) return null;
             Names.Weathers.TryParse(Text(w, "weather"), out Weather weather);
-            GroundPoint? target = q["tx"]?.AsNumber is double tx && q["tz"]?.AsNumber is double tz ? new GroundPoint(tx, tz) : (GroundPoint?)null;
             return new SnapshotMessage(Long(v, "tick"), Long(v, "time"), ReadSelf(self), Each(v["ents"], ReadEntity),
                 new WorldState(Number(w, "t"), Whole(w, "day"), weather, Number(w, "wet"), Flag(w, "gate"), Number(w, "hush")),
-                new QuestState(Whole(q, "stage"), Text(q, "title"), Text(q, "text"), target),
+                ReadQuest(q),
                 Each(v["party"], ReadMember), ReadTelegraphs(v["tells"]));
+        }
+
+        internal static QuestState ReadQuest(JsonValue q)
+        {
+            GroundPoint? target = q["tx"]?.AsNumber is double tx && q["tz"]?.AsNumber is double tz ? new GroundPoint(tx, tz) : (GroundPoint?)null;
+            return new QuestState(Whole(q, "stage"), Text(q, "title"), Text(q, "text"), target);
         }
 
         private static SelfState ReadSelf(JsonValue v)
@@ -62,6 +67,16 @@ namespace LongNight.Rules
                 Stamina = Number(v, "st"), StaminaDelay = Number(v, "stDelay"), Action = action, ActionTime = Number(v, "actT"), DodgeX = Number(v, "dirX"), DodgeZ = Number(v, "dirZ"),
                 Yaw = Number(v, "yaw"), Grounded = Flag(v, "grounded"), Held = (Buttons)Whole(v, "prevBtn"), Weapon = weapon, Calling = calling, Hungry = Flag(v, "hungry"), Boons = (Boons)Whole(v, "boon"),
             };
+            SelfState self = ReadBelongings(v, Whole(v, "id"), Long(v, "ack"), body);
+            self.Health = Number(v, "hp"); self.Oil = Number(v, "oil"); self.LanternLit = Flag(v, "lantern"); self.Food = Number(v, "food"); self.Cooking = v["cooking"]?.AsNumber;
+            self.Owed = Number(v, "owed"); self.Mending = Number(v, "mend"); self.TimeLeft = v["ebb"]?.AsNumber;
+            self.IsSpared = Flag(v, "spared"); self.IsOverlooked = Flag(v, "lost"); self.IsUnderPact = Flag(v, "pact");
+            return self;
+        }
+
+        /// <summary>What <see cref="ServerMessageJson.WriteBelongings"/> wrote.</summary>
+        internal static SelfState ReadBelongings(JsonValue v, int id, long acknowledged, Body body)
+        {
             var weapons = new List<WeaponId>();
             foreach (JsonValue w in Items(v["weapons"])) if (Names.Weapons.TryParse(w.AsText, out WeaponId held)) weapons.Add(held);
             var pack = new Inventory();
@@ -69,12 +84,10 @@ namespace LongNight.Rules
             var rites = new List<RiteState>();
             foreach (KeyValuePair<string, JsonValue> f in Fields(v["rites"])) if (Names.Trophies.TryParse(f.Key, out TrophyId rite)) rites.Add(new RiteState(rite, Whole(f.Value)));
             var worn = new List<TrophyId>();
-            foreach (JsonValue id in Items(v["worn"])) if (Names.Trophies.TryParse(id.AsText, out TrophyId trophy)) worn.Add(trophy);
-            return new SelfState(Whole(v, "id"), Long(v, "ack"), body, weapons, pack)
+            foreach (JsonValue t in Items(v["worn"])) if (Names.Trophies.TryParse(t.AsText, out TrophyId trophy)) worn.Add(trophy);
+            return new SelfState(id, acknowledged, body, weapons, pack)
             {
-                Health = Number(v, "hp"), Oil = Number(v, "oil"), LanternLit = Flag(v, "lantern"), Food = Number(v, "food"), Sated = Whole(v, "sated"), Cooking = v["cooking"]?.AsNumber,
-                Owed = Number(v, "owed"), Mending = Number(v, "mend"), TimeLeft = v["ebb"]?.AsNumber, Trophies = SaveJson.ReadTrophies(v["trophies"]), Worn = worn, Rites = rites,
-                IsSpared = Flag(v, "spared"), IsOverlooked = Flag(v, "lost"), IsUnderPact = Flag(v, "pact"), Tracks = v["tracks"] is JsonValue tracks ? ReadPoints(tracks) : null,
+                Sated = Whole(v, "sated"), Trophies = SaveJson.ReadTrophies(v["trophies"]), Worn = worn, Rites = rites, Tracks = v["tracks"] is JsonValue tracks ? ReadPoints(tracks) : null,
             };
         }
 
@@ -96,7 +109,7 @@ namespace LongNight.Rules
             return new PartyMember(Whole(v, "id"), Text(v, "name"), calling, Number(v, "hp"), Whole(v, "x"), Whole(v, "z"), Flag(v, "down"));
         }
 
-        private static TelegraphState[] ReadTelegraphs(JsonValue? v)
+        internal static TelegraphState[] ReadTelegraphs(JsonValue? v)
         {
             var telegraphs = new List<TelegraphState>();
             foreach (JsonValue t in Items(v))

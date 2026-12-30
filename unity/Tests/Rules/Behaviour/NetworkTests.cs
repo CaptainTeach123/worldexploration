@@ -119,7 +119,7 @@ namespace LongNight.Rules.Tests
             using var slow = new SlowStream();
             var box = new Outbox(slow, "test", () => { });
             box.Add(new byte[] { 1 }); Thread.Sleep(50);
-            for (byte i = 10; i < 20; i++) box.Add(new[] { i }, canBeReplaced: true);
+            for (byte i = 10; i < 20; i++) { byte b = i; box.AddLate(() => new[] { b }); }
             box.Add(new byte[] { 2 });
             slow.Gate.Set(); box.Close(); Thread.Sleep(200);
             Assert.That(slow.Written, Is.EqualTo(new byte[] { 1, 19, 2 }));
