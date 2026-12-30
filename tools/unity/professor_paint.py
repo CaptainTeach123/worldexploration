@@ -128,7 +128,7 @@ def paint_face(por, at, x, y, theta, tone):
     p = np.stack([theta * 0.08, y, np.zeros_like(y)], 1); f = (noise(p * 900 + 3) - 0.5) * 0.045 + (noise(p * 170 + 9) - 0.5) * 0.06; k = np.maximum(np.maximum(side, low), 1 - c[:, 3])[:, None]; c = c[:, :3] * (1 - k) + tone * k; blush = bell(np.abs(x) - 0.040, 0.020) * bell(y - 1.452, 0.016) + 0.7 * bell(x, 0.010) * bell(y - 1.4530, 0.008)
     # Lashes and the edge of the lids, brows with grey in them, and the line between the lips, which are finer than the reference shows.
     e = np.abs(x) - 0.0272; lid = 1.4845 - 42 * (e + 0.0005) ** 2; dark = bell(y - lid, 0.0010) * ramp(0.0125 - np.abs(e), 0, 0.003) * 0.60 + bell(y - 1.4262 - 0.35 * x * x / 0.0225, 0.0009) * ramp(0.024 - np.abs(x), 0, 0.008) * 0.35; iris = ramp(0.0046 - np.hypot(e + 0.0008, y - 1.4803), 0, 0.0008); pupil = ramp(0.0019 - np.hypot(e + 0.0008, y - 1.4803), 0, 0.0007); spark = ramp(0.0009 - np.hypot(x - np.sign(x) * 0.0264 - 0.0013, y - 1.4822), 0, 0.0005); white = ramp(0.0098 - np.abs(e), 0, 0.003) * ramp(lid - y, 0.0002, 0.0012) * ramp(y - 1.4764 - 20 * e * e, 0, 0.0009)
-    c = c * (1 + f[:, None]) * (1 + np.array([0.045, -0.05, -0.05]) * blush[:, None]); c = c * (1 - 0.75 * white[:, None]) + np.array([.66, .62, .57]) * 0.75 * white[:, None]; c = c * (1 - iris[:, None] * white[:, None]) + np.array([.27, .33, .27]) * iris[:, None] * white[:, None]; c *= 1 - 0.92 * (pupil * white)[:, None]; c = c + (np.array([.95, .93, .88]) - c) * (spark * 0.85)[:, None]; return c * (1 - dark[:, None] * np.array([.80, .90, .95]))
+    c = c * (1 + f[:, None]) * (1 + np.array([0.045, -0.05, -0.05]) * blush[:, None]) * (1 - np.array([0.045, 0.095, 0.105]) * ramp(1.385 - y, 0, 0.06)[:, None]); c = c * (1 - 0.75 * white[:, None]) + np.array([.66, .62, .57]) * 0.75 * white[:, None]; c = c * (1 - iris[:, None] * white[:, None]) + np.array([.27, .33, .27]) * iris[:, None] * white[:, None]; c *= 1 - 0.92 * (pupil * white)[:, None]; c = c + (np.array([.95, .93, .88]) - c) * (spark * 0.85)[:, None]; return c * (1 - dark[:, None] * np.array([.80, .90, .95]))
 
 
 # --- Everything -------------------------------------------------------------------------------------------------------
@@ -155,8 +155,8 @@ def shade(s, T):
 def paint(s, U, frame, scale, T, ref, folder, name):
     """Writes the three pictures."""
     tri, bary = raster(U, SIZE); m = tri >= 0; t = tri[m]; b = bary[m].astype(float); print('    covered', round(float(m.mean()), 3)); look = lambda V: np.einsum('nk,nkc->nc', b, V[t]); src = look(s.U); P = look(s.P[s.F]); kind = s.kind[t]; made = s.made[t]; c = sample(T, src[:, 0], src[:, 1]); H = np.zeros(len(t))
-    # Lace where the dress was painted into its holes: knitting from the middle of the back.
-    q = made == 3; back = (s.kind == SHAWL) & (s.made == 0); g = s.P[s.F].mean(1); tree = s.tree(back); f = np.flatnonzero(back)
+    # Lace where the dress was painted into its holes, and what is darned: knitting from the middle of the back.
+    q = (made == 3) | (made == 4); back = (s.kind == SHAWL) & (s.made == 0); g = s.P[s.F].mean(1); tree = s.tree(back); f = np.flatnonzero(back)
     if q.any():
         whole = [s.U[f[i]].mean(0) for i in np.flatnonzero((np.abs(g[f, 0]) < 0.12) & (g[f, 2] < -0.05) & (g[f, 1] > 1.22) & (g[f, 1] < 1.36))]; mid = np.median(whole, 0); c[q] = sample(T, mid[0] + np.mod(P[q, 0] * 0.42, 0.05) - 0.025, mid[1] + np.mod(P[q, 1] * 0.42, 0.05) - 0.025)
     # The herbs at the belt were painted on the apron as well, where they stay when the bundle swings. Plain leather from the lower part of the apron goes over them.
@@ -170,14 +170,15 @@ def paint(s, U, frame, scale, T, ref, folder, name):
                 f_ = plain[h[2]]; A, B, C_ = s.P[s.F[f_]]; w = np.linalg.lstsq(np.stack([A, B, C_], 1), np.array(h[0]), rcond=None)[0]; uv = w @ s.U[f_]; sheet[e, a] = sample(T, uv[:1], uv[1:]); known[e, a] = True
         sheet = fill(sheet, known); fold = lambda x: 1 - np.abs(np.mod(x / 0.13, 2) - 1); new = sample(sheet, fold(P[q, 0] + 0.31), fold(P[q, 1])); grain = 1 + 0.16 * (noise(P[q] * 700) - 0.5) + 0.12 * (noise(P[q] * 260) - 0.5); c[q] = c[q] * (1 - share[:, None]) + new * grain[:, None] * share[:, None]; print('    leather over', int((share > 0.5).sum()), 'texels of painted herbs')
     L = np.ones(len(t)); sh = np.einsum('nk,nk->n', b, shade(s, T)[t])
-    for k, (tone, away, *_ ) in STUFF.items(): i = (kind == k) & ((made == 0) | (made == 3)); L[i] = tone / np.maximum(sh[i], 0.2) ** away
+    for k, (tone, away, *_ ) in STUFF.items(): i = (kind == k) & ((made == 0) | (made >= 3)); L[i] = tone / np.maximum(sh[i], 0.2) ** away
     base = lin(c) * L[:, None]
     # What the generator painted black, under edges and in linings, is shade as well, and occlusion does that now.
     for k in (SHAWL, DRESS, LEATHER, HAT, PLANT):
         i = (kind == k) & (made != 2); v = grey(base[i]); least = 0.50 * np.median(v) if i.any() else 0; hue = np.median(base[i][v > least], 0) / np.median(v) if i.any() else 0; lack = np.clip(1 - v / max(least, 1e-6), 0, 1)[:, None]; base[i] = base[i] * (1 - lack) + (hue * least * (0.72 + 0.28 * v[:, None] / max(least, 1e-6))) * lack
     # Hair: auburn, with grey running back from the brow, in strands.
-    i = kind == HAIR; p = P[i]; x, z = p[:, 0] - grow(np.array([FACE_X, 0, 0]))[0], p[:, 2]; th = np.arctan2(x, z); wave = th * 0.10 + 0.0035 * np.sin(p[:, 1] * 95 + th * 2.5) + 0.003 * np.sin(p[:, 1] * 41); st = lambda f, y: noise(np.stack([wave * f, p[:, 1] * y, np.full(len(p), 0.7)], 1)); strands = 0.55 * st(620, 14) + 0.45 * st(230, 9); part = ramp(0.60 * bell(th, 0.75) * ramp(z, 0.0, 0.07) + 0.45 * st(150, 5) - 0.12 + 0.25 * strands, 0.22, 0.80) * ramp(z, -0.02, 0.05); old = grey(base[i]); old = np.clip(old / np.median(old), 0.6, 1.5) ** 0.5
-    hair = lin(np.array([.40, .262, .165])) * (1 - part[:, None]) + lin(np.array([.54, .49, .43])) * part[:, None]; base[i] = hair * ((0.50 + 0.90 * strands) * old)[:, None]; H[i] = (strands - 0.5) * 0.9
+    i = kind == HAIR; p = P[i]; x, z = p[:, 0] - grow(np.array([FACE_X, 0, 0]))[0], p[:, 2]; th = np.arctan2(x, z); wave = th * 0.10 + 0.0022 * np.sin(p[:, 1] * 95 + th * 2.5) + 0.003 * np.sin(p[:, 1] * 41 + th); st = lambda f, y: noise(np.stack([wave * f, p[:, 1] * y, np.full(len(p), 0.7)], 1)); strands = 0.72 * st(620, 14) + 0.28 * st(300, 6); part = np.clip(0.95 * bell(th, 0.95) * ramp(z, -0.03, 0.09) * (0.45 + 1.0 * st(430, 5)), 0, 0.92);  # The grey has no edge: more and more single strands of it towards the brow.
+    old = grey(base[i]); old = np.clip(old / np.median(old), 0.6, 1.5) ** 0.5
+    hair = lin(np.array([.40, .262, .165])) * (1 - part[:, None]) + lin(np.array([.57, .535, .49])) * part[:, None]; base[i] = hair * ((0.36 + 0.98 * strands) * old)[:, None]; H[i] = (strands - 0.5) * 0.9
     # Skin of head, neck and breast.
     i = made == 1; th, y = src[i, 0], src[i, 1]; R = head(th, y); fx = R * np.sin(th); por, at = portrait(ref); arm = (kind == SKIN) & (made == 0) & (np.abs(P[:, 0]) > 0.2); tone = np.median(srgb(base[arm]), 0); here = np.median(por[95:140, 50:135, :3].reshape(-1, 3), 0); por[..., :3] = np.clip(por[..., :3] * (tone / here) ** 0.8, 0, 1); base[i] = lin(paint_face(por, at, fx, y, th, tone)); Rf = head(th, y); flat = np.linalg.norm(P[i][:, [0, 2]] / SCALE - [FACE_X, FACE_Z / SCALE], axis=1); H[i] = np.clip(Rf - flat, -0.003, 0.003) * 1000 * 1.0
     # Swatches for plants and brass.

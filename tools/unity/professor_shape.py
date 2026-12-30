@@ -131,7 +131,7 @@ ANGLES = [0, 15, 30, 45, 60, 75, 90, 110, 130]
 ROUND = [  # Height, then the distance from the axis in millimetres at each of the angles. A full face with jowls and a second chin.
     (1.575, 66, 66, 66, 64, 62, 60, 59, 59, 59), (1.555, 79, 79, 78, 75, 71, 67, 64, 64, 64), (1.530, 87, 87, 85, 80, 74, 68, 65, 64, 64), (1.505, 89, 89, 86, 81, 74, 67, 63, 62, 62),
     (1.480, 89, 89, 87, 81, 74, 67, 62, 61, 61), (1.455, 90, 91, 90, 85, 77, 69, 63, 61, 61), (1.430, 91, 91, 89, 85, 77, 69, 63, 60, 60), (1.410, 91, 90, 87, 82, 75, 67, 61, 58, 57), (1.395, 88, 87, 83, 78, 71, 64, 59, 57, 56), (1.383, 81, 80, 77, 72, 66, 60, 57, 55, 54),
-    (1.372, 72, 72, 70, 67, 62, 58, 54, 53, 52), (1.358, 66, 66, 65, 62, 59, 55, 52, 51, 51), (1.343, 56, 57, 57, 56, 54, 52, 50, 49, 49), (1.328, 49, 50, 52, 53, 53, 51, 49, 49, 49), (1.313, 54, 55, 57, 59, 58, 53, 50, 49, 49), (1.295, 65, 66, 68, 69, 64, 56, 51, 50, 50), (1.275, 78, 79, 81, 77, 67, 58, 52, 50, 50)]
+    (1.372, 72, 72, 70, 67, 62, 58, 54, 53, 52), (1.358, 66, 66, 65, 62, 59, 55, 52, 51, 51), (1.343, 58, 58, 58, 57, 55, 52, 50, 49, 49), (1.328, 55, 55, 56, 56, 55, 51, 49, 49, 49), (1.313, 57, 58, 59, 60, 58, 53, 50, 49, 49), (1.295, 65, 66, 68, 69, 64, 56, 51, 50, 50), (1.275, 78, 79, 81, 77, 67, 58, 52, 50, 50)]
 
 
 def relief(x, y):
@@ -281,12 +281,12 @@ def bundle(s):
 
 
 def stockings(s):
-    """The boots ended in the air under the skirt. Legs in the green of the dress join them to the hips: when she kneels, a knee that pushes the skirt aside looks like the skirt drawn over it. The cloth is also kept off the legs where they really are."""
+    """The boots ended in the air under the skirt. Legs in the green of the dress join them to the hips. The skirt is laid over them by `drape`. The cloth is also kept off the legs where they really are."""
     N = 9; total = 0
     for side in ('Left', 'Right'):
-        hip, knee, foot = (s.joints[side + j][0] for j in ('UpLeg', 'Leg', 'Foot')); g = s.middle(); boot = s.P[np.unique(s.F[(s.kind == LEATHER) & (g[:, 1] < 0.27) & (g[:, 0] * hip[0] > 0) & (np.abs(g[:, 0]) > 0.09)])]; top = boot[boot[:, 1] > boot[:, 1].max() - 0.05]; c = top.mean(0); c[1] = boot[:, 1].max() - 0.035; down, up = c - knee, hip - knee
-        # Middle, thickness, and how much the thigh and not the shin moves it.
-        line = [(c, 0.046, 0), (knee + down * 0.70, 0.055, 0), (knee + down * 0.38, 0.060, 0), (knee + down * 0.12, 0.060, 0.12), (knee, 0.064, 0.5), (knee + up * 0.13, 0.066, 0.88), (knee + up * 0.5, 0.066, 1), (knee + up * 0.85, 0.066, 1)]; P, F = [], []; R = len(line)
+        hip, knee, foot = (s.joints[side + j][0] for j in ('UpLeg', 'Leg', 'Foot')); g = s.middle(); boot = s.P[np.unique(s.F[(s.kind == LEATHER) & (g[:, 1] < 0.27) & (g[:, 0] * hip[0] > 0) & (np.abs(g[:, 0]) > 0.09)])]; top = boot[boot[:, 1] > boot[:, 1].max() - 0.05]; c = top.mean(0); c[1] = boot[:, 1].max() - 0.035; down, up = c - knee, hip - knee; rear = np.array([0, 0, -1.0])
+        # Middle, thickness, and how much the thigh and not the shin moves it. The thigh is thin and lies far back: nobody sees it, and it must not come through the apron.
+        line = [(c, 0.046, 0), (knee + down * 0.70, 0.055, 0), (knee + down * 0.38, 0.056, 0), (knee + down * 0.12 + rear * 0.006, 0.050, 0.12), (knee + rear * 0.022, 0.044, 0.5), (knee + up * 0.13 + rear * 0.038, 0.038, 0.88), (knee + up * 0.5 + rear * 0.050, 0.034, 1), (knee + up * 0.85 + rear * 0.040, 0.034, 1)]; P, F = [], []; R = len(line)
         for i, (p, r, _) in enumerate(line):
             d = unit(line[min(i + 1, R - 1)][0] - line[max(i - 1, 0)][0]); x = unit(np.cross([0, 0, 1.0], d)); z = np.cross(d, x); P += [p + (x * np.cos(k * 2 * np.pi / N) - z * np.sin(k * 2 * np.pi / N)) * r for k in range(N)]
             if i: F += [t for k in range(N) for t in (((i - 1) * N + k, (i - 1) * N + (k + 1) % N, i * N + k), (i * N + k, (i - 1) * N + (k + 1) % N, i * N + (k + 1) % N))]
@@ -370,3 +370,74 @@ def trim(s):
     for v in np.unique(s.F[front & (s.kind == DRESS) & ~gone]):
         if hit(s.P[v], flat(s.P[v]), 0.025): s.P[v] -= flat(s.P[v]) * 0.014
     s.keep(~gone); print('   ', int(gone.sum()), 'behind the apron')
+
+
+def darn(s, yaw=0, enclosed=0.0, step=0.008, wide=(-0.30, 0.30), tall=(1.045, 1.36), reach=0.030, sunk=0.0025):
+    """
+    The generator left holes in the back of the shawl, whose rims run into its lining. While the arms were level they were
+    slits; when these came down they opened to the width of a hand. Each gets a piece of knitting of its own, which lies
+    in the hole as the cloth round it does, goes on for a finger's breadth under its edge, and moves with it. It is looked for
+    from behind, `yaw` degrees to one side, and `enclosed` is how much of its edge must be shawl.
+    """
+    k = np.radians(yaw); turn = np.array([[np.cos(k), 0, np.sin(k)], [0, 1, 0], [-np.sin(k), 0, np.cos(k)]]); P0, F0, W0 = s.P @ turn.T, s.F.copy(), s.W.copy()  # From here on, behind is where she is looked at from.
+    n = unit(np.cross(P0[F0[:, 1]] - P0[F0[:, 0]], P0[F0[:, 2]] - P0[F0[:, 0]])); tree = BVHTree.FromPolygons(P0.tolist(), F0.tolist()); xs, ys = np.arange(wide[0], wide[1], step), np.arange(tall[0], tall[1], step); shape = (len(ys), len(xs)); good = np.zeros(shape, bool); deep = np.full(shape, np.nan); hit = np.full(shape, -1)
+    for i, y in enumerate(ys):
+        for k, x in enumerate(xs):
+            h = tree.ray_cast(Vector((x, y, -1.0)), Vector((0, 0, 1.0)))
+            if h[0] is not None: hit[i, k] = h[2]; deep[i, k] = h[0][2]; good[i, k] = s.kind[h[2]] == SHAWL and n[h[2]][2] < -0.02
+    def grown(m, r):
+        out = m.copy(); R = int(np.ceil(r / step))
+        for a in range(-R, R + 1):
+            for b in range(-R, R + 1):
+                if a * a + b * b <= (r / step) ** 2: q = np.zeros_like(m); q[max(a, 0):shape[0] + min(a, 0), max(b, 0):shape[1] + min(b, 0)] = m[max(-a, 0):shape[0] + min(-a, 0), max(-b, 0):shape[1] + min(-b, 0)]; out |= q
+        return out
+    pad = int(reach / step) + 1; whole = np.pad(good, pad); shape = whole.shape; whole = ~grown(~grown(whole, reach), reach); shape = good.shape; hole = whole[pad:-pad, pad:-pad] & ~good & (hit >= 0)
+    # Pieces of the hole that hang together. A single point is the slope of a fold and no hole.
+    lab = np.where(hole, np.arange(hole.size).reshape(shape), -1)
+    while True:
+        new = lab.copy()
+        for ax in (0, 1):
+            for d in (1, -1): q = np.roll(lab, d, ax); q[(0 if d == 1 else -1, slice(None)) if ax == 0 else (slice(None), 0 if d == 1 else -1)] = -1; new = np.where(hole, np.maximum(new, q), -1)
+        if (new == lab).all(): break
+        lab = new
+    if not hasattr(s, 'darned'): s.darned = []
+    rate = np.sqrt(np.median((lambda e, f: np.abs(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]) / 2)(*(s.U[(s.kind == SHAWL) & (s.made == 0)][:, i] - s.U[(s.kind == SHAWL) & (s.made == 0)][:, 0] for i in (1, 2))) / s.areas()[(s.kind == SHAWL) & (s.made == 0)]))
+    for one in np.unique(lab[lab >= 0]):
+        m = lab == one
+        edge = grown(m, step) & ~m
+        if m.sum() * step * step < 1.2e-4 or good[edge].mean() < enclosed: continue
+        cells = grown(m, step * 1.5) & (m | good); at = np.argwhere(cells); of = np.full(shape, -1); of[cells] = np.arange(len(at)); inner = m[cells]; z = deep[cells].copy(); size = len(at)
+        # The ring lies on the shawl, and the middle is a film that is spanned between: a share of the ring's points for each of its own.
+        L = np.zeros((size, size))
+        for a, (i, k) in enumerate(at):
+            if not inner[a]: L[a, a] = 1; continue
+            near = [of[p, q] for p, q in ((i + 1, k), (i - 1, k), (i, k + 1), (i, k - 1)) if 0 <= p < shape[0] and 0 <= q < shape[1] and of[p, q] >= 0]; L[a, a] = len(near); L[a, near] = -1
+        share = np.linalg.pinv(L)[:, ~inner] if not inner.all() else np.zeros((size, 0)); span = share @ z[~inner]; refs = F0[hit[cells][~inner]]; ray = np.stack([xs[at[~inner][:, 1]], ys[at[~inner][:, 0]], z[~inner]], 1); bary = np.array([np.linalg.lstsq(np.vstack([P0[f].T, np.ones(3)]), np.r_[p, 1], rcond=None)[0] for f, p in zip(refs, ray)])
+        Q = np.stack([xs[at[:, 1]], ys[at[:, 0]], np.where(inner, np.minimum(span, z - 0.004), z + sunk)], 1); faces = []
+        for i, k in np.argwhere(cells[:-1, :-1] | cells[1:, 1:] | cells[:-1, 1:] | cells[1:, :-1]):
+            a, b, c, d = of[i, k], of[i, k + 1], of[i + 1, k], of[i + 1, k + 1]
+            faces += [t for t in (((a, c, b), (b, c, d)) if min(a, d) < 0 or min(b, c) >= 0 else ((a, c, d), (a, d, b))) if min(t) >= 0]
+        faces = np.array(faces); used = np.unique(faces); to = np.full(size, -1); to[used] = np.arange(len(used)); c = Q[used].mean(0); u, v, w = np.linalg.svd(Q[used] - c)[2]; w = w if w[2] < 0 else -w; u = unit(np.cross([0, 1.0, 0], w)); v = np.cross(w, u); U = np.stack([(Q - c) @ u, (Q - c) @ v], 1) * rate + [0.5, 0.5 + len(s.darned)]
+        first = len(s.P); piece = s.piece; s.add(Q[used] @ turn, to[faces], U[faces], SHAWL, 'Spine', 4); s.piece = np.concatenate([piece, np.full(len(faces), 'shawl')]); from_ = np.einsum('ar,rk->ark', share[used], bary); s.W[first:] = np.einsum('ark,rkj->aj', from_, W0[refs]); s.darned.append((first, refs, from_)); print(f'    a hole of {m.sum() * step * step * 1e4:.0f} cm2 darned at {(c @ turn).round(2)}, {len(faces)} triangles')
+
+
+def follow(s, v, J, W, count):
+    """What was darned takes the weights that the shawl round it has now, after cloth has been given bones of its own."""
+    whole = np.zeros((len(v), count)); [np.add.at(whole, (np.arange(len(v)), J[:, c]), W[:, c]) for c in range(4)]; one = np.zeros(len(s.P), int); one[v] = np.arange(len(v))
+    for first, refs, share in s.darned: m = (v >= first) & (v < first + len(share)); whole[m] = np.einsum('ark,rkj->aj', share[v[m] - first], whole[one[refs]])
+    return four(whole)
+
+
+def four(W): J = np.argsort(-W, axis=1, kind='stable')[:, :4]; W = np.take_along_axis(W, J, 1); return J.astype('u2'), (W / W.sum(1, keepdims=True)).astype('f4')
+
+
+def drape(P, J, W, joints, skirt, most=0.66, behind=0.45):
+    """
+    Lets the skirt lie on the legs, more in front than behind. Chains alone bend too little for a knee that comes up to the height of
+    the hips. So the cloth over a thigh goes along with it by a share, and what hangs below the knee goes with the shin.
+    """
+    names = [j['name'] for j in joints]; at = {j['name']: np.array(j['p']) for j in joints}; whole = np.zeros((len(P), len(names))); [np.add.at(whole, (np.arange(len(P)), J[:, c]), W[:, c]) for c in range(4)]
+    hip, knee = (np.array([at['Left' + j], at['Right' + j]]).mean(0) for j in ('UpLeg', 'Leg')); front = np.cos(np.arctan2(P[:, 0] - hip[0], P[:, 2] - hip[2])); share = skirt * (most * ramp(front, -0.05, 0.65) + behind * ramp(-front, 0.05, 0.75)) * ramp(P[:, 1], hip[1] + 0.02, (hip[1] + knee[1]) / 2 + 0.03); left = ramp(P[:, 0] - hip[0], -0.17, 0.17); shin = ramp(P[:, 1], knee[1] + 0.06, knee[1] - 0.10)
+    whole *= (1 - share)[:, None]
+    for side, k in (('Left', left), ('Right', 1 - left)): whole[:, names.index(side + 'UpLeg')] += share * k * (1 - shin); whole[:, names.index(side + 'Leg')] += share * k * shin
+    return four(whole)
