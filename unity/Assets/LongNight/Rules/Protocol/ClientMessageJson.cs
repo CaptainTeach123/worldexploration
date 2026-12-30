@@ -3,7 +3,7 @@ using System;
 
 namespace LongNight.Rules
 {
-    /// <summary>Client messages as JSON, in the format of the browser version.</summary>
+    /// <summary>Client messages as JSON.</summary>
     public static class ClientMessageJson
     {
         /// <summary>
@@ -31,6 +31,8 @@ namespace LongNight.Rules
                 case "cook": return Names.Recipes.TryParse(v["recipe"]?.AsText, out RecipeId recipe) ? new CookMessage(recipe) : null;
                 case "give": return Id(v["to"]) is int to && Item(v, out ItemId given) ? new GiveMessage(to, given) : null;
                 case "equip": return Names.Weapons.TryParse(v["weapon"]?.AsText, out WeaponId weapon) ? new EquipMessage(weapon) : null;
+                case "wear": return ReadWear(v["worn"]);
+                case "rite": return ReadRite(v["id"]);
                 case "lantern": return new LanternMessage();
                 case "camp": return new CampMessage();
                 case "ping": return v["c"]?.AsNumber is double clock ? new PingMessage(clock) : null;
@@ -47,6 +49,20 @@ namespace LongNight.Rules
             if (!valid || !(v["v"]?.AsWhole is long version) || !(v["name"]?.AsText is string name)) return null;
             // A version that does not fit is certainly not this one.
             return new JoinMessage(version == Protocol.Version ? Protocol.Version : -1, name, token?.AsText, calling == null ? (CallingId?)null : chosen);
+        }
+
+        private static ClientMessage? ReadWear(JsonValue? list)
+        {
+            if (list == null || list.Kind != JsonKind.Array || list.Items.Count > Trophies.MostWorn) return null;
+            var worn = new TrophyId[list.Items.Count];
+            for (int i = 0; i < worn.Length; i++) if (!Names.Trophies.TryParse(list.Items[i].AsText, out worn[i])) return null;
+            return new WearMessage(worn);
+        }
+
+        private static ClientMessage? ReadRite(JsonValue? id)
+        {
+            if (id == null) return new RiteMessage();
+            return Names.Trophies.TryParse(id.AsText, out TrophyId trophy) ? new RiteMessage(trophy) : null;
         }
 
         private static ClientMessage? ReadInput(JsonValue? list)
@@ -100,6 +116,12 @@ namespace LongNight.Rules
                 case CookMessage m: w.Field("t", "cook"); w.Field("recipe", m.Recipe.Name()); break;
                 case GiveMessage m: w.Field("t", "give"); w.Field("to", m.To); w.Field("item", m.Item.Name()); break;
                 case EquipMessage m: w.Field("t", "equip"); w.Field("weapon", m.Weapon.Name()); break;
+                case WearMessage m:
+                    w.Field("t", "wear"); w.Name("worn").BeginArray();
+                    foreach (TrophyId id in m.Worn) w.Value(id.Name());
+                    w.EndArray();
+                    break;
+                case RiteMessage m: w.Field("t", "rite"); w.Optional("id", m.Trophy?.Name()); break;
                 case LanternMessage _: w.Field("t", "lantern"); break;
                 case CampMessage _: w.Field("t", "camp"); break;
                 case PingMessage m: w.Field("t", "ping"); w.Field("c", m.Clock); break;

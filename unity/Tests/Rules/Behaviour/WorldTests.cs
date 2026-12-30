@@ -51,17 +51,13 @@ namespace LongNight.Rules.Tests
         [Test]
         public void HasARecordingForEverySpokenLineAndSound()
         {
-            string audio = Path.Combine(Fixture.Repository, "assets", "audio"), rules = Path.Combine(Fixture.Repository, "unity", "Assets", "LongNight", "Rules");
-            var names = new HashSet<string>();
+            string audio = Path.Combine(Fixture.Repository, "assets", "audio");
+            var names = new HashSet<string>(Sounds.Shared);
             foreach (PersonInfo n in People.In(Map))
             {
                 for (int i = 0; i < n.ByDay.Count; i++) names.Add($"say_{n.Voice}_d{i}");
                 for (int i = 0; i < (n.ByNight?.Count ?? 0); i++) names.Add($"say_{n.Voice}_n{i}");
             }
-            foreach (string file in Directory.GetFiles(rules, "*.cs", SearchOption.AllDirectories))
-                foreach (Match m in Regex.Matches(File.ReadAllText(file), @"Sound\((?:\w+ \? )?""(\w+)""(?: : ""(\w+)"")?|\(""(voice_\w+)"", """))
-                    foreach (Group g in m.Groups.Cast<Group>().Skip(1)) if (g.Success) names.Add(g.Value);
-            Assert.That(names, Does.Contain("howl").And.Contain("voice_sister").And.Contain("gate_call").And.Contain("flesh"));
             Assert.That(names.Where(n => !File.Exists(Path.Combine(audio, n + ".mp3"))), Is.Empty);
         }
 

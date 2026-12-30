@@ -3,7 +3,15 @@ using System.Collections.Generic;
 
 namespace LongNight.Rules
 {
-    public enum EntityKind { Player, Npc, Hound, Warden, Voice, Fire, Ward, Tripwire, Gather, Clue, Bolt }
+    public enum EntityKind
+    {
+        Player, Npc, Hound, Warden, Voice, Fire, Ward, Tripwire, Gather, Clue, Bolt, Marrow, Saint,
+        /// <summary>Something that a coming beast has left beside the road. Its name is that of the beast.</summary>
+        Sign,
+        Grave,
+        /// <summary>What three of the trophies put into the world.</summary>
+        Reeds, Grove, Echo,
+    }
 
     /// <summary>What everyone nearby is told about one thing. Fields that do not apply are null.</summary>
     public struct EntityState
@@ -27,6 +35,12 @@ namespace LongNight.Rules
         /// <summary>Picks an appearance.</summary>
         public int? Look;
         public CallingId? Calling;
+        /// <summary>Only for beasts: 0, 1 or 2, as it weakens.</summary>
+        public int? Manner;
+        /// <summary>Only for beasts: the player whom it looks at, or 0.</summary>
+        public int? Target;
+        /// <summary>Only for beasts: its weakness has been used and still counts, so it should look dried out or stripped.</summary>
+        public bool Bare;
     }
 
     /// <summary>What a player is told about themselves. It holds everything that prediction needs.</summary>
@@ -53,6 +67,23 @@ namespace LongNight.Rules
         public int Sated { get; internal set; }
         /// <summary>Progress of a pot on the fire, from 0 to 1. Null when there is none.</summary>
         public double? Cooking { get; internal set; }
+        /// <summary>Health that striking back would still win.</summary>
+        public double Owed { get; internal set; }
+        /// <summary>Seconds until death for the fallen, or null.</summary>
+        public double? TimeLeft { get; internal set; }
+        /// <summary>Trophies owned, and those that are worn, in the order of the slots.</summary>
+        public IReadOnlyList<OwnedTrophy> Trophies { get; internal set; } = System.Array.Empty<OwnedTrophy>();
+        public IReadOnlyList<TrophyId> Worn { get; internal set; } = System.Array.Empty<TrophyId>();
+        /// <summary>Worn trophies that can be called on.</summary>
+        public IReadOnlyList<RiteState> Rites { get; internal set; } = System.Array.Empty<RiteState>();
+        /// <summary>Something stands between them and the next killing blow.</summary>
+        public bool IsSpared { get; internal set; }
+        /// <summary>Beasts overlook them for now.</summary>
+        public bool IsOverlooked { get; internal set; }
+        /// <summary>The clause is invoked: any blow that wounds them kills.</summary>
+        public bool IsUnderPact { get; internal set; }
+        /// <summary>Where beasts are, to the nearest metre. Null for anybody who cannot read tracks.</summary>
+        public IReadOnlyList<GroundPoint>? Tracks { get; internal set; }
     }
 
     public readonly struct WorldState
@@ -63,7 +94,10 @@ namespace LongNight.Rules
         public readonly double Wetness;
         public readonly bool GateOpen;
 
-        internal WorldState(double time, int day, Weather weather, double wetness, bool gateOpen) { Time = time; Day = day; Weather = weather; Wetness = wetness; GateOpen = gateOpen; }
+        /// <summary>How quiet the animals have fallen, from 0 to 1, because something is coming.</summary>
+        public readonly double Hush;
+
+        internal WorldState(double time, int day, Weather weather, double wetness, bool gateOpen, double hush) { Hush = hush; Time = time; Day = day; Weather = weather; Wetness = wetness; GateOpen = gateOpen; }
     }
 
     /// <summary>One line of the company list. Companions are shown however far away they are.</summary>

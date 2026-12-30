@@ -14,6 +14,8 @@ namespace LongNight.Rules.Tests
         public string Token { get; private set; } = "";
         public SnapshotMessage Snapshot { get; private set; } = null!;
         public string? Refused { get; private set; }
+        public DeathReport? Death { get; private set; }
+        public string? Waiting { get; private set; }
         public bool IsClosed { get; private set; }
         public List<GameEvent> Events { get; } = new List<GameEvent>();
         public SelfState Self => Snapshot.Self;
@@ -38,6 +40,8 @@ namespace LongNight.Rules.Tests
 
         public void Send(ClientMessage? message) => _connection.Receive(message);
         public void Dev(string command, double a = 0, double b = 0) => Send(new DevMessage(command, a, b));
+        /// <summary>One command, with an aim of its own.</summary>
+        public void Aim(double yaw, Buttons buttons = Buttons.None, double x = 0, double z = 0) => Send(new InputMessage(new InputCommand(++_sequence, x, z, yaw, buttons)));
         public void Move(double x, double z, Buttons buttons = Buttons.None) => Send(new InputMessage(new InputCommand(++_sequence, x, z, GameMath.Heading(x, z), buttons)));
         public EntityState Find(Func<EntityState, bool> which) => Entities.First(which);
         public bool Sees(Func<EntityState, bool> which) => Entities.Any(which);
@@ -50,6 +54,8 @@ namespace LongNight.Rules.Tests
                 case SnapshotMessage m: Snapshot = m; break;
                 case EventsMessage m: Events.AddRange(m.Events); break;
                 case RefusedMessage m: Refused = m.Reason; break;
+                case DeadMessage m: Death = m.Report; break;
+                case WaitMessage m: Waiting = m.Reason; break;
             }
         }
 
@@ -69,8 +75,8 @@ namespace LongNight.Rules.Tests
         public static readonly (double X, double Z) Inn = (-23.6, -14.5);
         public const string Bram = "Bram of the Drowned Lantern";
 
-        public static GameServer Server(DayCycle? cycle = null, uint seed = 1337, IPersistence? persistence = null, bool dev = true) =>
-            new GameServer(Map, new GameServerOptions { Cycle = cycle ?? DayCycle.Default, Seed = seed, Persistence = persistence, AllowDevCommands = dev });
+        public static GameServer Server(DayCycle? cycle = null, uint seed = 1337, IPersistence? persistence = null, bool dev = true, bool hunts = true) =>
+            new GameServer(Map, new GameServerOptions { Cycle = cycle ?? DayCycle.Default, Seed = seed, Persistence = persistence, AllowDevCommands = dev, Hunts = hunts });
 
         /// <summary>Runs simulated seconds. The action happens before each tick.</summary>
         public static void Run(this GameServer server, double seconds, Action? each = null)
