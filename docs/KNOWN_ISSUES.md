@@ -20,3 +20,6 @@
 - **The Warden stands visible by day** if you are close when dawn breaks. This is intended, but nothing explains it.
 - **Occlusion** muffles sound by line of sight only. It does not know about doorways.
 - `node:sqlite` prints an experimental warning on start.
+- **Unity: open doors cannot be entered.** Eighteen houses show a room behind an open door, and the whole house is still one solid. Nothing tells the player so.
+- **Unity: shutters and doors do not move yet.** The server says which are open, and `NightWorld.HouseTold` passes it on. So far it only changes the light in the windows, since the shutters are part of the mesh of each house.
+- **Unity: rooms behind panes are guessed.** The shader places floors by the usual storey height, so in grand houses a floor can lie up to 0.7 m too low.

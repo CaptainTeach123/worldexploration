@@ -26,3 +26,7 @@
 - **Bots that never mistime anything win every fight.** The first bots dodged with perfect timing and beat every beast 9 times in 10. With a spread of 60 ms in their timing, panic as well as neglect as a mistake, and slower reading of blows they had never seen, the same numbers gave half.
 - **Healing decides fights more than damage does.** Instant bandages made every mistake free. Letting them work slowly, and be undone by the next blow, did more than any change of damage.
 - **A checker that finds nothing to check must fail.** A compile check skipped every path with a hidden folder in it, which was all of them, and reported success.
+- **Fog is brighter than wet stone.** With all of the sky in it, 20% of fog hid three quarters of a dark street. Between houses it may see only a third of the sky.
+- **Judge exposure in a street and in the open.** A curve tuned in the square left narrow streets black at noon.
+- **`Library/` in `unity/.gitignore` also hid `Tests/Play/Library`.** The tests compiled only in the folder where they were written. Folder names in an ignore file need a leading slash.
+- **A tube flattened by `flat` gets narrower, not lower.** `lyingDown` in `tools/unity/detail/kit/index.ts` turns that round for things that lie on the ground.

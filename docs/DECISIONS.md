@@ -20,3 +20,5 @@
 18. **The C# rules lead.** Beasts, trophies, death and the exchange of blows are finished only there. The browser version stays the reference for movement, trade, cooking, the town and the world, and recordings still compare those bit for bit.
 19. **A dead character leaves a tombstone, not nothing.** Deleting the save would let its token begin again unnoticed, and the client could not be told how it ended.
 20. **Length-prefixed JSON over TCP for up to four PCs.** One reliable stream is simple, and a snapshot that still waits is replaced by the next. Unreliable UDP would hide lost packets better, at the cost of a second protocol.
+21. **The exposure of the Unity version is written, not measured.** Light and exposure lie on one curve through the day. Automatic exposure would pump with every lantern, and a night would never look darker than a day.
+22. **Detail follows from people, not from chance.** Each house has one household, and each thing draws the company that suits it. Scenes made by hand come first and rules fill in around them.
