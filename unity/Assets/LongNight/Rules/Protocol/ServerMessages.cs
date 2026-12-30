@@ -6,7 +6,7 @@ namespace LongNight.Rules
     public static class Protocol
     {
         /// <summary>Raise this on any incompatible change.</summary>
-        public const int Version = 2;
+        public const int Version = 4;
     }
 
     /// <summary>
@@ -32,11 +32,25 @@ namespace LongNight.Rules
         public string Reason { get; }
     }
 
+    /// <summary>This character is gone. The same connection may join again without a token, as somebody new.</summary>
+    public sealed class DeadMessage : ServerMessage
+    {
+        internal DeadMessage(DeathReport report) => Report = report;
+        public DeathReport Report { get; }
+    }
+
+    /// <summary>A newcomer has to wait, and why. A welcome follows by itself.</summary>
+    public sealed class WaitMessage : ServerMessage
+    {
+        internal WaitMessage(string reason) => Reason = reason;
+        public string Reason { get; }
+    }
+
     public sealed class SnapshotMessage : ServerMessage
     {
-        internal SnapshotMessage(long tick, long timeMs, SelfState self, IReadOnlyList<EntityState> entities, WorldState world, QuestState quest, IReadOnlyList<PartyMember> party)
+        internal SnapshotMessage(long tick, long timeMs, SelfState self, IReadOnlyList<EntityState> entities, WorldState world, QuestState quest, IReadOnlyList<PartyMember> party, IReadOnlyList<TelegraphState> telegraphs)
         {
-            Tick = tick; TimeMs = timeMs; Self = self; Entities = entities; World = world; Quest = quest; Party = party;
+            Tick = tick; TimeMs = timeMs; Self = self; Entities = entities; World = world; Quest = quest; Party = party; Telegraphs = telegraphs;
         }
 
         public long Tick { get; }
@@ -48,6 +62,8 @@ namespace LongNight.Rules
         public WorldState World { get; }
         public QuestState Quest { get; }
         public IReadOnlyList<PartyMember> Party { get; }
+        /// <summary>Every blow that is on its way or still dangerous.</summary>
+        public IReadOnlyList<TelegraphState> Telegraphs { get; }
     }
 
     public sealed class EventsMessage : ServerMessage

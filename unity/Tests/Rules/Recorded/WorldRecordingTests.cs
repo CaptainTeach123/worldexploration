@@ -105,7 +105,6 @@ namespace LongNight.Rules.Tests
         public void PlacesThatMatterAreTheSame()
         {
             Assert.That(Map.Landmarks.Select(l => (l.Id, l.Name, l.X, l.Z, l.Radius, l.Along)), Is.EqualTo(Rows("landmarks").Select(e => (e.S("id"), e.S("name"), e.D("x"), e.D("z"), e.D("radius"), e.D("s")))));
-            Assert.That(Map.Territories.Select(t => (t.Id, t.Creature.Name(), t.X, t.Z, t.Radius)), Is.EqualTo(Rows("territories").Select(e => (e.S("id"), e.S("creature"), e.D("x"), e.D("z"), e.D("radius")))));
             Assert.That(Map.Clues.Select(c => (c.Id, c.X, c.Z)), Is.EqualTo(Rows("clues").Select(e => (e.S("id"), e.D("x"), e.D("z")))));
             Assert.That(Map.Gather.Select(g => (g.X, g.Z, g.Item.Name(), g.Count)), Is.EqualTo(Rows("gather").Select(e => (e.D("x"), e.D("z"), e.S("item"), e.I("n")))));
             List<GatherSpot> forage = Forage.Build(Map);

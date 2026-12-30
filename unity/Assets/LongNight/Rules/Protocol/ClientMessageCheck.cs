@@ -26,6 +26,8 @@ namespace LongNight.Rules
                 case CookMessage m: return IsKnown((int)m.Recipe, Names.Recipes.All.Count);
                 case GiveMessage m: return m.To >= 0 && IsKnown(m.Item);
                 case EquipMessage m: return IsKnown((int)m.Weapon, Names.Weapons.All.Count);
+                case WearMessage m: return AreValid(m);
+                case RiteMessage m: return m.Trophy == null || IsKnown((int)m.Trophy, Names.Trophies.All.Count);
                 case LanternMessage _:
                 case CampMessage _: return true;
                 case PingMessage m: return IsFinite(m.Clock);
@@ -44,6 +46,13 @@ namespace LongNight.Rules
                     && c.Buttons >= Buttons.None && c.Buttons <= Buttons.All;
                 if (!valid) return false;
             }
+            return true;
+        }
+
+        private static bool AreValid(WearMessage m)
+        {
+            if (m.Worn == null || m.Worn.Count > Trophies.MostWorn) return false;
+            for (int i = 0; i < m.Worn.Count; i++) if (!IsKnown((int)m.Worn[i], Names.Trophies.All.Count)) return false;
             return true;
         }
 

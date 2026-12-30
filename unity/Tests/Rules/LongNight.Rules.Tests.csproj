@@ -18,6 +18,8 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="NUnit" Version="3.14.0" />
     <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+    <!-- The bots of the balance tables. -->
+    <Compile Include="../../Tools/Balance/Duel.cs;../../Tools/Balance/Fighter.cs;../../Tools/Balance/Temper.cs" LinkBase="Balance" />
     <ProjectReference Include="RulesLibrary/LongNight.Rules.csproj" />
   </ItemGroup>
 </Project>

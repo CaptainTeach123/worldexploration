@@ -49,7 +49,9 @@ One day and night last 12 minutes: dawn 0:45, day 5:15, dusk 1:15, night 4:45. T
 
 Detail means things to notice, not only more objects: what people left behind, what weather and time do to surfaces, small motion everywhere, and close views that hold up at the nearest zoom.
 
-## Mythical beasts (being built)
+## Mythical beasts
+
+Beasts, trophies, final death and the exchange of blows exist in the Unity version only. The numbers are in `unity/Assets/LongNight/Rules`.
 
 Encounters are few, and every one matters. The road holds five named beasts, each with a place, a history and a way to be beaten. There are no packs of small enemies.
 
@@ -57,14 +59,15 @@ Encounters are few, and every one matters. The road holds five named beasts, eac
 - **Terrible, but fair.** A beast can kill in two or three blows. Every blow is announced by a pose, a sound and a mark that reads from above, never less than 0.7 s ahead, and the greater the blow the longer the warning. Each beast has four to six moves and changes its manner twice as it weakens.
 - **Lore is a weapon.** What the journal says is true opens real chances: a bell, salt, rowan, fire, silver.
 - **Company.** Health grows with the number of hunters, damage does not. A slain beast stays dead in that world.
+- **There is always a way out, at a price.** Each beast lets go of something: the hound of a fire, the Widow of whoever leaves her river, the Warden of whoever lays down rowan and walks away, the Voice of a ring of salt, the Saint of whoever outruns him with the lamp out. It comes back up to twice in the night with some of its wounds closed.
 
-| Beast | Place |
-|---|---|
-| The Hollow Hound | The wood's edge |
-| The Marrow Widow | The bridge |
-| The Wychwood Warden | The ninth stone |
-| The Borrowed Voice | The ruined chapel |
-| The Antlered Saint | The pass below the abbey |
+| Beast | Place | What is true of it |
+|---|---|---|
+| The Hollow Hound | The wood's edge | Follows whoever lags behind. Silver opens it, iron hardly does. Will not come to a fire |
+| The Marrow Widow | The bridge | Wet, a blade only parts water. Salt or fire dries her, and then she has no flood |
+| The Wychwood Warden | The ninth stone | Comes when its ground was burnt or cut. Bows to rowan once in each manner. Hates an axe |
+| The Borrowed Voice | The ruined chapel | Calls with borrowed voices. A bell strips it, and it cannot step over salt |
+| The Antlered Saint | The pass below the abbey | Aims by the light you carry. Judgement passes over whoever kneels in the dark. Kneels when the hour is rung |
 
 ## Trophies
 
@@ -72,7 +75,7 @@ Whoever took part, standing or fallen, receives a trophy of their own, made for 
 
 ## Death is final
 
-A fallen traveller can be raised by a companion for 60 seconds. After that, or at once when nobody is left to help, the character is dead: name, trophies, coin and pack are gone, and a grave stands where they fell. The world goes on. The player may come back at once as someone new, with any calling, and meets the living company on the road, away from any fight.
+A fallen traveller can be raised by a companion for 60 seconds. After that, or after 5 seconds when nobody is left to help, the character is dead: name, trophies, coin and pack are gone, and a grave stands where they fell. The world goes on. The player may come back at once as someone new, with any calling, and meets the living company on the road, away from any fight.
 
 ## Survival
 
@@ -87,11 +90,13 @@ The journal starts empty and gains lines from seven clue sites. Some lines are f
 
 ## Combat
 
-Weighty and stamina-bound: wind-up, a short active window, recovery. Light attacks chain once. A guard raised within 0.22 s of a blow parries it. Dodges are invulnerable from 0.05 to 0.28 s. Four weapons differ in reach, arc, speed and what they are good against.
+Weighty and stamina-bound: wind-up, a short active window, recovery. Light attacks chain, for as long as there is breath, and a dodge or the next stroke can cut a landed one short. A guard raised within 0.22 s of a blow parries it and earns a riposte. Dodges are invulnerable from 0.05 to 0.28 s. Five weapons differ in reach, arc, speed and what they are good against.
+
+Part of the health that a blow takes is only owed. Strike back within three seconds and some of it returns. Hesitate and it drains away. Linen and food close wounds slowly while a beast is near, and the next blow undoes the rest.
 
 ## Cooperation
 
-Fallen companions last 60 s and take 3.5 s to raise. Clues are learned by everyone within 10 m. The Hound favours whoever lags behind, and the Borrowed Voice speaks companions' names.
+Fallen companions last 60 s and take 3.5 s to raise. Each further fall in one night leaves less time and takes longer. Clues are learned by everyone within 10 m. The Hound favours whoever lags behind, and the Borrowed Voice speaks companions' names.
 
 ## First expedition
 

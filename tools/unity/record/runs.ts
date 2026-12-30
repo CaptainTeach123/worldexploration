@@ -53,7 +53,12 @@ export class Player {
 interface Options { cycle: DayCycleConfig; seed?: number; /** Ticks between snapshots kept in full. */ snapEvery?: number; characters?: Record<string, CharacterSave>; world?: WorldSave }
 const pause = (): Promise<void> => new Promise((r) => setImmediate(r));
 
-/** A real GameServer driven by a script. Keeps what went in, what came out, and hashes of all that is hidden. */
+/**
+ * A real GameServer driven by a script, without beasts: those were designed anew in C#, so there is nothing left to
+ * compare them with (see unity/README.md). The new game has five where this one has ten territories. Five are kept
+ * here, asleep for good, so that every other id stays the same.
+ *
+ *  Keeps what went in, what came out, and hashes of all that is hidden. */
 export class Run {
   tick = 0; readonly log: unknown[] = []; readonly moves: number[][] = []; readonly players: Player[] = [];
   private readonly out: unknown[] = []; private readonly snaps: unknown[] = []; private readonly hashes: number[][] = [];
@@ -61,12 +66,13 @@ export class Run {
   private draws = 0;
   readonly s: GameServer;
   constructor(readonly name: string, readonly map: WorldMap, readonly o: Options) {
-    this.s = new GameServer(map, {
+    const quiet = Object.assign(Object.create(map) as WorldMap, { territories: map.territories.slice(0, 5) });
+    this.s = new GameServer(quiet, {
       cycle: o.cycle, seed: o.seed ?? 1337, dev: true,
       persistence: { loadCharacter: async (t) => structuredClone(o.characters?.[t] ?? null), saveCharacter: (t, c) => { this.saved[t] = structuredClone(c); }, loadWorld: async () => o.world ?? null, saveWorld: (w) => { this.savedWorld = structuredClone(w); } },
     });
     const move = flatMove(this.s.obstacles), rng = this.s.rng;
-    Object.assign(this.s, { collision: { update: () => 0, setGate: () => {}, mover: () => ({ move, dispose: () => {} }) }, rng: () => { this.draws++; return rng(); } });
+    Object.assign(this.s, { nightfall: () => {}, collision: { update: () => 0, setGate: () => {}, mover: () => ({ move, dispose: () => {} }) }, rng: () => { this.draws++; return rng(); } });
   }
   async join(name: string, cls: ClassId, token = String(this.players.length + 1).padStart(36, '0')): Promise<Player> {
     const p = new Player(this, this.players.length, name, cls, token); this.players.push(p);
@@ -80,8 +86,6 @@ export class Run {
     this.s.connect(p.net); this.log.push([this.tick, p.n, { t: 'connect' }]);
     p.send({ t: 'join', v: PROTOCOL_VERSION, name, cls, token }); await pause(); return p;
   }
-  /** Puts the first creature of a kind into a state. RunTests.cs does the same. */
-  force(kind: string, state: string): void { this.log.push([this.tick, -1, { t: 'force', kind, state }]); const b = this.s.debugBeasts().find((q) => q.def.kind === kind)!; b.fsm.go(b, state); }
   leave(p: Player): void { this.log.push([this.tick, p.n, { t: 'leave' }]); p.net.onClose('left'); }
   /** Runs for some seconds. The script acts before each tick. */
   async run(seconds: number, each?: (k: number) => void): Promise<void> {
@@ -93,9 +97,8 @@ export class Run {
   /** Everything that the simulation keeps, in the order that StateHash.cs reads it. */
   private hash(): number {
     const h = new Hash(), s = this.s, hidden = s as unknown as { npcs: { dense: { x: number; y: number; z: number; yaw: number; speed: number; wait: number; purse: number; goal: { x: number; z: number } | null; spin: number; face: number; stuck: number; talk: number; to: number; inside: boolean }[] }; things: { dense: { x: number; y: number; z: number; l?: number; amount?: number }[] } };
-    h.exact(s.now, s.clock.t, s.wet, s.menace);
+    h.exact(s.now, s.clock.t, s.wet);
     for (const p of s.players.values()) { const { b } = p; h.exact(b.x, b.y, b.z, b.vx, b.vy, b.vz, b.st, b.stDelay, b.actT, b.yaw, p.hp, p.oil, p.food, p.sated).text(b.act).whole(b.prevBtn).whole(b.grounded ? 1 : 0).whole(b.hungry ? 1 : 0).text(b.weapon).exact(b.dirX, b.dirZ, p.useT, p.silver, p.lastHurt, p.noiseT, p.pot?.t ?? 0).whole(p.ack).whole(p.budget).whole(p.queue.length).whole(p.revive?.target ?? 0); for (const i of ITEM_IDS) h.exact(p.inv[i] ?? 0); }
-    for (const b of s.debugBeasts()) h.exact(b.x, b.y, b.z, b.yaw, b.hp, b.speed, b.drive, b.timer, b.fsm.time).whole(b.target).text(b.fsm.state).text(b.anim).exact(b.animAt, b.goal?.x ?? 0, b.goal?.z ?? 0).whole((b.hidden ? 1 : 0) + (b.asleep ? 2 : 0) + (b.flag ? 4 : 0)), b.mem.seen.forEach((m, id) => h.whole(id).exact(m.x, m.z, m.t, m.awareness));
     for (const n of hidden.npcs.dense) h.exact(n.x, n.y, n.z, n.yaw, n.speed, n.wait, n.purse, n.goal?.x ?? 0, n.goal?.z ?? 0, n.spin, n.face, n.stuck, n.talk).whole(n.to).whole(n.inside ? 1 : 0);
     for (const t of hidden.things.dense) h.exact(t.x, t.y, t.z, t.l ?? 0, t.amount ?? 0);
     return h.value;
@@ -107,22 +110,13 @@ export class Run {
 }
 
 export const NIGHT: DayCycleConfig = { daylight: 2, twilight: 1, night: 5000 }, LONG_DAY: DayCycleConfig = { daylight: 9000, twilight: 1, night: 1 }, INN: [number, number] = [-23.6, -14.5], BRAM = 'Bram of the Drowned Lantern';
-const isBeast = (e: EntityState): boolean => e.k === 'hound' || e.k === 'voice' || e.k === 'warden';
 
-/** Walks north along the road and fights whatever comes close. */
+/** Walks north along the road, and now and then strikes at nothing or leaps aside, never so soon that one cuts the other short: the new rules allow that. */
 export function travel(p: Player, map: WorldMap, k: number, lane: number, speed = 0): void {
   if (!p.snap) return;
-  const me = p.snap.self, foe = p.snap.ents.filter(isBeast).sort((a, b) => p.gap(a) - p.gap(b))[0], road = map.terrain.road;
-  if (me.act === 'down') return;
-  if (foe && p.gap(foe) < 4.5) { const a = p.to(foe), beat = k % 45; p.move(0, 0, foe.a === 'bite' || foe.a === 'rend' || foe.a === 'slam' ? (beat % 2 ? BTN.block : BTN.dodge) : beat === 0 ? BTN.heavy : beat % 15 === 0 ? BTN.light : 0, a); return; }
+  const me = p.snap.self, road = map.terrain.road, beat = k % 400;
+  if (beat > 330) { p.move(0, 0, beat === 332 ? BTN.heavy : beat === 394 ? BTN.dodge : beat > 396 ? BTN.block : 0, 1); return; }
   const s = road.nearest(me.x, me.z)?.s ?? 0, q = road.beside(s + 9, lane), a = p.to(q); p.move(Math.sin(a), Math.cos(a), speed);
-}
-
-/** Stands and fights one kind of creature: parries some blows, blocks some and takes others. */
-function spar(p: Player, k: number, kind: string): void {
-  const foe = p.see((e) => e.k === kind); if (!foe) { p.move(0, 0); return; }
-  const a = p.to(foe), turn = Math.floor(k / 200) % 3, blow = foe.a === 'bite' || foe.a === 'rend';
-  p.move(0, 0, blow && turn < 2 && foe.at >= (turn ? 0 : 0.14) ? BTN.block : !blow && turn === 2 && p.gap(foe) < 3.4 && k % 20 === 0 ? (k % 60 ? BTN.light : BTN.heavy) : 0, a);
 }
 
 export async function recordRuns(map: WorldMap): Promise<void> {
@@ -133,26 +127,6 @@ export async function recordRuns(map: WorldMap): Promise<void> {
   { const r = start('night-apart', { cycle: NIGHT, seed: 23 }), a = await r.join('Ada', 'farmer'), b = await r.join('Bo', 'merchant'); a.dev('road', 6000); b.dev('road', 5900); b.dev('weather rain'); await r.run(0.2); await r.run(210, (k) => { travel(a, map, k, 1.5); if (k % 200 < 150) travel(b, map, k, -1.5); else b.move(0, 0, BTN.crouch); }); r.finish(); }
   { const r = start('night-company', { cycle: NIGHT, seed: 5 }), ps = [await r.join('Ada', 'soldier'), await r.join('Bo', 'merchant'), await r.join('Cy', 'farmer'), await r.join('Di', 'cook')]; ps.forEach((p, i) => p.dev('road', 4100 - i * 5)); await r.run(0.2); await r.run(150, (k) => ps.forEach((p, i) => travel(p, map, k, i * 1.4 - 2, i === 3 && k % 300 > 200 ? BTN.walk : 0))); r.finish(); }
   { const r = start('night-stones', { cycle: NIGHT, seed: 8 }), a = await r.join('Ada', 'farmer'); const st = map.pois.find((p) => p.id === 'stones')!; a.dev('tp', st.x + 15, st.z + 12); a.dev('give wood', 12); a.dev('weather storm'); await r.run(4); a.send({ t: 'camp' }); await r.run(1); const f = a.see((e) => e.k === 'fire'); if (f) for (let i = 0; i < 5; i++) await r.act(a, { t: 'interact', id: f.id }); await r.run(200, (k) => { if (k > 3000) travel(a, map, k, 1.5); else a.move(0, 0, 0, clamp(k / 100, 0, 3)); }); r.finish(); }
-
-  // Each creature at close quarters, with everything that answers it. Great health keeps the fights long.
-  { const r = start('answers', { cycle: NIGHT, seed: 3 }), a = await r.join('Ada', 'soldier'), b = await r.join('Bo', 'cook'); for (const p of [a, b]) { p.dev('road', 1240); p.dev('god'); } for (const i of ['silver', 'salt', 'rowan', 'tripwire', 'bell', 'bolt', 'bandage', 'stew']) a.dev(`give ${i}`, 3); await r.run(4);
-    a.dev('summon hound', 1, 25); await r.act(a, { t: 'use', item: 'tripwire' }, 1.3); await r.run(48, (k) => { if (k % 240 === 0) { a.dev('summon hound', k, 7); r.force('hound', 'charge'); } spar(a, k, 'hound'); travel(b, map, k, -2); });
-    await r.act(a, { t: 'use', item: 'silver' }, 0.1); a.dev('summon hound', 1, 5); await r.run(40, (k) => { spar(a, k + 400, 'hound'); b.move(0, 0); });
-    a.send({ t: 'lantern' }); a.dev('summon voice', 0, 14); r.force('voice', 'chase'); await r.run(20, (k) => spar(a, k, 'voice')); await r.act(a, { t: 'use', item: 'salt' }, 1); a.dev('summon voice', 0, 14); r.force('voice', 'chase'); await r.run(12);
-    a.dev('summon voice', 2, 9); r.force('voice', 'lure'); await r.run(4); a.send({ t: 'equip', weapon: 'crossbow' }); a.dev('summon voice', 2, 9); await r.act(a, { t: 'use', item: 'bell' }, 0.2);
-    await r.run(12, (k) => { const v = a.see((e) => e.k === 'voice'); a.move(0, 0, k % 60 === 5 ? BTN.light : k % 150 === 30 ? BTN.heavy : 0, v ? a.to(v) : 0); });
-    await r.act(a, { t: 'equip', weapon: 'sword' }, 0.1); a.dev('summon warden', 0, 14); r.force('warden', 'walk'); await r.run(25, (k) => spar(a, k + 400, 'warden')); let laid = false;
-    await r.run(6, () => { const w = a.see((e) => e.k === 'warden'); a.move(0, 0); if (!laid && w && w.a === 'walk' && a.gap(w) < 20) { laid = true; a.send({ t: 'use', item: 'rowan' }); } }); await r.act(a, { t: 'use', item: 'rowan' }, 2); r.finish(); }
-  // Falling, being raised, and waking alone. The spear and the crossbow are bought on the way.
-  { const r = start('falling', { cycle: NIGHT, seed: 9 }), a = await r.join('Ada', 'merchant'), b = await r.join('Bo', 'soldier'); for (const p of [a, b]) p.dev('road', 2600); a.dev('give coin', 200); await r.run(3.5); a.dev('summon warden', 0, 6);
-    await r.run(40, (k) => { a.move(0, 0); if (a.snap.self.act === 'down') { if (b.snap.party.find((p) => p.id === a.id)!.down && b.gap(a.snap.self) < 2 && k % 30 === 0) b.send({ t: 'interact', id: a.id }); if (b.gap(a.snap.self) > 1.5) { const q = b.to(a.snap.self); b.move(Math.sin(q), Math.cos(q)); } else b.move(0, 0); } else travel(b, map, k, 6); }); await r.run(75, () => { a.move(0, 0); b.move(0, -1); }); r.finish(); }
-
-  // Rarer turns: a companion raised, a voice that knows a name, a broken guard, a lantern and a fire that burn out.
-  { const p = road.at(1240), sick: CharacterSave = { name: 'Bo', hp: 30, weapon: 'knife', weapons: ['knife'], inv: { wood: 3 }, lore: {}, x: p.x + 2, y: 0, z: p.z, oil: 2, cls: 'cook' }, token = 'b'.repeat(36), r = start('rarities', { cycle: NIGHT, seed: 31, characters: { [token]: sick } }), a = await r.join('Ada', 'soldier'), b = await r.join('Bo', 'cook', token);
-    a.dev('road', 1290); a.dev('god'); a.dev('give rowan', 3); await r.run(3.5); b.send({ t: 'lantern' }); b.send({ t: 'ping', c: 7.5 }); b.send({ t: 'use', item: 'wood' }); b.dev('summon warden', Math.PI, 4); r.force('warden', 'walk'); await r.run(8);
-    const fallen = b.snap.self; a.dev('tp', fallen.x + 1, fallen.z); await r.run(0.3); r.force('warden', 'appeased'); await r.run(1); a.send({ t: 'interact', id: b.id }); await r.run(4); a.dev('summon warden', 0, 3); await r.run(6, (k) => spar(a, k + 400, 'warden')); a.send({ t: 'use', item: 'rowan' }); await r.run(1.5);
-    b.dev('god'); b.send({ t: 'lantern' }); a.dev('summon voice', 1, 20); r.force('voice', 'lure'); await r.run(70, () => { a.move(0, 0); b.move(0, 0); }); r.force('voice', 'lure'); await r.run(12, () => { const v = a.see((e) => e.k === 'voice'); if (v) a.move(Math.sin(a.to(v)), Math.cos(a.to(v))); });
-    await r.run(40, (k) => { if (k % 60 === 0) { a.dev('summon hound', k, 5); r.force('hound', 'charge'); } const h = a.see((e) => e.k === 'hound'); a.move(0, 0, BTN.block, h ? a.to(h) : 0); }); b.dev('tp', b.snap.self.x, b.snap.self.z + 3); await r.run(220); r.finish(); }
 
   // The town from dawn to dusk to dawn, with people in the way.
   { const r = start('town', { cycle: { daylight: 60, twilight: 40, night: 40 }, seed: 21 }), a = await r.join('Ada', 'cook'), b = await r.join('Bo', 'farmer'); b.dev('tp', 52, -3); await r.run(190, (k) => { const t = Math.floor(k / 15) / 6; a.move(Math.sin(t), Math.cos(t * 0.7), k % 400 > 330 ? BTN.sprint : 0); b.move(Math.cos(t * 0.5), Math.sin(t * 0.4) * 0.3, BTN.walk); if (k % 150 === 0) { const n = a.see((e) => e.k === 'npc' && a.gap(e) < 3.3); if (n) a.send({ t: 'interact', id: n.id }); } }); r.finish(); }
@@ -183,9 +157,10 @@ export async function recordRuns(map: WorldMap): Promise<void> {
     for (const q of map.clues) { await at(q.x, q.z); await r.act(a, { t: 'interact', id: a.see((e) => e.n === q.id)!.id }); }
     await at(abbey.x, abbey.z + 11); await r.speak(a, 'Prior Anselm'); await r.speak(b, 'Prior Anselm'); await r.speak(b, 'Prior Anselm'); r.finish(); }
 
+  // The others arrive while the first is in the city. On the road the new rules would place them behind it.
   // An old character without a calling comes back, drops out, returns under another name, and a fifth is refused.
   { const p = road.at(1500), old: CharacterSave = { name: 'Old', hp: 80, weapon: 'spear', weapons: ['sword', 'spear'], inv: { coin: 333, bread: 2, bandage: 2, oil: 2 }, lore: { hound: [1] }, x: p.x, y: 0, z: p.z, oil: 50 }, token = 'a'.repeat(36);
     const r = start('returning', { cycle: { daylight: 30, twilight: 5, night: 60 }, seed: 6, characters: { [token]: old }, world: { t: 0.5, day: 7, stage: 3, weather: 'mist', purses: { innkeep: 12 }, taken: [[0, 5], [3, 900], [40, 2]] } }); await r.s.restore();
     const a = await r.join('Old', 'farmer', token); await r.run(0.2); a.send({ t: 'lantern' }); await r.act(a, { t: 'use', item: 'bandage' }, 1.3); await r.act(a, { t: 'use', item: 'oil' }, 1.3); await r.act(a, { t: 'use', item: 'oil' }, 1.3); await r.run(12, (k) => travel(a, map, k, 1)); r.leave(a); await r.run(10);
-    const b = await r.join('Renamed', 'soldier', token); await r.run(12, (k) => travel(b, map, k, 1)); for (const n of ['One', 'Two', 'Three', 'Four']) await r.join(n, 'cook'); await r.run(2); r.leave(r.players[2]); await r.run(125); r.finish(); }
+    const b = await r.join('Renamed', 'soldier', token); await r.run(12, (k) => travel(b, map, k, 1)); b.dev('tp', 0, -22); await r.run(0.2); for (const n of ['One', 'Two', 'Three', 'Four']) await r.join(n, 'cook'); await r.run(2); r.leave(r.players[2]); await r.run(125); r.finish(); }
 }
