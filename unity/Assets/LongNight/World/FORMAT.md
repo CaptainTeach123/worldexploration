@@ -17,7 +17,7 @@ Nothing here has been opened in Unity. The files were checked with separate read
 
 | File | Content |
 |---|---|
-| `Terrain/height_{column}_{row:00}.raw` | 513 x 513 unsigned 16-bit numbers. Sample (i, j) is number `j * 513 + i` and lies at x = tile start + i, z = tile start + j. Height in metres = `heightBase + value / 65535 * heightSpan`. So `terrainData.size = (512, heightSpan, 512)`, the terrain stands at y = `heightBase`, and `SetHeights(0, 0, h)` takes `h[j, i] = value / 65535`. Neighbouring tiles share their edge exactly |
+| `Terrain/height_{column}_{row:00}.bytes` | 513 x 513 unsigned 16-bit numbers. Sample (i, j) is number `j * 513 + i` and lies at x = tile start + i, z = tile start + j. Height in metres = `heightBase + value / 65535 * heightSpan`. So `terrainData.size = (512, heightSpan, 512)`, the terrain stands at y = `heightBase`, and `SetHeights(0, 0, h)` takes `h[j, i] = value / 65535`. Neighbouring tiles share their edge exactly |
 | `Terrain/ground_{column}_{row:00}.png` | 512 x 512 RGBA, one texel for each metre, linear (sRGB off, no alpha dilation). Loaded as a `Texture2D`, `GetPixel(i, j)` belongs to x = tile start + i + 0.5, z = tile start + j + 0.5. In the file itself the first line is therefore the largest z |
 
 Channels of the ground picture: **R** worn track or mud, **G** leaf litter, **B** paving, **A** share of open sky (occlusion by walls and trees, 1 in the open). They are weights to blend with, not shares that add up to 1. `Art/materials.json`, key `terrain`, lists the layers from bottom to top (grass, litter, mud, cobble, rock) with the metres that one repeat covers and the weights between which each layer fades in. Rock fades in as the y of the surface normal falls from 0.86 to 0.70. For a Unity splat map, blend from the bottom up: each layer takes its share of what is left.
@@ -79,8 +79,9 @@ UVs are in **metres** for materials with `uvInMetres`, so their tiling is `1 / t
 
 | Group | Content |
 |---|---|
-| `Buildings` | Houses, three churches, forge, cottage, gatehouse, city wall, towers, archways, bridge and the portcullis. No two houses are alike, so all 97 are here |
+| `Buildings` | Houses, three churches, forge, cottage, gatehouse, city wall, towers, archways, bridge and the portcullis. No two houses are alike, so all 87 that stand are here |
 | `Props` | Street furniture, graves, ruins, wagons. Common kinds are cut down to 2 to 12 individuals that repeat (table `INDIVIDUALS` in `tools/unity/prototypes.ts`) |
+| `Dressing` | Statues, coffins, carts, shrines, railings, terraces and paving, made by `tools/unity/dressing`. Drawn as `Props` are |
 | `Trees` | Four levels each. `tints` colour leaves only. Wood takes the brightness `0.4 + 0.2 * (r + g + b)` |
 | `Undergrowth` | Plants, sticks, stones and leaves on the ground |
 | `Things` | `fire`, `ward` (ring of salt at its true radius), `tripwire`, `bolt`, `clue_*`, and `gather_<item>_*` |
@@ -118,7 +119,7 @@ UVs are in **metres** for materials with `uvInMetres`, so their tiling is `1 / t
 
 `colliders.json`: `colliders`, each with `placement` (index into placements) and either `type` "box" with `centre`, full `size` and `yaw`, or `type` "cylinder", upright, with `centre`, `radius` and full `height`. These are the shapes that the server uses. Upper floors lean out over them. `gate` is the closed portcullis, which is only solid while it is down. `trees` gives a cylinder for each kind of tree: `radius` times the scale of the tree, and `centreY` above its position. `heightScales` says whether height and centre scale as well. Saplings have none.
 
-`instances.json` with `trees.bin`: 28 bytes for each tree or rock, sorted by terrain tile. `tiles` gives `first` and `count`.
+`instances.json` with `trees.bytes`: 28 bytes for each tree or rock, sorted by terrain tile. `tiles` gives `first` and `count`.
 
 ```
 float32 x, y, z      float32 yaw (degrees)
@@ -128,7 +129,9 @@ uint16  mesh         index into trees.meshes
 uint16  tint         index into `tints` of that mesh in the catalogue
 ```
 
-`Undergrowth/plants_{tile}.bin`: a deflate stream for each tile, which inflates to 14 bytes for each of its `count` plants. The arrays follow one another, each `count` long, with plain numbers (no deltas):
+`marks.json`: stains, leaves and papers for decal projectors. `picture` counts through the atlas named in `materials.json` under `marks`, row by row from the top left, `across` in a row. `position` is on the ground, `yaw` turns the picture, whose top points along +Z, and `size` is its width and length in metres.
+
+`Undergrowth/plants_{tile}.bytes`: a deflate stream for each tile, which inflates to 14 bytes for each of its `count` plants. The arrays follow one another, each `count` long, with plain numbers (no deltas):
 
 ```
 uint16 x             tile start + x / 65535 * 512

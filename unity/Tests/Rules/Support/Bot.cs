@@ -69,8 +69,8 @@ namespace LongNight.Rules.Tests
 
     internal static class World
     {
-        /// <summary>One map for all tests. NUnit runs them one after another.</summary>
-        public static readonly WorldMap Map = new WorldMap();
+        /// <summary>One map for all tests that were recorded in the browser game. NUnit runs them one after another.</summary>
+        public static readonly WorldMap Map = WorldMap.Bare();
 
         public static readonly (double X, double Z) Inn = (-23.6, -14.5);
         public const string Bram = "Bram of the Drowned Lantern";

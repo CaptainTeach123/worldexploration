@@ -13,6 +13,7 @@ import { clamp, fbm2, hash2, lerp, makeRng, smoothstep } from '@tln/shared/math'
 import { STYLES } from '../../apps/client/src/characters/cast';
 import { SURFACES } from '../surfaces';
 import { blur, canvas, MM } from '../texture-kit';
+import { FLOWERS } from './dressing/flowers';
 import { ART, borrow, put, SOURCE } from './lib';
 
 const DIR = `${ART}Textures/`;
@@ -78,6 +79,7 @@ const leaves = borrow('tools/bake-textures.ts', 'type Svg = string', 'const only
     await png(`Foliage/${name}_base.png`, img(out, S, 4)); await jpg(`Foliage/${name}_normal.jpg`, img(n, S, 3).resize(1024, 1024), 88, true); console.log(name, S);
   },
 }, (s) => swap(s, [
+  ['/** Bare twigs, for dead trees', `${FLOWERS}/** Bare twigs, for dead trees`], ['const LEAF: Record<string, () => Promise<unknown>> = {', "const LEAF: Record<string, () => Promise<unknown>> = { leaf_bloom: () => foliage('leaf_bloom', bloom()), leaf_star: () => foliage('leaf_star', starBed()),"],
   ['const S = LS, raw = async', 'const S = LS * BIG, raw = async'], ['sharp(wrapSvg(S, b))', 'sharp(wrapSvg(LS, b, S))'], ['p.blur(blurBy)', 'p.blur(blurBy * BIG)'], ['const wrapSvg = (S: number, body: Svg)', 'const wrapSvg = (S: number, body: Svg, W = S)'], ['width="${S}" height="${S}" viewBox', 'width="${W}" height="${W}" viewBox'],
   ['fbm2(x / 9, y / 9, 3, 5)', 'fbm2(x / BIG / 9, y / BIG / 9, 3, 5)'], ['fbm2(x / 70, y / 70, 2, 9)', 'fbm2(x / BIG / 70, y / BIG / 70, 2, 9)'],
   ['await sharp(out, { raw: { width: S, height: S, channels: 4 } }).webp({ quality: 84, alphaQuality: 90, exact: true, effort: 5 }).toFile(`${OUT}${name}_c.webp`);', 'await emit(name, out, h, S);'],

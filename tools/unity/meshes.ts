@@ -1,6 +1,7 @@
 /**
  * Exports every distinct building, prop, tree, rock, plant, weapon and small object of the browser game as mesh files for Unity.
  *   TLN_SOURCE=<folder of raw exports> npx tsx tools/unity/meshes.ts
+ *   npx tsx tools/unity/meshes.ts dressing     makes only what tools/unity/dressing adds, and drops what it no longer uses
  * Sculpted props come from <source>/props/<name>.low.glb.
  * Writes unity/Assets/LongNight/Art/Meshes/<group>/<name>.lnm and Art/Meshes/catalog.json.
  */
@@ -11,23 +12,21 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import * as THREE from 'three/webgpu';
 import { MeshBuilder } from '@nocturne/engine/renderer/meshBuilder';
-import type { Placement } from '@tln/game/world/types';
-import { WorldMap, type SceneFile } from '@tln/game/world/worldMap';
 import { Cast } from '../../apps/client/src/characters/cast';
 import { TUFTS } from '../../apps/client/src/kit/trees';
 import { produce, type GeoRequest } from '../../apps/client/src/view/geometryWorker';
-import { buildProp } from '../../apps/client/src/kit/props';
 import { TILES, type Library } from '../../apps/client/src/view/library';
 import { buildThing } from '../../apps/client/src/view/things';
-import { ART, borrow, json, put, ROOT, SOURCE, writeMesh, type Part } from './lib';
-import { prototypes } from './prototypes';
+import { ART, borrow, json, put, SOURCE, writeMesh, type Part } from './lib';
+import { build, REPLACED, STREWN } from './dressing/build';
+import { scene } from './prototypes';
 
 const { VARIANTS, TURN } = borrow('apps/client/src/view/flora.ts', 'const VARIANTS', 'const WHITE', ['VARIANTS', 'TURN']) as { VARIANTS: Record<string, number>; TURN: Record<string, number[][]> };
 const { SURF } = borrow('apps/client/src/view/library.ts', 'const SURF', '/** Every material in the game', ['SURF'], {}, (s) => s) as { SURF: Record<string, { tile: number }> };
 /** Tiled surfaces get UVs in metres. Cards of foliage, glass and flames keep 0..1 across the picture. */
-const METRES: Record<string, number> = { ...Object.fromEntries(Object.entries(SURF).map(([k, v]) => [k, v.tile])), stained: TILES.stained, pane: TILES.pane };
+const METRES: Record<string, number> = { ...Object.fromEntries(Object.entries(SURF).map(([k, v]) => [k, v.tile])), stained: TILES.stained, pane: TILES.pane, marble: TILES.marble, grille: TILES.grille, soil: TILES.soil };
 
-const out = `${ART}Meshes/`; rmSync(out, { recursive: true, force: true });
+const out = `${ART}Meshes/`, partly = process.argv[2] === 'dressing'; if (!partly) rmSync(out, { recursive: true, force: true });
 const catalog: Record<string, unknown>[] = []; let bytes = 0;
 const same = (a: Part[], b: Part[]): boolean => a.length === b.length && a.every((p, i) => p.mat === b[i].mat && p.index.length === b[i].index.length && p.attrs.position.a.length === b[i].attrs.position.a.length && Array.prototype.every.call(p.attrs.position.a, (v: number, k: number) => v === b[i].attrs.position.a[k]));
 /** Writes one prototype. Levels that repeat the one before are left out, and `fade` keeps the distance of each one that stays. */
@@ -42,11 +41,22 @@ const group = (g: THREE.Object3D): Part[] => { const o: Part[] = []; g.traverse(
 const proto = (kind: string, seed: number, detail: number): Part[] => produce({ id: 0, t: 'proto', kind, seed, detail, tiles: TILES } as GeoRequest).parts;
 
 // Buildings and props. Distances are those of the browser game on its highest setting.
-const map = new WorldMap(JSON.parse(readFileSync(`${ROOT}assets/scenes/world.json`, 'utf8')) as SceneFile), { list } = prototypes(map);
-for (const [name, p] of list) {
-  const made = ([2, 1, 0] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; buildProp(b, p as Placement); return { parts: parts(b), marks: b.marks }; }), big = ['house', 'church', 'forge', 'cottage', 'gatehouse', 'wall', 'tower', 'archway', 'bridge'].includes(p.kind);
-  save(big ? 'Buildings' : 'Props', name, made.map((m) => m.parts), big ? [78, 170, 750] : [40, 110, 260], made[0].marks, { kind: p.kind });
+const { list } = scene(), BIG = ['house', 'church', 'forge', 'cottage', 'gatehouse', 'wall', 'tower', 'archway', 'bridge'];
+const DRESSING = 'statue coffins deadcart carriage vigil terrace urn crosses cairn fallen barricade wheelpole gibbet lychlamp lowwall rail yardgate bier kneeler bed cage censer cistern obelisk notice chainrow slabs gutter wheelway mend rosette court'.split(' ');
+const old = partly ? (JSON.parse(readFileSync(`${out}catalog.json`, 'utf8')) as { meshes: { name: string; group: string; file: string }[] }).meshes : [];
+if (partly) {
+  for (const c of old) if ([...DRESSING, ...REPLACED].includes(c.name.replace(/_\d+$/, '')) || STREWN[c.name.replace(/_\d+$/, '')] || ((c.group === 'Props' || c.group === 'Buildings') && c.name !== 'portcullis' && !list.has(c.name))) rmSync(out + c.file, { force: true }); else catalog.push(c);
 }
+for (const [name, p] of list) {
+  if (partly && old.some((c) => c.name === name) && ![...DRESSING, ...REPLACED].includes(p.kind)) continue;
+  const made = ([2, 1, 0] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; build(b, p); return { parts: parts(b), marks: b.marks }; }), big = BIG.includes(p.kind);
+  save(big ? 'Buildings' : DRESSING.includes(p.kind) ? 'Dressing' : 'Props', name, made.map((m) => m.parts), big ? [78, 170, 750] : [40, 110, 260], made[0].marks, { kind: p.kind });
+}
+for (const [kind, d] of Object.entries(STREWN)) d.list.forEach((q, i) => {
+  const levels = ([2, 1] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; build(b, { kind, x: 0, y: 0, z: 0, yaw: 0, scale: 1, ...q }); return parts(b); });
+  save('Undergrowth', `${kind}_${i}`, levels, [24, 60], [], { kind, flat: kind === 'flowers' ? undefined : true, tints: [[1, 1, 1]] });
+});
+if (partly) { put(`${out}catalog.json`, `${json({ version: 1, colorMax: 4, meshes: catalog }, 2)}\n`); console.log(`${catalog.length} prototypes, ${(bytes / 1e6).toFixed(1)} MB written`); process.exit(0); }
 save('Buildings', 'portcullis', [proto('portcullis', 1, 1)], [750], [], { kind: 'portcullis' });
 
 // Trees, rocks and undergrowth.
@@ -82,4 +92,4 @@ for (const [name, d] of Object.entries(SCULPT)) {
 
 put(`${out}catalog.json`, `${json({ version: 1, colorMax: 4, meshes: catalog }, 2)}\n`);
 console.log(`${catalog.length} prototypes, ${(bytes / 1e6).toFixed(1)} MB`);
-for (const g of ['Buildings', 'Props', 'Trees', 'Undergrowth', 'Things', 'Gear', 'Sculpts']) { const l = catalog.filter((c) => c.group === g) as { lods: { triangles: number }[] }[]; console.log(g.padEnd(12), l.length, 'level 0 triangles', l.reduce((s, c) => s + c.lods[0].triangles, 0)); }
+for (const g of ['Buildings', 'Props', 'Dressing', 'Trees', 'Undergrowth', 'Things', 'Gear', 'Sculpts']) { const l = catalog.filter((c) => c.group === g) as { lods: { triangles: number }[] }[]; console.log(g.padEnd(12), l.length, 'level 0 triangles', l.reduce((s, c) => s + c.lods[0].triangles, 0)); }

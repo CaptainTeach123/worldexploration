@@ -26,7 +26,7 @@ worst.sort(); print(len(cat), 'meshes,', total, 'triangles at level 0; least agr
 w = json.loads((BASE / 'World/world.json').read_text()); T = w['terrain']; H = {}
 for x in range(T['columns']):
     for z in range(T['rows']):
-        f = BASE / 'World' / f'Terrain/height_{x}_{z:02}.raw'; h = np.frombuffer(f.read_bytes(), '<u2').reshape(T['heightSamples'], -1); H[x, z] = h / 65535 * T['heightSpan'] + T['heightBase']
+        f = BASE / 'World' / f'Terrain/height_{x}_{z:02}.bytes'; h = np.frombuffer(f.read_bytes(), '<u2').reshape(T['heightSamples'], -1); H[x, z] = h / 65535 * T['heightSpan'] + T['heightBase']
         say(Image.open(BASE / 'World' / f'Terrain/ground_{x}_{z:02}.png').size == (T['groundTexels'],) * 2, f'ground {x} {z}')
 for (x, z), h in H.items():
     if (x + 1, z) in H: say((h[:, -1] == H[x + 1, z][:, 0]).all(), f'seam {x} {z}')
@@ -52,7 +52,7 @@ for c in C:
     head, lods = box.setdefault(p['mesh'], lnm.read(BASE / 'Art/Meshes/Buildings' / f'{p["mesh"]}.lnm')); a = np.radians(p['yaw']); q = lods[-1].p * p['scale']; q = np.column_stack([q[:, 0] * np.cos(a) + q[:, 2] * np.sin(a), q[:, 1], -q[:, 0] * np.sin(a) + q[:, 2] * np.cos(a)]) + p['position']; q = q[lods[-1].p[:, 1] < 2.2]
     a = np.radians(c['yaw']); d = q - c['centre']; x = d[:, 0] * np.cos(a) - d[:, 2] * np.sin(a); z = d[:, 0] * np.sin(a) + d[:, 2] * np.cos(a); s = np.array(c['size']) / 2
     share = ((np.abs(x) < s[0] + 0.7) & (np.abs(z) < s[2] + 0.9)).mean(); say(share > 0.93, f'{p["mesh"]} leaves its collider ({share:.2f})')
-I = json.loads((BASE / 'World/instances.json').read_text()); t = np.fromfile(BASE / 'World/trees.bin', dtype=[('p', '<f4', 3), ('yaw', '<f4'), ('s', '<f4'), ('h', '<f4'), ('mesh', '<u2'), ('tint', '<u2')]); say(t['mesh'].max() < len(I['trees']['meshes']), 'tree mesh'); say(len(t) == sum(q['count'] for q in I['trees']['tiles']), 'tree count')
+I = json.loads((BASE / 'World/instances.json').read_text()); t = np.fromfile(BASE / 'World/trees.bytes', dtype=[('p', '<f4', 3), ('yaw', '<f4'), ('s', '<f4'), ('h', '<f4'), ('mesh', '<u2'), ('tint', '<u2')]); say(t['mesh'].max() < len(I['trees']['meshes']), 'tree mesh'); say(len(t) == sum(q['count'] for q in I['trees']['tiles']), 'tree count')
 gap = np.array([ground(p) - p[1] for p in t['p'][::97]]); print(len(t), 'trees, sunk into the ground by', gap.min().round(3), 'to', gap.max().round(3)); say(gap.min() > -0.5, 'trees float'); say(set(I['trees']['meshes'] + I['undergrowth']['meshes']) <= names, 'instance meshes'); plants = 0
 for q in I['undergrowth']['tiles']:
     d = zlib.decompress((BASE / 'World' / I['undergrowth']['files'].replace('{tile}', q['tile'])).read_bytes(), -15); say(len(d) == q['count'] * 14, f'plants {q["tile"]}'); plants += q['count']; n = q['count']; x, z = map(int, q['tile'].split('_')); u = np.frombuffer(d[:10 * n], '<u2').reshape(5, n); say(d[12 * n:13 * n] and max(d[12 * n:13 * n]) < len(I['undergrowth']['meshes']), 'plant mesh')

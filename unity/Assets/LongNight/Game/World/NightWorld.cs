@@ -1,0 +1,194 @@
+#nullable enable
+using System;
+using LongNight.Contracts;
+using LongNight.Rules;
+using UnityEngine;
+
+namespace LongNight.World
+{
+    /// <summary>
+    /// The visible world. Buildings, props and stains stand in the scene "World". Land, trees, plants, lights, weather
+    /// and light are brought to wherever the focus is.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class NightWorld : MonoBehaviour, IWorldView, IDecalView
+    {
+        [SerializeField] private WorldLibrary? library;
+        [SerializeField] private Transform? gate;
+
+        private LandSampler _land = null!;
+        private GroundStreamer _ground = null!;
+        private TreeStreamer _trees = null!;
+        private PlantField _plants = null!;
+        private Atmosphere _atmosphere = null!;
+        private MistField _mist = null!;
+        private LampField _lamps = null!;
+        private Precipitation _precipitation = null!;
+        private MarkField _marks = null!;
+        private Cutaway _cutaway = null!;
+        private Air _air, _airWanted;
+        private Vector3 _focus;
+        private double _dusk, _nightfall;
+        private float _cycle = 0.9f, _wetness = 0.5f, _wetWanted = 0.5f, _indoor, _indoorWanted, _gateHeight, _wind = 0.4f;
+        private bool _night = true, _gateOpen = true, _focused, _started;
+        private Camera? _camera;
+
+        /// <summary>The world of the loaded scene, or null.</summary>
+        public static NightWorld? Current { get; private set; }
+        public bool Ready { get; private set; }
+        public WorldLibrary? Library => library;
+        /// <summary>A flash of lightning, with its distance in metres. Thunder follows it by a third of a second for each hundred metres.</summary>
+        public event Action<float>? Lightning;
+
+        /// <summary>The builder of the scene fills these in.</summary>
+        public void Assign(WorldLibrary made, Transform portcullis) { library = made; gate = portcullis; }
+
+        private void Awake()
+        {
+            if (library == null)
+            {
+                Debug.LogError("[Long Night] The world has no library. Choose Long Night > Build Everything, and open the scene that it makes.", this);
+                enabled = false;
+                return;
+            }
+            Current = this;
+            DayCycle day = DayCycle.Default;
+            _dusk = day.Daylight / day.Length;
+            _nightfall = (day.Daylight + day.Twilight) / day.Length;
+            _focus = library.cityCentre;
+
+            Transform near = Folder("Near the player");
+            _land = new LandSampler(library);
+            _ground = new GroundStreamer(library, _land, near);
+            _trees = new TreeStreamer(library, near);
+            _plants = new PlantField(library);
+            _atmosphere = new Atmosphere(transform);
+            _atmosphere.Lightning += away => Lightning?.Invoke(away);
+            _mist = new MistField(library, _land, near);
+            _lamps = new LampField(library, near);
+            _precipitation = new Precipitation(library, _land, near);
+            _marks = new MarkField(library, near);
+            _cutaway = new Cutaway(library);
+            _gateHeight = library.gateRaised;
+            Shader.SetGlobalTexture(ShaderIds.Noise, library.noise);
+            // Snow begins on the climb to the abbey and lies everywhere at its gate.
+            Shader.SetGlobalVector(ShaderIds.Snow, new Vector4(library.abbeyCentre.z + 760, library.abbeyCentre.z + 140, 0, 0));
+            NightQuality.Changed += ChangeQuality;
+            _started = true;
+        }
+
+        private void ChangeQuality()
+        {
+            _atmosphere.SetRays(NightQuality.TracesRays);
+            if (_camera != null) NightQuality.Prepare(_camera);
+        }
+
+        private Transform Folder(string title)
+        {
+            var o = new GameObject(title);
+            o.transform.SetParent(transform, false);
+            return o.transform;
+        }
+
+        private void OnDestroy()
+        {
+            if (Current == this) Current = null;
+            if (!_started) return;
+            NightQuality.Changed -= ChangeQuality;
+            _ground.Dispose();
+            _atmosphere.Dispose();
+        }
+
+        /// <summary>When dusk and night begin, as shares of the cycle. Only needed when a server runs other lengths than the usual ones.</summary>
+        public void SetPhases(double dusk, double nightfall) { _dusk = dusk; _nightfall = nightfall; }
+
+        public void SetFocus(Vector3 p)
+        {
+            // A jump, such as entering the world, is filled at once behind a curtain instead of piece by piece.
+            if (!_focused || (p - _focus).sqrMagnitude > 60 * 60) Ready = false;
+            _focused = true;
+            _focus = p;
+        }
+
+        public void SetTime(float cycle01, bool night, string weather, float wetness, bool gateOpen)
+        {
+            _cycle = Mathf.Repeat(cycle01, 1);
+            _night = night;
+            _airWanted = Air.Of(weather);
+            _wetWanted = wetness;
+            _gateOpen = gateOpen;
+        }
+
+        public void SetIndoor(float k) => _indoorWanted = Mathf.Clamp01(k);
+
+        public float Surface(Vector3 p, out string kind)
+        {
+            if (!_started) { kind = "mud"; return p.y; }
+            float land = _land.Height(p.x, p.z);
+            WorldLibrary w = library!;
+            Vector3 onBridge = Quaternion.Euler(0, -w.bridgeYaw, 0) * (p - w.bridge);
+            if (Mathf.Abs(onBridge.x) < w.bridgeHalfWidth && Mathf.Abs(onBridge.z) < w.bridgeHalfLength && p.y > w.bridge.y - 1.5f) { kind = "stone"; return w.bridge.y; }
+            if (_cutaway.Inside(p, out Interior building)) { kind = building.floor; return land; }
+            if (land < w.riverHeight - 0.15f && Mathf.Abs(p.z - w.bridge.z) < 260) { kind = "water"; return land; }
+            if (p.z < w.abbeyCentre.z + 330) { kind = "snow"; return land; }
+            Color32 g = _land.Weights(p.x, p.z);
+            kind = g.b > 130 ? "cobble" : g.r > 120 ? "mud" : g.g > 120 ? "leaves" : "grass";
+            return land;
+        }
+
+        public void Mark(string kind, Vector3 at, Vector3 along, float size, float seconds) { if (_started) _marks.Add(kind, at, along, size, seconds); }
+
+        private void LateUpdate()
+        {
+            float dt = Time.deltaTime;
+            if (Ready)
+            {
+                _ground.Update(_focus, 1);
+                _trees.Update(_focus, 24);
+                _plants.Update(_focus, false);
+            }
+            else if (_focused)
+            {
+                _ground.Update(_focus, int.MaxValue);
+                _trees.Update(_focus, int.MaxValue);
+                _plants.Update(_focus, true);
+                _air = _airWanted;
+                _wetness = _wetWanted;
+                Ready = true;
+            }
+            _plants.Draw(_focus);
+
+            if (_camera == null || !_camera.isActiveAndEnabled) { _camera = Camera.main; if (_camera != null) NightQuality.Prepare(_camera); }
+            float lifted = _cutaway.Update(_focus, _camera, dt);
+            _indoor = Mathf.MoveTowards(_indoor, Mathf.Max(_indoorWanted, lifted), dt * 1.6f);
+            _air.Drift(_airWanted, dt * 0.12f);
+            _wetness = Mathf.MoveTowards(_wetness, _wetWanted, dt * 0.08f);
+            _wind = Mathf.MoveTowards(_wind, 0.30f + _air.rain * 0.3f + _air.storm * 0.9f, dt * 0.1f);
+
+            SkyClock clock = SkyClock.At(_cycle, _dusk, _nightfall, _night);
+            float ground = _land.Height(_focus.x, _focus.z), snow = Mathf.InverseLerp(library!.abbeyCentre.z + 760, library.abbeyCentre.z + 140, _focus.z);
+            float windows = _atmosphere.Update(clock, _air, _indoor, ground, dt);
+            _mist.Update(_focus, _atmosphere.Sheets);
+            _lamps.Update(_focus, Mathf.Max(clock.night, clock.dusk), _wind, Time.time);
+            _precipitation.Update(_focus, _air.rain, snow, _wind, 1 - _indoor, dt);
+            _marks.Update(dt);
+
+            // The stones are never quite dry in this town, so that the moon always finds something to shine on.
+            Shader.SetGlobalVector(ShaderIds.Weather, new Vector4(Mathf.Lerp(0.42f, 1, _wetness), _air.rain * (1 - snow), 0, _wind));
+            Shader.SetGlobalVector(ShaderIds.Light, new Vector4(clock.night, windows, Time.time, _atmosphere.FlashNow));
+            MoveGate(dt);
+        }
+
+        private void MoveGate(float dt)
+        {
+            if (gate == null) return;
+            WorldLibrary w = library!;
+            float to = _gateOpen ? w.gateRaised : 0, height = Mathf.MoveTowards(_gateHeight, to, dt * (_gateOpen ? w.gateRaiseSpeed : w.gateDropSpeed));
+            if (Mathf.Approximately(height, _gateHeight) && Mathf.Approximately(gate.localPosition.y, height)) return;
+            _gateHeight = height;
+            Vector3 p = gate.localPosition;
+            p.y = height;
+            gate.localPosition = p;
+        }
+    }
+}

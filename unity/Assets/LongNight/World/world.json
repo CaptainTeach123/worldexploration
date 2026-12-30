@@ -13,7 +13,7 @@
   "heightBase": -20,
   "heightSpan": 400,
   "groundTexels": 512,
-  "heights": "Terrain/height_{column}_{row:00}.raw",
+  "heights": "Terrain/height_{column}_{row:00}.bytes",
   "ground": "Terrain/ground_{column}_{row:00}.png",
   "channels": [
    "track",

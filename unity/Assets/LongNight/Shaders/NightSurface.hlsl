@@ -1,0 +1,291 @@
+#ifndef LONG_NIGHT_SURFACE
+#define LONG_NIGHT_SURFACE
+
+#include "NightCommon.hlsl"
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Cutaway: what stands between the camera and the player opens softly, and a roof is lifted while the player is under
+// it. Only passes that the camera sees are cut, so shadows, reflections and bounced light stay whole.
+// ---------------------------------------------------------------------------------------------------------------------
+void NightCutaway(FragInputs input, PositionInputs posInput)
+{
+#if !defined(SHADER_STAGE_RAY_TRACING) && !defined(LN_GROUND) && (SHADERPASS != SHADERPASS_LIGHT_TRANSPORT)
+    // Walls and roofs are hollow shells whose backs must not be seen, except where the shell is open.
+    bool back = _Hollow > 0.5 && !input.isFrontFace, shell = back;
+#if (SHADERPASS != SHADERPASS_SHADOWS) && !defined(SCENEPICKINGPASS) && !defined(SCENESELECTIONPASS)
+    if (_Whole < 0.5 && _LN_CutCamera.w + _LN_Roof.w > 0.001)
+    {
+        float3 p = GetAbsolutePositionWS(input.positionRWS);
+        float3 view = _LN_CutFocus.xyz - _LN_CutCamera.xyz;
+        float along = dot(p - _LN_CutCamera.xyz, view) / max(dot(view, view), 0.01);
+        float away = length(p - _LN_CutCamera.xyz - view * along), radius = _LN_CutFocus.w * (0.45 + 0.55 * saturate(along));
+        float ragged = (NightNoise(float2(p.x + p.z, p.y) * 0.21).r - 0.5) * 0.35;
+        // The foot of a wall stays, so that it can still be seen where the wall is.
+        float cut = saturate((radius - away) / (radius * 0.38) + ragged) * saturate((0.965 - along) * 22) * saturate((p.y - _LN_CutFocus.y + 0.45) * 2.2) * _LN_CutCamera.w;
+
+        float2 q = p.xz - _LN_Roof.xz;
+        float2 inside = _LN_RoofBox.xy - abs(float2(q.x * _LN_RoofBox.w - q.y * _LN_RoofBox.z, q.x * _LN_RoofBox.z + q.y * _LN_RoofBox.w));
+        float lift = saturate(min(inside.x, inside.y) * 2 + 1) * saturate((p.y - _LN_Roof.y) * 1.4 + ragged) * _LN_Roof.w;
+        clip(1 - max(cut, lift) - 0.001 - 0.998 * InterleavedGradientNoise(posInput.positionSS.xy, _FrameCount & 7));
+        if (away < radius * 1.15 && along < 1.02) shell = false;
+    }
+#endif
+    if (shell) clip(-1);
+#endif
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Normals are surface gradients in rasterised passes and tangent space normals in ray tracing.
+// ---------------------------------------------------------------------------------------------------------------------
+float3 NightNormal(FragInputs input, float3 normalTS)
+{
+#ifdef SURFACE_GRADIENT
+    return SurfaceGradientResolveNormal(input.tangentToWorld[2], normalTS);
+#else
+    return normalize(TransformTangentToWorld(normalTS, input.tangentToWorld));
+#endif
+}
+
+void NightFlatten(float k, inout float3 normalTS)
+{
+#ifdef SURFACE_GRADIENT
+    normalTS *= 1 - k;
+#else
+    normalTS = lerp(normalTS, float3(0, 0, 1), k);
+#endif
+}
+
+void NightTilt(FragInputs input, float2 tilt, inout float3 normalTS)
+{
+#ifdef SURFACE_GRADIENT
+    float3 n = input.tangentToWorld[2];
+    normalTS += SurfaceGradientFromPerturbedNormal(n, normalize(n + float3(tilt.x, 0, tilt.y)));
+#endif
+}
+
+/// This town is sooted and soaked: darker, with less colour and a wider step between worn edges and dirty joints.
+void NightGrade(float4 grade, inout float3 color, inout float smoothness)
+{
+    float y = max(Luminance(color), 0.0001);
+    color = lerp(y.xxx, color, grade.z) * grade.x * pow(max(y * 7.0, 0.02), grade.y);
+    smoothness = 1 - (1 - smoothness) * grade.w;
+}
+
+/// Rings of rain on standing water.
+float2 NightRipples(float2 p)
+{
+    float2 tilt = 0;
+    for (int i = 0; i < 2; i++)
+    {
+        float2 q = p * (1.9 + i * 0.7) + i * 7.3, cell = floor(q), r = frac(q) - 0.5;
+        float h = frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453), t = frac(_LN_Light.z * (0.9 + h * 0.5) + h * 9.0);
+        r += (float2(h, frac(h * 17.0)) - 0.5) * 0.4;
+        float d = length(r), ring = sin((d - t * 0.55) * 42) * saturate(1 - abs(d - t * 0.55) * 14) * (1 - t);
+        tilt += r / max(d, 0.02) * ring;
+    }
+    return tilt * 0.35 * _LN_Weather.y;
+}
+
+float NightSnow(float3 p)
+{
+    return _LN_Weather.z + (1 - _LN_Weather.z) * saturate((p.z - _LN_Snow.x) / (_LN_Snow.y - _LN_Snow.x));
+}
+
+/// Rain, standing water and snow, in this order. `height` is the relief of the material, 0 in the joints and 1 on top.
+void NightWeather(FragInputs input, float3 p, float height, float porous, float puddles, float wetHere, inout SurfaceData s, inout float3 normalTS)
+{
+    float3 face = input.tangentToWorld[2];
+    float up = saturate(face.y), wet = saturate(_LN_Weather.x + wetHere) * saturate(0.35 + up);
+    float soak = wet * porous;
+    s.baseColor *= lerp(1, 0.46, soak);
+    s.perceptualSmoothness = lerp(s.perceptualSmoothness, max(s.perceptualSmoothness, 0.62 + 0.16 * height), soak);
+
+    // Water gathers in the joints first, and then in shallow hollows that the noise describes.
+    float2 hollow = NightNoise(p.xz * 0.045);
+    float level = (hollow.r * 0.75 + hollow.g * 0.35) * puddles * smoothstep(0.93, 0.99, up);
+    float depth = level + wet * 0.62 - 0.92;
+    float water = saturate((depth - (height - 0.5) * 0.3) * 7) * step(0.01, puddles);
+    s.baseColor *= lerp(1, 0.42, water);
+    s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.94, water);
+    s.ambientOcclusion = lerp(s.ambientOcclusion, 1, water * 0.6);
+    NightFlatten(water * 0.94, normalTS);
+    NightTilt(input, NightRipples(p.xz) * max(water, wet * 0.35 * up), normalTS);
+
+    float3 n = NightNormal(input, normalTS);
+    float fall = NightSnow(p), lie = saturate((n.y * 1.25 + (hollow.g - 0.5) * 0.7 + fall * 1.5 - 1.75) * 3.2) * saturate(fall * 2.5) * (1 - water);
+    s.baseColor = lerp(s.baseColor, float3(0.60, 0.65, 0.72), lie);
+    s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.34, lie);
+    s.metallic *= 1 - lie;
+    NightFlatten(lie * 0.7, normalTS);
+}
+
+#ifdef LN_GROUND
+
+TEXTURE2D(_GroundTile);
+TEXTURE2D(_LayerBase0); TEXTURE2D(_LayerBase1); TEXTURE2D(_LayerBase2); TEXTURE2D(_LayerBase3); TEXTURE2D(_LayerBase4);
+TEXTURE2D(_LayerNormal0); TEXTURE2D(_LayerNormal1); TEXTURE2D(_LayerNormal2); TEXTURE2D(_LayerNormal3); TEXTURE2D(_LayerNormal4);
+TEXTURE2D(_LayerMask0); TEXTURE2D(_LayerMask1); TEXTURE2D(_LayerMask2); TEXTURE2D(_LayerMask3); TEXTURE2D(_LayerMask4);
+
+struct NightLayer { float3 base; float2 tilt; float3 mask; float cover; };
+
+#ifdef SHADER_STAGE_RAY_TRACING
+#define NIGHT_READ(t, uv, dx, dy) SAMPLE_TEXTURE2D_LOD(t, s_trilinear_repeat_sampler, uv, 2)
+#else
+#define NIGHT_READ(t, uv, dx, dy) SAMPLE_TEXTURE2D_GRAD(t, s_trilinear_repeat_sampler, uv, dx, dy)
+#endif
+
+NightLayer NightRead(TEXTURE2D(base), TEXTURE2D(normal), TEXTURE2D(mask), float2 uv, float2 dx, float2 dy)
+{
+    NightLayer o;
+    o.base = NIGHT_READ(base, uv, dx, dy).rgb;
+    float4 packed = NIGHT_READ(normal, uv, dx, dy);
+#ifdef UNITY_NO_DXT5nm
+    o.tilt = packed.xy * 2 - 1;
+#else
+    o.tilt = float2(packed.x * packed.w, packed.y) * 2 - 1;
+#endif
+    o.mask = NIGHT_READ(mask, uv, dx, dy).rga;
+    o.cover = 1;
+    return o;
+}
+
+/// Lays one layer over what is there. The relief decides which of the two shows at the border.
+void NightLay(inout NightLayer under, NightLayer over, float share)
+{
+    float k = saturate((share - 0.5) * 2.4 + 0.5 + (over.mask.y - under.mask.y) * 1.3 * (1 - abs(share * 2 - 1)));
+    k = share < 0.004 ? 0 : share > 0.996 ? 1 : k;
+    under.base = lerp(under.base, over.base, k);
+    under.tilt = lerp(under.tilt, over.tilt, k);
+    under.mask = lerp(under.mask, over.mask, k);
+}
+
+void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, inout float3 normalTS)
+{
+    float3 p = GetAbsolutePositionWS(input.positionRWS), n = input.tangentToWorld[2];
+    // The pictures cannot be asked for derivatives inside a branch.
+    float2 at = p.xz;
+#ifdef SHADER_STAGE_RAY_TRACING
+    float2 dx = 0, dy = 0;
+    float4 w = SAMPLE_TEXTURE2D_LOD(_GroundTile, s_linear_clamp_sampler, (at - _GroundRect.xy) / _GroundRect.z, 0);
+#else
+    float2 dx = ddx(at), dy = ddy(at);
+    float4 w = SAMPLE_TEXTURE2D(_GroundTile, s_linear_clamp_sampler, (at - _GroundRect.xy) / _GroundRect.z);
+#endif
+    float2 broad = NightNoise(at * 0.021), close = NightNoise(at * 0.13);
+    float litter = smoothstep(0.3, 0.7, w.y + (close.x - 0.5) * 0.3), mud = smoothstep(0.22, 0.78, w.x + (close.y - 0.5) * 0.3);
+    float cobble = smoothstep(0.36, 0.72, w.z + (close.x - 0.5) * 0.12), rock = smoothstep(0.86, 0.70, n.y + (close.y - 0.5) * 0.08);
+    float4 k = 1 / _LayerTiles;
+
+    NightLayer o = (NightLayer)0;
+    o.base = 0.1; o.mask = float3(0, 0.5, 0.2);
+    UNITY_BRANCH if (max(max(litter, mud), max(cobble, rock)) < 0.999) o = NightRead(_LayerBase0, _LayerNormal0, _LayerMask0, at * k.x, dx * k.x, dy * k.x);
+    UNITY_BRANCH if (litter > 0.001) NightLay(o, NightRead(_LayerBase1, _LayerNormal1, _LayerMask1, at * k.y, dx * k.y, dy * k.y), litter);
+    UNITY_BRANCH if (mud > 0.001) NightLay(o, NightRead(_LayerBase2, _LayerNormal2, _LayerMask2, at * k.z, dx * k.z, dy * k.z), mud);
+    UNITY_BRANCH if (cobble > 0.001) NightLay(o, NightRead(_LayerBase3, _LayerNormal3, _LayerMask3, at * k.w, dx * k.w, dy * k.w), cobble);
+    UNITY_BRANCH if (rock > 0.001)
+    {
+        // Steep ground is read from the side, or the picture would run down it in streaks.
+        float r = 1 / _RockTile, side = abs(n.x) > abs(n.z) ? 1 : 0;
+        float2 q = side ? p.zy : p.xy, qx = side ? float2(dx.y, 0) : float2(dx.x, 0), qy = side ? float2(dy.y, 0) : float2(dy.x, 0);
+        qx.y = length(dx); qy.y = length(dy);
+        NightLay(o, NightRead(_LayerBase4, _LayerNormal4, _LayerMask4, q * r, qx * r, qy * r), rock);
+    }
+
+    // Large patches of dirt break up the repeat.
+    float patches = lerp(0.72, 1.16, saturate(broad.x * 0.8 + close.y * 0.4));
+    float dull = o.mask.z;
+    NightGrade(float4(0.62, lerp(0.2, 0.5, max(cobble, rock)), lerp(0.62, 0.3, cobble), lerp(0.94, 0.84, cobble)), o.base, dull);
+    s.baseColor = o.base * patches * lerp(float3(1, 1, 1), float3(0.92, 0.98, 1.08), cobble);
+    s.metallic = 0;
+    s.perceptualSmoothness = dull;
+    s.ambientOcclusion = o.mask.y * lerp(0.42, 1, w.a);
+    float relief = o.mask.y;
+#ifdef SURFACE_GRADIENT
+    normalTS = 0;
+#else
+    normalTS = float3(0, 0, 1);
+#endif
+    NightTilt(input, o.tilt * lerp(1.0, 1.5, cobble), normalTS);
+
+    // Moss creeps along the joints of old paving.
+    float moss = cobble * saturate((broad.y + close.x * 0.5 - 0.72) * 4) * saturate(1.15 - relief * 1.1);
+    s.baseColor = lerp(s.baseColor, float3(0.030, 0.042, 0.020), moss * 0.8);
+    NightWeather(input, p, relief, lerp(0.7, 1, cobble), lerp(0.62, 1, max(mud, cobble)), mud * 0.12 + cobble * 0.1, s, normalTS);
+}
+
+void NightGlow(FragInputs input, float2 uv, SurfaceData s, inout BuiltinData b) { }
+
+#else // Everything that stands on the ground
+
+void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, inout float3 normalTS)
+{
+    float3 p = GetAbsolutePositionWS(input.positionRWS);
+    if (_Glow > 4.5)
+    {
+        // The river: two layers of ripples that run with the water.
+        float t = _LN_Light.z;
+        float2 a = NightNoise(uv * 0.23 + float2(0, t * 0.055)) - 0.5, c = NightNoise(uv.yx * 0.61 + float2(t * 0.11, 0.3)) - 0.5;
+        NightTilt(input, a * 0.22 + c * 0.12 + NightRipples(p.xz), normalTS);
+        s.perceptualSmoothness = 0.93;
+        return;
+    }
+    if (_HideRepeat > 0)
+    {
+        // A second reading, turned and shifted, laid in broad patches over the first.
+        float2 turned = float2(uv.x * 0.83 - uv.y * 0.41, uv.x * 0.41 + uv.y * 0.83) + float2(0.37, 0.71);
+#ifdef SHADER_STAGE_RAY_TRACING
+        float3 other = SAMPLE_TEXTURE2D_LOD(_BaseColorMap, sampler_BaseColorMap, turned, 2).rgb;
+#else
+        float3 other = SAMPLE_TEXTURE2D(_BaseColorMap, sampler_BaseColorMap, turned).rgb;
+#endif
+        s.baseColor = lerp(s.baseColor, other * _BaseColor.rgb, _HideRepeat * smoothstep(0.42, 0.6, NightNoise(uv * 0.17).r));
+    }
+    NightGrade(_Grade, s.baseColor, s.perceptualSmoothness);
+    if (_VertexTint > 0.5) s.baseColor *= input.color.rgb;
+    if (_Glow > 0.5) return;
+#if !defined(SHADER_STAGE_RAY_TRACING)
+    if (_Hollow > 0.5 && !input.isFrontFace)
+    {
+        s.baseColor = 0.003;
+        s.perceptualSmoothness = 0;
+        s.metallic = 0;
+        return;
+    }
+#endif
+
+    float3 n = NightNormal(input, normalTS);
+    if (_Moss > 0)
+    {
+        // Moss on ledges and in the shade of the north side.
+        float2 grow = NightNoise(float2(p.x + p.z * 0.7, p.y + p.z * 0.7) * 0.11);
+        float moss = saturate((n.y * 0.75 + grow.r * 0.8 + (1 - s.ambientOcclusion) * 0.5 - 1.0 + _Moss * 0.35) * 3) * _Moss;
+        s.baseColor = lerp(s.baseColor, float3(0.036, 0.047, 0.024) * (0.6 + grow.g), moss);
+        s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.12, moss);
+    }
+    // Streaks where water runs down walls.
+    float run = saturate((NightNoise(float2((p.x + p.z) * 0.9, p.y * 0.05)).r - 0.52) * 4) * (1 - saturate(abs(n.y) * 2)) * _Porous;
+    s.baseColor *= 1 - 0.28 * run;
+    NightWeather(input, p, s.ambientOcclusion, _Porous, _Puddles, run * 0.25, s, normalTS);
+}
+
+void NightGlow(FragInputs input, float2 uv, SurfaceData s, inout BuiltinData b)
+{
+    if (_Glow < 0.5 || _Glow > 4.5) return;
+    float3 p = GetAbsolutePositionWS(input.positionRWS);
+    float3 light = _GlowColor.rgb;
+    if (_Glow < 1.5)
+    {
+        // Diamond panes in lead, five across a metre. Vertex red says how brightly the room behind is lit.
+        float2 q = float2(uv.x + uv.y, uv.x - uv.y) * 5, cell = floor(q), e = abs(frac(q) - 0.5);
+        float lead = smoothstep(0.44, 0.47, max(e.x, e.y)), h = frac(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453);
+        float waver = 0.92 + 0.08 * sin(_LN_Light.z * 2.3 + p.x + p.z);
+        light *= input.color.r * _LN_Light.y * (1 - lead) * lerp(0.55, 1.1, h) * waver;
+    }
+    else if (_Glow < 2.5) light *= s.baseColor * input.color.r * _LN_Light.y;
+    else if (_Glow < 3.5) light *= input.color.rgb * (0.86 + 0.28 * NightNoise(float2(_LN_Light.z * 0.37 + p.x, p.z)).r);
+    else { float e = NightNoise(p.xz * 1.7 + p.y + _LN_Light.z * 0.02).r; light *= e * e * e; }
+    b.emissiveColor += light;
+}
+
+#endif
+#endif

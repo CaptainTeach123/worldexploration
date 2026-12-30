@@ -1,0 +1,32 @@
+#ifndef LONG_NIGHT_COMMON
+#define LONG_NIGHT_COMMON
+
+// Set for the whole scene by Game/World/WeatherGlobals.cs. Positions are absolute, in metres.
+float4 _LN_Weather;     // wetness, rain, share of the year's snow, wind
+float4 _LN_Snow;        // z at which snow begins, z at which it lies everywhere
+float4 _LN_CutFocus;    // the point to keep in sight, radius of the opening
+float4 _LN_CutCamera;   // the camera, strength of the opening
+float4 _LN_Roof;        // middle of the roof that is lifted (y: height above which everything goes), strength
+float4 _LN_RoofBox;     // half size along x and z of the building, sine and cosine of its yaw
+float4 _LN_Light;       // 0 day to 1 night, brightness of windows, seconds, lightning
+TEXTURE2D(_LN_Noise);
+
+float2 NightNoise(float2 metres)
+{
+#ifdef SHADER_STAGE_RAY_TRACING
+    return SAMPLE_TEXTURE2D_LOD(_LN_Noise, s_linear_repeat_sampler, metres, 0).rg;
+#else
+    return SAMPLE_TEXTURE2D(_LN_Noise, s_linear_repeat_sampler, metres).rg;
+#endif
+}
+
+float NightFine(float2 metres)
+{
+#ifdef SHADER_STAGE_RAY_TRACING
+    return SAMPLE_TEXTURE2D_LOD(_LN_Noise, s_linear_repeat_sampler, metres, 0).b;
+#else
+    return SAMPLE_TEXTURE2D(_LN_Noise, s_linear_repeat_sampler, metres).b;
+#endif
+}
+
+#endif
