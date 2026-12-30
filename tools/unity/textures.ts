@@ -105,7 +105,9 @@ async function living(name: string, file: string, tone: number, metal: number, f
   }
   await jpg(`Characters/${name}_base.jpg`, img(c, n, 3), 92, true); await jpg(`Characters/${name}_normal.jpg`, img(p.normal, n, 3), 92, true); await mask(`Characters/${name}_mask.png`, k, n, 1024); console.log(name, n);
 }
-for (const name of Object.keys(STYLES) as (keyof typeof STYLES)[]) job[`${name}_body`] = () => living(`${name}_body`, `${name}.rig.glb`, STYLES[name].tone, name === 'guard' ? 0.45 : 0.08, 1, name === 'warden' ? 'bark' : 'cloth');
+/** The two beasts that the browser game never received. */
+const TONES: Record<string, number> = { ...Object.fromEntries(Object.entries(STYLES).map(([k, v]) => [k, v.tone])), marrow: 1.2, saint: 0.9 };
+for (const name of Object.keys(TONES)) job[`${name}_body`] = () => living(`${name}_body`, `${name}.rig.glb`, TONES[name], name === 'guard' ? 0.45 : 0.08, 1, name === 'warden' ? 'bark' : 'cloth');
 job.hound_hide = () => living('hound_hide', 'hound.low.glb', 0.5, 0, 0.9, 'hide');
 export const { SCULPT } = borrow('apps/client/src/view/worldView.ts', 'const SCULPT', '/** Sculpted props arrive', ['SCULPT']) as { SCULPT: Record<string, { height: number; yaw: number; tone: number; colour?: number }> };
 for (const [name, d] of Object.entries(SCULPT)) job[name] = async () => {
