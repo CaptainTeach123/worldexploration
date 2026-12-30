@@ -14,3 +14,5 @@
 12. **Night has one warm colour: fire.** Everything else goes to cold slate under a large moon.
 13. **Few, meaningful beasts, and permanent death.** Asked for by the owner. Loot is personal and tied to a calling, so that a company never argues over it. Gear lasts until its owner dies, and so does the character.
 14. **The rebuild in Unity is on again, for Windows PC only.** The owner decided this because the browser version lagged on a PC with an RTX 3080. The browser version is frozen as it stands. The C# rules and the exported art, made during the first attempt, are the starting point.
+15. **Unity's world is dressed, not edited.** The mourning city is a layer of placements over the frozen browser world, so that recordings of the browser game still test the rules. The server knows every solid of it.
+16. **HDRP shaders are copies of Lit with a few calls added.** A script makes them from the installed package. Shader Graph files written by hand would break silently, and Lit alone cannot read vertex colours, weather or the cutaway.

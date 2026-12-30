@@ -25,7 +25,7 @@ import { TUFTS } from '../../apps/client/src/kit/trees';
 import { Flora } from '../../apps/client/src/view/flora';
 import { produce } from '../../apps/client/src/view/geometryWorker';
 import type { Quality } from '@nocturne/engine/renderer/quality';
-import { ART, borrow, json, pos, put, r, ROOT, WORLD, yaw } from './lib';
+import { ART, borrow, json, pos, put, r, WORLD, yaw } from './lib';
 import { STREWN } from './dressing/build';
 import { yard } from './dressing/plan';
 import { solidsFor } from './dressing/solids';

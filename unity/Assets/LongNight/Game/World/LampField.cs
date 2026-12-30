@@ -31,7 +31,7 @@ namespace LongNight.World
             for (int i = 0; i < _near.Length; i++) _near[i] = i;
             for (int i = 0; i < Lights; i++)
             {
-                var o = new GameObject("Lamp") { hideFlags = HideFlags.DontSave };
+                var o = new GameObject("Lamp");
                 o.transform.SetParent(parent, false);
                 HDAdditionalLightData light = o.AddHDLight(LightType.Point);
                 light.shapeRadius = 0.04f;

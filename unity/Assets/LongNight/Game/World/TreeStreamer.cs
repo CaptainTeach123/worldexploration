@@ -85,7 +85,6 @@ namespace LongNight.World
                 else
                 {
                     s = new Standing { Object = Object.Instantiate(tints[tint], _parent), Pool = pool };
-                    s.Object.hideFlags = HideFlags.DontSave;
                 }
                 Transform at = s.Object.transform;
                 at.SetPositionAndRotation(new Vector3(t.x, t.y, t.z), Quaternion.Euler(0, t.yaw, 0));

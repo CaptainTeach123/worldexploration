@@ -27,13 +27,15 @@ namespace LongNight.World
             bool dark = DayClock.PhaseAt(cycle, dusk, nightfall) == DayPhase.Night;
             if (nightNow != dark) light = nightNow ? 0 : Mathf.Max(light, 0.4f);
             float high = Mathf.Max(0.13f, (float)DayClock.SunHeight(cycle, nightfall) * 0.82f);
+            // Before sunrise the sun already waits where the day will find it.
+            float course = cycle < nightfall ? cycle / (float)nightfall : 0;
             return new SkyClock
             {
                 sun = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Change, 0.4f, light)),
                 moon = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Change, 0, light)),
                 night = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.42f, 0.02f, light)),
                 dusk = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.92f, 0.5f, light)) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.0f, 0.3f, light)),
-                sunTurn = Quaternion.Euler(Mathf.Asin(high) * Mathf.Rad2Deg, Mathf.Lerp(105, 236, cycle / (float)nightfall), 0),
+                sunTurn = Quaternion.Euler(Mathf.Asin(high) * Mathf.Rad2Deg, Mathf.Lerp(105, 236, course), 0),
             };
         }
     }

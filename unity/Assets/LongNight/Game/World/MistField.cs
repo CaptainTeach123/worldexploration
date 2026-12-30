@@ -23,7 +23,7 @@ namespace LongNight.World
             _land = land;
             for (int i = 0; i < _volumes.Length; i++)
             {
-                var o = new GameObject("Mist") { hideFlags = HideFlags.DontSave };
+                var o = new GameObject("Mist");
                 o.transform.SetParent(parent, false);
                 LocalVolumetricFog fog = o.AddComponent<LocalVolumetricFog>();
                 fog.parameters = new LocalVolumetricFogArtistParameters(new Color(0.74f, 0.84f, 1f), 8, 0)
