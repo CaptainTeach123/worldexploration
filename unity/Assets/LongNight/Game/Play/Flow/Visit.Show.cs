@@ -76,12 +76,12 @@ namespace LongNight.Play
             _t.Sound.Mood(new SoundMood
             {
                 listener = player, place = _place, cycle = (float)s.World.Time, night = PhaseOf(s) == DayPhase.Night, weather = s.World.Weather.Name(), wetness = (float)s.World.Wetness,
-                danger = (float)_danger.Level, beast = _danger.Beast?.Name() ?? "", bossPhase = _danger.Phase, hush = (float)_danger.Hush, health = up ? (float)(s.Self.Health / 100) : 1,
-                breath = (float)((_session.Body?.Stamina ?? 100) / Stamina.Max), dead = !up, victory = _danger.Victory, indoors = _shelter > 0.5f,
+                danger = (float)_danger.Level, beast = _danger.Beast?.Name() ?? "", bossPhase = _danger.Phase, hush = (float)_danger.Hush, health = up ? (float)(s.Self.Health / s.Self.MaxHealth) : 1,
+                breath = (float)((_session.Body?.Stamina ?? s.Self.MaxStamina) / s.Self.MaxStamina), dead = !up, victory = _danger.Victory, indoors = _shelter > 0.5f,
             });
             _picture.Step(new PictureState
             {
-                hurt = _feedback.Hurt, weak = up ? Mathf.Clamp01((0.35f - (float)s.Self.Health / 100) / 0.35f) : 0, dead = !up, pact = s.Self.IsUnderPact, spared = s.Self.IsSpared, dread = (float)_danger.Level, threat = _heralds.Threat,
+                hurt = _feedback.Hurt, weak = up ? Mathf.Clamp01((0.35f - (float)(s.Self.Health / s.Self.MaxHealth)) / 0.35f) : 0, dead = !up, pact = s.Self.IsUnderPact, spared = s.Self.IsSpared, dread = (float)_danger.Level, threat = _heralds.Threat,
             }, dt);
             if (up && _wasDown) _t.Sound.Play("parry", player + Vector3.up);
             _wasDown = !up;
@@ -93,7 +93,9 @@ namespace LongNight.Play
             string? prompt = null;
             if (_target != null && !_t.Interface.IsBusy)
             {
-                if (_target.Id != _promptFor || _target.State.Health != _promptHealth) { _promptFor = _target.Id; _promptHealth = _target.State.Health; _prompt = Words.Prompt(_target.State); if (_target.State.Kind == EntityKind.Fire && s.Self.Body.Calling == CallingId.Cook) _prompt += $", or {_t.Input.NameOf(PlayAction.Cook)} to cook"; if (_target.State.Kind == EntityKind.Fire && PhaseOf(s) != DayPhase.Day) _prompt += $", or kneel with {_t.Input.NameOf(PlayAction.Crouch)} and rest"; }
+                // What is in the pack counts too: she may share a herb while she stands before the next one.
+                bool isFull = _target.State.Kind == EntityKind.Gather && Words.IsFull(_target.State.Name, s.Self.Pack);
+                if (_target.Id != _promptFor || _target.State.Health != _promptHealth || isFull != _promptFull) { _promptFor = _target.Id; _promptFull = isFull; _promptHealth = _target.State.Health; _prompt = Words.Prompt(_target.State); if (_target.State.Kind == EntityKind.Fire && s.Self.Body.Calling == CallingId.Cook) _prompt += $", or {_t.Input.NameOf(PlayAction.Cook)} to cook"; if (_target.State.Kind == EntityKind.Fire && PhaseOf(s) != DayPhase.Day) _prompt += $", or kneel with {_t.Input.NameOf(PlayAction.Crouch)} and rest"; if (isFull) _prompt = Words.FullPrompt(_target.State.Name!); }
                 prompt = _prompt;
             }
             else _promptFor = -1;
@@ -102,7 +104,7 @@ namespace LongNight.Play
             hud.Step(new HudFrame
             {
                 snapshot = s, cycle = _session.Cycle, stamina = _session.Body?.Stamina ?? 0, prompt = up ? prompt : null, belt = _belt, tracks = _tracks, gamepad = _t.Input.Gamepad, dt = dt,
-                boss = fight ? Species.Of(_danger.Beast!.Value).Name : null, bossHealth = (float)(beast?.State.Health ?? 0), bossWord = beast != null && beast.State.Bare ? "Laid bare" : "",
+                boss = fight ? Species.Of(_danger.Beast!.Value).Name : null, bossHealth = (float)(beast?.State.Health ?? 0), patient = _patient?.State.Name, patientId = _patient?.Id ?? 0, canMendPatient = _patient != null && Words.CanMend(_patient.State), bossWord = beast != null && beast.State.Bare ? "Laid bare" : "",
             });
             if (_t.Settings.ShowsMeasure && Time.frameCount % 20 == 0) hud.Measure(Measure()); else if (!_t.Settings.ShowsMeasure) hud.Measure(null);
         }
@@ -125,6 +127,7 @@ namespace LongNight.Play
 
         private int _promptFor = -1;
         private double? _promptHealth;
+        private bool _promptFull;
         private string? _prompt;
         private float _frameTime = 0.016f;
 

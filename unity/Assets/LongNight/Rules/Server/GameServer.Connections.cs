@@ -32,7 +32,7 @@ namespace LongNight.Rules
             connection.IsClosed = true;
             ServerPlayer? p = connection.Player;
             if (p == null || p.Connection != connection) return;
-            p.Connection = null; p.LeftAt = Now; p.Held = Buttons.None; p.Commands.Clear();
+            p.Connection = null; p.LeftAt = Now; p.Held = Buttons.None; p.Commands.Clear(); p.Asked.Clear();
             Save(p);
         }
 
@@ -80,7 +80,7 @@ namespace LongNight.Rules
             if (p != null)
             {
                 p.Connection?.Link.Close();
-                p.Acknowledged = 0; p.Commands.Clear(); p.Name = name;
+                p.Acknowledged = 0; p.Commands.Clear(); p.Asked.Clear(); p.Answered = 0; p.Name = name;
             }
             else
             {
@@ -116,12 +116,12 @@ namespace LongNight.Rules
             WeaponId[] weapons = StartingWeapons(c, save);
             var body = new Body(x, Math.Max(save?.Y ?? 0, Physics.GroundHeight(x, z)) + 0.05, z, behind == null ? Gravehaven.SpawnYaw : GameMath.Heading(behind.Value.DirectionX, behind.Value.DirectionZ))
             {
-                Calling = calling,
+                Calling = calling, Stamina = c.Breath,
                 Weapon = save != null && Array.IndexOf(weapons, save.Weapon) >= 0 ? save.Weapon : c.Weapons[0],
             };
             var p = new ServerPlayer(id, token, name, calling, body) { Weapons = weapons, Pack = new Inventory(save?.Pack ?? c.Kit) };
             if (save == null) return p;
-            p.Health = save.Health; p.Oil = save.Oil; p.Food = save.Food; p.Sated = Math.Min(save.Sated, _pace.LongestMeal);
+            p.Health = Math.Min(save.Health, c.Health); p.Mana = Math.Min(save.Mana, c.Mana); p.HasRoamed = save.HasRoamed; p.Oil = save.Oil; p.Food = save.Food; p.Sated = Math.Min(save.Sated, _pace.LongestMeal);
             p.Journal = new Journal(save.Journal); p.Deals = CopyDeals(save.Deals);
             p.Charm = _charms.Load(save.Charm, calling); p.Dawns = save.Dawns;
             p.Encounters = save.Encounters; p.WasSheltered = save.WasSheltered;
@@ -243,8 +243,8 @@ namespace LongNight.Rules
         {
             _persistence?.SaveCharacter(p.Token, new CharacterSave
             {
-                Name = p.Name, Health = p.IsUp ? GameMath.Clamp(p.Health, 1, 100) : 0, Weapon = p.Body.Weapon, Weapons = new List<WeaponId>(p.Weapons), Pack = new Inventory(p.Pack),
-                Journal = new Journal(p.Journal), X = p.Body.X, Y = p.Body.Y, Z = p.Body.Z, Oil = p.Oil, Calling = p.CallingId, Food = p.Food, Sated = p.Sated, Deals = CopyDeals(p.Deals),
+                Name = p.Name, Health = p.IsUp ? GameMath.Clamp(p.Health, 1, p.FullHealth) : 0, Weapon = p.Body.Weapon, Weapons = new List<WeaponId>(p.Weapons), Pack = new Inventory(p.Pack),
+                Journal = new Journal(p.Journal), X = p.Body.X, Y = p.Body.Y, Z = p.Body.Z, Oil = p.Oil, Calling = p.CallingId, Food = p.Food, Sated = p.Sated, Mana = p.Mana, HasRoamed = p.HasRoamed, Deals = CopyDeals(p.Deals),
                 Charm = _charms.Save(p.Charm), Dawns = p.Dawns, Encounters = p.Encounters, WasSheltered = p.WasSheltered, DownFor = p.IsUp ? (double?)null : Now - p.DownSince, Foe = p.IsUp ? null : p.Foe, FoeBlow = p.IsUp ? null : p.FoeBlow,
             });
         }

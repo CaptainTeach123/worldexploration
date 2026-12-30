@@ -46,10 +46,9 @@ namespace LongNight.Play.Tests
         public void Close() { IsOpen = false; _connection.Closed(); }
         public void Dispose() => Close();
 
-        public void Tick()
-        {
-            while (_out.Count > 0 && _out.Peek().Due <= _server.TickCount) _connection.Receive(_out.Dequeue().Message);
-            _server.Tick();
-        }
+        public void Tick() { Deliver(); _server.Tick(); }
+
+        /// <summary>For a server with several lines, of which only one may tick it.</summary>
+        public void Deliver() { while (_out.Count > 0 && _out.Peek().Due <= _server.TickCount) _connection.Receive(_out.Dequeue().Message); }
     }
 }

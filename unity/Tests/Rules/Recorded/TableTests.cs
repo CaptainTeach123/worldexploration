@@ -66,7 +66,10 @@ namespace LongNight.Rules.Tests
         public void CallingsAndGreetingsAreTheSame()
         {
             JsonElement callings = Recorded.GetProperty("callings");
-            foreach (CallingId id in Names.Callings.All)
+            // The browser version ends with the cook. Those who came later have no recording.
+            List<CallingId> known = Names.Callings.All.Take(callings.GetArrayLength()).ToList();
+            Assert.That(known, Is.EqualTo(new[] { CallingId.Soldier, CallingId.Merchant, CallingId.Farmer, CallingId.Cook }));
+            foreach (CallingId id in known)
             {
                 JsonElement e = callings[(int)id];
                 Calling c = Callings.Get(id);
@@ -77,7 +80,7 @@ namespace LongNight.Rules.Tests
                 AssertNumbers(e, ("might", c.Might), ("hide", c.Hide), ("guard", c.Guard), ("parry", c.ParryTime), ("pack", c.Pack), ("sell", c.SellShare));
             }
             var greetings = Recorded.GetProperty("greetings").EnumerateArray().ToDictionary(g => (g.S("who"), g.S("cls")), g => g.S("text"));
-            foreach (PersonInfo p in People.In(World.Map)) foreach (CallingId id in Names.Callings.All) Assert.That(Greetings.For(p.Id, id), Is.EqualTo(greetings.GetValueOrDefault((p.Id, id.Name()))));
+            foreach (PersonInfo p in People.In(World.Map)) foreach (CallingId id in known) Assert.That(Greetings.For(p.Id, id), Is.EqualTo(greetings.GetValueOrDefault((p.Id, id.Name()))));
         }
 
         [Test]

@@ -21,6 +21,9 @@ namespace LongNight.Rules
         public CallingId? Calling { get; set; }
         public double Food { get; set; } = 80;
         public double Sated { get; set; }
+        /// <summary>What a Professor has left for spells, and whether she has been far enough from the city to be filled on coming back.</summary>
+        public double Mana { get; set; } = Healing.ManaMax;
+        public bool HasRoamed { get; set; }
         /// <summary>Terms agreed with each trader, by the trader's id.</summary>
         public Dictionary<string, Deal> Deals { get; set; } = new Dictionary<string, Deal>();
         /// <summary>Trophies, and what they remember.</summary>

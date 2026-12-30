@@ -5,7 +5,7 @@ using static LongNight.Rules.TrophyId;
 namespace LongNight.Rules
 {
     /// <summary>
-    /// Twenty trophies. None is a plain bonus to a number: each changes what its owner can dare. They cannot be sold,
+    /// Twenty-five trophies. None is a plain bonus to a number: each changes what its owner can dare. They cannot be sold,
     /// traded or given, because they were never goods. What they do is in <see cref="Charms"/>.
     /// </summary>
     public static class Trophies
@@ -13,6 +13,8 @@ namespace LongNight.Rules
         /// <summary>How many can be worn at once.</summary>
         public const int MostWorn = 3;
         public const int DeepestDegree = 2;
+        /// <summary>One for each calling.</summary>
+        internal static readonly int PerBeast = Names.Callings.All.Count;
 
         private static readonly Trophy[] Table =
         {
@@ -28,6 +30,9 @@ namespace LongNight.Rules
             new Trophy(HoundCook, "The Black Kettle",
                 "Its skull holds four pints and does not leak. What is boiled in it never seems to be enough for one and always turns out to be enough for all.",
                 "When you eat or drink anything, every companion within 12 paces is fed and mended by it as well.", "It now reaches 25 paces.", 12, 25),
+            new Trophy(HoundProfessor, "The Long Leash",
+                "It was wound three times round the hound’s neck, and somebody had gnawed it through from the inside of the gate. You coiled it up out of habit, and since then you always know where the others are.",
+                "Whoever you healed last with your spell stays within your mending aura, as far as 30 paces away.", "It reaches 60 paces.", 30, 60),
 
             new Trophy(MarrowSoldier, "The Widow’s Net",
                 "She had been mending it for two hundred years, for a husband who would need it in the morning. The last knot was still wet when you took it from her.",
@@ -41,6 +46,9 @@ namespace LongNight.Rules
             new Trophy(MarrowCook, "The Ladle of Bones",
                 "She fed the drowned with it, one by one, so that they would not walk up to the houses. They sat up for her when she called them, and they will sit up for you.",
                 "You raise a fallen companion in one second, even with a beast upon you, and they rise with most of their life.", "They rise whole.", 70, 100),
+            new Trophy(MarrowProfessor, "The Widow’s Thread",
+                "She closed the shirts of drowned men with it, and each stitch pulled the next one tight. It is still wet, and it has never once been tangled.",
+                "When your spell closes a wound, the thread runs on: of the others within 8 paces of them, the one most hurt is mended half as much.", "They are mended just as much.", 0.5, 1),
 
             new Trophy(WardenSoldier, "Splinter of the Ninth Stone",
                 "The ninth stone was the one that never moved, and the others were set round it to learn how. This piece was in the Warden’s shoulder, and had been for longer than the road has had a name.",
@@ -54,6 +62,9 @@ namespace LongNight.Rules
             new Trophy(WardenCook, "The Warm Stone",
                 "At the middle of the Warden was a hearthstone, with the soot of a cottage still on it. It has not cooled since the cottage was taken.",
                 "A camp costs you one piece of wood. Breath returns twice as fast to everybody within 6 paces of a fire that you lit, and no water puts such a fire out.", "The warmth reaches 11 paces.", 6, 11),
+            new Trophy(WardenProfessor, "Briar of the Boundary",
+                "It grew round the Warden’s wrist like a bracelet, and none of your books has a page for it. At night it creeps after you over stone floors, always on the side where your shadow falls.",
+                "While you are your own shadow, briars creep within 5 paces of you, and beasts wade through them at less than half their pace.", "They creep 8 paces from you.", 5, 8),
 
             new Trophy(VoiceSoldier, "Tam’s Answer",
                 "Among the voices that came out of it at the end was one that you knew, and it did not ask to be let in. It said that the gate had been well kept.",
@@ -67,6 +78,9 @@ namespace LongNight.Rules
             new Trophy(VoiceCook, "The Supper Bell",
                 "You rang one like it every evening for sixteen years, and people came. It kept the sound, and it was the only one that it never dared to use.",
                 "Ring it: everybody within 30 paces is mended a little, the fallen are given another full minute, and beasts hear a true bell.", "It mends nearly twice as much.", 25, 45, "Ring for supper", 80),
+            new Trophy(VoiceProfessor, "The Name It Never Used",
+                "It had borrowed every voice on the road but one, and when it died there was a single word left over in its throat. It was your name, as your mother said it, and the dark does not know what to answer.",
+                "Nothing can touch you while you turn into your shadow.", "Nor while you turn back.", 1, 2),
 
             new Trophy(SaintSoldier, "The Candle Crown",
                 "The antlers broke off in your hands, and the candles on them went on burning. The brothers say that he was a soldier first, and was made a saint for not running.",
@@ -80,10 +94,13 @@ namespace LongNight.Rules
             new Trophy(SaintCook, "The Thirteenth Plate",
                 "There was always one plate more than there were guests, and he would not say whom it was for. You have set it at every meal since, and nobody who ate beside it has died of the next thing that tried.",
                 "Whoever eats a cooked meal within 12 paces of you is spared by the next blow that would fell them.", "It reaches 25 paces, and they are left with more life.", 12, 25),
+            new Trophy(SaintProfessor, "The Candle That Would Not Light",
+                "One candle of the crown never burned, and he carried it all the same, in case somebody should need the dark. You pressed it between two pages, and now the book is warm.",
+                "When you turn back from your shadow, half of the life that it took from you goes to every companion within 5 paces.", "All of it goes to them.", 0.5, 1),
         };
 
         public static IReadOnlyList<Trophy> All => Table;
         public static Trophy Get(TrophyId id) => Table[(int)id];
-        public static TrophyId For(CreatureKind beast, CallingId calling) => (TrophyId)((int)beast * 4 + (int)calling);
+        public static TrophyId For(CreatureKind beast, CallingId calling) => (TrophyId)((int)beast * PerBeast + (int)calling);
     }
 }

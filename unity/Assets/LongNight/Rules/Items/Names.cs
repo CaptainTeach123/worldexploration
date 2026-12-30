@@ -54,6 +54,8 @@ namespace LongNight.Rules
         public static readonly Names<ItemId> Items = new Names<ItemId>();
         public static readonly Names<WeaponId> Weapons = new Names<WeaponId>();
         public static readonly Names<CallingId> Callings = new Names<CallingId>();
+        public static readonly Names<AuraKind> Auras = new Names<AuraKind>();
+        public static readonly Names<CureKind> Cures = new Names<CureKind>();
         public static readonly Names<RecipeId> Recipes = new Names<RecipeId>();
         public static readonly Names<Weather> Weathers = new Names<Weather>();
         public static readonly Names<DayPhase> Phases = new Names<DayPhase>();
@@ -70,6 +72,8 @@ namespace LongNight.Rules
         public static string Name(this ItemId v) => Items[(int)v];
         public static string Name(this WeaponId v) => Weapons[(int)v];
         public static string Name(this CallingId v) => Callings[(int)v];
+        public static string Name(this AuraKind v) => Auras[(int)v];
+        public static string Name(this CureKind v) => Cures[(int)v];
         public static string Name(this RecipeId v) => Recipes[(int)v];
         public static string Name(this Weather v) => Weathers[(int)v];
         public static string Name(this DayPhase v) => Phases[(int)v];

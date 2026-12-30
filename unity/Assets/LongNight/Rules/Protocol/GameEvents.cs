@@ -155,6 +155,17 @@ namespace LongNight.Rules
         public int To { get; }
     }
 
+    public enum CureKind { Spell, Herb }
+
+    /// <summary>A Professor's spell or herb has reached somebody and begins to heal them. By and target are the same when it is herself.</summary>
+    public sealed class CureEvent : GameEvent
+    {
+        internal CureEvent(CureKind kind, int by, int target) { Kind = kind; By = by; Target = target; }
+        public CureKind Kind { get; }
+        public int By { get; }
+        public int Target { get; }
+    }
+
     /// <summary>A trophy comes into somebody's hands. Its name and history are in <see cref="Trophies"/>.</summary>
     public sealed class TrophyEvent : GameEvent
     {

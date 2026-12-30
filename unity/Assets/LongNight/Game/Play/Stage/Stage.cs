@@ -18,6 +18,8 @@ namespace LongNight.Play
         /// <summary>Beasts that were slain and still have to fall, with the time that has passed since.</summary>
         private readonly List<Fallen> _fallen = new List<Fallen>();
         private int _slain;
+        /// <summary>Only for Professors, and the player's own under the number 0.</summary>
+        private readonly Dictionary<int, Shade> _shades = new Dictionary<int, Shade>();
         private readonly ICharacterFactory _factory;
         private readonly Transform _root;
         private readonly PlayAssets _assets;
@@ -37,6 +39,8 @@ namespace LongNight.Play
         public Vector3 Ear { get; private set; }
         public float Wetness { get; private set; }
         public Actor? Self { get; private set; }
+        /// <summary>The player knows a healing herb when she sees one.</summary>
+        public bool KnowsHerbs { get; private set; }
 
         private readonly Facing _facing = new Facing();
         private string _pastime = "";
@@ -54,6 +58,13 @@ namespace LongNight.Play
             if (_pastimeLeft > 0 && b.Speed < 0.6) return _pastime;
             _pastime = ""; _pastimeLeft = 0;
             return "";
+        }
+
+        private float ShadeOf(int key, string act, double time, AuraKind? aura, float dt)
+        {
+            if (aura == null) return 0;
+            if (!_shades.TryGetValue(key, out Shade? s)) _shades[key] = s = new Shade();
+            return (float)s.Step(act, time, aura, dt);
         }
 
         public Actor? Find(int id, int selfId) => id == selfId ? Self : _actors.TryGetValue(id, out Actor? a) ? a : null;
@@ -110,13 +121,14 @@ namespace LongNight.Play
             Body b = session.Body!;
             Self ??= new Actor(_factory.Create("player", self.Body.Calling.Name(), session.Id), EntityKind.Player, _root, _assets.Material("trail"), true);
             bool up = self.Health > 0;
+            KnowsHerbs = self.Aura != null;
             Vector3 at = Space.Point(session.View);
             string hands = up && b.Action == ActionId.Move ? Pastime(self, b, dt) : "", act = up ? b.Action == ActionId.Move ? hands : b.Action.Name() : "down";
             Self.Show(new ActorFrame
             {
                 position = at, yaw = Space.Yaw(_facing.Step(b, session.View.Yaw, aim, isAlert && up, dt)), velocity = up ? Space.Point(b.VelocityX, b.Grounded ? 0 : b.VelocityY, b.VelocityZ) : Vector3.zero,
                 act = act, actTime = hands.Length > 0 ? _pastimeAge : up ? session.ActTime : self.Body.ActionTime, weapon = b.Weapon, lantern = self.LanternLit && up, crouching = b.Action == ActionId.Move && (b.Held & Buttons.Crouch) != 0,
-                alert = isAlert, health = (float)(self.Health / 100), lookAt = at + Vector3.up * 1.5f + Space.Heading(aim) * 6,
+                alert = isAlert, health = (float)(self.Health / self.MaxHealth), shadow = ShadeOf(0, act, session.ActTime, self.Aura == null ? (AuraKind?)null : b.Aura, dt), lookAt = at + Vector3.up * 1.5f + Space.Heading(aim) * 6,
             }, this, dt);
             if (self.Cooking != null && up) Sound.Loop(-11, "pot_loop", at + Vector3.up * 0.4f, 1);
             if (self.LanternLit && up) Sound.Loop(-10, "lamp_loop", at + Vector3.up, 1);
@@ -140,7 +152,7 @@ namespace LongNight.Play
             a.Show(new ActorFrame
             {
                 position = at, yaw = Space.Yaw(r.Pose.Yaw), velocity = Space.Point(r.VelocityX, 0, r.VelocityZ), act = act, actTime = Math.Max(0, now - r.ActBegan), weapon = e.Weapon, prop = e.Prop,
-                lantern = e.Kind == EntityKind.Player && e.Light > 0 || e.Prop == TownProp.WatchLight, crouching = crouching, talking = talking, alert = e.Kind == EntityKind.Player && isAlert, health = (float)(e.Health ?? 1), lookAt = look,
+                lantern = e.Kind == EntityKind.Player && e.Light > 0 || e.Prop == TownProp.WatchLight, crouching = crouching, talking = talking, alert = e.Kind == EntityKind.Player && isAlert, health = (float)(e.Health ?? 1), shadow = ShadeOf(r.Id, act, now - r.ActBegan, e.Aura, dt), lookAt = look,
             }, this, dt);
         }
 
@@ -156,7 +168,7 @@ namespace LongNight.Play
         {
             if (_actors.TryGetValue(r.Id, out Actor? a))
             {
-                _actors.Remove(r.Id);
+                _actors.Remove(r.Id); _shades.Remove(r.Id);
                 if (r.Id != _slain) a.Dispose();
                 else _fallen.Add(new Fallen { Actor = a, Frame = new ActorFrame { position = a.Position, yaw = Space.Yaw(r.Pose.Yaw), act = "dead", lookAt = a.Position + Vector3.down, alert = false } });
             }
@@ -164,7 +176,7 @@ namespace LongNight.Play
         }
 
         /// <summary>Takes away the player's own body, for the next one.</summary>
-        public void RemoveSelf() { Self?.Dispose(); Self = null; }
+        public void RemoveSelf() { Self?.Dispose(); Self = null; _shades.Remove(0); }
 
         public void Dispose()
         {

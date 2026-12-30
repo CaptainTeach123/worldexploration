@@ -26,13 +26,13 @@ namespace LongNight.Rules
         public enum Field
         {
             None = 0, X = 1, Z = 2, Yaw = 4, Y = 8, Time = 16, Speed = 32, Act = 64,
-            Health = 128, Light = 256, Kind = 512, Name = 1024, Weapon = 2048, Look = 4096, Prop = 8192, Calling = 16384, Manner = 32768, Target = 65536, Bare = 131072,
+            Health = 128, Light = 256, Kind = 512, Name = 1024, Weapon = 2048, Look = 4096, Prop = 8192, Calling = 16384, Manner = 32768, Target = 65536, Bare = 131072, Aura = 262144,
         }
 
         /// <summary>One thing in whole numbers: thousandths of a metre and of a radian, milliseconds, hundredths. Null is 0, and everything else one more than itself.</summary>
         public struct Thing
         {
-            public long X, Y, Z, Yaw, Time, Speed, Health, Light, Weapon, Look, Calling, Manner, Target;
+            public long X, Y, Z, Yaw, Time, Speed, Health, Light, Weapon, Look, Calling, Manner, Target, Aura;
             public int Kind;
             public string? Act, Name, Prop;
             public bool Bare;
@@ -51,38 +51,40 @@ namespace LongNight.Rules
         public static Thing Reduce(in EntityState e) => new Thing
         {
             X = Whole(e.X, 1000), Y = Whole(e.Y, 1000), Z = Whole(e.Z, 1000), Yaw = Whole(e.Yaw, 1000), Time = Whole(e.AnimationTime, 1000), Speed = Maybe(e.Speed), Health = Maybe(e.Health), Light = Maybe(e.Light),
-            Weapon = Maybe((int?)e.Weapon), Look = Maybe(e.Look), Calling = Maybe((int?)e.Calling), Manner = Maybe(e.Manner), Target = Maybe(e.Target), Kind = (int)e.Kind, Act = e.Animation, Name = e.Name, Prop = e.Prop, Bare = e.Bare,
+            Weapon = Maybe((int?)e.Weapon), Look = Maybe(e.Look), Calling = Maybe((int?)e.Calling), Manner = Maybe(e.Manner), Target = Maybe(e.Target), Aura = Maybe((int?)e.Aura), Kind = (int)e.Kind, Act = e.Animation, Name = e.Name, Prop = e.Prop, Bare = e.Bare,
         };
 
         public static EntityState Restore(int id, in Thing t) => new EntityState
         {
             Id = id, X = t.X / 1000.0, Y = t.Y / 1000.0, Z = t.Z / 1000.0, Yaw = t.Yaw / 1000.0, AnimationTime = t.Time / 1000.0, Speed = Share(t.Speed), Health = Share(t.Health), Light = Share(t.Light),
-            Weapon = (WeaponId?)Number(t.Weapon), Look = Number(t.Look), Calling = (CallingId?)Number(t.Calling), Manner = Number(t.Manner), Target = Number(t.Target), Kind = (EntityKind)t.Kind, Animation = t.Act ?? "", Name = t.Name, Prop = t.Prop, Bare = t.Bare,
+            Weapon = (WeaponId?)Number(t.Weapon), Look = Number(t.Look), Calling = (CallingId?)Number(t.Calling), Manner = Number(t.Manner), Target = Number(t.Target), Aura = (AuraKind?)Number(t.Aura), Kind = (EntityKind)t.Kind, Animation = t.Act ?? "", Name = t.Name, Prop = t.Prop, Bare = t.Bare,
         };
 
         /// <summary>The time of an act a moment later, if it only runs on. A time of zero stands still.</summary>
         public static long RunsTo(long time, long passed) => time == 0 ? 0 : time + passed;
 
         /// <summary>The player's own numbers, in the order in which they are sent. What is not there is not a number.</summary>
-        public const int NumberCount = 20;
+        public const int NumberCount = 24;
 
         public static void Read(SnapshotMessage m, double[] n)
         {
             SelfState s = m.Self; Body b = s.Body;
             n[0] = b.X; n[1] = b.Z; n[2] = b.Y; n[3] = b.VelocityX; n[4] = b.VelocityZ; n[5] = b.Yaw; n[6] = b.ActionTime; n[7] = b.VelocityY; n[8] = b.Stamina; n[9] = b.StaminaDelay;
             n[10] = b.DodgeX; n[11] = b.DodgeZ; n[12] = s.Health; n[13] = s.Oil; n[14] = s.Food; n[15] = s.Owed; n[16] = s.Mending; n[17] = s.Cooking ?? double.NaN; n[18] = s.TimeLeft ?? double.NaN; n[19] = m.World.Time;
+            n[20] = s.Mana; n[21] = s.SpellWait; n[22] = s.AuraWait; n[23] = s.Answered;
         }
 
         public static Body BodyOf(double[] n, ulong traits, int held) => new Body
         {
             X = n[0], Z = n[1], Y = n[2], VelocityX = n[3], VelocityZ = n[4], Yaw = n[5], ActionTime = n[6], VelocityY = n[7], Stamina = n[8], StaminaDelay = n[9], DodgeX = n[10], DodgeZ = n[11],
-            Action = (ActionId)(traits & 15), Weapon = (WeaponId)(traits >> 4 & 7), Calling = (CallingId)(traits >> 7 & 3), Boons = (Boons)(traits >> 9 & 3), Grounded = (traits >> 11 & 1) != 0, Hungry = (traits >> 12 & 1) != 0, Held = (Buttons)held,
+            Action = (ActionId)(traits & 15), Weapon = (WeaponId)(traits >> 4 & 7), Calling = (CallingId)(traits >> 7 & 15), Boons = (Boons)(traits >> 11 & 3), Grounded = (traits >> 13 & 1) != 0, Hungry = (traits >> 14 & 1) != 0,
+            Aura = (AuraKind)(traits >> 20 & 1), Held = (Buttons)held,
         };
 
         public static ulong TraitsOf(SelfState s)
         {
             Body b = s.Body;
-            return (ulong)b.Action | (ulong)b.Weapon << 4 | (ulong)b.Calling << 7 | (ulong)b.Boons << 9 | Bit(b.Grounded, 11) | Bit(b.Hungry, 12) | Bit(s.LanternLit, 13) | Bit(s.IsSpared, 14) | Bit(s.IsOverlooked, 15) | Bit(s.IsUnderPact, 16) | Bit(s.IsResting, 17);
+            return (ulong)b.Action | (ulong)b.Weapon << 4 | (ulong)b.Calling << 7 | (ulong)b.Boons << 11 | Bit(b.Grounded, 13) | Bit(b.Hungry, 14) | Bit(s.LanternLit, 15) | Bit(s.IsSpared, 16) | Bit(s.IsOverlooked, 17) | Bit(s.IsUnderPact, 18) | Bit(s.IsResting, 19) | (ulong)b.Aura << 20;
         }
 
         private static ulong Bit(bool b, int at) => b ? 1ul << at : 0;
@@ -213,6 +215,7 @@ namespace LongNight.Rules
             if (a.Calling != b.Calling) f |= SnapshotWire.Field.Calling;
             if (a.Manner != b.Manner) f |= SnapshotWire.Field.Manner;
             if (a.Target != b.Target) f |= SnapshotWire.Field.Target;
+            if (a.Aura != b.Aura) f |= SnapshotWire.Field.Aura;
             if (a.Bare != b.Bare) f |= SnapshotWire.Field.Bare;
             return f;
         }
@@ -237,6 +240,7 @@ namespace LongNight.Rules
             if ((f & SnapshotWire.Field.Calling) != 0) _out.Number((ulong)now.Calling);
             if ((f & SnapshotWire.Field.Manner) != 0) _out.Number((ulong)now.Manner);
             if ((f & SnapshotWire.Field.Target) != 0) _out.Number((ulong)now.Target);
+            if ((f & SnapshotWire.Field.Aura) != 0) _out.Number((ulong)now.Aura);
         }
 
         /// <summary>Each word is written out once and afterwards called by its number. 0 is none.</summary>
@@ -309,7 +313,8 @@ namespace LongNight.Rules
         private SelfState Self(SelfState kept) => new SelfState(_id, _acknowledged, SnapshotWire.BodyOf(_numbers, _traits, _held), kept.Weapons, kept.Pack)
         {
             Health = _numbers[12], Oil = _numbers[13], Food = _numbers[14], Owed = _numbers[15], Mending = _numbers[16], Cooking = Maybe(_numbers[17]), TimeLeft = Maybe(_numbers[18]),
-            LanternLit = Has(13), IsSpared = Has(14), IsOverlooked = Has(15), IsUnderPact = Has(16), IsResting = Has(17), Sated = kept.Sated, Trophies = kept.Trophies, Worn = kept.Worn, Rites = kept.Rites, Tracks = kept.Tracks,
+            Mana = _numbers[20], SpellWait = _numbers[21], AuraWait = _numbers[22], Answered = (int)_numbers[23],
+            LanternLit = Has(15), IsSpared = Has(16), IsOverlooked = Has(17), IsUnderPact = Has(18), IsResting = Has(19), Sated = kept.Sated, Trophies = kept.Trophies, Worn = kept.Worn, Rites = kept.Rites, Tracks = kept.Tracks,
         };
 
         private bool Has(int bit) => (_traits >> bit & 1) != 0;
@@ -342,6 +347,7 @@ namespace LongNight.Rules
                 if ((f & SnapshotWire.Field.Calling) != 0) t.Calling = (long)r.Number();
                 if ((f & SnapshotWire.Field.Manner) != 0) t.Manner = (long)r.Number();
                 if ((f & SnapshotWire.Field.Target) != 0) t.Target = (long)r.Number();
+                if ((f & SnapshotWire.Field.Aura) != 0) t.Aura = (long)r.Number();
                 if ((f & SnapshotWire.Field.Bare) != 0) t.Bare = !t.Bare;
                 _things[id] = t;
             }

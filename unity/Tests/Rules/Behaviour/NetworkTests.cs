@@ -162,6 +162,7 @@ namespace LongNight.Rules.Tests
             Dev("tp", clue.X, clue.Z); s.Run(0.7); Say(new InteractMessage(link.Snapshot!.Entities.First(e => e.Name == clue.Id).Id));
             Say(new UseMessage(ItemId.Bandage)); Dev("road", 1500); s.Run(3);
             s.Tell(new OmenEvent(CreatureKind.Hound, 1, "Words.", new GroundPoint(1, 2), link.Id), s.Players[0]);
+            s.Tell(new CureEvent(CureKind.Herb, link.Id, 7), s.Players[0]);
             Dev("summon saint", 0, 5); s.BeastOf(CreatureKind.Saint).Manner = 2; s.Run(20, () => { if (s.Players.Count > 0 && s.Now < 20) s.Players[0].Health = 100; });
             Dev("fall"); s.Run(6);
             Say(new JoinMessage(1, "Old")); s.Run(0.1);

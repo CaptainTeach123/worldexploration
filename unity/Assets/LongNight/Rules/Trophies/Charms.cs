@@ -82,7 +82,11 @@ namespace LongNight.Rules
             return after > 0 && p.Body.Action == ActionId.Block && p.Body.ActionTime > after;
         }
 
-        public bool IsUntouchable(ServerPlayer p) => p.Charm.SparedUntil > Now;
+        public bool IsUntouchable(ServerPlayer p)
+        {
+            double turns = p.Body.Action == ActionId.TurnShadow || p.Body.Action == ActionId.TurnLight ? Has(p, TrophyId.VoiceProfessor) : 0;
+            return p.Charm.SparedUntil > Now || (p.Body.Action == ActionId.TurnShadow ? turns > 0 : turns > 1);
+        }
 
         /// <summary>The harm that a blow finally does.</summary>
         public double Taken(ServerPlayer p, double damage) => damage > 0 && p.Charm.PactUntil > Now ? Fatal : damage;
@@ -155,6 +159,35 @@ namespace LongNight.Rules
             }
             double pact = c.PactUntil > Now ? Math.Max(1, Has(p, TrophyId.WardenMerchant)) : 1;
             return pact * (hide < 1 && b.Openness == LaidBare ? 1 / hide : 1);
+        }
+
+        // --- The craft of the Professor ---
+
+        /// <summary>Whether somebody is still held by the aura, although they have left it.</summary>
+        public bool IsOnLeash(ServerPlayer p, ServerPlayer q) => p.LastHealed == q.Id && Has(p, TrophyId.HoundProfessor) is double reach && reach > 0 && AreNear(p, q, reach);
+
+        /// <summary>The share of a spell that runs on to somebody else, and who that is. Null when it ends where it was sent.</summary>
+        public ServerPlayer? ThreadFrom(ServerPlayer p, ServerPlayer healed, out double share)
+        {
+            share = Has(p, TrophyId.MarrowProfessor);
+            ServerPlayer? worst = null;
+            if (share > 0) foreach (ServerPlayer q in Players) if (q != healed && q.IsUp && q.IsHere && q.Share < (worst?.Share ?? 1) && AreNear(healed, q, 8)) worst = q;
+            return worst;
+        }
+
+        /// <summary>Briars slow whatever hunts across them.</summary>
+        public bool IsBriared(double x, double z)
+        {
+            foreach (ServerPlayer p in Players) if (p.Casts(AuraKind.Shadow) && p.DistanceTo(x, z) < Has(p, TrophyId.WardenProfessor)) return true;
+            return false;
+        }
+
+        /// <summary>She has come back out of the shadow, which took this much from her.</summary>
+        public void GiveBack(ServerPlayer p, double taken)
+        {
+            double share = Has(p, TrophyId.SaintProfessor);
+            if (share == 0 || taken <= 0) return;
+            foreach (ServerPlayer q in Players) if (q != p && q.IsUp && AreNear(p, q, Healing.AuraRadius)) _world.Heal(q, taken * share);
         }
 
         // --- Food, fire and the fallen ---
@@ -332,7 +365,7 @@ namespace LongNight.Rules
                 double d = p.DistanceTo(q.Body.X, q.Body.Z);
                 if (q != p && !q.IsUp && d <= nearest) { fallen = q; nearest = d; }
             }
-            if (fallen == null && p.Health >= 99) return "Nobody here needs forgiving.";
+            if (fallen == null && p.Health >= p.Calling.Health - 1) return "Nobody here needs forgiving.";
             if (!p.Pack.TryTake(ItemId.Coin, price)) return $"It costs {price} coins.";
             if (fallen != null) _world.StandUp(fallen, 60, p); else _world.Heal(p, 100);
             _world.PlaySound("bell", p.Body.X, p.Body.Y + 1, p.Body.Z, 0.5, 1.3);

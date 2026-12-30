@@ -73,6 +73,20 @@ namespace LongNight.Rules
         public ItemId Item { get; }
     }
 
+    /// <summary>A Professor's healing spell. The target is the id of a player, and her own means herself.</summary>
+    public sealed class CastMessage : ClientMessage
+    {
+        public CastMessage(int target) => Target = target;
+        public int Target { get; }
+    }
+
+    /// <summary>Which aura a Professor wants to have.</summary>
+    public sealed class AuraMessage : ClientMessage
+    {
+        public AuraMessage(AuraKind to) => To = to;
+        public AuraKind To { get; }
+    }
+
     public sealed class EquipMessage : ClientMessage
     {
         public EquipMessage(WeaponId weapon) => Weapon = weapon;

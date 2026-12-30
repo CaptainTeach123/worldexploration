@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace LongNight.Rules
 {
     /// <summary>
-    /// One of the four callings. Each changes what a traveller can do, not only how well. The server, the
+    /// One of the five callings. Each changes what a traveller can do, not only how well. The server, the
     /// interface and the tests all read these numbers.
     /// </summary>
     public sealed class Calling
@@ -22,6 +22,12 @@ namespace LongNight.Rules
         public IReadOnlyList<string> Perks { get; }
         public IReadOnlyList<WeaponId> Weapons { get; }
         public Inventory Kit { get; }
+
+        /// <summary>Full health, and full breath.</summary>
+        public double Health { get; internal set; } = 100;
+        public double Breath { get; internal set; } = Stamina.Max;
+        /// <summary>What there is to spend on spells. Zero for everybody who knows none.</summary>
+        public double Mana { get; internal set; }
 
         /// <summary>Multiplies damage dealt.</summary>
         public double Might { get; internal set; } = 1;

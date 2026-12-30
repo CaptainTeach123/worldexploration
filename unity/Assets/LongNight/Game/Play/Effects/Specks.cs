@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace LongNight.Play
 {
-    public enum Speck { Blood, Spark, Ember, Dust, Splash, Frost, Leaf, Breath, Flame, Wax }
+    public enum Speck { Blood, Spark, Ember, Dust, Splash, Frost, Leaf, Breath, Flame, Wax, Herb, Mote, Gloom, Violet }
 
     /// <summary>
     /// Small flying things. One particle system for each kind, asked for particles one by one, so that nothing is made or
@@ -14,6 +14,7 @@ namespace LongNight.Play
     internal sealed class Specks
     {
         private readonly Dictionary<Speck, ParticleSystem> _systems = new Dictionary<Speck, ParticleSystem>();
+        private static readonly int Tint = Shader.PropertyToID("_UnlitColor");
         private readonly System.Random _random = new System.Random();
 
         public Specks(Transform parent, PlayAssets assets)
@@ -28,12 +29,18 @@ namespace LongNight.Play
             Make(parent, assets, Speck.Breath, "breath", 60, -0.03f, 2.2f, sheet: 4, grow: 3.2f);
             Make(parent, assets, Speck.Flame, "flame", 260, -0.2f, 0.2f, sheet: 4, upright: true);
             Make(parent, assets, Speck.Wax, "ember", 160, 0.8f, 0.4f);
+            // The Professor's own are pictures of the others in other colours, so that nothing new has to be built for them.
+            Make(parent, assets, Speck.Herb, "leaf", 260, 0.02f, 1.2f, wander: 0.9f, spin: true, tint: new Color(2.4f, 15, 9, 1).gamma);
+            Make(parent, assets, Speck.Mote, "spark", 520, -0.03f, 1.4f, wander: 0.45f, tint: new Color(1.7f, 2.1f, 0.6f, 1).gamma);
+            Make(parent, assets, Speck.Gloom, "dust", 320, -0.01f, 1.3f, sheet: 4, grow: 2.2f, wander: 0.35f, tint: new Color(0.10f, 0.05f, 0.16f, 0.6f));
+            Make(parent, assets, Speck.Violet, "spark", 260, -0.05f, 1.1f, wander: 0.8f, tint: new Color(1.1f, 0.4f, 2.4f, 1).gamma);
         }
 
-        private void Make(Transform parent, PlayAssets assets, Speck kind, string material, int most, float gravity, float drag, float stretch = 0, bool collide = false, float wander = 0, int sheet = 1, float grow = 0, bool spin = false, bool upright = false)
+        private void Make(Transform parent, PlayAssets assets, Speck kind, string material, int most, float gravity, float drag, float stretch = 0, bool collide = false, float wander = 0, int sheet = 1, float grow = 0, bool spin = false, bool upright = false, Color? tint = null)
         {
             Material? m = assets.Material(material);
             if (m == null) return;
+            if (tint is Color c0) { m = new Material(m) { name = kind.ToString() }; m.SetColor(Tint, c0); }
             var go = new GameObject(kind.ToString());
             go.transform.SetParent(parent, false);
             var s = go.AddComponent<ParticleSystem>();

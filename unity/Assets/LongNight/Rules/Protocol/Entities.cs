@@ -43,6 +43,8 @@ namespace LongNight.Rules
         public int? Target;
         /// <summary>Only for beasts: its weakness has been used and still counts, so it should look dried out or stripped.</summary>
         public bool Bare;
+        /// <summary>Only for Professors. While she changes it, this is still the old one, and <see cref="Animation"/> tells of the change.</summary>
+        public AuraKind? Aura;
     }
 
     /// <summary>What a player is told about themselves. It holds everything that prediction needs.</summary>
@@ -61,6 +63,19 @@ namespace LongNight.Rules
         public IReadOnlyList<WeaponId> Weapons { get; }
         public Inventory Pack { get; }
         public double Health { get; internal set; }
+        /// <summary>Full health and full breath, which are not the same for every calling.</summary>
+        public double MaxHealth => Callings.Get(Body.Calling).Health;
+        public double MaxStamina => Callings.Get(Body.Calling).Breath;
+        /// <summary>What a Professor has left for spells, and the most that she can have. Zero for everybody else.</summary>
+        public double Mana { get; internal set; }
+        public double MaxMana => Callings.Get(Body.Calling).Mana;
+        /// <summary>Null for everybody but a Professor.</summary>
+        public AuraKind? Aura => Body.Calling == CallingId.Professor ? Body.Aura : (AuraKind?)null;
+        /// <summary>Seconds until she can cast again, and until her aura can change again.</summary>
+        public double SpellWait { get; internal set; }
+        public double AuraWait { get; internal set; }
+        /// <summary>How many spells and changes of aura the server has answered on this visit, refused ones too. Prediction needs it.</summary>
+        public int Answered { get; internal set; }
         public double Oil { get; internal set; }
         public bool LanternLit { get; internal set; }
         /// <summary>Belly, from 0 to 100.</summary>

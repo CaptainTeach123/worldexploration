@@ -28,7 +28,7 @@ namespace LongNight.Rules
             Food? food = Items.Get(item).Food;
             if (food == null) return;
             // Only refuse what would be wasted: a turnip mends nothing, so a full belly has no use for one.
-            bool full = p.Food > 95 || food.Filling == 0, well = p.Health >= 100 || food.Heal == 0;
+            bool full = p.Food > 95 || food.Filling == 0, well = p.Health >= p.FullHealth || food.Heal == 0;
             if (full && well && _pace.SatedFor(food) <= p.Sated) { Toast(p, "You could not eat another bite."); return; }
             SpendOne(p, item);
             Digest(p, food);
@@ -42,7 +42,7 @@ namespace LongNight.Rules
             p.Food = Math.Min(Hunger.Max, p.Food + food.Filling);
             Mend(p, food.Heal);
             p.Sated = Math.Max(p.Sated, _pace.SatedFor(food));
-            if (food.Breath) p.Body.Stamina = Stamina.Max;
+            if (food.Breath) p.Body.Stamina = p.Calling.Breath;
             if (food.Days > 0) _charms.Bless(p);
         }
 
@@ -63,19 +63,19 @@ namespace LongNight.Rules
         /// Heals with food or linen. In a fight a wound closes slowly, and only if they are left alone long enough: the
         /// next blow that lands undoes what is still to come.
         /// </summary>
-        private void Mend(ServerPlayer p, double health) { if (IsInAFight(p)) p.Mending = Math.Min(100, p.Mending + health); else Heal(p, health); }
+        private void Mend(ServerPlayer p, double health) { if (IsInAFight(p)) p.Mending = Math.Min(p.FullHealth, p.Mending + health); else Heal(p, health); }
 
         private void StepMending(ServerPlayer p)
         {
             if (p.Mending <= 0) return;
             double now = Math.Min(p.Mending, Survival.MendRate * Dt);
-            p.Mending = p.Health >= 100 ? 0 : p.Mending - now;
+            p.Mending = p.Health >= p.FullHealth ? 0 : p.Mending - now;
             Heal(p, now);
         }
 
         private bool IsInAFight(ServerPlayer p) => Director.Awake is Beast b && b.HasMet && p.DistanceTo(b.X, b.Z) < Hunting.LoseAt;
 
-        internal void Heal(ServerPlayer p, double health) => p.Health = Math.Max(p.Health, Math.Min(100, p.Health + health));
+        internal void Heal(ServerPlayer p, double health) => p.Health = Math.Max(p.Health, Math.Min(p.FullHealth, p.Health + health));
 
         private void StartCooking(ServerPlayer p, RecipeId recipe)
         {

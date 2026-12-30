@@ -60,13 +60,28 @@ namespace LongNight.Rules
                 double past = (time - attack.Windup - attack.Active) / attack.Recover;
                 return (past > Exchange.DodgeCuts ? leap : Buttons.None) | (past > Exchange.StrokeCuts && !weapon.Ranged && b.Action != ActionId.Heavy ? strokes : Buttons.None);
             }
-            return (b.Action == ActionId.Dodge && time >= Moving.DodgeTime) || (b.Action == ActionId.Stagger && time >= StaggerTime) ? all : Buttons.None;
+            return (b.Action == ActionId.Dodge && time >= Moving.DodgeTime) || (b.Action == ActionId.Stagger && time >= StaggerTime) || (b.Action == ActionId.Cast && time >= Healing.CastTime)
+                || ((b.Action == ActionId.TurnShadow || b.Action == ActionId.TurnLight) && time >= Healing.TurnTime) ? all : Buttons.None;
+        }
+
+        /// <summary>Whether somebody can turn to anything else: they are in the middle of no stroke, dodge or spell.</summary>
+        public static bool CanAct(Body b) => b.Action == ActionId.Move || b.Action == ActionId.Block;
+
+        /// <summary>
+        /// Begins an act that a message asks for and no button does: a spell, or a change of aura. Server and client
+        /// both call it between the same two commands. False when the body is busy.
+        /// </summary>
+        public static bool Begin(Body b, ActionId act, double yaw)
+        {
+            if (!CanAct(b)) return false;
+            b.Begin(act); b.Yaw = yaw;
+            return true;
         }
 
         private static void Breathe(Body b)
         {
             b.StaminaDelay = Math.Max(0, b.StaminaDelay - Dt);
-            if (b.StaminaDelay == 0) b.Stamina = Math.Min(Stamina.Max, b.Stamina + Stamina.Regen * (b.Action == ActionId.Block ? 0.4 : 1) * (b.Hungry ? Hunger.WeakRegen : 1) * ((b.Boons & Boons.Warm) != 0 ? 2 : 1) * Dt);
+            if (b.StaminaDelay == 0) b.Stamina = Math.Min(Callings.Get(b.Calling).Breath, b.Stamina + Stamina.Regen * (b.Action == ActionId.Block ? 0.4 : 1) * (b.Hungry ? Hunger.WeakRegen : 1) * ((b.Boons & Boons.Warm) != 0 ? 2 : 1) * Dt);
         }
 
         /// <summary>An action may begin with less stamina than it costs, but not when nearly spent.</summary>
@@ -90,6 +105,9 @@ namespace LongNight.Rules
             else if (b.Action == ActionId.Dodge && b.ActionTime >= Moving.DodgeTime) b.Begin(ActionId.Move);
             else if (b.Action == ActionId.Stagger && b.ActionTime >= StaggerTime) b.Begin(ActionId.Move);
             else if (b.Action == ActionId.Drag && b.ActionTime >= DragTime) b.Begin(ActionId.Stagger);
+            else if (b.Action == ActionId.Cast && b.ActionTime >= Healing.CastTime) b.Begin(ActionId.Move);
+            else if (b.Action == ActionId.TurnShadow && b.ActionTime >= Healing.TurnTime) { b.Aura = AuraKind.Shadow; b.Begin(ActionId.Move); }
+            else if (b.Action == ActionId.TurnLight && b.ActionTime >= Healing.TurnTime) { b.Aura = AuraKind.Mending; b.Begin(ActionId.Move); }
         }
 
         /// <summary>

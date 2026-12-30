@@ -22,6 +22,7 @@ namespace LongNight.Rules
             w.Name("lore"); Write(c.Journal, w);
             w.Field("x", c.X); w.Field("y", c.Y); w.Field("z", c.Z); w.Field("oil", c.Oil); w.Optional("cls", c.Calling?.Name());
             w.Field("food", c.Food); w.Field("sated", c.Sated);
+            if (c.Calling == CallingId.Professor) { w.Field("mana", c.Mana); w.Field("roamed", c.HasRoamed); }
             w.Name("deals").BeginObject();
             foreach (KeyValuePair<string, Deal> d in c.Deals)
             {
@@ -42,6 +43,7 @@ namespace LongNight.Rules
             if (v?["name"]?.AsText == null) return null;
             var c = new CharacterSave { Name = v["name"]!.AsText! };
             c.Health = Number(v, "hp", c.Health); c.Oil = Number(v, "oil", c.Oil); c.Food = Number(v, "food", c.Food); c.Sated = Number(v, "sated", 0);
+            c.Mana = GameMath.Clamp(Number(v, "mana", c.Mana), 0, Healing.ManaMax); c.HasRoamed = v["roamed"]?.AsBool ?? false;
             c.X = Number(v, "x", Gravehaven.SpawnX); c.Y = Number(v, "y", 0); c.Z = Number(v, "z", Gravehaven.SpawnZ);
             if (Names.Weapons.TryParse(v["weapon"]?.AsText, out WeaponId held)) c.Weapon = held;
             if (Names.Callings.TryParse(v["cls"]?.AsText, out CallingId calling)) c.Calling = calling;

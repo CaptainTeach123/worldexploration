@@ -85,6 +85,34 @@ namespace LongNight.Rules
         public const double RaisedHealth = 35;
     }
 
+    /// <summary>The craft of the Professor. Distances are in metres, and rates in health per second.</summary>
+    public static class Healing
+    {
+        /// <summary>How far either aura reaches.</summary>
+        public const double AuraRadius = 5;
+        /// <summary>What mending gives, and what it gives while a beast is awake within the last number of metres.</summary>
+        public const double AuraRate = 0.8, AuraRateInDanger = 0.25, Danger = 45;
+        /// <summary>
+        /// What the shadow takes from every beast in it, and from her. It leaves her this much, and then lets go of her.
+        /// A beast has 950 to 1850 health for each hunter. With 2.5 from it every use of the shadow lost bots fights that
+        /// they would have won. With 6 it is a fair wager to finish something with, and folly to live in.
+        /// </summary>
+        public const double ShadowHarm = 6, ShadowCost = 1.5, ShadowLeaves = 12;
+        /// <summary>Seconds that the change of aura takes, and that have to pass before the next one.</summary>
+        public const double TurnTime = 1.5, TurnWait = 6;
+
+        public const double ManaMax = 100, SpellCost = 25;
+        /// <summary>Health that the spell gives, over so many seconds, and how far it reaches.</summary>
+        public const double SpellHeals = 35, SpellTakes = 1.5, SpellReach = 12;
+        /// <summary>How long casting takes, when in that time the spell leaves her hands, and seconds from one to the next.</summary>
+        public const double CastTime = 0.9, CastLeaves = 0.5, SpellWait = 3;
+        /// <summary>Only somebody who has been this far outside the wall is filled again on coming home.</summary>
+        public const double ManaRoam = 60;
+
+        /// <summary>Health that one herb gives to everybody near, over so many seconds.</summary>
+        public const double HerbHeals = 25, HerbTakes = 8, HerbRadius = 5;
+    }
+
     /// <summary>Encounters with the named beasts.</summary>
     public static class Hunting
     {

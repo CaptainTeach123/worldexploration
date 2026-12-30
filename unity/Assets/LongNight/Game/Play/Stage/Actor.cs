@@ -11,7 +11,7 @@ namespace LongNight.Play
     internal struct ActorFrame
     {
         public Vector3 position, velocity, lookAt;
-        public float yaw, health;
+        public float yaw, health, shadow;
         public string act;
         public string? prop;
         public double actTime;
@@ -45,6 +45,8 @@ namespace LongNight.Play
         /// <summary>The act of the last frame and its shown time, to notice when something begins.</summary>
         public string Act { get; private set; } = "";
         public float ActTime { get; private set; }
+        /// <summary>How far a Professor is the shadow of herself, from 0 to 1.</summary>
+        public float Shadow { get; private set; }
 
         private float Weight
         {
@@ -64,11 +66,11 @@ namespace LongNight.Play
         public void Show(in ActorFrame f, Stage stage, float dt)
         {
             double shown = Clock.Show(f.act, f.actTime, dt, out double bodyTime);
-            Position = Rest(f.position, dt); Act = f.act; ActTime = (float)shown;
+            Position = Rest(f.position, dt); Act = f.act; ActTime = (float)shown; Shadow = f.shadow;
             var state = new CharacterState
             {
                 position = Position, yaw = f.yaw, velocity = f.velocity, act = f.act, actTime = (float)shown, weapon = f.weapon?.Name() ?? "", prop = f.prop,
-                lantern = f.lantern, alert = f.alert, talking = f.talking, crouching = f.crouching, health = f.health, lookAt = f.lookAt,
+                lantern = f.lantern, alert = f.alert, talking = f.talking, crouching = f.crouching, health = f.health, shadow = f.shadow, lookAt = f.lookAt,
             };
             _view.Show(state, (float)bodyTime);
             StepLamp(f, dt);

@@ -106,6 +106,8 @@ namespace LongNight.Rules
             w.Field("oil", s.Oil); w.Field("lantern", s.LanternLit); w.Field("cls", b.Calling.Name()); w.Field("food", s.Food); w.Field("hungry", b.Hungry);
             w.Optional("cooking", s.Cooking); w.Field("weapon", b.Weapon.Name());
             w.Field("boon", (int)b.Boons); w.Field("owed", s.Owed); w.Field("mend", s.Mending); w.Optional("ebb", s.TimeLeft);
+            if (s.Aura != null) { w.Field("aura", s.Aura.Value.Name()); w.Field("mana", s.Mana); w.Field("spellWait", s.SpellWait); w.Field("auraWait", s.AuraWait); }
+            if (s.Answered > 0) w.Field("answered", s.Answered);
             w.Field("spared", s.IsSpared); w.Field("lost", s.IsOverlooked); w.Field("pact", s.IsUnderPact); w.Field("rest", s.IsResting);
             WriteBelongings(s, w);
             w.EndObject();
@@ -133,7 +135,7 @@ namespace LongNight.Rules
             w.Field("id", e.Id); w.Field("k", e.Kind.Name()); w.Field("x", e.X); w.Field("y", e.Y); w.Field("z", e.Z); w.Field("yaw", e.Yaw); w.Field("a", e.Animation); w.Field("at", e.AnimationTime);
             w.Optional("s", e.Speed); w.Optional("hp", e.Health); w.Optional("l", e.Light); w.Optional("n", e.Name);
             w.Optional("w", e.Weapon?.Name()); w.Optional("v", e.Look); w.Optional("p", e.Prop); w.Optional("c", e.Calling?.Name());
-            w.Optional("m", e.Manner); w.Optional("look", e.Target); if (e.Bare) w.Field("bare", true);
+            w.Optional("m", e.Manner); w.Optional("look", e.Target); if (e.Bare) w.Field("bare", true); w.Optional("aura", e.Aura?.Name());
             w.EndObject();
         }
 
@@ -159,6 +161,7 @@ namespace LongNight.Rules
                 case BeastEvent e: w.Field("e", "beast"); w.Field("what", e.Deed.Name()); w.Field("k", e.Beast.Name()); w.Field("id", e.Id); w.Field("m", e.Manner); w.Field("x", e.X); w.Field("z", e.Z); break;
                 case OmenEvent e: w.Field("e", "omen"); w.Field("k", e.Beast.Name()); w.Field("n", e.Number); w.Field("text", e.Words); w.Optional("x", e.Sign?.X); w.Optional("z", e.Sign?.Z); w.Field("to", e.To); break;
                 case CounselEvent e: w.Field("e", "counsel"); w.Field("title", e.Title); w.Field("text", e.Text); w.Field("to", e.To); break;
+                case CureEvent e: w.Field("e", "cure"); w.Field("k", e.Kind.Name()); w.Field("by", e.By); w.Field("id", e.Target); break;
                 case TrophyEvent e: w.Field("e", "trophy"); w.Field("id", e.Id.Name()); w.Field("degree", e.Degree); w.Field("to", e.To); break;
                 default: throw new ArgumentException($"Unknown event: {message.GetType().Name}.", nameof(message));
             }

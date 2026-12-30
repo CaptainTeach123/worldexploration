@@ -40,10 +40,11 @@ namespace LongNight.Play
                 else if (input.Pressed(PlayAction.Journal)) ui.OpenJournal();
                 else Act(input, dt);
             }
-            if (ui.IsBusy) { _intent.Clear(); return; }
+            if (ui.IsBusy) { _intent.Clear(); _wish = null; return; }
 
             GroundPoint? pointer = null;
             if (!input.Gamepad && _t.Camera.OnGround(input.Pointer, (float)_session.View.Y + 1, out Vector3 at)) pointer = Space.Ground(at);
+            _pointer = pointer;
             AimTarget? help = null;
             if (input.Gamepad && _t.Settings.Assists && _session.Body != null)
             {
@@ -80,6 +81,7 @@ namespace LongNight.Play
             if (input.Pressed(PlayAction.Lantern)) { _session.Send(new LanternMessage()); _t.Sound.PlayLayer(new Layer("gear_rattle", 1.4, 1.2), _stage.Ear, 1); }
             if (input.Pressed(PlayAction.Camp)) { _session.Send(new CampMessage()); if (self.Pack[ItemId.Wood] >= Survival.FireStartWood) _stage.Busy("kneel", 1.6f); }
             if (input.Pressed(PlayAction.Rite)) _session.Send(new RiteMessage());
+            ReadCraft(input, self, dt);
             if (input.Pressed(PlayAction.Cook))
             {
                 if (self.Body.Calling == CallingId.Cook) _t.Interface.OpenPot();
@@ -103,6 +105,7 @@ namespace LongNight.Play
         {
             ItemId item = Belt.Order[place];
             if (self.Pack[item] <= 0) { _t.Sound.Play("refuse"); return; }
+            if (item == ItemId.Yarrow && IsProfessor) { ShareHerb(self); return; }
             _session.Send(new UseMessage(item));
             string cue = Items.Get(item).Food != null ? "meal" : item == ItemId.Salt ? "salt_pour" : item == ItemId.Bandage ? "cloth_move" : "gather";
             _t.Sound.Play(cue, _stage.Ear + Vector3.down * 0.6f);

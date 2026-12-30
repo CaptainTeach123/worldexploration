@@ -79,7 +79,7 @@ namespace LongNight.Rules
                 Thing t = _things[i];
                 if (t.Until != 0 && Now > t.Until) { _things.Remove(t.Id); continue; }
                 if (t.IsBurning) Burn(t);
-                else if (t.Kind == EntityKind.Gather) { if (t.Amount == 0) { t.GrowsBackAt -= _dayDt - Dt; if (Now > t.GrowsBackAt) t.Amount = 2; } }
+                else if (t.Kind == EntityKind.Gather) { if (t.Amount == 0 && t.AtDawn == 0) { t.GrowsBackAt -= _dayDt - Dt; if (Now > t.GrowsBackAt) t.Amount = 2; } }
                 else if (t.Kind == EntityKind.Bolt) Fly(t);
                 else if (t.Kind == EntityKind.Grove) foreach (ServerPlayer p in _players) if (p.IsUp && p.DistanceTo(t.X, t.Z) < 5) Heal(p, t.Strength * Dt);
             }

@@ -26,6 +26,11 @@ namespace LongNight.Interface
         public string bossWord;
         /// <summary>Where beasts are, for those who can read their tracks: places on the screen, from -1 to 1.</summary>
         public IReadOnlyList<Vector2>? tracks;
+        /// <summary>Whom the spell of a Professor would go to, and null when it would go to herself.</summary>
+        public string? patient;
+        public int patientId;
+        /// <summary>That companion has a wound that a spell can close.</summary>
+        public bool canMendPatient;
         public float dt;
     }
 
@@ -33,20 +38,25 @@ namespace LongNight.Interface
     public sealed class HudView
     {
         private readonly VisualElement _root;
-        private readonly Gauge _health = new Gauge(new Color32(176, 66, 50, 255), 17, 4), _breath = new Gauge(new Color32(167, 162, 127, 255), 9), _bossHealth = new Gauge(new Color32(176, 66, 50, 255), 13, 3);
+        private readonly Gauge _health = new Gauge(new Color32(176, 66, 50, 255), 17, 4), _breath = new Gauge(new Color32(167, 162, 127, 255), 9), _bossHealth = new Gauge(new Color32(176, 66, 50, 255), 13, 3),
+            // A notch for each spell.
+            _mana = new Gauge(Strength, 11, (int)(Healing.ManaMax / Healing.SpellCost));
+        private static readonly Color Strength = new Color32(96, 154, 128, 255), Dark = new Color32(104, 78, 142, 255);
         private readonly Ring _food = new Ring("belly", new Color32(143, 138, 76, 255), 58), _oil = new Ring("lamp", new Color32(230, 162, 87, 255), 58);
         private readonly MoonDial _dial = new MoonDial();
         private readonly Icon _arm = new Icon("sword", 46);
-        private readonly Label _armName = Ui.Text("", "arms-name"), _purse = Ui.Text("", "purse"), _dialText = Ui.Text("", "dial-text dim"), _promptText = Ui.Text(""), _promptKey = Ui.Text("E", "key"),
-            _sayName = Ui.Text("", "say-name fell-italic"), _sayText = Ui.Text("", "say-text"), _questTitle = Ui.Text("", "quest-title fell"), _questText = Ui.Text("", "quest-text"),
-            _bossName = Ui.Text("", "boss-name fell"), _bossWord = Ui.Text("", "boss-word italic"), _middle = Ui.Text("", "fell"), _omenText = Ui.Text("", "fell-italic"), _measure = Ui.Text("", "measure"), _state = Ui.Text("", "ember italic");
-        private readonly VisualElement _prompt, _say, _quest, _boss, _toasts, _party, _rites, _belt, _omen, _pot;
+        private readonly Label _armName = Ui.Text("", "arms-name"), _purse = Ui.Text("", "purse"), _dialText = Ui.Text("", "dial-text backed"), _promptText = Ui.Text("", "backed"), _promptKey = Ui.Text("E", "key"),
+            _sayName = Ui.Text("", "say-name fell-italic backed"), _sayText = Ui.Text("", "say-text backed"), _questTitle = Ui.Text("", "quest-title fell"), _questText = Ui.Text("", "quest-text backed"),
+            _bossName = Ui.Text("", "boss-name fell"), _bossWord = Ui.Text("", "boss-word italic"), _middle = Ui.Text("", "fell"), _omenText = Ui.Text("", "fell-italic backed"), _measure = Ui.Text("", "measure"), _state = Ui.Text("", "ember italic");
+        private readonly VisualElement _prompt, _say, _quest, _boss, _toasts, _party, _rites, _crafts, _manaBox, _belt, _omen, _pot;
         private readonly Gauge _potGauge = new Gauge(Ui.Ember, 8);
         private readonly List<Slot> _slots = new List<Slot>();
         private readonly List<(Label Label, float Until)> _notes = new List<(Label, float)>();
         private readonly List<Mate> _mates = new List<Mate>();
         private readonly List<Icon> _tracks = new List<Icon>();
         private readonly List<Label> _riteLabels = new List<Label>();
+        private readonly Label[] _craftKeys = new Label[3], _craftTexts = new Label[3];
+        private readonly Craft[] _craft = new Craft[3];
         private float _now, _sayUntil, _questUntil, _omenUntil;
         private int _stage = -1, _purseShown = -1, _armShown = -1, _ritesShown = -1;
         private Inventory? _pack;
@@ -71,7 +81,10 @@ namespace LongNight.Interface
         {
             KeyName = keyName;
             _rites = Ui.Box("rites");
-            VisualElement vitals = Ui.Box("vitals", _rites, Ui.Box("arms", _arm, _armName, _purse, _state), _health, Spacer(7), _breath, Ui.Box("small-gauges", _food, _oil));
+            _crafts = Ui.Box("crafts hidden");
+            for (int i = 0; i < _craft.Length; i++) _crafts.Add(Ui.Box("craft backed", _craftKeys[i] = Ui.Text("", "key craft-key"), _craftTexts[i] = Ui.Text("")));
+            _manaBox = Ui.Box("hidden", Spacer(7), _mana);
+            VisualElement vitals = Ui.Box("vitals", _rites, _crafts, Ui.Box("arms backed", _arm, _armName, _purse, _state), _health, Spacer(7), _breath, _manaBox, Ui.Box("small-gauges", _food, _oil));
             _state.style.marginLeft = 22;
             _belt = Ui.Box("belt");
             for (int i = 0; i < Belt.Keys; i++) AddSlot(i);
@@ -121,7 +134,7 @@ namespace LongNight.Interface
         {
             LastWord = text;
             for (int i = _notes.Count - 1; i >= 0; i--) if (_notes[i].Label.text == text) { _notes[i].Label.RemoveFromHierarchy(); _notes.RemoveAt(i); }
-            Label l = Ui.Text(text, "toast");
+            Label l = Ui.Text(text, "toast backed");
             _toasts.Add(l);
             _notes.Add((l, _now + 6.5f));
             while (_notes.Count > 5) { _notes[0].Label.RemoveFromHierarchy(); _notes.RemoveAt(0); }
@@ -156,7 +169,7 @@ namespace LongNight.Interface
         /// <summary>Forgets the last world.</summary>
         public void Reset()
         {
-            _stage = _purseShown = _armShown = _ritesShown = -1; _pack = null; _sayUntil = _questUntil = _omenUntil = 0;
+            _stage = _purseShown = _armShown = _ritesShown = _craftShown = -1; _pack = null; _sayUntil = _questUntil = _omenUntil = 0;
             foreach ((Label l, _) in _notes) l.RemoveFromHierarchy();
             _notes.Clear();
             _say.Fade(false); _quest.Fade(false); _omen.Fade(false); _boss.Fade(false); _middle.Say("");
@@ -168,16 +181,17 @@ namespace LongNight.Interface
         {
             _now += f.dt;
             SelfState self = f.snapshot.Self;
-            _health.Set((float)Math.Min(1, self.Health / 100), (float)(self.Owed / 100), f.dt);
+            _health.Set((float)Math.Min(1, self.Health / self.MaxHealth), (float)(self.Owed / self.MaxHealth), f.dt);
             _breath.Tone(_now < _breathlessUntil ? Ui.Blood : Breath);
-            _breath.Set((float)(f.stamina / Stamina.Max), 0, f.dt * 3);
+            _breath.Set((float)(f.stamina / self.MaxStamina), 0, f.dt * 3);
             _food.Set((float)(self.Food / Hunger.Max), true, self.Food < Hunger.Weak, self.Sated > 0);
             _oil.Set((float)(self.Oil / Survival.LanternOilMax), self.LanternLit, self.LanternLit && self.Oil < 12);
             StepArms(self);
             StepBelt(self, f);
             StepDial(f);
             StepQuest(f.snapshot.Quest);
-            StepParty(f.snapshot, self);
+            StepParty(f.snapshot, self, f.patientId);
+            StepCrafts(self, f);
             StepRites(self);
             StepTracks(f.tracks);
 
@@ -249,7 +263,7 @@ namespace LongNight.Interface
             _questUntil = _now + 9;
         }
 
-        private void StepParty(SnapshotMessage s, SelfState self)
+        private void StepParty(SnapshotMessage s, SelfState self, int patient)
         {
             int n = 0;
             bool hasHelp = false;
@@ -262,11 +276,12 @@ namespace LongNight.Interface
                 {
                     var mate = new Mate { Text = Ui.Text(""), Health = new Gauge(new Color32(176, 66, 50, 255), 7) };
                     mate.Health.style.width = 230; mate.Health.style.alignSelf = Align.FlexEnd;
-                    mate.Root = Ui.Box("mate", mate.Text, mate.Health);
+                    mate.Root = Ui.Box("mate backed", mate.Text, mate.Health);
                     _mates.Add(mate); _party.Add(mate.Root);
                 }
                 Mate q = _mates[n++];
                 q.Root.Show(true);
+                q.Text.EnableInClassList("ember", m.Id == patient);
                 q.Health.Set((float)m.Health, 0, 0.1f);
                 if (Time.frameCount % 12 == 0 || q.Text.text.Length == 0) q.Text.Say(Words.Mate(m, (int)Math.Round(GameMath.Distance(m.X, m.Z, self.Body.X, self.Body.Z) / 5) * 5));
             }
@@ -288,6 +303,27 @@ namespace LongNight.Interface
             for (int i = n; i < _tracks.Count; i++) _tracks[i].Show(false);
         }
 
+        /// <summary>What a Professor can do, with its keys and what it waits for, and her strength. Nobody else sees any of it.</summary>
+        private void StepCrafts(SelfState self, in HudFrame f)
+        {
+            bool has = self.MaxMana > 0;
+            _crafts.Show(has); _manaBox.Show(has);
+            if (!has) return;
+            _mana.Tone(self.Aura == AuraKind.Shadow ? Dark : Strength);
+            _mana.Set((float)(self.Mana / self.MaxMana), 0, f.dt * 2);
+            int key = Words.CraftKey(self, f.patientId, f.canMendPatient) * 2 + (f.gamepad ? 1 : 0);
+            // Keys may be changed at any time, so the words are made anew now and then.
+            if (key == _craftShown && Time.frameCount % 60 != 0) return;
+            _craftShown = key;
+            Words.Crafts(self, f.patient, f.canMendPatient, _craft);
+            for (int i = 0; i < _craft.Length; i++)
+            {
+                _craftKeys[i].Say(KeyName(_craft[i].Action)); _craftTexts[i].Say(_craft[i].Text);
+                _craftTexts[i].parent.EnableInClassList("craft-waits", !_craft[i].IsReady);
+            }
+        }
+        private int _craftShown = -1;
+
         private void StepRites(SelfState self)
         {
             int key = self.Rites.Count;
@@ -296,7 +332,7 @@ namespace LongNight.Interface
             _ritesShown = key;
             for (int i = 0; i < self.Rites.Count; i++)
             {
-                if (i == _riteLabels.Count) { Label l = Ui.Text(""); _riteLabels.Add(l); _rites.Add(Ui.Box("rite", l)); }
+                if (i == _riteLabels.Count) { Label l = Ui.Text(""); _riteLabels.Add(l); _rites.Add(Ui.Box("rite backed", l)); }
                 RiteState r = self.Rites[i];
                 Trophy t = Trophies.Get(r.Id);
                 Label label = _riteLabels[i];
