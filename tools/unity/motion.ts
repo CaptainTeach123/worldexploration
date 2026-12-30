@@ -6,11 +6,11 @@
  */
 import { readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { NodeIO, type Document } from '@gltf-transform/core';
+import { NodeIO, type Document, type Primitive } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import * as THREE from 'three/webgpu';
 import { footTracks, measureStride, type Gait, type JointDef } from '@nocturne/engine/animation/clip';
-import { STYLES } from '../../apps/client/src/characters/cast';
+import { STYLES as CAST } from '../../apps/client/src/characters/cast';
 import { GRIPS, LANTERN, STAFF } from '../../apps/client/src/characters/gear';
 import { Hound } from '../../apps/client/src/characters/hound';
 import { HEAVE, STRIKES } from '../../apps/client/src/characters/strikes';
@@ -19,6 +19,10 @@ import { ART, borrow, json, put, r, SOURCE, TMP } from './lib';
 if (!SOURCE) throw new Error('Set TLN_SOURCE to the folder of raw character exports');
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS), IMPORT = 'tools/import-models.ts';
 const b64 = (a: Float32Array | Uint16Array | Uint32Array): string => Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('base64');
+
+/** The two beasts that the browser game never received. Their height is measured to the very top: hair and antlers. */
+const STYLES = { ...CAST, marrow: { height: 3.4, gaits: [], stand: ['stand'], girth: [0.09, 0.08, 0.1] as const, glide: true, tone: 1 }, saint: { height: 4.6, gaits: [], stand: ['stand'], girth: [0.1, 0.09, 0.12] as const, heavy: true, tone: 1 } };
+const TO_THE_TOP = ['marrow', 'saint'];
 
 // --- Clips -----------------------------------------------------------------------------------------------------------
 
@@ -44,11 +48,18 @@ const { clips, joints, close } = await run();
 
 const { GOWNS, drape } = borrow(IMPORT, 'interface Gown {', 'await Promise.all(names', ['GOWNS', 'drape'], { THREE }) as { GOWNS: Record<string, unknown>; drape: (d: Document, g: unknown) => number };
 interface Joint { name: string; parent: string | null; /** Place and turn in the frame of the character at rest. */ p: number[]; q: number[] }
+/** Heights of the vertices of a skinned mesh as it stands in its file. */
+const standing = (p: Primitive, bind: THREE.Matrix4[]): number[] => {
+  const P = p.getAttribute('POSITION')!, A = p.getAttribute('JOINTS_0')!, W = p.getAttribute('WEIGHTS_0')!, o = new THREE.Vector3();
+  return Array.from({ length: P.getCount() }, (_, i) => { const w = W.getElement(i, []) as number[]; return (A.getElement(i, []) as number[]).reduce((y, j, c) => (w[c] ? y + w[c] * o.fromArray(P.getElement(i, []) as number[]).applyMatrix4(bind[j]).y : y), 0); });
+};
 const people: Record<string, unknown> = {};
 for (const name of Object.keys(STYLES) as (keyof typeof STYLES)[]) {
   const d = await io.read(join(SOURCE, `${name}.rig.glb`)); if (GOWNS[name]) drape(d, GOWNS[name]);
   const root = d.getRoot(), skin = root.listSkins()[0], nodes = skin.listJoints(), world = nodes.map((n) => new THREE.Matrix4().fromArray(n.getWorldMatrix())), ibm = skin.getInverseBindMatrices()!, bind = world.map((w, i) => w.clone().multiply(new THREE.Matrix4().fromArray(ibm.getElement(i, []) as number[])));
-  const end = root.listNodes().find((n) => n.getName() === 'head_end')!, k = STYLES[name].height / end.getWorldTranslation()[1];
+  const end = root.listNodes().find((n) => n.getName() === 'head_end')!;
+  let k = STYLES[name].height / end.getWorldTranslation()[1];
+  if (TO_THE_TOP.includes(name)) k = STYLES[name].height / Math.max(...standing(root.listMeshes()[0].listPrimitives()[0], bind));
   const list: Joint[] = joints.map((j) => { const i = nodes.findIndex((n) => n.getName() === j), p = new THREE.Vector3(), q = new THREE.Quaternion(); world[i].decompose(p, q, new THREE.Vector3()); const up = nodes[i].getParentNode()!.getName(); return { name: j, parent: joints.includes(up) ? up : null, p: p.multiplyScalar(k).toArray(), q: q.toArray() }; });
   const prim = root.listMeshes()[0].listPrimitives()[0], P = prim.getAttribute('POSITION')!, N = prim.getAttribute('NORMAL')!, U = prim.getAttribute('TEXCOORD_0')!, A = prim.getAttribute('JOINTS_0')!, W = prim.getAttribute('WEIGHTS_0')!, n = P.getCount();
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), sj = new Uint16Array(n * 4), sw = new Float32Array(n * 4), v = new THREE.Vector3(), o = new THREE.Vector3(); let top = 0, low = 1e9;
