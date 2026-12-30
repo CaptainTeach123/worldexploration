@@ -138,7 +138,10 @@ namespace LongNight.Play.Tests
                 for (int i = 0; i < person.ByDay.Count; i++) played.Add($"say_{person.Voice}_d{i}");
                 for (int i = 0; i < (person.ByNight?.Count ?? 0); i++) played.Add($"say_{person.Voice}_n{i}");
             }
-            var have = new HashSet<string>(Recordings().Select(r => System.Text.RegularExpressions.Regex.Replace(r, @"_\d+$", "")));
+            var have = new HashSet<string>(Recordings().Select(r => Levels.CueOf(r).Cue));
+            // Each line of a shade has its own words on the screen, so the game asks for that one and never for any of its moment.
+            string[] taunts = LongNight.Session.TauntBook.All.Select(l => l.Name).ToArray();
+            Assert.That(taunts.Except(have), Is.Empty, "taunts without a recording"); played.UnionWith(taunts);
             CueTable table = Table();
             string[] idle = have.Where(c => !played.Contains(c) && !code.Contains($"\"{c}\"")).ToArray();
             Assert.That(idle, Is.Empty, "recordings that nothing plays");

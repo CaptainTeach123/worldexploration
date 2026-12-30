@@ -152,3 +152,73 @@ Existing voices: Lily (Captain Ysolde), George (Bram), Jeanette (Mother Tansy), 
 - **say_smith_hail_professor.mp3**: [tired] [gruffly] You want an edge on that trowel? Give it here. Out there you may have to dig faster than you are used to.
 - **say_warden_captain_hail_professor.mp3**: [tired] [quietly] You wrote to me about the girl. Four letters. I read every one of them, and I had nothing to put in an answer.
 - **story_professor.mp3**: [tired] [slowly] You sent your best pupil. [pause] (the story of the Professor in Callings.cs, word for word)
+- **taunt_alone_1.ogg** (a woman): [whispering] [slowly] They have not noticed that you are gone.
+- **taunt_alone_2.ogg** (a man): [whispering] [slowly] How far away their lamp is.
+- **taunt_alone_3.ogg** (a woman): [whispering] [slowly] Call out. Go on. See who turns round.
+- **taunt_alone_4.ogg** (a man): [whispering] [slowly] They are walking on.
+- **taunt_alone_cook_1.ogg** (a woman): [whispering] [slowly] You laid eleven places. Who sits with you now?
+- **taunt_alone_farmer_1.ogg** (a woman): [whispering] [slowly] One furrow, and nobody at the end of it.
+- **taunt_chosen_1.ogg** (a woman): [whispering] [slowly] That one.
+- **taunt_chosen_2.ogg** (a man): [whispering] [slowly] You. We have talked about it.
+- **taunt_chosen_3.ogg** (a woman): [whispering] [slowly] Do not look at the others. It is you.
+- **taunt_chosen_4.ogg** (a man): [whispering] [slowly] We only need the one.
+- **taunt_chosen_merchant_1.ogg** (a woman): [whispering] [slowly] Your name is on the paper. We can read.
+- **taunt_chosen_professor_1.ogg** (a woman): [whispering] [slowly] Come and be examined, Professor.
+- **taunt_chosen_soldier_1.ogg** (a man): [whispering] [slowly] The mail is heavy. Put it down, soldier.
+- **taunt_dark_1.ogg** (a woman): [whispering] [slowly] There. Now we are all the same.
+- **taunt_dark_2.ogg** (a man): [whispering] [slowly] You held it so carefully.
+- **taunt_dark_3.ogg** (a woman): [whispering] [slowly] Now you may come in.
+- **taunt_dark_4.ogg** (a man): [whispering] [slowly] Shut your eyes. It makes no difference.
+- **taunt_dawn_1.ogg** (a woman): [whispering] [slowly] It is getting light. Stay with us a little.
+- **taunt_dawn_2.ogg** (a man): [whispering] [slowly] We do not mind the sun. It is only the waking.
+- **taunt_dawn_3.ogg** (a woman): [whispering] [slowly] Tomorrow, then.
+- **taunt_dawn_4.ogg** (a man): [whispering] [slowly] You will be further from home tomorrow.
+- **taunt_fallen_1.ogg** (a woman): [whispering] [slowly] Lie still. That is all there is to it.
+- **taunt_fallen_2.ogg** (a man): [whispering] [slowly] It is not so hard, is it?
+- **taunt_fallen_3.ogg** (a woman): [whispering] [slowly] There is room beside us.
+- **taunt_fallen_4.ogg** (a man): [whispering] [slowly] They are deciding whether to come back for you.
+- **taunt_fallen_cook_1.ogg** (a woman): [whispering] [slowly] Who will feed them now?
+- **taunt_healing_1.ogg** (a woman): [whispering] [slowly] Mend it. We will only open it again.
+- **taunt_healing_2.ogg** (a man): [whispering] [slowly] Such warm hands. Give them here.
+- **taunt_healing_3.ogg** (a woman): [whispering] [slowly] You could not do that for us.
+- **taunt_healing_4.ogg** (a man): [whispering] [slowly] Every one of us was somebody's patient.
+- **taunt_healing_professor_1.ogg** (a woman): [whispering] [slowly] You sent her to us, Professor. Send us another.
+- **taunt_hurt_1.ogg** (a woman): [whispering] [slowly] You are leaving some of it behind.
+- **taunt_hurt_2.ogg** (a man): [whispering] [slowly] It gets warm, and then it does not hurt.
+- **taunt_hurt_3.ogg** (a woman): [whispering] [slowly] Sit down a moment. Only a moment.
+- **taunt_hurt_4.ogg** (a man): [whispering] [slowly] We remember that. The first of it is the worst.
+- **taunt_hurt_merchant_1.ogg** (a woman): [whispering] [slowly] What is it worth to you now?
+- **taunt_hurt_soldier_1.ogg** (a man): [whispering] [slowly] He bled for longer than that before anybody came.
+- **taunt_mourning_1.ogg** (a woman): [whispering] [slowly] Thank you.
+- **taunt_mourning_2.ogg** (a woman): [whispering] [slowly] That one had children.
+- **taunt_mourning_3.ogg** (a woman): [whispering] [slowly] You did not even ask who it was.
+- **taunt_mourning_4.ogg** (a man): [whispering] [slowly] We shall see them tomorrow night.
+- **taunt_rush_1.ogg** (a woman): [whispering] [slowly] Now.
+- **taunt_rush_2.ogg** (a woman): [whispering] [slowly] Listen how quiet it is.
+- **taunt_rush_3.ogg** (a woman): [whispering] [slowly] That is enough walking.
+- **taunt_rush_4.ogg** (a man): [whispering] [slowly] Say your name once more. It is the last time that it means anything.
+- **taunt_shadow_1.ogg** (a woman): [whispering] [slowly] Oh. You are one of ours.
+- **taunt_shadow_2.ogg** (a man): [whispering] [slowly] Let it have the rest of you.
+- **taunt_shadow_3.ogg** (a woman): [whispering] [slowly] It fits you better than the other one.
+- **taunt_shadow_4.ogg** (a man): [whispering] [slowly] Stay like this. They will learn to be afraid of you.
+- **taunt_shadow_professor_1.ogg** (a woman): [whispering] [slowly] Your pupil did not know you, at the end. Would she now?
+- **taunt_stalked_1.ogg** (a woman): [whispering] [slowly] We have been behind you since the last bend.
+- **taunt_stalked_2.ogg** (a man): [whispering] [slowly] You need not hurry. We never do.
+- **taunt_stalked_3.ogg** (a woman): [whispering] [slowly] One set of footprints. Look again.
+- **taunt_stalked_4.ogg** (a man): [whispering] [slowly] You walk like somebody who is expected.
+- **taunt_stalked_5.ogg** (a woman): [whispering] [slowly] It was a good road, before you.
+- **taunt_stalked_cook_1.ogg** (a woman): [whispering] [slowly] Something smells of mutton. Something always does.
+- **taunt_stalked_farmer_1.ogg** (a man): [whispering] [slowly] Your father walks here too. He asks after the field.
+- **taunt_stalked_merchant_1.ogg** (a man): [whispering] [slowly] Nine days late in the season. We counted them with you.
+- **taunt_stalked_professor_1.ogg** (a woman): [whispering] [slowly] She pressed a flower here. She pressed very hard.
+- **taunt_stalked_soldier_1.ogg** (a man): [whispering] [slowly] He is still at the gate. Your brother. He is still waiting for the relief.
+- **taunt_swarm_1.ogg** (a woman): [whispering] [slowly] Lean on us.
+- **taunt_swarm_2.ogg** (a man): [whispering] [slowly] Closer. Closer. There.
+- **taunt_swarm_3.ogg** (a woman): [whispering] [slowly] You cannot push all of us.
+- **taunt_swarm_4.ogg** (a man): [whispering] [slowly] We were cold. You are not.
+- **taunt_swarm_5.ogg** (a woman): [whispering] [slowly] This way. Away from them. Yes.
+- **taunt_swarm_cook_1.ogg** (a man): [whispering] [slowly] We were at your table. We are still hungry.
+- **taunt_swarm_farmer_1.ogg** (a man): [whispering] [slowly] You buried him badly. He said so.
+- **taunt_swarm_merchant_1.ogg** (a man): [whispering] [slowly] Eleven people. Are you still counting wagons?
+- **taunt_swarm_professor_1.ogg** (a woman): [whispering] [slowly] Tell us what it is, Professor. Tell us which leaf.
+- **taunt_swarm_soldier_1.ogg** (a man): [whispering] [slowly] Hold the gate, soldier. Hold it as he did.

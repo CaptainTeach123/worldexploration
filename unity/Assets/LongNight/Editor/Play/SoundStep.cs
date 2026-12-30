@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using LongNight.Editor.Build;
 using LongNight.Sound;
 using UnityEditor;
@@ -14,9 +13,7 @@ namespace LongNight.Editor.Play
     /// <summary>Gathers the recordings of Art/Sound into the library, by the names of their files: cue_1, cue_2 and so on.</summary>
     public static class SoundStep
     {
-        private static readonly Regex Take = new Regex(@"^(?<cue>.+?)_(?<take>\d+)$", RegexOptions.CultureInvariant);
-
-        [BuildStep(520, "Sounds and mixing desk", Version = 4, Optional = true)]
+        [BuildStep(520, "Sounds and mixing desk", Version = 5, Optional = true)]
         public static void Run()
         {
             SoundLibrary library = PlayPaths.Open<SoundLibrary>(PlayPaths.Library);
@@ -46,10 +43,9 @@ namespace LongNight.Editor.Play
                     string path = AssetDatabase.GUIDToAssetPath(guid), name = Path.GetFileNameWithoutExtension(path);
                     var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
                     if (clip == null) continue;
-                    Match m = Take.Match(name);
-                    string cue = m.Success ? m.Groups["cue"].Value : name;
+                    (string cue, int take) = Levels.CueOf(name);
                     if (!takes.TryGetValue(cue, out List<(int, AudioClip)>? list)) takes[cue] = list = new List<(int, AudioClip)>();
-                    list.Add((m.Success ? int.Parse(m.Groups["take"].Value) : 0, clip));
+                    list.Add((take, clip));
                 }
             }
             return takes.Select(t => new SoundLibrary.Entry { cue = t.Key, takes = t.Value.OrderBy(x => x.Number).Select(x => x.Clip).ToArray(), gains = t.Value.OrderBy(x => x.Number).Select(x => (float)levels.Of(x.Clip.name)).ToArray() }).ToList();

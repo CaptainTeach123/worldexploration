@@ -24,7 +24,7 @@
 ## Unity version
 
 - **The packs have not been seen in Unity.** Their motion, and whole hunts at the camera of the game, were looked at in still pictures of our own renderer, and their minds in plans from above. Darkness, eyes, smoke, ash, sounds, music and words on the screen are untried, and so is the cost on the graphics card.
-- **The demons have borrowed voices, and their leader a borrowed body.** A Reeve is the Voice with a staff. Riblings and Murmurs have their own bodies, and still the voices of others. The taunts have no recordings, so they can only be read.
+- **The demons have borrowed voices, and their leader a borrowed body.** A Reeve is the Voice with a staff. Riblings and Murmurs have their own bodies, and still the voices of others. The taunts are recorded, and no person has listened to all of them.
 - **The push of a pack is not foretold to the inch.** Over a slow line that loses packets, nine of ten answers of the server move the player by less than 22 cm, and a single one by up to 70 cm.
 
 - **A corner of the hem of a shade goes into the ground** by up to 14 cm for a moment in some falls. Everything else of its skin stays above, or within 7 cm.

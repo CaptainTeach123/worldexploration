@@ -22,7 +22,7 @@ namespace LongNight.Editor.Play
         {
             bool Is(string start) => name.StartsWith(start, StringComparison.Ordinal);
             if (Is("amb_") || Is("story_") || name == "narration") return Way.Streamed;
-            return Is("music_") || Is("say_") || name == "gate_call" || Is("bell_") || Is("thunder") || IsBorrowed(name) ? Way.Packed : Way.AtOnce;
+            return Is("music_") || Is("say_") || Is("taunt_") || name == "gate_call" || Is("bell_") || Is("thunder") || IsBorrowed(name) ? Way.Packed : Way.AtOnce;
         }
 
         /// <summary>Lines of the Borrowed Voice, but not its cries and blows.</summary>

@@ -15,7 +15,7 @@ Packs of Riblings and Murmurs, and now and then a Reeve, hunt at night. Bodies a
 | What a pack thinks, and who may strike | `PackMind.cs`, `Turns.cs`, `Weakness.cs`, `PackDirector.cs` |
 | **Where a model comes in** | `Game/Characters/Motion/Fiends/FiendForms.cs`. `ribling` is drawn at 0.62 of the size at which it is modelled, `murmur_shroud` and `murmur_drowned` at true size, one or the other by the id. The Reeve still wears the Voice, blackened: a rigged model called `reeve` in `Art/Characters`, with the joints of the Voice in `rigs.json`, takes its place |
 | How they move and die | `RiblingActs.cs`, `MurmurActs.cs` beside it, times in `BeastTimes.cs` |
-| What the shades say | `tools/unity/taunts.txt`, then `python tools/unity/taunts.py`. A recording called `taunt_<moment>_<n>` is found by its name. Until there are any, the words are only shown |
+| What the shades say | `tools/unity/taunts.txt`, then `python tools/unity/taunts.py`. Each has a recording in `Art/Sound/Voice` with the same name, listed in `sounds.json`; a new line is only shown until it has one, and `SoundTests` says which are missing |
 | Whole nights between bots | `unity/Tools/Balance`, `-- night 40 walk apart press` |
 
 **Measured, 40 nights a row, bots:** all of a careful company of four live in 100, 100, 82 and 88 of 100 nights in steps I to IV, and of a careless one in 100, 100, 82 and 30. Alone it is 100, 100, 62, 75 and 98, 92, 42, 15. Give or take 7. Alone in the middle of the river in step IV a careful one loses 60 to 120 health in a night and is slain in about one of eight. This is with hunters who go in first when they are badly hurt. A kept fire holds every small one off in steps I to III, as planned: the Snuffers of stage 3 are to bank it.

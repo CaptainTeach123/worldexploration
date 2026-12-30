@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using LongNight.Rules;
 
@@ -18,6 +19,18 @@ namespace LongNight.Sound
         private readonly Dictionary<string, double> _decibels = new Dictionary<string, double>(StringComparer.Ordinal);
 
         public IReadOnlyDictionary<string, double> Decibels => _decibels;
+
+        /// <summary>
+        /// What the game asks for to hear a recording, and which take it is: blow_tail_2 is the second take of blow_tail. The
+        /// lines of the shades are no takes of each other. Each has its own words, and so it keeps its whole name.
+        /// </summary>
+        /// <param name="name">The file without its folder and extension.</param>
+        public static (string Cue, int Take) CueOf(string name)
+        {
+            int at = name.LastIndexOf('_');
+            if (at <= 0 || name.StartsWith("taunt_", StringComparison.Ordinal)) return (name, 0);
+            return int.TryParse(name.Substring(at + 1), NumberStyles.None, CultureInfo.InvariantCulture, out int take) ? (name.Substring(0, at), take) : (name, 0);
+        }
 
         /// <param name="json">The text of sounds.json.</param>
         /// <exception cref="InvalidDataException">It is not that.</exception>
