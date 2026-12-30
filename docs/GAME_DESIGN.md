@@ -34,6 +34,21 @@ Each character has one calling, chosen on the title screen and kept for good. So
 
 The belly empties in 52 minutes, faster when running. Below 20% breath returns slowly and rest does not heal. At zero, health drains to 25 and stops. Bread fills a quarter. A cooked meal heals 30 to 80, fills up to 90%, and stops hunger entirely for 4 to 16 minutes.
 
+## A day of twelve minutes (Unity version)
+
+One day and night last 12 minutes: dawn 0:45, day 5:15, dusk 1:15, night 4:45. The way to the abbey takes about 35 minutes on foot, so it spans about three nights, and where to be when each one falls is the question the player keeps answering.
+
+- **Every phase must be worth looking at.** Because light changes quickly, it changes visibly: long shadows swing, windows light one by one, mist rises at dusk and burns off after dawn, frost forms in the high country, wet stone dries.
+- **The town keeps hours.** People open shutters, sweep, carry water, trade, argue, eat, close up, hurry home before the bell, bar the door. A lamplighter walks the lamps in order at dusk and puts them out at dawn. The dead cart comes before dawn. Guards change at the gate. Each person has a home, a trade and a small routine, and remembers the player's calling.
+- **The wild keeps hours too.** Birds, crows, deer, rats, moths and frogs each have their time, and all of them fall silent before a beast comes.
+- **Beasts stay rare.** At most one in a night and about every second night. A fight that has begun does not end because the sun rises: the beast fights on, weaker, and leaves if it can.
+- **Survival fits the shorter day.** A full lantern lasts one night and a little more, a camp of five pieces of wood lasts one night, a full belly lasts two days, a cooked meal holds hunger off for a whole day. Shops, haggling and traders' purses follow the new day.
+- Durations stay configuration.
+
+## Detail
+
+Detail means things to notice, not only more objects: what people left behind, what weather and time do to surfaces, small motion everywhere, and close views that hold up at the nearest zoom.
+
 ## Mythical beasts (being built)
 
 Encounters are few, and every one matters. The road holds five named beasts, each with a place, a history and a way to be beaten. There are no packs of small enemies.

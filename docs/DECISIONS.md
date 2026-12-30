@@ -14,3 +14,4 @@
 12. **Night has one warm colour: fire.** Everything else goes to cold slate under a large moon.
 13. **Few, meaningful beasts, and permanent death.** Asked for by the owner. Loot is personal and tied to a calling, so that a company never argues over it. Gear lasts until its owner dies, and so does the character.
 14. **The rebuild in Unity is on again, for Windows PC only.** The owner decided this because the browser version lagged on a PC with an RTX 3080. The browser version is frozen as it stands. The C# rules and the exported art, made during the first attempt, are the starting point.
+15. **A day lasts 12 minutes in the Unity version.** Asked for by the owner, together with much more detail. The journey now spans about three nights. The browser version keeps its 45 minutes.
