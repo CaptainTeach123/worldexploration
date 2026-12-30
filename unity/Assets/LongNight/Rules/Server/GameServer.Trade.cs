@@ -18,8 +18,9 @@ namespace LongNight.Rules
         private Townsperson? TraderFor(ServerPlayer p, int id)
         {
             if (!p.IsUp || !_peopleById.TryGetValue(id, out Townsperson? n) || n.Info.Shop == null) return null;
+            bool isFar = p.FarTrader == id && p.DistanceTo(p.FarFrom.X, p.FarFrom.Z) < 4 && Director.Awake == null;
             // Some traders wander. A stall that has stopped answering must say so.
-            if (n.Indoors || p.DistanceTo(n.X, n.Z) > 5) { Toast(p, $"{n.Info.Name} is too far away."); return null; }
+            if (!isFar && (n.Indoors || p.DistanceTo(n.X, n.Z) > 5)) { Toast(p, $"{n.Info.Name} is too far away."); return null; }
             if (n.PurseDay != Clock.Day) { n.PurseDay = Clock.Day; n.Purse = Prices.DailyPurse; }
             return n;
         }
@@ -32,6 +33,7 @@ namespace LongNight.Rules
             Townsperson? n = TraderFor(p, trader);
             if (n == null) return;
             ShopId shop = n.Info.Shop!.Value;
+            p.Charm.Trader = n.Info.Id;
             Deal? deal = DealWith(p, n);
             IReadOnlyList<Goods> goods = Shops.StockOf(shop, p.CallingId);
             var stock = new StockLine[goods.Count];
@@ -44,6 +46,16 @@ namespace LongNight.Rules
             }
             Deal? terms = p.CallingId == CallingId.Merchant ? deal?.Copy() ?? new Deal(Clock.Day) : null;
             Tell(new ShopEvent(trader, p.Id, again, n.Purse, stock, offers, terms), p);
+        }
+
+        /// <summary>Deals with the last trader spoken to, wherever they are. False when there was none.</summary>
+        internal bool OpenShopFromAfar(ServerPlayer p)
+        {
+            Townsperson? n = _people.Find(q => q.Info.Id == p.Charm.Trader && q.Info.Shop != null);
+            if (n == null) return false;
+            p.FarTrader = n.Id; p.FarFrom = new GroundPoint(p.Body.X, p.Body.Z);
+            OpenShop(p, n.Id);
+            return true;
         }
 
         private void Buy(ServerPlayer p, int trader, Goods goods)

@@ -41,9 +41,13 @@ namespace LongNight.Rules
             _devCommands = options.AllowDevCommands;
             _persistence = options.Persistence;
             _town = new TownLife(_people, _players, Physics, _random);
+            _huntRandom = new Rng(unchecked(options.Seed * 2654435761u + 97));
+            _charms = new Charms(this);
+            Director = new Director(this, _huntRandom);
+            _hunts = options.Hunts;
 
             // The order below decides every id and the first random numbers.
-            foreach (Territory t in map.Territories) _beasts.Add(new Beast(NextId(), t, this));
+            foreach (Territory t in map.Territories) { _beasts.Add(new Beast(NextId(), t, this)); _musters.Add(new Muster()); }
             foreach (PersonInfo info in People.In(map))
             {
                 var person = new Townsperson(NextId(), info, map.Height(info.X, info.Z), _random.Next() * 6);
@@ -68,10 +72,14 @@ namespace LongNight.Rules
         /// <summary>Players in the world, with those whose place is being held.</summary>
         public int PlayerCount => _players.Count;
         public int EntityCount => _players.Count + _beasts.Count + _people.Count + _things.Count;
+        /// <summary>The five beasts, in the order of <see cref="CreatureKind"/>, whether they are awake or not.</summary>
         public IReadOnlyList<Beast> Beasts => _beasts;
+        public IReadOnlyList<Grave> Graves => _graves;
+        /// <summary>Beasts that will never return to this world.</summary>
+        public IReadOnlyCollection<CreatureKind> Slain => Director.Slain;
         public IReadOnlyList<Townsperson> Townspeople => _people;
 
-        internal IReadOnlyList<ServerPlayer> Players => _players;
+        internal List<ServerPlayer> Players => _players;
         internal ThingList Things => _things;
         internal Rng Random => _random;
         internal WeatherSystem WeatherSystem => _weather;
@@ -89,8 +97,11 @@ namespace LongNight.Rules
             if (TickCount % 10 == 0) FocusOnPlayers(6);
             ForgetOldNoises();
             StepPlayers();
+            if (_hunts && TickCount % DirectorEvery == 0) Director.Step();
             LookAtPrey();
             StepBeasts();
+            StepTelegraphs();
+            LetNewcomersIn();
             StepTown();
             StepThings();
             _things.RemoveMarked();
@@ -129,11 +140,16 @@ namespace LongNight.Rules
         private void BeginPhase(DayPhase phase)
         {
             Tell(new PhaseEvent(phase));
+            Director.BeginPhase(phase);
             switch (phase)
             {
-                case DayPhase.Dusk: _bellAt = Now + 4; break;
-                case DayPhase.Night: PlaySound("gate_call", 0, 30, -112, 1); SetGate(false); WakeCreatures(); break;
-                case DayPhase.Day: SetGate(true); break;
+                case DayPhase.Dusk: _bellAt = Now + 4; _charms.BeginDusk(); break;
+                case DayPhase.Night: PlaySound("gate_call", 0, 30, -112, 1); SetGate(false); break;
+                case DayPhase.Day:
+                    SetGate(true);
+                    foreach (ServerPlayer p in _players) if (p.IsUp && p.IsHere) p.Dawns++;
+                    foreach (Muster m in _musters) m.Clear();
+                    break;
             }
         }
 

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using NUnit.Framework;
 
@@ -10,6 +12,8 @@ namespace LongNight.Rules.Tests
     /// Plays recorded sessions again: whole nights, trade, cooking, a town and an expedition. What clients sent goes
     /// in, and everything must come out the same. Tolerance: none for the state (every bit of every position and
     /// timer, every tenth tick) or for the count of random numbers, and 1e-9 for the messages.
+    /// <para>The beasts, folklore and death are new, so the recordings were made without beasts, and what the browser
+    /// version did not know is taken out of the messages before they are compared.</para>
     /// </summary>
     public sealed class RunTests
     {
@@ -36,7 +40,7 @@ namespace LongNight.Rules.Tests
                 _snapEvery = fixture.Maybe("snapEvery")?.GetInt32() ?? 300;
                 _server = new GameServer(World.Map, new GameServerOptions
                 {
-                    Cycle = new DayCycle(cycle.D("daylight"), cycle.D("twilight"), cycle.D("night")), Seed = Seed, AllowDevCommands = true, Persistence = this, Physics = map => new FlatPhysics(map),
+                    Cycle = new DayCycle(cycle.D("daylight"), cycle.D("twilight"), cycle.D("night")), Seed = Seed, AllowDevCommands = true, Hunts = false, Persistence = this, Physics = map => new FlatPhysics(map),
                 });
                 _expected = fixture.GetProperty("out").EnumerateArray();
                 _snapshots = fixture.GetProperty("snaps").EnumerateArray();
@@ -76,8 +80,8 @@ namespace LongNight.Rules.Tests
                 Assert.That(nextHash, Is.EqualTo(hashes.GetArrayLength()));
 
                 _server.SaveAll();
-                foreach (JsonProperty p in _fixture.GetProperty("saved").EnumerateObject()) Fixture.AssertSame(p.Value, Parse(_saved[p.Name]), $"save of {p.Name}");
-                Fixture.AssertSame(_fixture.GetProperty("savedWorld"), Parse(_savedWorld!), "saved world");
+                foreach (JsonProperty p in _fixture.GetProperty("saved").EnumerateObject()) Fixture.AssertSame(Known(p.Value.GetRawText()), Known(_saved[p.Name]), $"save of {p.Name}");
+                Fixture.AssertSame(_fixture.GetProperty("savedWorld"), Known(_savedWorld!), "saved world");
             }
 
             private void Pass(int client, JsonElement message, bool refused)
@@ -92,29 +96,14 @@ namespace LongNight.Rules.Tests
                 {
                     case "connect": _clients.Add(new Client(this, client)); break;
                     case "leave": _clients[client].Connection.Closed(); break;
-                    case "force": Force(message.S("kind"), message.S("state")); break;
                     default:
                         ClientMessage? read = ClientMessageJson.Read(message.GetRawText());
                         Assert.That(read, Is.Not.Null, message.GetRawText());
+                        if (read is JoinMessage j) read = new JoinMessage(Protocol.Version, j.Name, j.Token, j.Calling);
                         if (read is InputMessage input) _clients[client].Skip(input);
                         _clients[client].Connection.Receive(read);
                         break;
                 }
-            }
-
-            /// <summary>Puts the first creature of a kind into a state, to be sure of a fight.</summary>
-            private void Force(string kind, string state)
-            {
-                State<Beast> next = state switch
-                {
-                    "charge" => HoundStates.Charge,
-                    "chase" => VoiceStates.Chase,
-                    "lure" => VoiceStates.Lure,
-                    "walk" => WardenStates.Walk,
-                    "appeased" => WardenStates.Appeased,
-                    _ => throw new ArgumentException(state),
-                };
-                foreach (Beast b in _server.Beasts) if (b.Kind.Name() == kind) { b.States.Go(next); return; }
             }
 
             /// <summary>Compares each message with the next recorded one, in order.</summary>
@@ -123,7 +112,7 @@ namespace LongNight.Rules.Tests
                 if (message is SnapshotMessage s && s.Tick % _snapEvery != 0) return;
                 _writer.Clear();
                 ServerMessageJson.Write(message, _writer);
-                Check(ref message is SnapshotMessage ? ref _snapshots : ref _expected, client, Parse(_writer.ToString()));
+                Check(ref message is SnapshotMessage ? ref _snapshots : ref _expected, client, Known(_writer.ToString()));
             }
 
             private void Check(ref JsonElement.ArrayEnumerator list, int client, JsonElement actual)
@@ -132,7 +121,38 @@ namespace LongNight.Rules.Tests
                 Assert.That(list.MoveNext(), Is.True, $"{where}: nothing more was expected, but there was {actual.GetRawText()}");
                 JsonElement e = list.Current;
                 Assert.That((e.I(0), e.I(1)), Is.EqualTo((_tick, client)), $"expected {e.GetRawText()}, was {actual.GetRawText()}");
-                Fixture.AssertSame(e[2], actual, where);
+                Fixture.AssertSame(Known(e[2].GetRawText()), actual, where);
+            }
+
+            private static readonly HashSet<string> New = new HashSet<string>
+            {
+                "hush", "boon", "owed", "ebb", "trophies", "worn", "rites", "spared", "lost", "pact", "tracks", "dawns", "waits", "crowned", "grace", "trader", "graves", "hunt",
+                // The journal has gained two beasts.
+                "lore",
+            };
+
+            /// <summary>A message or a save without what is new in it.</summary>
+            private static JsonElement Known(string json)
+            {
+                JsonNode node = JsonNode.Parse(json)!;
+                Forget(node);
+                return Parse(node.ToJsonString());
+            }
+
+            private static void Forget(JsonNode? node)
+            {
+                if (node is JsonObject o)
+                {
+                    foreach (string name in New) o.Remove(name);
+                    // What clues say has changed as well.
+                    if (o["e"]?.GetValue<string>() == "say" && Lore.Clues.Any(c => c.Title == o["name"]!.GetValue<string>())) o.Remove("text");
+                    foreach (KeyValuePair<string, JsonNode?> p in o) Forget(p.Value);
+                }
+                else if (node is JsonArray a)
+                {
+                    for (int i = a.Count - 1; i >= 0; i--) if (a[i] is JsonObject e && e["e"] is System.Text.Json.Nodes.JsonValue kind && kind.TryGetValue(out string? name) && name == "lore") a.RemoveAt(i);
+                    foreach (JsonNode? item in a) Forget(item);
+                }
             }
 
             private static JsonElement Parse(string json) => JsonDocument.Parse(json).RootElement;

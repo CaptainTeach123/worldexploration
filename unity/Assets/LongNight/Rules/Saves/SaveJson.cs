@@ -5,10 +5,10 @@ using System.Collections.Generic;
 namespace LongNight.Rules
 {
     /// <summary>
-    /// Saves as JSON, in the format of the browser version, so that characters can move between the two. Anything
-    /// that is missing or unknown is left at its ordinary value.
+    /// Saves as JSON. Characters of the browser version can be read as well. Anything that is missing or unknown is
+    /// left at its ordinary value. Trophies, hunts and graves are in SaveJson.Fates.cs.
     /// </summary>
-    public static class SaveJson
+    public static partial class SaveJson
     {
         // --- Characters ---
 
@@ -30,6 +30,7 @@ namespace LongNight.Rules
                 w.EndObject();
             }
             w.EndObject();
+            WriteFate(c, w);
             w.EndObject();
             return w.ToString();
         }
@@ -46,10 +47,10 @@ namespace LongNight.Rules
             if (Names.Callings.TryParse(v["cls"]?.AsText, out CallingId calling)) c.Calling = calling;
             foreach (JsonValue weapon in v["weapons"]?.Items ?? Array.Empty<JsonValue>()) if (Names.Weapons.TryParse(weapon.AsText, out WeaponId w)) c.Weapons.Add(w);
             foreach (KeyValuePair<string, JsonValue> f in FieldsOf(v, "inv")) if (Names.Items.TryParse(f.Key, out ItemId item)) c.Pack[item] = Math.Max(0, Whole(f.Value, 0));
-            foreach (KeyValuePair<string, JsonValue> f in FieldsOf(v, "lore"))
-                if (Names.Lore.TryParse(f.Key, out LoreId entry)) foreach (JsonValue line in f.Value.Items) c.Journal.Learn(new Lesson(entry, Whole(line, 0)));
+            Read(v["lore"], c.Journal);
             foreach (KeyValuePair<string, JsonValue> f in FieldsOf(v, "deals"))
                 c.Deals[f.Key] = new Deal(Whole(f.Value["day"], 0), Math.Max(0, Math.Min(Haggling.Rounds, Whole(f.Value["won"], 0))), f.Value["done"]?.AsBool ?? false, f.Value["sour"]?.AsBool ?? false);
+            ReadFate(v, c);
             return c;
         }
 
@@ -66,6 +67,7 @@ namespace LongNight.Rules
             w.Name("taken").BeginArray();
             foreach (KeyValuePair<int, int> t in s.Taken) { w.BeginArray(); w.Value(t.Key); w.Value(t.Value); w.EndArray(); }
             w.EndArray();
+            WriteHunt(s, w);
             w.EndObject();
             return w.ToString();
         }
@@ -79,6 +81,7 @@ namespace LongNight.Rules
             if (Names.Weathers.TryParse(v["weather"]?.AsText, out Weather weather)) s.Weather = weather;
             foreach (KeyValuePair<string, JsonValue> f in FieldsOf(v, "purses")) s.Purses[f.Key] = Whole(f.Value, 0);
             foreach (JsonValue t in v["taken"]?.Items ?? Array.Empty<JsonValue>()) if (t.Items.Count == 2) s.Taken.Add(new KeyValuePair<int, int>(Whole(t.Items[0], -1), Whole(t.Items[1], 0)));
+            ReadHunt(v, s);
             return s;
         }
 
@@ -115,6 +118,12 @@ namespace LongNight.Rules
                 if (begun) w.EndArray();
             }
             w.EndObject();
+        }
+
+        internal static void Read(JsonValue? v, Journal journal)
+        {
+            foreach (KeyValuePair<string, JsonValue> f in (v ?? JsonValue.Null).Fields)
+                if (Names.Lore.TryParse(f.Key, out LoreId entry)) foreach (JsonValue line in f.Value.Items) journal.Learn(new Lesson(entry, Whole(line, 0)));
         }
 
         private static IEnumerable<KeyValuePair<string, JsonValue>> FieldsOf(JsonValue v, string name) => v[name]?.Fields ?? JsonValue.Null.Fields;

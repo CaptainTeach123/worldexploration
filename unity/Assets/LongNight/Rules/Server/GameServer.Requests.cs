@@ -27,6 +27,10 @@ namespace LongNight.Rules
                 case HaggleMessage m: Haggle(p, m.Trader); break;
                 case CookMessage m: if (CanAct(p)) StartCooking(p, m.Recipe); break;
                 case GiveMessage m: if (CanAct(p)) Give(p, m.To, m.Item); break;
+                case WearMessage m:
+                    if (IsAtRest(p)) Charms.Wear(p, m.Worn); else Toast(p, "Only at rest: inside walls, or by a lit fire with nothing near.");
+                    break;
+                case RiteMessage m: if (p.IsUp && p.Body.Action != ActionId.Drag) _charms.Call(p, m.Trophy); break;
                 case DevMessage m: if (_devCommands) RunDevCommand(p, m.Command, m.A, m.B); break;
             }
         }
@@ -66,6 +70,11 @@ namespace LongNight.Rules
                 case EntityKind.Gather: if (t.Amount > 0) GatherFrom(p, t); break;
                 case EntityKind.Clue: Read(t); break;
                 case EntityKind.Fire: FeedFire(p, t); break;
+                case EntityKind.Grave: Tell(new SayEvent(t.Id, "A grave", t.Grave!.Of.Inscription), t.X, t.Z); break;
+                case EntityKind.Sign:
+                    Omen omen = Omens.Of(t.Beast);
+                    Tell(new SayEvent(t.Id, omen.Sign, omen.Readings[t.Id % omen.Readings.Count]), t.X, t.Z);
+                    break;
             }
         }
 
@@ -94,7 +103,7 @@ namespace LongNight.Rules
             if (got == 0) { Toast(p, "You can carry no more of that."); return; }
             t.Amount = 0; t.GrowsBackAt = Now + GrowBackTime;
             Toast(p, $"{Items.Get(t.Item).Name} ×{got}");
-            if (t.Item == ItemId.Wood) Offend(t.X, t.Z, 0.12);
+            if (t.Item == ItemId.Wood) Offend(t.X, t.Z);
         }
 
         /// <summary>Reading is aloud, so companions close by learn it too.</summary>
@@ -146,7 +155,7 @@ namespace LongNight.Rules
             {
                 case ItemId.Bandage:
                     if (p.Health >= 100) Toast(p, "You have no wound to bind.");
-                    else { SpendOne(p, item); p.Health = Math.Min(100, p.Health + 45); }
+                    else { SpendOne(p, item); Heal(p, 45); HasHelped(p); }
                     break;
                 case ItemId.Oil:
                     if (p.Oil >= 95) Toast(p, "The lantern is full.");
@@ -179,24 +188,21 @@ namespace LongNight.Rules
             p.Pack.TryTake(item, 1);
         }
 
-        /// <summary>A true voice strips a borrowed one of its shape.</summary>
+        /// <summary>A true voice. Two of the beasts have to answer to it.</summary>
         private void RingBell(ServerPlayer p)
         {
             Body b = p.Body;
             p.NextUse = Now + 6;
             PlaySound("bell", b.X, b.Y + 1, b.Z, 0.35);
             MakeNoise(b.X, b.Z, 55, p.Id);
-            foreach (Beast c in _beasts) if (c.Kind == CreatureKind.Voice && VoiceStates.CanBeBared(c) && c.DistanceTo(b.X, b.Z) < 26) c.States.Go(VoiceStates.Bared);
+            Offer(p, ItemId.Bell, OfferReach);
         }
 
         private void LayRowan(ServerPlayer p)
         {
             SpendOne(p, ItemId.Rowan);
-            Beast? warden = null;
-            foreach (Beast c in _beasts) if (c.Kind == CreatureKind.Warden && !c.Asleep && c.DistanceTo(p.Body.X, p.Body.Z) < 22) { warden = c; break; }
-            if (warden == null || warden.States.Current == WardenStates.Slam) { Toast(p, "You lay the sprig down. Nothing answers."); return; }
-            warden.States.Go(WardenStates.Appeased);
-            Toast(p, "It bows its head. The wood goes quiet.");
+            _charms.LayRowan(p);
+            if (!Offer(p, ItemId.Rowan, OfferReach)) Toast(p, "You lay the sprig down. Nothing answers.");
         }
     }
 }

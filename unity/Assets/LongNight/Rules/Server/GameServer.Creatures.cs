@@ -4,36 +4,63 @@ using System.Collections.Generic;
 
 namespace LongNight.Rules
 {
-    // When creatures wake, what they can perceive, and how often they are simulated.
+    // The world as beasts see it, and what others may ask of them.
     public sealed partial class GameServer : ICreatureWorld
     {
-        /// <summary>No creature wakes closer to a player than this.</summary>
-        private const double WakeDistance = 55;
-        /// <summary>Beyond this nobody could perceive a creature, and it only drifts.</summary>
+        /// <summary>Whoever is nearer than this belongs to the company that a beast faces.</summary>
+        internal const double CompanyRadius = 130;
+        /// <summary>Beyond this nobody could perceive a beast, and the hunt is over.</summary>
         private const double ActiveDistance = 190;
-        private const int DriftEvery = 15;
+        private const double MireRadius = 6;
+        /// <summary>How far away something that is used reaches a beast.</summary>
+        private const double OfferReach = 26;
+        private const int DirectorEvery = 15;
         private const double NoiseLasts = 0.5;
 
+        /// <summary>For beasts alone, so that nothing they do changes the weather or the town.</summary>
+        private readonly Rng _huntRandom;
+        private readonly bool _hunts;
+        private readonly List<Muster> _musters = new List<Muster>();
         private readonly List<Prey> _prey = new List<Prey>(), _preyPool = new List<Prey>();
         private readonly List<NoiseMade> _noises = new List<NoiseMade>();
         private readonly PathFinder _paths = new PathFinder();
-        /// <summary>No serious attack begins before this.</summary>
-        private double _calmUntil;
 
-        /// <summary>What kind of night this is.</summary>
-        public double Menace { get; private set; } = 1;
+        internal Director Director { get; }
 
         DayPhase ICreatureWorld.Phase => Clock.Phase;
         double ICreatureWorld.Ambient => Clock.Light * 0.9 + 0.08;
-        Rng ICreatureWorld.Random => _random;
+        Rng ICreatureWorld.Random => _huntRandom;
         IReadOnlyList<Prey> ICreatureWorld.Prey => _prey;
         IReadOnlyList<NoiseMade> ICreatureWorld.Noises => _noises;
         PathFinder ICreatureWorld.Paths => _paths;
-        bool ICreatureWorld.MayAttack => Now > _calmUntil;
         bool ICreatureWorld.IsSanctuary(double x, double z) => Map.IsSanctuary(x, z);
-        void ICreatureWorld.PlaySound(string sound, double x, double y, double z, double volume) => PlaySound(sound, x, y, z, volume);
+        bool ICreatureWorld.IsRiver(double x, double z) => Map.Terrain.IsInRiver(x, z);
+        bool ICreatureWorld.IsMired(double x, double z) => ThingNear(EntityKind.Reeds, x, z, MireRadius) != null;
         void ICreatureWorld.Say(Beast beast, string name, string text) => Tell(new SayEvent(beast.Id, name, text), beast.X, beast.Z);
-        void ICreatureWorld.ReportClimax() => _calmUntil = Now + 45 + _random.Next() * 70;
+        void ICreatureWorld.Spend(in Ward ward) { if (_things.Find(ward.Id) is Thing t) t.Until = Now - Dt; }
+
+        Ward? ICreatureWorld.WardNear(double x, double z)
+        {
+            Thing? t = ThingNear(EntityKind.Ward, x, z, Survival.WardRadius);
+            return t == null ? (Ward?)null : new Ward(t.Id, t.X, t.Z);
+        }
+
+        void ICreatureWorld.Report(Beast beast, BeastDeed deed) => Report(beast, deed);
+
+        private void Report(Beast beast, BeastDeed deed)
+        {
+            Tell(new BeastEvent(deed, beast.Kind, beast.Id, beast.Manner, GameMath.RoundTo(beast.X), GameMath.RoundTo(beast.Z)), beast.X, beast.Z);
+            // Written down at once, so that closing the game does not undo it.
+            if (deed == BeastDeed.Meet) SaveWorld();
+        }
+
+        internal Beast BeastOf(CreatureKind kind)
+        {
+            foreach (Beast b in _beasts) if (b.Kind == kind) return b;
+            throw new ArgumentException($"There is no {kind} in this world.", nameof(kind));
+        }
+
+        private Muster MusterOf(Beast b) => _musters[_beasts.IndexOf(b)];
 
         private void MakeNoise(double x, double z, double loudness, int by) => _noises.Add(new NoiseMade(x, z, loudness, Now, by));
 
@@ -44,69 +71,77 @@ namespace LongNight.Rules
             _noises.RemoveRange(kept, _noises.Count - kept);
         }
 
-        /// <summary>Angers every warden whose ground this is.</summary>
-        private void Offend(double x, double z, double amount)
-        {
-            foreach (Beast b in _beasts) if (b.Kind == CreatureKind.Warden && b.Home.Contains(x, z)) b.Drive = GameMath.Clamp(b.Drive + amount);
-        }
+        /// <summary>Fire and felled wood on the Warden's ground are held against the company until morning.</summary>
+        private void Offend(double x, double z) { if (BeastOf(CreatureKind.Warden).Home.Contains(x, z)) Director.WasOffended = true; }
 
-        /// <summary>Decides what kind of night this is, and where each creature wakes.</summary>
-        private void WakeCreatures()
+        /// <summary>Something was used that a beast may care about. True when one did.</summary>
+        internal bool Offer(ServerPlayer p, ItemId item, double reach)
         {
-            double roll = _random.Next();
-            Menace = roll < 0.22 ? 0.15 : roll < 0.8 ? 1 : 1.5;
-            if (Weather == Weather.Storm) Menace *= 1.15;
-            _calmUntil = Now + 40 + _random.Next() * 60;
+            bool answered = false;
             foreach (Beast b in _beasts)
             {
-                bool isWarden = b.Kind == CreatureKind.Warden;
-                if (!isWarden && _random.Next() > 0.35 + Menace * 0.5) continue;
-                for (int i = 0; i < 20; i++)
-                {
-                    double a = _random.Next() * 6.283, d = isWarden ? 4 + _random.Next() * b.Home.Radius * 0.25 : Math.Sqrt(_random.Next()) * b.Home.Radius;
-                    double x = b.Home.X + StableMath.Sin(a) * d, z = b.Home.Z + StableMath.Cos(a) * d;
-                    if (Physics.IsBlocked(x, z, b.Species.Radius) || Map.IsSanctuary(x, z) || IsAnyoneWithin(x, z, WakeDistance)) continue;
-                    Wake(b, x, z);
-                    break;
-                }
+                if (b.Asleep || (b.Hidden && b.Kind != CreatureKind.Voice) || p.DistanceTo(b.X, b.Z) > reach) continue;
+                string? said = b.Species.Answer(b, item);
+                if (said == null) continue;
+                answered = true;
+                Toast(p, said);
+                MusterOf(b).TookHand(p.Id);
             }
+            return answered;
         }
 
-        private void Wake(Beast b, double x, double z)
+        internal bool IsBeastWithin(double x, double z, double distance)
         {
-            b.X = x; b.Z = z; b.Y = Physics.GroundHeight(x, z);
-            b.Health = Math.Max(b.Health, b.Species.Health * 0.7);
-            b.Asleep = false; b.Hidden = b.Kind == CreatureKind.Voice; b.Flag = false; b.Goal = null;
-            // A warden remembers what was done by day.
-            if (b.Kind != CreatureKind.Warden) b.Drive = 0;
-            b.Memory.Clear();
-            b.States.Restart(b.Species.Initial);
-        }
-
-        private bool IsAnyoneWithin(double x, double z, double distance)
-        {
-            foreach (ServerPlayer p in _players) if (p.DistanceTo(x, z) < distance) return true;
+            foreach (Beast b in _beasts) if (!b.Asleep && b.DistanceTo(x, z) < distance) return true;
             return false;
         }
 
-        /// <summary>Works out what creatures may know about each player.</summary>
+        internal bool IsAnyoneWithin(double x, double z, double distance) => CountNear(x, z, distance) > 0;
+
+        internal int CountNear(double x, double z, double distance)
+        {
+            int count = 0;
+            foreach (ServerPlayer p in _players) if (p.DistanceTo(x, z) < distance) count++;
+            return count;
+        }
+
+        /// <summary>Pulling the plug does not take anybody out of a fight at once.</summary>
+        private bool IsInTheWorld(ServerPlayer p) => p.IsHere || Now - p.LeftAt < Hunting.Ghost;
+
+        /// <summary>Works out what beasts may know about each player.</summary>
         private void LookAtPrey()
         {
             _prey.Clear();
+            int party = 0;
+            foreach (ServerPlayer p in _players) if (IsInTheWorld(p)) party++;
             foreach (ServerPlayer p in _players)
             {
-                if (!p.IsHere) continue;
-                if (_preyPool.Count == _prey.Count) _preyPool.Add(new Prey());
-                Prey q = _preyPool[_prey.Count];
+                if (!IsInTheWorld(p)) continue;
+                Prey q = NextPrey();
                 Body b = p.Body;
                 q.Id = p.Id; q.Name = p.Name; q.X = b.X; q.Z = b.Z; q.Yaw = b.Yaw; q.Speed = b.Speed;
                 q.Health = p.Health / 100; q.Down = !p.IsUp; q.Safe = Map.IsSanctuary(b.X, b.Z);
-                q.Light = p.LanternLit ? 0.7 : FireNear(b.X, b.Z, 8) != null ? 0.8 : 0;
+                q.Light = p.LanternLit ? 0.7 : FireNear(b.X, b.Z, 8) != null ? 0.8 : 0; q.HasLamp = p.LanternLit;
                 q.Crouched = (p.Held & Buttons.Crouch) != 0;
-                q.Apart = DistanceToCompanion(p);
-                _prey.Add(q);
+                q.Apart = DistanceToCompanion(p); q.Party = party;
+                q.IsOverlooked = p.Charm.IsOverlooked; q.IsDecoy = false;
             }
-            foreach (Prey q in _prey) q.Party = _prey.Count;
+            for (int i = 0; i < _things.Count; i++)
+            {
+                Thing t = _things[i];
+                if (t.Kind != EntityKind.Echo) continue;
+                Prey q = NextPrey();
+                q.Id = t.Id; q.Name = "Somebody"; q.X = t.X; q.Z = t.Z; q.Yaw = t.Yaw; q.Speed = 1; q.Health = 1; q.Down = q.Safe = q.HasLamp = q.Crouched = q.IsOverlooked = false; q.Light = 0;
+                q.Apart = double.PositiveInfinity; q.Party = 1; q.IsDecoy = true;
+            }
+        }
+
+        private Prey NextPrey()
+        {
+            if (_preyPool.Count == _prey.Count) _preyPool.Add(new Prey());
+            Prey q = _preyPool[_prey.Count];
+            _prey.Add(q);
+            return q;
         }
 
         private double DistanceToCompanion(ServerPlayer p)
@@ -118,20 +153,49 @@ namespace LongNight.Rules
 
         private void StepBeasts()
         {
-            foreach (Beast b in _beasts)
+            for (int i = 0; i < _beasts.Count; i++)
             {
+                Beast b = _beasts[i];
                 if (b.Asleep) continue;
-                double near = double.PositiveInfinity;
-                foreach (Prey p in _prey) near = Math.Min(near, b.DistanceTo(p));
-                if (near > ActiveDistance && b.Target == 0)
-                {
-                    if (Clock.Phase == DayPhase.Day) { b.Asleep = true; b.Hidden = true; }
-                    else if (TickCount % DriftEvery == b.Id % DriftEvery) b.Drift(Dt * DriftEvery);
-                    continue;
-                }
+                double near = CountCompany(b, _musters[i], out int hunters);
+                if (near > ActiveDistance) { b.Sleep(); continue; }
+                // Whoever joins later makes it stronger, but it never grows weaker again.
+                double full = b.Species.Health * Hunting.HealthFor(hunters);
+                if (hunters > 0 && full > b.FullHealth) { b.Health *= full / b.FullHealth; b.FullHealth = full; }
+                b.Species.Live(b, Dt);
                 b.States.Tick(Dt);
+                if (b.Asleep) continue;
+                KeepApart(b);
                 SpringTripwires(b);
-                if (b.Kind == CreatureKind.Hound && b.Speed > 1 && near < 40 && _random.Next() < Dt * 0.06) PlaySound("branch", b.X, b.Y, b.Z, 0.7);
+                if (b.Kind == CreatureKind.Hound && b.Speed > 1 && near < 40 && _huntRandom.Next() < Dt * 0.06) PlaySound("branch", b.X, b.Y, b.Z, 0.7);
+            }
+        }
+
+        /// <summary>Notes who stands in the fight. Returns the distance to the nearest traveller.</summary>
+        private double CountCompany(Beast b, Muster muster, out int hunters)
+        {
+            double nearest = double.PositiveInfinity;
+            hunters = 0;
+            if (b.HasMet) muster.Step(Dt);
+            foreach (Prey p in _prey)
+            {
+                if (p.IsDecoy) continue;
+                double d = b.DistanceTo(p);
+                nearest = Math.Min(nearest, d);
+                if (d < CompanyRadius) hunters++;
+                if (b.HasMet && d < Hunting.Near) muster.WasNear(p.Id, Dt);
+            }
+            return nearest;
+        }
+
+        /// <summary>Bodies do not share a place, so jaws and blades meet in front of a person and not inside them.</summary>
+        private void KeepApart(Beast b)
+        {
+            if (b.Move != null && b.Move.Lunge > 0) return;
+            foreach (Prey p in _prey)
+            {
+                double gap = b.Species.Radius + Moving.Radius - b.DistanceTo(p);
+                if (gap > 0 && !p.Down && !p.IsDecoy) b.Shove(b.X - p.X, b.Z - p.Z, Math.Min(gap, 4 * Dt));
             }
         }
 
@@ -147,6 +211,15 @@ namespace LongNight.Rules
                 ServerPlayer? owner = FindPlayer(t.Owner);
                 if (owner != null) Toast(owner, "Bells, out in the dark.");
             }
+        }
+
+        /// <summary>Leaves a sign beside the road. False when there is no room for it.</summary>
+        internal bool PlaceSign(CreatureKind beast, double x, double z, double yaw)
+        {
+            if (Map.IsSanctuary(x, z) || Physics.IsBlocked(x, z, 0.5)) return false;
+            Thing sign = Place(EntityKind.Sign, x, z);
+            sign.Beast = beast; sign.Yaw = yaw; sign.Until = Now + 900;
+            return true;
         }
     }
 }

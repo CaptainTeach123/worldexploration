@@ -31,12 +31,35 @@ namespace LongNight.Rules
             bool full = p.Food > 95 || food.Filling == 0, well = p.Health >= 100 || food.Heal == 0;
             if (full && well && food.Sated <= p.Sated) { Toast(p, "You could not eat another bite."); return; }
             SpendOne(p, item);
+            Digest(p, food);
+            if (food.Heal > 0) HasHelped(p);
+            if (food.Sated > 0) Toast(p, "Warm all the way through. That will last.");
+            ShareTable(p, item, food);
+        }
+
+        private void Digest(ServerPlayer p, Food food)
+        {
             p.Food = Math.Min(Hunger.Max, p.Food + food.Filling);
-            p.Health = Math.Max(p.Health, Math.Min(100, p.Health + food.Heal));
+            Heal(p, food.Heal);
             p.Sated = Math.Max(p.Sated, food.Sated);
             if (food.Breath) p.Body.Stamina = Stamina.Max;
-            if (food.Sated > 0) Toast(p, "Warm all the way through. That will last.");
+            if (food.Sated > 0) _charms.Bless(p);
         }
+
+        /// <summary>What is boiled in the black kettle turns out to be enough for all.</summary>
+        private void ShareTable(ServerPlayer p, ItemId item, Food food)
+        {
+            double reach = _charms.TableOf(p);
+            if (reach == 0) return;
+            foreach (ServerPlayer q in _players)
+            {
+                if (q == p || !q.IsUp || p.DistanceTo(q.Body.X, q.Body.Z) > reach) continue;
+                Digest(q, food);
+                Toast(q, $"{p.Name} shares {Items.Get(item).Name.ToLowerInvariant()} with you.");
+            }
+        }
+
+        internal void Heal(ServerPlayer p, double health) => p.Health = Math.Max(p.Health, Math.Min(100, p.Health + health));
 
         private void StartCooking(ServerPlayer p, RecipeId recipe)
         {

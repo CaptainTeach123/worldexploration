@@ -3,30 +3,71 @@ using System;
 
 namespace LongNight.Rules
 {
-    /// <summary>What all creatures of a kind share.</summary>
-    public sealed class Species
+    /// <summary>Something between a beast and its prey that it will not cross.</summary>
+    internal readonly struct Barrier
     {
-        private readonly Func<Beast, WeaponId, bool, double> _hurt;
+        public readonly double X, Z, Radius;
+        public Barrier(double x, double z, double radius) { X = x; Z = z; Radius = radius; }
+    }
 
-        private Species(CreatureKind kind, double health, double radius, double height, Senses senses, State<Beast> initial, Func<Beast, WeaponId, bool, double> hurt)
-        {
-            Kind = kind; Health = health; Radius = radius; Height = height; Senses = senses; Initial = initial; _hurt = hurt;
-        }
+    /// <summary>The nature of one beast: its body, its habits, and what the journal says of it that is true.</summary>
+    public abstract class Species
+    {
+        private static readonly Species[] Known = { new HollowHound(), new MarrowWidow(), new WychwoodWarden(), new BorrowedVoice(), new AntleredSaint() };
+
+        private protected Species(CreatureKind kind, string name, double health, double radius, double height, Senses senses) { Kind = kind; Name = name; Health = health; Radius = radius; Height = height; Senses = senses; }
+
+        public static Species Of(CreatureKind kind) => Known[(int)kind];
 
         public CreatureKind Kind { get; }
+        public string Name { get; }
+        /// <summary>Against one hunter. See <see cref="Hunting.HealthFor"/>.</summary>
         public double Health { get; }
         public double Radius { get; }
         public double Height { get; }
         public Senses Senses { get; }
-        internal State<Beast> Initial { get; }
 
-        /// <summary>Multiplies the damage of a hit. Silver, axes and bells each answer one creature.</summary>
-        public double HurtBy(Beast beast, WeaponId weapon, bool silvered) => _hurt(beast, weapon, silvered);
+        // --- In a fight ---
 
-        private static readonly Species HollowHound = new Species(CreatureKind.Hound, 95, 0.55, 1.2, new Senses(46, 4.2, 1.5, 0.4), HoundStates.Prowl, (b, weapon, silvered) => silvered ? 1.7 : 0.28);
-        private static readonly Species WychwoodWarden = new Species(CreatureKind.Warden, 620, 1.3, 5.5, new Senses(34, 6.2, 0.8, 0.7), WardenStates.Rooted, (b, weapon, silvered) => weapon == WeaponId.Axe ? 1.3 : 0.35);
-        private static readonly Species BorrowedVoice = new Species(CreatureKind.Voice, 80, 0.45, 2.3, new Senses(60, 6.2, 2.2, 0.6), VoiceStates.Drift, (b, weapon, silvered) => b.States.Current == VoiceStates.Bared ? 2 : 0.08);
+        /// <summary>Speed close by and over open ground.</summary>
+        internal double Walk, Run;
+        /// <summary>The distance that it likes to keep, and how quickly it turns.</summary>
+        internal double Keep, Spin;
+        /// <summary>Seconds between one attack and the next, in each manner.</summary>
+        internal double[] Pace = Array.Empty<double>();
+        /// <summary>How much the weight of a blow shakes it.</summary>
+        internal double Footing;
+        /// <summary>Its cry when it changes, and when it is hurt.</summary>
+        internal SoundCue Cry, HurtCry;
+        /// <summary>Wakes without being seen, and shows itself later.</summary>
+        internal virtual bool StartsUnseen => false;
+        /// <summary>Still strikes from outside whatever bars its way.</summary>
+        internal virtual bool ReachesOverBarriers => false;
+        /// <summary>What it does after a change of manner.</summary>
+        internal virtual State<Beast> AfterTurn => Fight.Close;
 
-        public static Species Of(CreatureKind kind) => kind == CreatureKind.Hound ? HollowHound : kind == CreatureKind.Warden ? WychwoodWarden : BorrowedVoice;
+        /// <summary>Multiplies the damage of a hit.</summary>
+        public abstract double HurtBy(Beast beast, WeaponId weapon, bool silvered);
+
+        /// <summary>Whether it goes on after this traveller, where they are now.</summary>
+        internal virtual bool Follows(Beast b, Prey p) => true;
+        internal virtual Barrier? Bars(Beast b, Prey p) => null;
+        /// <summary>A move that it will not use at present.</summary>
+        internal virtual bool Refuses(Beast b, Move m) => false;
+        /// <summary>Multiplies how well it follows its target while it winds up.</summary>
+        internal virtual double Aim(Beast b, Prey p) => 1;
+        /// <summary>How much more it wants one traveller than another, in metres.</summary>
+        internal virtual double Favours(Prey p) => 0;
+        /// <summary>Every tick while it is awake.</summary>
+        internal virtual void Live(Beast b, double dt) { }
+        /// <summary>Answers something used near it. Returns what the user is told, or null when it does not care.</summary>
+        internal virtual string? Answer(Beast b, ItemId item) => null;
+
+        // --- Coming closer. Each does this in its own way. ---
+
+        internal abstract void BeginStalk(Beast b);
+        internal abstract State<Beast>? Stalk(Beast b, double dt);
+
+        private protected static SoundCue Voice(string name, string like, double pitch) => new SoundCue(name, like, 1, pitch);
     }
 }
