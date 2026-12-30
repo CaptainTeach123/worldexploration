@@ -16,7 +16,7 @@ namespace LongNight.Editor.Play
     {
         private static readonly Regex Take = new Regex(@"^(?<cue>.+?)_(?<take>\d+)$", RegexOptions.CultureInvariant);
 
-        [BuildStep(520, "Sounds and mixing desk", Version = 1)]
+        [BuildStep(520, "Sounds and mixing desk", Version = 1, Optional = true)]
         public static void Run()
         {
             SoundLibrary library = PlayPaths.Open<SoundLibrary>(PlayPaths.Library);

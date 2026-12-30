@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The parts of the game that need no engine, compiled with the language and library that Unity supports. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <!-- One assembly here, three in Unity. -->
+    <AssemblyName>LongNight.Play.Logic</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Assets/LongNight/Game/Session/**/*.cs" LinkBase="Session" />
+    <Compile Include="../../../Assets/LongNight/Game/Sound/Logic/**/*.cs" LinkBase="Sound" />
+    <Compile Include="../../../Assets/LongNight/Game/Interface/Logic/**/*.cs" LinkBase="Interface" />
+    <ProjectReference Include="../../Rules/RulesLibrary/LongNight.Rules.csproj" />
+  </ItemGroup>
+</Project>

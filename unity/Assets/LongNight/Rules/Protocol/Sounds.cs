@@ -8,7 +8,7 @@ namespace LongNight.Rules
     {
         internal static readonly SoundCue FireOut = new SoundCue("fire_out", "fire", 1, 0.55), Riposte = new SoundCue("riposte", "flesh", 1.3, 0.8);
 
-        /// <summary>Recordings that events name in <see cref="SoundEvent.Sound"/>. Lines of townsfolk are named by <c>say_{voice}_{d or n}{number}</c>.</summary>
+        /// <summary>Recordings that events name in <see cref="SoundEvent.Sound"/>. Lines of townsfolk are named by <c>say_{voice}_{d or n}{number}</c>, and what they say to a calling at the first meeting by <c>say_{voice}_hail_{calling}</c>.</summary>
         public static readonly IReadOnlyList<string> Shared = new[]
         {
             "bell", "bite", "branch", "fire", "flesh", "gate", "gate_call", "groan", "growl", "howl", "parry", "rain", "shriek", "stomp", "swing",

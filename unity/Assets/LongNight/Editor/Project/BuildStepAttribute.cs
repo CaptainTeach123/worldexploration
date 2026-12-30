@@ -21,5 +21,7 @@ namespace LongNight.Editor.Build
         public string Title { get; }
         /// <summary>Raise this when the step makes something new, so that it runs again in projects built before.</summary>
         public int Version { get; set; } = 1;
+        /// <summary>The game can be played without what this step makes. When it fails, the build says so and goes on.</summary>
+        public bool Optional { get; set; }
     }
 }

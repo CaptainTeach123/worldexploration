@@ -31,7 +31,7 @@ namespace LongNight.Interface
             foreach (CallingId c in Names.Callings.All)
             {
                 CallingId calling = c;
-                Button b = Ui.Word(Callings.Get(c).Name, () => Choose(calling), "calling");
+                Button b = Ui.Word(Callings.Get(c).Name, () => { Choose(calling); Picked?.Invoke(calling); }, "calling");
                 _callings[c] = b;
                 callings.Add(b);
             }
@@ -48,6 +48,8 @@ namespace LongNight.Interface
         public string Address { get => _address.value.Trim(); set => _address.value = value; }
 
         public event Action<CallingId>? Chosen;
+        /// <summary>Chosen by the player's own hand, and not because the page opened.</summary>
+        public event Action<CallingId>? Picked;
         public event Action<Way>? Go;
         public event Action? Settings;
         public event Action? Quit;

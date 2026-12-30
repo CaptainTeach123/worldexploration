@@ -75,11 +75,20 @@ namespace LongNight.Play
             if (f.act != "dodge" && f.act != "down" && f.act != "dead") Tread(f, stage, dt);
         }
 
+        public void Struck(Vector3 from, float strength) => (_view as IBodyView)?.Struck(from, strength);
+
         private void StepLamp(in ActorFrame f, float dt)
         {
             if (!f.lantern && _lamp == null) return;
-            // Beside the hip and a little ahead, where the hand holds it.
-            Vector3 hand = f.position + Quaternion.Euler(0, f.yaw, 0) * new Vector3(-0.42f, f.crouching ? 0.7f : 1.02f, 0.34f);
+            Vector3 hand;
+            if (_view is IBodyView body && body.TryLantern(out hand))
+            {
+                // A little outside the lamp, or its own frame and the leg beside it would darken half the street.
+                Vector3 outward = hand - f.position; outward.y = 0;
+                hand += Vector3.ClampMagnitude(outward, 0.14f);
+            }
+            // Beside the hip and a little ahead, where a hand would hold it.
+            else hand = f.position + Quaternion.Euler(0, f.yaw, 0) * new Vector3(-0.42f, f.crouching ? 0.7f : 1.02f, 0.34f);
             _lamp ??= new Glow(_parent, Oil, 17, _isSelf) { Position = hand };
             _lamp.Position = Vector3.Lerp(_lamp.Position, hand, 1 - Mathf.Exp(-dt * 22));
             _lamp.Step(f.lantern ? 24 : 0, 0.12f, dt);

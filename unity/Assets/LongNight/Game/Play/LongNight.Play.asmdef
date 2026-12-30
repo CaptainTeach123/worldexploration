@@ -10,6 +10,8 @@
         "LongNight.Interface",
         "LongNight.Interface.Logic",
         "LongNight.Camera",
+        "LongNight.World",
+        "LongNight.Characters",
         "Unity.InputSystem",
         "Unity.Burst",
         "Unity.Collections",

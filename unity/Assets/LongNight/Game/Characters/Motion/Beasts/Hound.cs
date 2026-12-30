@@ -35,7 +35,8 @@ namespace LongNight.Motion
         }
 
         public void Forget() { _born = false; _inertia.Forget(); _key = ""; foreach (Hinge h in _hinges) h.Forget(); }
-        public void Hurt(Vector3 from, float strength) { Vector3 o = from == Vector3.Zero ? Vector3.UnitZ : Turn.Unit(Vector3.Transform(from, Turn.Yaw(-_yaw)), Vector3.UnitZ); _flinchSpeed += new Vector3(-o.Z * 0.6f, -o.X, o.X * 0.7f) * (1.5f + 5 * strength); }
+        private float _toldOfBlow;
+        public void Hurt(Vector3 from, float strength) { if (from != Vector3.Zero) _toldOfBlow = 0.35f; Vector3 o = from == Vector3.Zero ? Vector3.UnitZ : Turn.Unit(Vector3.Transform(from, Turn.Yaw(-_yaw)), Vector3.UnitZ); _flinchSpeed += new Vector3(-o.Z * 0.6f, -o.X, o.X * 0.7f) * (1.5f + 5 * strength); }
 
         public void Update(in ActorFrame f, float dt, IGround? ground)
         {
@@ -75,7 +76,7 @@ namespace LongNight.Motion
 
         private void Flinch(in ActorFrame f, float dt)
         {
-            if (f.Health < _healthBefore - 0.003f) Hurt(Vector3.Zero, Turn.Clamp((_healthBefore - f.Health) * 6)); _healthBefore = f.Health; int n = Math.Max(1, (int)Math.Ceiling(dt / 0.01f)); float q = dt / n;
+            _toldOfBlow = Math.Max(0, _toldOfBlow - dt); if (f.Health < _healthBefore - 0.003f && _toldOfBlow <= 0) Hurt(Vector3.Zero, Turn.Clamp((_healthBefore - f.Health) * 6)); _healthBefore = f.Health; int n = Math.Max(1, (int)Math.Ceiling(dt / 0.01f)); float q = dt / n;
             for (int i = 0; i < n; i++) { _flinchSpeed += (-_flinch * 170 - _flinchSpeed * 13) * q; _flinch += _flinchSpeed * q; } _flinch = Turn.Limit(_flinch, 0.8f);
         }
 

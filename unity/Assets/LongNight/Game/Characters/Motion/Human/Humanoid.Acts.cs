@@ -18,7 +18,8 @@ namespace LongNight.Motion
             bool fights = Arsenal.IsBlow(f.Weapon, act) || act == "block" || act == "stagger" || act == "dodge";
             _hot = fights ? 6 : Math.Max(_hot - dt, f.Alert ? 1.5f : 0);
             _armed = Turn.Damp(_armed, _hot > 0 && f.Weapon != null && _style.Beast == null ? 1 : 0, 7, dt);
-            if (f.Health < _healthBefore - 0.004f && act != "dead") Hurt(Vector3.Zero, Turn.Clamp((_healthBefore - f.Health) * (_style.Beast == null ? 2.2f : 7)));
+            _toldOfBlow = Math.Max(0, _toldOfBlow - dt);
+            if (f.Health < _healthBefore - 0.004f && act != "dead" && _toldOfBlow <= 0) Hurt(Vector3.Zero, Turn.Clamp((_healthBefore - f.Health) * (_style.Beast == null ? 2.2f : 7)));
             _healthBefore = f.Health;
             // The body gives way like a stiff spring, and swings back once.
             int n = Math.Max(1, (int)Math.Ceiling(dt / 0.01f)); float q = dt / n, stiff = 190 / _style.Weight, drag = 15 / (float)Math.Sqrt(_style.Weight);
@@ -26,8 +27,12 @@ namespace LongNight.Motion
             _flinch = Turn.Limit(_flinch, 0.7f);
         }
 
+        /// <summary>Seconds in which lost health was already explained by a blow, so that the body does not flinch twice.</summary>
+        private float _toldOfBlow;
+
         public void Hurt(Vector3 from, float strength)
         {
+            if (from != Vector3.Zero) _toldOfBlow = 0.35f;
             if (from == Vector3.Zero) from = Vector3.Transform(new Vector3((Chance() - 0.5f) * 1.4f, 0, 1), Turn.Yaw(_yaw)); else _hurtFrom = Vector3.Transform(from, Turn.Yaw(-_yaw));
             _flinchSpeed += Away(Vector3.Transform(from, Turn.Yaw(-_yaw))) * (1.6f + 5.5f * strength) / _style.Weight;
         }

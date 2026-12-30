@@ -33,6 +33,7 @@ namespace LongNight.Sound
         private SoundMood _mood;
         private Transform _ear = null!;
         private float _nextMuffle, _speakingUntil;
+        private Cue _told = new Cue("narration", Bus.Voice, 0.9, 0, 0, 0);
         private Cue _line = new Cue("say_line", Bus.Voice, 1, 26, 0, 0);
 
         /// <summary>How much of a sound at a point is hidden from the listener, from 0 to 1. Set by the game.</summary>
@@ -67,6 +68,7 @@ namespace LongNight.Sound
                 catch (System.IO.InvalidDataException e) { Debug.LogError("[Long Night] " + e.Message); }
             }
             if (_table.TryGet("say_line", out Cue line)) _line = line;
+            if (_table.TryGet("narration", out Cue told)) _told = told;
             _scatter = new Scatter(_random);
             _desk = new Desk(library.mixer);
             _orchestra = new Orchestra(transform, library, _table, _desk, Missing);
@@ -139,6 +141,37 @@ namespace LongNight.Sound
             float delay = (float)(layer.Delay + (cue.Reach > 200 ? Hearing.Delay(distance) : 0));
             if (delay > 0.002f) v.Source.PlayDelayed(delay); else v.Source.Play();
             return v;
+        }
+
+        /// <summary>A recording that is told rather than spoken by somebody. A new one takes the place of the last, and null ends it.</summary>
+        public void Tell(string? name)
+        {
+            _telling = name; _tellingFades = true;
+        }
+        private string? _telling;
+        private bool _tellingFades;
+        private Voice? _teller;
+
+        private void StepTeller(float dt)
+        {
+            if (_tellingFades)
+            {
+                // The last one is taken away softly before the next begins.
+                if (_teller?.Cue != null && _teller.Source.isPlaying) { _teller.Level = Mathf.MoveTowards(_teller.Level, 0, dt * 4); if (_teller.Level > 0) { Muffle(_teller, 0); return; } }
+                _teller?.Release();
+                _tellingFades = false;
+                if (_telling == null) return;
+                AudioClip[] clips = _library.Takes(_telling);
+                if (clips.Length == 0) { Missing(_telling); return; }
+                _teller ??= new Voice(transform, "Teller");
+                _teller.Prepare(_told, clips[0], _desk, Vector3.zero);
+                _teller.Level = (float)_told.Level;
+                _teller.Source.Play();
+            }
+            if (_teller?.Cue == null) return;
+            if (_teller.IsOver) { _teller.Release(); return; }
+            _speakingUntil = Time.unscaledTime + 0.3f;
+            Muffle(_teller, 0);
         }
 
         private double Stray(double most) => (_random.NextDouble() * 2 - 1) * most;
@@ -225,13 +258,14 @@ namespace LongNight.Sound
             foreach (Voice v in _shots)
             {
                 if (v.IsFree) continue;
-                if (!v.Source.isPlaying && !AudioListener.pause && Time.unscaledTime - v.Began > 0.1f) v.Release();
+                if (v.IsOver && !AudioListener.pause) v.Release();
                 else if (muffle) Muffle(v, Vector3.Distance(v.Position, _ear.position));
             }
             _desk.Step(_mood, Menu, Time.unscaledTime < _speakingUntil, dt);
             _orchestra.Step(facts, dt);
             StepBeds(facts, dt);
             StepBody();
+            StepTeller(dt);
             StepLoops(dt, muffle);
             StepRoom(dt);
             if (!Menu && _scatter.Step(facts, dt, out Scatter.Shot shot)) Place(shot);

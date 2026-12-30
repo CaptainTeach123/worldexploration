@@ -30,6 +30,16 @@ namespace LongNight.Contracts
         void Dispose();
     }
 
+    /// <summary>Optional. A character whose body can be struck, and whose lantern hangs from a real hand, implements this as well.</summary>
+    public interface IBodyView
+    {
+        /// <summary>The flame of the lantern in the space of the scene. False while none is carried.</summary>
+        bool TryLantern(out Vector3 flame);
+        /// <summary>A blow has landed. The body gives way to the side on which it came from.</summary>
+        /// <param name="strength">0 to 1.</param>
+        void Struck(Vector3 from, float strength);
+    }
+
     public interface ICharacterFactory
     {
         ICharacterView Create(string kind, string look, int seed);

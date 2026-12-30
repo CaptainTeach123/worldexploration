@@ -19,7 +19,7 @@ namespace LongNight.Editor.Characters
     {
         public static readonly string[] Exported = { "sword", "knife", "axe", "spear", "crossbow", "lantern" };
 
-        [BuildStep(310, "Characters: weapons and lamps", Version = 1)]
+        [BuildStep(310, "Characters: weapons and lamps", Version = 1, Optional = true)]
         public static IEnumerator Run()
         {
             CharacterPaths.Make(CharacterPaths.Meshes); int done = 0;

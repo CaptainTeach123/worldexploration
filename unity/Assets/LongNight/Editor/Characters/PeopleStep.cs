@@ -15,19 +15,23 @@ namespace LongNight.Editor.Characters
     /// <summary>Checks the imported models against the motion data, and makes prefabs, avatars and the library that the game loads.</summary>
     public static class PeopleStep
     {
-        [BuildStep(320, "Characters: people and beasts", Version = 1)]
+        [BuildStep(320, "Characters: people and beasts", Version = 1, Optional = true)]
         public static IEnumerator Run()
         {
             foreach (string folder in new[] { CharacterPaths.Prefabs, CharacterPaths.Avatars, Path.GetDirectoryName(CharacterPaths.Library)!.Replace('\\', '/') }) CharacterPaths.Make(folder);
             var rigs = CharacterPaths.Need<TextAsset>(CharacterPaths.Rigs); var motion = CharacterPaths.Need<TextAsset>(CharacterPaths.Motion); Dictionary<string, Skeleton> skeletons = Skeleton.ReadAll(rigs.text); ClipSet[] clips = ClipSet.ReadAll(motion.bytes);
             JsonValue avatars = JsonValue.Parse(CharacterPaths.Need<TextAsset>(CharacterPaths.AvatarFile).text) ?? throw new InvalidDataException($"{CharacterPaths.AvatarFile} is not valid. Run tools/unity/characters.py again.");
-            var library = ScriptableObject.CreateInstance<CharacterLibrary>(); library.rigs = rigs; library.motion = motion; int layer = LayerMask.NameToLayer("Characters"); library.layer = layer < 0 ? 0 : layer; int done = 0;
+            var library = ScriptableObject.CreateInstance<CharacterLibrary>(); library.rigs = rigs; library.motion = motion; int layer = LayerMask.NameToLayer("Characters"); library.layer = layer < 0 ? 0 : layer; int done = 0; var failed = new List<string>();
             foreach (KeyValuePair<string, Skeleton> k in skeletons)
             {
-                library.models.Add(Build(k.Key, k.Value, clips, library.layer, avatars)); yield return (float)++done / (skeletons.Count + 1);
+                // One bad file must not leave everybody else as a capsule.
+                try { library.models.Add(Build(k.Key, k.Value, clips, library.layer, avatars)); }
+                catch (Exception e) when (e is IOException || e is InvalidDataException || e is ArgumentException) { failed.Add(k.Key); Debug.LogError($"[Long Night] {k.Key}: {e.Message}"); }
+                yield return (float)++done / (skeletons.Count + 1);
             }
             foreach (string name in new List<string>(GearStep.Exported) { "crook", "hammer" }) library.gear.Add(new CharacterLibrary.Gear { name = name, mesh = CharacterPaths.Need<Mesh>(CharacterPaths.Meshes + name + ".asset"), materials = Array.ConvertAll(GearStep.Materials(name), m => CharacterMaterials.Of("gear_" + m)) });
             library.name = "CharacterLibrary"; CharacterPaths.Keep(library, CharacterPaths.Library); AssetDatabase.SaveAssets();
+            if (failed.Count > 0) throw new InvalidDataException($"no model for {string.Join(", ", failed)}. The errors above say why. Somebody else stands in for them");
         }
 
         private static CharacterLibrary.Model Build(string kind, Skeleton rig, ClipSet[] clips, int layer, JsonValue avatars)

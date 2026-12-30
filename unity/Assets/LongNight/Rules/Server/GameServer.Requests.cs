@@ -82,7 +82,11 @@ namespace LongNight.Rules
         {
             PersonInfo info = n.Info;
             string? greeting = Greetings.For(info.Id, p.CallingId);
-            if (greeting != null && p.Greeted.Add(info.Id)) Tell(new SayEvent(n.Id, info.Name, greeting), n.X, n.Z);
+            if (greeting != null && p.Greeted.Add(info.Id))
+            {
+                Tell(new SayEvent(n.Id, info.Name, greeting), n.X, n.Z);
+                PlaySound($"say_{info.Voice}_hail_{p.CallingId.Name()}", n.X, n.Y + 1.6, n.Z, 1);
+            }
             else
             {
                 bool night = Clock.Phase == DayPhase.Night && info.ByNight != null;

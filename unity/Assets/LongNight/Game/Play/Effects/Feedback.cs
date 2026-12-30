@@ -33,6 +33,7 @@ namespace LongNight.Play
             along.y = 0; along = along.sqrMagnitude > 0.01f ? along.normalized : Vector3.forward;
             bool mine = e.By == session.Id, me = e.Target == session.Id, beast = target != null && Targets.IsBeast(target.Kind);
             float weight = Mathf.Clamp01(e.Damage / 55f);
+            if (target != null && e.Result != HitResult.Immune) target.Struck(target.Position - along, e.Result == HitResult.Hit || e.Result == HitResult.Riposte ? 0.35f + weight * 0.65f : 0.2f);
             switch (e.Result)
             {
                 case HitResult.Hit: case HitResult.Riposte: Wound(e.Result == HitResult.Riposte ? 1 : weight, at, along, target, by, beast); break;

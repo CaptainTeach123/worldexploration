@@ -18,9 +18,10 @@ namespace LongNight.Editor.Project
     {
         private const string Folder = "Assets/LongNight/Built/Settings";
 
-        [BuildStep(10, "HDRP and quality levels", Version = 1)]
+        [BuildStep(10, "HDRP and quality levels", Version = 2)]
         public static void Run()
         {
+            KeepTheWizardAway();
             Directory.CreateDirectory(Folder);
             AssetDatabase.Refresh();
             var assets = new HDRenderPipelineAsset[NightQuality.Names.Length];
@@ -29,6 +30,19 @@ namespace LongNight.Editor.Project
             MakeLevels(assets);
             AssetDatabase.SaveAssets();
             if (!SystemInfo.supportsRayTracing) Debug.Log("[Long Night] This graphics card or its driver does not offer ray tracing, or the editor runs on Direct3D 11. The level \"Ray traced\" will look like \"High\".");
+        }
+
+        /// <summary>HDRP greets every new project with a window that offers to repair it. Here it would only undo what this step does.</summary>
+        private static void KeepTheWizardAway()
+        {
+            System.Type? settings = System.Type.GetType("UnityEditor.Rendering.HighDefinition.HDUserSettings, Unity.RenderPipelines.HighDefinition.Editor");
+            const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            try
+            {
+                settings?.GetProperty("wizardIsStartPopup", any)?.SetValue(null, false);
+                settings?.GetProperty("wizardPopupAlreadyShownOnce", any)?.SetValue(null, true);
+            }
+            catch (System.Exception e) { Debug.Log($"[Long Night] The HDRP Wizard may open by itself. Close it, nothing in it needs to be pressed. ({e.Message})"); }
         }
 
         private static HDRenderPipelineAsset Make(NightQuality.Level level)
@@ -133,6 +147,11 @@ namespace LongNight.Editor.Project
                 Set(level, "asyncUploadBufferSize", p => p.intValue = 64);
             }
             Set(quality, "m_CurrentQuality", p => p.intValue = (int)NightQuality.Level.High);
+            // A new project has six levels and starts a finished game on the last of them. With four, that would point nowhere.
+            Set(quality, "m_PerPlatformDefaultQuality", p =>
+            {
+                for (int i = 0; p.isArray && i < p.arraySize; i++) Set(p.GetArrayElementAtIndex(i), "second", level => level.intValue = (int)NightQuality.Level.High);
+            });
             quality.ApplyModifiedPropertiesWithoutUndo();
             QualitySettings.SetQualityLevel((int)NightQuality.Level.High, true);
         }

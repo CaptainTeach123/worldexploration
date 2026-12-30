@@ -23,7 +23,7 @@ namespace LongNight.Editor.Play
             ("Dressing", new[] { "vigil" }),
         };
 
-        [BuildStep(540, "Materials of effects", Version = 1)]
+        [BuildStep(540, "Materials of effects", Version = 1, Optional = true)]
         public static void Materials()
         {
             PlayAssets assets = PlayPaths.Open<PlayAssets>(PlayPaths.Assets);

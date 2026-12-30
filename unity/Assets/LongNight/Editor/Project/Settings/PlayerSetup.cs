@@ -13,7 +13,7 @@ namespace LongNight.Editor.Project
     {
         private static readonly (int layer, string name)[] Layers = { (8, "Ground"), (9, "World"), (10, "Characters"), (11, "Props") };
 
-        [BuildStep(0, "Project settings")]
+        [BuildStep(0, "Project settings", Version = 2)]
         public static void Run()
         {
             if (!Application.unityVersion.StartsWith("6000.3.", StringComparison.Ordinal))
@@ -29,7 +29,20 @@ namespace LongNight.Editor.Project
             EditorSettings.serializationMode = SerializationMode.ForceText;
             NameLayers();
             KeepVariants();
+            MoreVoices();
             UseTheNewInput();
+        }
+
+        /// <summary>Beds, three tiers of music, fires and a fight in the rain are more than the 32 sounds that Unity plays at once.</summary>
+        private static void MoreVoices()
+        {
+            UnityEngine.Object[] found = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/AudioManager.asset");
+            if (found.Length == 0) return;
+            var audio = new SerializedObject(found[0]);
+            SerializedProperty? voices = audio.FindProperty("m_RealVoiceCount");
+            if (voices == null || voices.intValue >= 72) return;
+            voices.intValue = 72;
+            audio.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>The GPU Resident Drawer draws through variants that a build would otherwise throw away.</summary>

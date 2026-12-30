@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using LongNight.Contracts;
 using LongNight.Interface;
 using LongNight.Session;
 using LongNight.Sound;
@@ -26,12 +25,11 @@ namespace LongNight.Play
         private readonly OverheadCamera _camera;
         private readonly InputReader _input;
         private readonly InterfaceRoot _interface;
-        private readonly IWorldView _world;
         private readonly List<Vector2Int> _sizes = new List<Vector2Int>();
 
-        public Settings(Profile profile, SoundBoard sound, OverheadCamera camera, InputReader input, InterfaceRoot ui, IWorldView world)
+        public Settings(Profile profile, SoundBoard sound, OverheadCamera camera, InputReader input, InterfaceRoot ui)
         {
-            _profile = profile; _sound = sound; _camera = camera; _input = input; _interface = ui; _world = world;
+            _profile = profile; _sound = sound; _camera = camera; _input = input; _interface = ui;
             foreach (Resolution r in Screen.resolutions) { var size = new Vector2Int(r.width, r.height); if (r.height >= 720 && !_sizes.Contains(size)) _sizes.Add(size); }
             if (_sizes.Count == 0) _sizes.Add(new Vector2Int(Screen.width, Screen.height));
             List();
@@ -111,7 +109,7 @@ namespace LongNight.Play
         public void Apply()
         {
             int detail = Whole("detail", -1);
-            if (detail >= 0 && detail < QualitySettings.count) WorldExtras.SetQuality(_world, detail);
+            if (detail >= 0 && detail < QualitySettings.count) WorldExtras.SetQuality(detail);
             int frames = Frames[Mathf.Clamp(Whole("frames", 0), 0, Frames.Length - 1)];
             QualitySettings.vSyncCount = frames == 0 ? 1 : 0;
             Application.targetFrameRate = frames <= 0 ? -1 : frames;

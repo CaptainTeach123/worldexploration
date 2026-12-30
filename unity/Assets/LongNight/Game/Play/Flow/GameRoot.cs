@@ -63,7 +63,7 @@ namespace LongNight.Play
             _t.Specks = new Specks(transform, assets);
             _t.Marks = _t.World as IDecalView ?? new MarkBoard(transform, assets);
             _t.Veils = new VeilView(transform, assets.Material("veil"));
-            _t.Settings = new Settings(profile, _t.Sound, _t.Camera, _t.Input, _t.Interface, _t.World);
+            _t.Settings = new Settings(profile, _t.Sound, _t.Camera, _t.Input, _t.Interface);
 
             InterfaceRoot ui = _t.Interface;
             ui.Heard += cue => _t.Sound.Play(cue);
@@ -72,6 +72,8 @@ namespace LongNight.Play
             title.Name = profile["name"] ?? "";
             title.Address = profile["address"] ?? "";
             title.Chosen += c => { profile.Calling = c; _title?.Dress(c); };
+            // Whoever picks a calling hears who that is.
+            title.Picked += c => _t.Sound.Tell("story_" + c.Name());
             title.Go += Go;
             title.Settings += ui.OpenSettings;
             title.Quit += Quit;
@@ -134,6 +136,7 @@ namespace LongNight.Play
             TitleView title = _t.Interface.Title;
             _state = State.Opening;
             title.Busy(true);
+            _t.Sound.Tell(null);
             title.Note(way == Way.Join ? "Knocking…" : "Opening the gate…");
             Profile profile = _t.Profile;
             string name = title.Name.Length > 0 ? title.Name : "Traveller";
@@ -194,7 +197,7 @@ namespace LongNight.Play
                     session.Join(name, null, _calling);
                 }
                 if (refused != null) { session.Dispose(); throw new InvalidOperationException(refused); }
-                if (_server?.Fault != null) Debug.LogException(_server.Fault);
+                if (_server?.Fault != null) { session.Dispose(); Debug.LogException(_server.Fault); throw new InvalidOperationException(_server.Problem ?? "The world has stopped."); }
                 if (_clock > patience) { session.Dispose(); throw new InvalidOperationException("The server did not answer."); }
             }
             session.Died -= DiedBefore;
@@ -373,7 +376,7 @@ namespace LongNight.Play
         private void CloseWorld()
         {
             _visit?.Dispose(); _visit = null;
-            _t.Sound.Menu = false;
+            if (_t.Sound != null) _t.Sound.Menu = false;
             _server?.Dispose(); _server = null;
             _saves?.Flush(); _saves = null;
         }
@@ -394,8 +397,9 @@ namespace LongNight.Play
             CloseWorld();
             _title?.Dispose();
             _t.Veils?.Dispose();
-            _t.Input.Dispose();
-            _t.Profile.Save();
+            // Not yet there when something went wrong at the very beginning.
+            _t.Input?.Dispose();
+            _t.Profile?.Save();
         }
     }
 }

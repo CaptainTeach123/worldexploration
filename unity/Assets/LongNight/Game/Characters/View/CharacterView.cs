@@ -6,7 +6,7 @@ using UnityEngine;
 namespace LongNight.Characters
 {
     /// <summary>One character in the scene: hands the state to the motion system and puts the result on the bones.</summary>
-    public sealed class CharacterView : ICharacterView
+    public sealed class CharacterView : ICharacterView, IBodyView
     {
         /// <summary>Longest step that is played. After a hitch the body goes on from where it is.</summary>
         private const float LongestStep = 0.1f;
@@ -33,11 +33,10 @@ namespace LongNight.Characters
         public Transform Head { get; }
         /// <summary>The grip of the weapon, with its point along +Y. It exists even while the hands are empty.</summary>
         public Transform Weapon => _weapon.Transform;
-        /// <summary>The ring by which the lamp hangs. The flame is 0.32 m below it.</summary>
-        public Transform Lantern => _lantern.Transform;
-        public bool HasLantern => _lantern.IsShown;
+        /// <summary>The lamp hangs from a ring, and its flame is 0.32 m below that.</summary>
+        public bool TryLantern(out Vector3 flame) { flame = _lantern.Transform.TransformPoint(0, -0.32f, 0); return _lantern.IsShown; }
 
-        /// <summary>A blow has landed. The body gives way to the side on which it came from. Without this it guesses from the health that is lost.</summary>
+        /// <summary>Without this the body guesses from the health that is lost.</summary>
         public void Struck(Vector3 from, float strength) => _figure.Hurt((from - _body.transform.position).ToMotion(), strength);
 
         public void Show(in CharacterState s, float dt)

@@ -150,7 +150,8 @@ namespace LongNight.Rules.Tests
                 }
                 else if (node is JsonArray a)
                 {
-                    for (int i = a.Count - 1; i >= 0; i--) if (a[i] is JsonObject e && e["e"] is System.Text.Json.Nodes.JsonValue kind && kind.TryGetValue(out string? name) && name == "lore") a.RemoveAt(i);
+                    // First greetings are spoken aloud here, and only written there.
+                    for (int i = a.Count - 1; i >= 0; i--) if (a[i] is JsonObject e && e["e"] is System.Text.Json.Nodes.JsonValue kind && kind.TryGetValue(out string? name) && (name == "lore" || e.ToJsonString().Contains("_hail_"))) a.RemoveAt(i);
                     foreach (JsonNode? item in a) Forget(item);
                 }
             }

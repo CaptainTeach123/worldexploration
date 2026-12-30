@@ -1,0 +1,21 @@
+# Git on Windows would otherwise turn line endings round, also in files that are not text.
+* text=auto
+*.cs text eol=lf
+*.shader text eol=lf
+*.hlsl text eol=lf
+*.json text eol=lf
+*.asset text eol=lf
+*.asmdef text eol=lf
+*.uss text eol=lf
+*.tss text eol=lf
+*.txt text eol=lf
+*.ps1 text eol=crlf
+*.lnm binary
+*.bytes binary
+*.fbx binary
+*.png binary
+*.jpg binary
+*.ogg binary
+*.wav binary
+*.mp3 binary
+*.ttf binary

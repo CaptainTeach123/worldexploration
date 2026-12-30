@@ -32,7 +32,22 @@ namespace LongNight.Editor.Build
             public string Key => $"{Method.DeclaringType!.FullName}.{Method.Name}";
         }
 
-        static BuildEverything() => EditorApplication.delayCall += ContinueAfterLoad;
+        static BuildEverything()
+        {
+            EditorApplication.delayCall += ContinueAfterLoad;
+            EditorApplication.playModeStateChanged += OnPlayMode;
+        }
+
+        /// <summary>Playing while things are still being made would show half a world, and stop the build without a word.</summary>
+        private static void OnPlayMode(PlayModeStateChange change)
+        {
+            if (change == PlayModeStateChange.ExitingEditMode && s_state.running)
+            {
+                EditorApplication.isPlaying = false;
+                Debug.LogWarning("[Long Night] The game is still being built. Wait until the console says that everything is built, and press Play again.");
+            }
+            else if (change == PlayModeStateChange.EnteredEditMode) ContinueAfterLoad();
+        }
 
         [MenuItem("Long Night/Build Everything", priority = 0)]
         public static void FromScratch()
@@ -47,6 +62,7 @@ namespace LongNight.Editor.Build
         {
             s_state = BuildState.Load();
             s_state.failed = "";
+            s_state.skipped.Clear();
             Begin();
         }
 
@@ -55,24 +71,34 @@ namespace LongNight.Editor.Build
         {
             s_state = BuildState.Load();
             s_state.failed = "";
+            s_state.skipped.Clear();
             s_steps = Find();
             foreach (Step step in s_steps)
             {
                 if (s_state.IsDone(step.Key, step.Info.Version)) continue;
                 Debug.Log($"[Long Night] {step.Info.Title}");
-                if (step.Method.Invoke(null, null) is IEnumerator work) while (work.MoveNext()) { }
+                try { if (step.Method.Invoke(null, null) is IEnumerator work) while (work.MoveNext()) { } }
+                catch (Exception e) when (step.Info.Optional) { Skip(step, Cause(e)); continue; }
                 s_state.MarkDone(step.Key, step.Info.Version);
                 s_state.Save();
             }
             AssetDatabase.SaveAssets();
+            Summary();
         }
 
         private static void ContinueAfterLoad()
         {
-            if (UnityEngine.Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (UnityEngine.Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode || s_work != null) return;
             s_state = BuildState.Load();
             if (s_state.failed.Length > 0) { Debug.LogWarning($"[Long Night] The build stopped at \"{s_state.failed}\". Choose Long Night > Continue the Build to try again."); return; }
-            if (s_state.running || !s_state.Exists || Find().Any(s => !s_state.IsDone(s.Key, s.Info.Version))) Begin();
+            if (s_state.running || !s_state.Exists || Find().Any(s => !s_state.IsSettled(s.Key, s.Info.Version))) Begin();
+        }
+
+        /// <summary>The title of the first step that still has to run before a game can be made, or null.</summary>
+        internal static string? FirstMissing()
+        {
+            BuildState state = BuildState.Load();
+            return Find().FirstOrDefault(s => !state.IsSettled(s.Key, s.Info.Version))?.Info.Title;
         }
 
         private static void Begin()
@@ -83,7 +109,7 @@ namespace LongNight.Editor.Build
             s_steps = Find();
             s_state.running = true;
             s_state.Save();
-            Debug.Log($"[Long Night] Building: {s_steps.Count(s => !s_state.IsDone(s.Key, s.Info.Version))} of {s_steps.Count} steps to do. The first time takes some minutes, most of it for shaders and textures.");
+            Debug.Log($"[Long Night] Building: {s_steps.Count(s => !s_state.IsSettled(s.Key, s.Info.Version))} of {s_steps.Count} steps to do. The first time takes some minutes, most of it for shaders and textures.");
             EditorApplication.update -= Advance;
             EditorApplication.update += Advance;
         }
@@ -106,7 +132,7 @@ namespace LongNight.Editor.Build
             {
                 if (s_work == null)
                 {
-                    s_current = s_steps.FirstOrDefault(s => !s_state.IsDone(s.Key, s.Info.Version));
+                    s_current = s_steps.FirstOrDefault(s => !s_state.IsSettled(s.Key, s.Info.Version));
                     if (s_current == null) { Finish(); return; }
                     s_clock.Restart();
                     if (Cancelled(0)) return;
@@ -123,7 +149,29 @@ namespace LongNight.Editor.Build
                 while (s_clock.ElapsedMilliseconds < until);
                 Cancelled(progress);
             }
-            catch (Exception e) { Fail(e is TargetInvocationException { InnerException: not null } t ? t.InnerException! : e); }
+            catch (Exception e)
+            {
+                if (s_current is { Info: { Optional: true } } step) { Skip(step, Cause(e)); End(); }
+                else Fail(Cause(e));
+            }
+        }
+
+        private static Exception Cause(Exception e) => e is TargetInvocationException { InnerException: not null } t ? t.InnerException! : e;
+
+        /// <summary>Goes on without something that the game has a plain stand-in for.</summary>
+        private static void Skip(Step step, Exception e)
+        {
+            Debug.LogError($"[Long Night] \"{step.Info.Title}\" could not be made: {e.Message}\nThe game can be played without it. Put this right and choose Long Night > Continue the Build.");
+            Debug.LogException(e);
+            if (!s_state.skipped.Contains(step.Key)) s_state.skipped.Add(step.Key);
+            s_state.Save();
+        }
+
+        /// <summary>Lets a step that stopped halfway close what it had open.</summary>
+        private static void End()
+        {
+            (s_work as IDisposable)?.Dispose();
+            s_work = null;
         }
 
         private static bool Cancelled(float progress)
@@ -140,7 +188,7 @@ namespace LongNight.Editor.Build
             Debug.Log($"[Long Night] Done: {s_current!.Info.Title} ({s_clock.Elapsed.TotalSeconds:0.0} s)");
             s_state.MarkDone(s_current.Key, s_current.Info.Version);
             s_state.Save();
-            s_work = null;
+            End();
         }
 
         private static void Fail(Exception e)
@@ -156,14 +204,20 @@ namespace LongNight.Editor.Build
         {
             Stop();
             AssetDatabase.SaveAssets();
-            Debug.Log("[Long Night] Everything is built. The scenes are in Assets/LongNight/Built/Scenes.");
+            Summary();
+        }
+
+        private static void Summary()
+        {
+            if (s_state.skipped.Count == 0) Debug.Log("[Long Night] Everything is built. Press Play, or choose Long Night > Play from any other scene.");
+            else Debug.LogWarning($"[Long Night] The game is built and can be played, but without: {string.Join(", ", s_steps.Where(s => s_state.skipped.Contains(s.Key)).Select(s => s.Info.Title))}. The errors above say why.");
         }
 
         private static void Stop()
         {
             EditorApplication.update -= Advance;
             EditorUtility.ClearProgressBar();
-            s_work = null;
+            End();
             s_state.running = false;
             s_state.Save();
         }

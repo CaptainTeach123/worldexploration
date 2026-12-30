@@ -26,7 +26,7 @@ namespace LongNight.Editor.Characters
             ["cloth"] = (new Color(0.30f, 0.27f, 0.22f), 0, 0.12f), ["horn"] = (new Color(0.36f, 0.31f, 0.24f), 0, 0.40f), ["wax"] = (new Color(0.62f, 0.52f, 0.36f), 0, 0.45f),
         };
 
-        [BuildStep(300, "Characters: materials", Version = 1)]
+        [BuildStep(300, "Characters: materials", Version = 2, Optional = true)]
         public static IEnumerator Run()
         {
             CharacterPaths.Make(CharacterPaths.Materials); MakeWeave(); Shader shader = Shader.Find("LongNight/Surface"); if (shader == null) shader = Shader.Find("HDRP/Lit");
@@ -60,7 +60,7 @@ namespace LongNight.Editor.Characters
             Finish(m, name);
         }
 
-        /// <summary>Rain soaks in, and nobody is ever cut away by the roof that is.</summary>
+        /// <summary>Rain soaks in, and nobody is ever cut away by the roof that is. Stains and warnings on the ground do not climb up legs.</summary>
         private static void Weather(Material m, float porous) { if (m.HasProperty("_Porous")) m.SetFloat("_Porous", porous); if (m.HasProperty("_Whole")) m.SetFloat("_Whole", 1); }
 
         private static void Glow(string name, Color colour, float strength)
@@ -69,7 +69,18 @@ namespace LongNight.Editor.Characters
             var m = new Material(s) { name = name }; m.SetColor("_UnlitColor", colour); m.SetColor("_EmissiveColor", colour * strength); if (m.HasProperty("_EmissiveColorLDR")) m.SetColor("_EmissiveColorLDR", colour); Finish(m, name == "hound_eyes" ? name : "gear_" + name);
         }
 
-        private static void Finish(Material m, string file) { HDMaterial.ValidateMaterial(m); CharacterPaths.Keep(m, CharacterPaths.Materials + file + ".mat"); }
+        /// <summary>
+        /// HDRP sets keywords and passes only for shaders that it knows by name. So the material goes through Lit, whose
+        /// properties and keywords ours shares, and comes back. Without this it would lose its relief and its mask.
+        /// </summary>
+        private static void Finish(Material m, string file)
+        {
+            Shader wanted = m.shader; bool ours = wanted.name.StartsWith("LongNight/", System.StringComparison.Ordinal); float porous = ours ? m.GetFloat("_Porous") : 0;
+            if (ours) { m.shader = Shader.Find("HDRP/Lit"); m.SetFloat("_SupportDecals", 0); }
+            if (!HDMaterial.ValidateMaterial(m)) Debug.LogWarning($"[Long Night] HDRP did not recognise the shader of the material {file}.");
+            if (ours) { m.shader = wanted; Weather(m, porous); }
+            CharacterPaths.Keep(m, CharacterPaths.Materials + file + ".mat");
+        }
 
         /// <summary>A small twill, in the channels of an HDRP detail map: brightness, normal y, smoothness, normal x.</summary>
         private static void MakeWeave()

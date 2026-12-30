@@ -20,6 +20,8 @@ namespace LongNight.Editor.Build
         public bool running;
         /// <summary>The step that failed last. The build does not start by itself again until someone asks for it.</summary>
         public string failed = "";
+        /// <summary>Steps that failed and that the game can do without. They are tried again when someone asks for it.</summary>
+        public List<string> skipped = new List<string>();
 
         public bool Exists { get; private set; }
 
@@ -41,12 +43,16 @@ namespace LongNight.Editor.Build
 
         public bool IsDone(string step, int version) => done.Exists(d => d.step == step && d.version == version);
 
+        /// <summary>Done, or given up for now.</summary>
+        public bool IsSettled(string step, int version) => IsDone(step, version) || skipped.Contains(step);
+
         public void MarkDone(string step, int version)
         {
+            skipped.Remove(step);
             done.RemoveAll(d => d.step == step);
             done.Add(new Done { step = step, version = version });
         }
 
-        public void Forget() { done.Clear(); failed = ""; running = false; }
+        public void Forget() { done.Clear(); skipped.Clear(); failed = ""; running = false; }
     }
 }

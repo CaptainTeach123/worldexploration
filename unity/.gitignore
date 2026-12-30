@@ -1,11 +1,11 @@
-Library/
-Temp/
-Logs/
+/Library/
+/Temp/
+/Logs/
 obj/
 bin/
-Build/
-Builds/
-UserSettings/
+/Build/
+/Builds/
+/UserSettings/
 *.csproj.user
 .vs/
 *.sln

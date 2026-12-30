@@ -33,6 +33,8 @@ namespace LongNight.Sound
         }
 
         public bool IsFree => Cue == null;
+        /// <summary>Long recordings are read in the background when they are first wanted, and are silent until then.</summary>
+        public bool IsOver => !Source.isPlaying && Time.unscaledTime - Began > 0.1f && (Source.clip == null || Source.clip.loadState != AudioDataLoadState.Loading);
 
         public void Prepare(Cue cue, AudioClip clip, Desk desk, Vector3 at)
         {
