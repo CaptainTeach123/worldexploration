@@ -26,9 +26,11 @@ namespace LongNight.Session
         private const double Forgets = 9;
         /// <summary>A little longer than the silence of the server, so that the rush ends it and not the clock.</summary>
         private const double Hushes = 1.5;
+        /// <summary>From how near a pack that swarms is a fight. The server gives the same.</summary>
+        private const double Upon = 34;
 
         private readonly Dictionary<int, PackPress> _packs = new Dictionary<int, PackPress>();
-        private double _unseen, _hushFor;
+        private double _unseen, _hushFor, _nearest = double.PositiveInfinity;
 
         public PackPress Press { get; private set; }
         /// <summary>0 calm, 0.45 while they stalk, 1 when they are here.</summary>
@@ -44,7 +46,11 @@ namespace LongNight.Session
             {
                 case PackDeed.Stalk: case PackDeed.Chosen: if (!_packs.ContainsKey(e.Pack)) _packs[e.Pack] = PackPress.Stalked; break;
                 case PackDeed.Break: _packs[e.Pack] = PackPress.Stalked; break;
-                case PackDeed.Hush: _packs[e.Pack] = PackPress.Stalked; _hushFor = Hushes; SinceHush = 0; break;
+                case PackDeed.Hush:
+                    _packs[e.Pack] = PackPress.Stalked;
+                    // In the middle of a fight with another pack there is no silence to be heard. It is kept for when it frightens.
+                    if (!_packs.ContainsValue(PackPress.Pressed) || _nearest >= Upon) { _hushFor = Hushes; SinceHush = 0; }
+                    break;
                 case PackDeed.Rush: _packs[e.Pack] = PackPress.Pressed; _hushFor = 0; break;
                 default: _packs.Remove(e.Pack); if (_packs.Count == 0) _hushFor = 0; break;
             }
@@ -55,16 +61,17 @@ namespace LongNight.Session
         public void Step(double nearest, double dt)
         {
             _hushFor = Math.Max(0, _hushFor - dt); SinceHush += dt;
+            _nearest = nearest;
             _unseen = nearest < 45 ? 0 : _unseen + dt;
             if (_unseen > Forgets) _packs.Clear();
             Press = PackPress.None;
             foreach (KeyValuePair<int, PackPress> k in _packs) if (k.Value > Press) Press = k.Value;
             // Whoever walks into a pack that somebody else has met is in the middle of it.
             if (nearest < 6 && Press == PackPress.None) Press = PackPress.Stalked;
-            double wanted = Press == PackPress.Pressed && nearest < 34 ? 1 : Press != PackPress.None ? 0.45 : 0;
+            double wanted = Press == PackPress.Pressed && nearest < Upon ? 1 : Press != PackPress.None ? 0.45 : 0;
             Level += (wanted - Level) * (1 - Math.Exp(-(wanted > Level ? 5 : 0.45) * dt));
         }
 
-        public void Reset() { _packs.Clear(); _unseen = _hushFor = Level = 0; SinceHush = 99; Press = PackPress.None; }
+        public void Reset() { _packs.Clear(); _unseen = _hushFor = Level = 0; SinceHush = 99; Press = PackPress.None; _nearest = double.PositiveInfinity; }
     }
 }

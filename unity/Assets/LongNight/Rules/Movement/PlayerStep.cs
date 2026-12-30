@@ -45,8 +45,8 @@ namespace LongNight.Rules
             Fall(b, pressed);
 
             double x0 = b.X, y0 = b.Y, z0 = b.Z, pushX = 0, pushZ = 0;
-            if ((pressure.MoveX != 0 || pressure.MoveZ != 0) && MayBePushed(b, pressure, physics)) { pushX = pressure.MoveX; pushZ = pressure.MoveZ; }
-            bool grounded = physics.MoveCapsule(ref b.X, ref b.Y, ref b.Z, b.VelocityX * Dt + pushX, b.VelocityY * Dt, b.VelocityZ * Dt + pushZ);
+            if ((pressure.MoveX != 0 || pressure.MoveZ != 0) && IsSafeAhead(b, x0, z0, pressure.MoveX, pressure.MoveZ, physics)) { pushX = pressure.MoveX; pushZ = pressure.MoveZ; }
+            bool grounded = pushX != 0 || pushZ != 0 ? MovePushed(b, physics, pushX, pushZ) : Go(b, physics, 0, 0);
             Hem(b, moving && b.Action != ActionId.Dodge && pressure.Touches, x0, z0);
             if (b.VelocityY > 0)
             {
@@ -63,14 +63,46 @@ namespace LongNight.Rules
             return speed * Crowd.PaceIn(inTheWay);
         }
 
-        /// <summary>Nobody is pushed into the river, off an edge or into anything solid. There it is the pack that gives way.</summary>
-        private static bool MayBePushed(Body b, in Crowd.Pressure p, IPhysics physics)
+        private static bool Go(Body b, IPhysics physics, double pushX, double pushZ) =>
+            physics.MoveCapsule(ref b.X, ref b.Y, ref b.Z, b.VelocityX * Dt + pushX, b.VelocityY * Dt, b.VelocityZ * Dt + pushZ);
+
+        /// <summary>
+        /// A step with a push in it. A slope and a wall turn a push, so what counts is where the body really comes to: when it
+        /// went a way on which nobody may be pushed, it takes the same step without the push. There it is the pack that gives way.
+        /// </summary>
+        private static bool MovePushed(Body b, IPhysics physics, double pushX, double pushZ)
         {
-            double length = StableMath.Hypot(p.MoveX, p.MoveZ);
-            // A little further than the step itself, so that they stop before it and not on it.
-            double x = b.X + p.MoveX / length * 0.45, z = b.Z + p.MoveZ / length * 0.45;
-            if (physics.IsBlocked(x, z, 0) && !physics.IsBlocked(b.X, b.Z, 0)) return false;
-            return !b.Grounded || physics.GroundHeight(x, z) > b.Y - 0.7;
+            double x = b.X, y = b.Y, z = b.Z;
+            bool grounded = Go(b, physics, 0, 0);
+            double ownX = b.X, ownY = b.Y, ownZ = b.Z;
+            b.X = x; b.Y = y; b.Z = z;
+            bool pushed = Go(b, physics, pushX, pushZ);
+            double dx = b.X - ownX, dz = b.Z - ownZ;
+            if (dx * dx + dz * dz < 1e-12 || (!(physics.IsBlocked(b.X, b.Z, 0) && !physics.IsBlocked(ownX, ownZ, 0)) && IsSafeAhead(b, ownX, ownZ, dx, dz, physics) && !SlipsDown(b, ownX, ownZ, physics))) return pushed;
+            b.X = ownX; b.Y = ownY; b.Z = ownZ;
+            return grounded;
+        }
+
+        /// <summary>How far ahead of a push the ground is looked at. Further than the step itself, so that they stop before the water and not in it.</summary>
+        private const double LookAhead = 0.45;
+
+        /// <summary>Whether somebody may be pushed one way: not into the river, off an edge or into anything solid, and whoever stands in the water already no deeper into it.</summary>
+        private static bool IsSafeAhead(Body b, double fromX, double fromZ, double dx, double dz, IPhysics physics)
+        {
+            double length = StableMath.Hypot(dx, dz), x = fromX + dx / length * LookAhead, z = fromZ + dz / length * LookAhead;
+            double here = physics.GroundHeight(fromX, fromZ), there = physics.GroundHeight(x, z);
+            if (physics.IsBlocked(x, z, 0) && (there < here || !physics.IsBlocked(fromX, fromZ, 0))) return false;
+            return there > (b.Grounded ? b.Y : here) - 0.7;
+        }
+
+        /// <summary>A push along a bank slides downhill a little in every step. This close to the water it may not.</summary>
+        private static bool SlipsDown(Body b, double fromX, double fromZ, IPhysics physics)
+        {
+            const double e = 0.2;
+            double here = physics.GroundHeight(b.X, b.Z);
+            if (here >= physics.GroundHeight(fromX, fromZ)) return false;
+            double x = physics.GroundHeight(b.X - e, b.Z) - physics.GroundHeight(b.X + e, b.Z), z = physics.GroundHeight(b.X, b.Z - e) - physics.GroundHeight(b.X, b.Z + e), slope = StableMath.Hypot(x, z);
+            return slope > 1e-6 && physics.IsBlocked(b.X + x / slope * LookAhead, b.Z + z / slope * LookAhead, 0);
         }
 
         /// <summary>Notes for how long somebody has got nowhere although they wanted to. See <see cref="Bodies.HemmedTime"/>.</summary>

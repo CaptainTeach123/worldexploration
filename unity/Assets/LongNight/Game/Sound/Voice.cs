@@ -21,6 +21,8 @@ namespace LongNight.Sound
         public float Wanted, Asked;
         /// <summary>How much of it is lost whatever stands between, from 0 to 1.</summary>
         public float Veil;
+        /// <summary>It fades, and is given back when nothing is left of it.</summary>
+        public bool IsEnding;
 
         public Voice(Transform parent, string name)
         {
@@ -42,7 +44,7 @@ namespace LongNight.Sound
 
         public void Prepare(Cue cue, AudioClip clip, float gain, Desk desk, Vector3 at)
         {
-            Cue = cue; Gain = gain; Veil = 0;
+            Cue = cue; Gain = gain; Veil = 0; IsEnding = false;
             Began = Time.unscaledTime;
             bool placed = cue.Reach > 0;
             Source.clip = clip;

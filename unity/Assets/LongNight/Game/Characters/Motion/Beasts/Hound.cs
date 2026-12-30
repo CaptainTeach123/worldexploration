@@ -41,16 +41,16 @@ namespace LongNight.Motion
 
         public void Forget() { _born = false; _inertia.Forget(); _key = ""; foreach (Hinge h in _hinges) h.Forget(); }
         private float _toldOfBlow;
-        public void Hurt(Vector3 from, float strength) { if (from != Vector3.Zero) _toldOfBlow = 0.35f; Vector3 o = from == Vector3.Zero ? Vector3.UnitZ : Turn.Unit(Vector3.Transform(from, Turn.Yaw(-_yaw)), Vector3.UnitZ); _flinchSpeed += new Vector3(-o.Z * 0.6f, -o.X, o.X * 0.7f) * ((1.5f + 5 * strength) * (_isRibling ? _fits ? 1.3f : 1.7f : 1)); }
+        public void Hurt(Vector3 from, float strength) { if (from != Vector3.Zero) _toldOfBlow = 0.35f; Vector3 o = from == Vector3.Zero ? Vector3.UnitZ : Turn.Unit(Vector3.Transform(from, Turn.Yaw(-_yaw)), Vector3.UnitZ); _hurtFrom = o; _flinchSpeed += new Vector3(-o.Z * 0.6f, -o.X, o.X * 0.7f) * ((1.5f + 5 * strength) * (_isRibling ? _fits ? 1.3f : 1.7f : 1)); }
 
         public void Update(in ActorFrame f, float dt, IGround? ground)
         {
-            if (dt <= 0) return; string act = string.IsNullOrEmpty(f.Act) ? "idle" : f.Act; bool isStill = _isRibling && RiblingActs.IsStill(act), isDead = act.StartsWith("dead", StringComparison.Ordinal); if (!isStill) _t += dt; Vector3 move = f.Place - _place; float speed = Turn.Length(f.Velocity.X, f.Velocity.Z), turned = Turn.Wrap(f.Yaw - _yaw); bool cut = !_born || Turn.Length(move.X, move.Z) > 0.8f + speed * dt * 3;
-            if (cut) { _born = true; move = Vector3.Zero; turned = 0; _speed = speed; _inertia.Forget(); _key = ""; }
+            if (dt <= 0) return; string act = string.IsNullOrEmpty(f.Act) ? "idle" : f.Act; if (_isRibling) act = Fallen(act, f.ActTime, dt); bool isStill = _isRibling && RiblingActs.IsStill(act), isDead = act.StartsWith("dead", StringComparison.Ordinal); if (!isStill) _t += dt; Vector3 move = f.Place - _place; float speed = Turn.Length(f.Velocity.X, f.Velocity.Z), turned = Turn.Wrap(f.Yaw - _yaw); bool cut = !_born || Turn.Length(move.X, move.Z) > 0.8f + speed * dt * 3;
+            if (cut) { _born = true; move = Vector3.Zero; turned = 0; _speed = speed; _inertia.Forget(); _key = ""; _limp = _limpLeft = 0; }
             Vector3 way = f.Velocity; if (speed < 0.05f && Turn.Length(move.X, move.Z) / dt > 0.3f) { way = move / dt; speed = Turn.Length(way.X, way.Z); }
             _place = f.Place; _yaw = f.Yaw; Facing = f.Yaw; _speed = Turn.Damp(_speed, speed, speed > 9 ? 40 : 9, dt); float c = Turn.Cos(f.Yaw), s = Turn.Sin(f.Yaw), v = _speed;
 
-            Track? track = (_isRibling ? RiblingActs.Of(act) : null) ?? HoundActs.Of(act); Blow = track; bool runs = act == "press" || act == "hound_course" && track != null && f.ActTime > track.Warn && f.ActTime < track.Warn + track.Active; if (track != null) { track.Sample(f.ActTime, _v); Tremble(track, f.ActTime); if (!_isRibling) Pant(track, f.ActTime, isDead); } else Array.Clear(_v, 0, _v.Length);
+            Track? track = (_isRibling ? RiblingActs.Of(act) : null) ?? HoundActs.Of(act); Blow = track; bool runs = act == "press" || act == "hound_course" && track != null && f.ActTime > track.Warn && f.ActTime < track.Warn + track.Active; if (track != null) { track.Sample(f.ActTime, _v); if (_mirrors) Mirror(); Tremble(track, f.ActTime); if (!_isRibling) Pant(track, f.ActTime, isDead); } else Array.Clear(_v, 0, _v.Length);
             Vector3 body = At(Key.HipsAt), pelvis = At(Key.HipTurn), chest = At(Key.ChestTurn), head = At(Key.HeadTurn), neck = At(Key.RightAt), tail = At(Key.LeftAt);
 
             // So small a body gives way as a whole: ribs, hips and the nearer legs.
@@ -75,9 +75,9 @@ namespace LongNight.Motion
             Set(_head, level * 0.4f - own * (0.22f * L + 0.14f * go) + head.X + _gazeBend * 0.6f + _flinch.X * 0.4f, -0.42f * (1 - 0.5f * Turn.Clamp(Math.Abs(head.Y) + Math.Abs(neck.Y))) + head.Y + _gazeTurn * 0.5f, head.Z + own * Turn.Wander(_t * 0.7f, _seed + 2) * 0.12f * still);
             Set(_tail1, -0.1f + own * (gallop * (0.85f + bound * 0.15f) + L * 0.15f) + tail.X, Turn.Sin(_t * 1.3f) * 0.14f - sway * 0.12f + tail.Y, 0); Set(_tail2, own * gallop * 0.3f + tail.X * 0.35f, Turn.Sin(_t * 1.3f - 0.8f) * 0.22f - sway * 0.1f + tail.Y * 0.6f, 0);
             if (_fits) Straighten(track, f.ActTime, head.Y, neck.Y);
-            string key = track != null ? act : "free"; if (key != _key) { if (_key.Length > 0) _inertia.Start(_pose, track?.Blow.Ease ?? 0.3f); _key = key; } _inertia.Apply(_pose, dt); _s.Load(_pose);
+            string key = track != null ? act : "free"; if (key != _key || _begins) { if (_key.Length > 0) _inertia.Start(_pose, _wasDown ? Math.Max(0.4f, track?.Blow.Ease ?? 0.4f) : track?.Blow.Ease ?? 0.3f); _key = key; _begins = false; } _inertia.Apply(_pose, dt); _s.Load(_pose);
 
-            Paws(f, dt, move, turned, goes && !leaps && (track == null || runs), leaps, cut, tx, tz, half, duty, trot, gallop, v, _isRibling ? RiblingActs.Limp(act, f.ActTime) : isDead ? Turn.Smooth(0.7f, 1.8f, f.ActTime) : 0, _under);
+            Paws(f, dt, move, turned, goes && !leaps && (track == null || runs), leaps, cut, tx, tz, half, duty, trot, gallop, v, _isRibling ? _limp : isDead ? Turn.Smooth(0.7f, 1.8f, f.ActTime) : 0, _under);
         }
 
         /// <summary>Kept, because a pack asks for it many times in every frame and must leave no garbage.</summary>
@@ -146,7 +146,7 @@ namespace LongNight.Motion
             foreach (Leg l in _legs)
             {
                 var to = new Vector3(l.At.X, 0.026f + ground(l.At.X, l.At.Y) + l.Lift, l.At.Y); if (limp > 0) to = Vector3.Lerp(to, Slack(l), limp); Vector3 root = _s.P[l.Up];
-                if (_fits && limp > 0) to.Y = Turn.Mix(to.Y, Math.Max(0.07f, to.Y * 0.25f), limp); // Dead legs lie down.
+                if (_fits && limp > 0) to.Y = Turn.Mix(to.Y, Math.Max(0.07f, to.Y * Turn.Mix(0.25f, 0.9f, _curl)), limp); // Dead legs lie down. Those of one on its back stay up, and are drawn in.
                 if (l.Fore) { _s.Reach(l.Up, l.Mid, l.Paw, to, new Vector3(0, 0, -1)); continue; }
                 // The hock leans with the leg, and folds while the paw is in the air.
                 float lean = Turn.Clamp((to.Z - root.Z - 0.06f) / 0.55f, -1), high = Turn.Clamp(l.Lift / 0.22f), a = (0.1f - lean * 0.5f + high * 0.75f + _low * 0.3f) * (1 - limp); Quaternion hock = Turn.Euler(a, 0, 0); if (limp > 0) hock = Turn.Blend(hock, _s.R[_pelvis], limp);
@@ -154,7 +154,7 @@ namespace LongNight.Motion
             }
             if (_fits) Level(limp);
             foreach (Hinge h in _hinges) h.Calm(_s, dt);
-            if (_fits && limp > 0) { float deepest = Lowest(true); if (deepest < 0) _s.Shift(new Vector3(0, -deepest * Math.Min(1, limp * 2), 0)); } // The hinges may have turned a knee down again.
+            if (_fits && (limp > 0 || _isRibling && Blow != null && Blow.Blow.Name.StartsWith("dead", StringComparison.Ordinal))) { float deepest = Lowest(true); if (deepest < 0) _s.Shift(new Vector3(0, -deepest * (limp > 0 && _limpLeft != 0 ? Math.Min(1, limp * 2) : 1), 0)); } // The hinges may have turned a knee down again.
             Trail(_tail1, _s.P[_tail2] - _s.P[_tail1], 0.06f, ground); Trail(_tail2, Vector3.Transform(new Vector3(0.03f, -0.52f, -0.10f), _s.R[_tail2]), 0.03f, ground);
             if (_fits) Muzzle(ground);
         }
@@ -175,6 +175,6 @@ namespace LongNight.Motion
         }
 
         /// <summary>Where a paw hangs when nothing holds the leg: as at rest against the trunk, a little drawn in, and never below the ground.</summary>
-        private Vector3 Slack(Leg l) { int trunk = l.Fore ? _chest : _pelvis; Vector3 p = _s.At(trunk, (_rest[l.Paw] - _rest[trunk]) * new Vector3(1, 0.86f, 1) + new Vector3(0, 0, l.Fore ? 0.12f : 0.18f)); p.Y = Math.Max(p.Y, 0.03f); return p; }
+        private Vector3 Slack(Leg l) { int trunk = l.Fore ? _chest : _pelvis; Vector3 p = _s.At(trunk, (_rest[l.Paw] - _rest[trunk]) * new Vector3(1 + 1.1f * _splay, 0.86f - 0.36f * _curl - 0.30f * _splay, 1) + new Vector3(l.Side * 0.16f * _splay, 0, (l.Fore ? 0.12f : 0.18f) + (l.Fore ? 0.16f : -0.42f) * _splay)); p.Y = Math.Max(p.Y, 0.03f); return p; }
     }
 }

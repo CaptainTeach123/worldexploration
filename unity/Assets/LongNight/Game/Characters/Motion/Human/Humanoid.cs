@@ -103,7 +103,7 @@ namespace LongNight.Motion
             Hold(f, act, walk, dt); foreach (Hinge h in _hinges) h.Calm(_s, dt);
             Turnabout(f, act, dt);
             if (!f.Far) { _body.Update(); Cloth.Simple = f.Plain; Cloth.Update(f.Place, Turn.Yaw(Facing), dt, _air < 0.5f ? ground : null); } else for (int j = _s.Core; j < _s.P.Length; j++) _s.Follow(j);
-            bool limp = Single.IsFall(act); float claws = _style.Beast != null ? 0.12f : _art != null ? _artHands : Turn.Mix(0.3f, 0.52f, _shade); if (_style.Beast != null && Blow != null && f.ActTime < Blow.Warn) claws = 0;
+            bool limp = Single.IsFall(act) && !_style.Falls; float claws = _style.Beast != null ? 0.12f : _art != null ? _artHands : Turn.Mix(0.3f, 0.52f, _shade); if (_style.Beast != null && Blow != null && f.ActTime < Blow.Warn) claws = 0;
             _rightFingers?.Update(_s, Weapon.Shown && !Weapon.Loose && _drawn > 0.5f || PropName.Length > 0 && Prop.Shown && _load != Load.Left || Other.Shown && _load == Load.Pair ? 0.95f : limp ? 0.35f : claws, dt); _leftFingers?.Update(_s, _light > 0.3f || _shownBoth > 0.5f || Prop.Shown && (_load == Load.Left || _load == Load.Arms || _load == Load.Cart) ? 0.95f : limp ? 0.35f : _art == null && _guard > 0.5f || Blow != null && _style.Beast == null ? 0.65f : claws, dt);
         }
 
@@ -121,7 +121,7 @@ namespace LongNight.Motion
                 single = Math.Abs(_dodge) > 2.1f ? "spring" : "roll"; if (single == "spring") _hop = 0;
             }
             bool wasFlat = was == "drag" || Single.IsFall(was);
-            bool rises = wasFlat && (act == "move" || act == "thrown_up"); Single? next = _style.Beast != null ? OfFiend(act, wasFlat) : rises ? _onBack ? Single.SitUp : Single.GetUp : Single.IsFall(act) ? wasFlat ? _single : Fallen() : act == "drag" ? Single.DragFrom(_onBack) : Single.Of(single, _count);
+            bool rises = wasFlat && (act == "move" || act == "thrown_up" || _style.Falls && !Single.IsFall(act)); _shudder = _style.Falls && Single.IsDead(act) && wasFlat && _single != null ? 0 : -1; if (Single.IsFall(act) && !wasFlat) { _aloft = true; _fallen = _fallSpeed = 0; } Single? next = _style.Beast != null ? OfFiend(act, was, wasFlat) : rises ? _onBack ? Single.SitUp : Single.GetUp : Single.IsFall(act) ? wasFlat ? _single : Fallen() : act == "drag" ? Single.DragFrom(_onBack) : Single.Of(single, _count);
             if (next != null && next.Free && next != Single.Roll) _onBack = next.OnBack; if (wasFlat && !Single.IsFall(act) && act != "drag" && Arsenal.GripOf(f.Weapon)?.StowJoint != null) _drawn = 0; // Whoever has just been on the ground has put the weapon away, or it would swing through them on the way up.
             if (next != null) { if (next != _single) _singleTime = rises ? 0 : f.ActTime; _single = next; }
             else if (_single != null && !(_single.Tail && act == "move")) _single = null;
@@ -131,13 +131,30 @@ namespace LongNight.Motion
         }
 
         /// <summary>A shade falls as people do. The number behind a death says which of them it is, so that no two in a row are the same.</summary>
-        private Single? OfFiend(string act, bool wasFlat)
+        private Single? OfFiend(string act, string was, bool wasFlat)
         {
             if (!_style.Falls) return null;
-            if (act == "thrown_up") return Single.Quickly(_onBack ? Single.SitUp : Single.GetUp, 0.66f);
+            // Whatever begins while it lies there, the sun as well, it has to get up first.
+            if (was == "thrown_up" && !Single.IsFall(act) && _single != null) return _single;
+            if (act == "thrown_up" || wasFlat && !Single.IsFall(act)) return Single.Quickly(_onBack ? Single.SitUp : Single.GetUp, 0.66f);
             if (act == "thrown") return Single.Quickly(Fallen(), 0.68f);
             if (!Single.IsDead(act)) return null;
-            char last = act[act.Length - 1]; return wasFlat && _single != null ? _single : Single.DeathOfShade(_hurtFrom, _hurtHard, char.IsDigit(last) ? last - '0' : 1 + _count);
+            char last = act[act.Length - 1]; if (char.IsDigit(last)) _number = last - '0'; else _number = 1 + (_count & 0x7fffffff) % Single.ShadeDeaths;
+            return wasFlat && _single != null ? _single : char.IsDigit(last) ? Single.DeathOfShade(_number) : Fallen();
+        }
+
+        private int _number; private float _shudder = -1;
+
+        /// <summary>
+        /// Slain while it lies there already. It is not put on its feet to fall again: the life goes out of it in one of four ways,
+        /// arched over its back, drawn together, turned to one side, or half raised and sinking down again.
+        /// </summary>
+        private void Shudder(float dt)
+        {
+            if (_shudder < 0) return; _shudder += dt; float t = _shudder, up = Turn.Smooth(0, 0.22f, t), jolt = up * (1 - Turn.Smooth(0.3f, 0.95f, t)), stays = Turn.Smooth(0.25f, 1.1f, t); int n = _number & 3; float k = _onBack ? 1 : -1;
+            Vector3 back = n == 1 ? new Vector3(-0.75f * jolt - 0.10f * stays, 0, 0) : n == 2 ? new Vector3(0.25f * jolt + 0.55f * stays, 0, 0.15f * stays) : n == 3 ? new Vector3(-0.2f * jolt, 0.7f * jolt + 0.5f * stays, 0.2f * stays) : new Vector3(0.85f * k * jolt, 0.1f * stays, 0);
+            _s.Rotate(_low, Turn.Vector(Vector3.Transform(back * 0.33f, _s.R[_hips]))); _s.Rotate(_mid, Turn.Vector(Vector3.Transform(back * 0.33f, _s.R[_hips]))); _s.Rotate(_chest, Turn.Vector(Vector3.Transform(back * 0.33f, _s.R[_hips]))); _s.Rotate(_head, Turn.Vector(Vector3.Transform(back * 0.6f, _s.R[_hips])));
+            float legs = n == 2 ? 0.9f * stays : 0.45f * jolt; Vector3 side = Vector3.Transform(Vector3.UnitX, _s.R[_hips]); _s.Rotate(_lu, Turn.Vector(side * -legs)); _s.Rotate(_ll, Turn.Vector(side * legs * 1.3f)); _s.Rotate(_ru, Turn.Vector(side * -legs * 0.6f)); _s.Rotate(_rl, Turn.Vector(side * legs * 0.9f));
         }
 
         private bool _onBack;

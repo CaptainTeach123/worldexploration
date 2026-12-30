@@ -133,18 +133,48 @@ namespace LongNight.Motion
             }
             else _feet.Forget();
             if (_style.Glide) { Hover(f, dt); return; }
-            if (_sure >= 1) return;
+            if (_style.Falls && !lies && (_act == "burn" || _rising > 0)) { float deep = Underside(); if (deep < 0) _s.Shift(new Vector3(0, -deep * (_act == "burn" ? 1 : Turn.Smooth(0, 0.25f, _rising)), 0)); }
+            if (_sure >= 1) { if (_style.Falls && _rising > 0) { OpenHand(_lh, 0); OpenHand(_rh, 1); } return; }
             // A body that rolls or falls lies on the ground with whatever is lowest.
             float low = Math.Min(_feet.Sole(_feet.Left), _feet.Sole(_feet.Right));
             if (lies) foreach ((int j, float r) in Lowest()) low = Math.Min(low, _s.P[j].Y - r * _tall);
             // A tall hat or a high forehead touches the ground before the neck does.
             if (lies) { Joint head = _rig.Joints[_head]; low = Math.Min(low, _s.At(_head, _s.RestLocal(_head, new Vector3(head.Position.X, _rig.Height, head.Position.Z))).Y - 0.01f * _tall); }
+            if (_style.Falls) low = Math.Min(low, Underside());
+            // A shade that is knocked off its feet is in the air for a moment. It comes down as fast as something light falls, and not at once.
+            if (low > 0 && _aloft && _style.Falls) { _fallSpeed += dt * 17 * _tall; _fallen += _fallSpeed * dt; if (_fallen < low) low = _fallen; else _aloft = false; }
             _s.Shift(new Vector3(0, -low * (1 - _sure), 0));
+            if (_style.Falls) { OpenHand(_lh, 0); OpenHand(_rh, 1); }
         }
-        private float _sure = 1, _rising;
+
+        private (int Joint, Vector3 At)[]? _under; private readonly Vector3[] _claw = new Vector3[2];
+        /// <summary>The lowest point of the skin of a shade, without hands and rags. Its hips and its hem are wider than those of the people for whom the falls were recorded.</summary>
+        private float Underside()
+        {
+            if (_under == null)
+            {
+                var all = new System.Collections.Generic.List<(int, Vector3)>(); int fingersL = _rig.Of("LeftHandTips"), fingersR = _rig.Of("RightHandTips");
+                foreach ((int joint, Vector3 at) in _rig.Hull)
+                {
+                    if (joint < _s.Core && joint != _lh && joint != _rh) all.Add((joint, at));
+                    // How far the claws reach from the wrist.
+                    for (int i = 0; i < 2; i++) if (joint == (i == 0 ? fingersL : fingersR)) { int hand = i == 0 ? _lh : _rh; Vector3 tip = Vector3.Transform(_rig.Joints[joint].Position + Vector3.Transform(at, _rig.Joints[joint].Rotation) - _rig.Joints[hand].Position, Quaternion.Conjugate(_rig.Joints[hand].Rotation)); if (tip.Length() > _claw[i].Length()) _claw[i] = tip; }
+                }
+                _under = all.ToArray();
+            }
+            float low = 9; foreach ((int joint, Vector3 at) in _under) low = Math.Min(low, _s.At(joint, at).Y); return low > 8 ? 0 : low;
+        }
+
+        /// <summary>A hand that lies on the ground lies flat on it, and its claws do not go in.</summary>
+        private void OpenHand(int hand, int side)
+        {
+            if (_under == null) Underside(); Vector3 bone = Vector3.Transform(_claw[side], _s.R[hand]); Vector3 arm = _s.P[hand] - _s.P[side == 0 ? _lf : _rf]; float length = bone.Length(), over = _s.P[hand].Y + bone.Y - 0.035f; if (over >= 0 || length < 0.01f) return;
+            float y = Turn.Clamp((bone.Y - over) / length, -1), flat = (float)Math.Sqrt(Math.Max(0, 1 - y * y)); Vector3 away = Turn.Unit(new Vector3(bone.X + arm.X * 0.4f, 0, bone.Z + arm.Z * 0.4f), Vector3.UnitZ); _s.Rotate(hand, Turn.Arc(bone, away * flat * length + new Vector3(0, y * length, 0)));
+        }
+        private float _sure = 1, _rising, _fallen, _fallSpeed; private bool _aloft;
         private void OffTheFloor()
         {
-            float low = 0; foreach ((int j, float r) in Lowest()) low = Math.Min(low, _s.P[j].Y - r * _tall); if (low < 0) _s.Shift(new Vector3(0, -low * Turn.Smooth(0, 0.25f, _rising), 0));
+            float low = 0; foreach ((int j, float r) in Lowest()) low = Math.Min(low, _s.P[j].Y - r * _tall); if (_style.Falls) low = Math.Min(low, Underside()); if (low < 0) _s.Shift(new Vector3(0, -low * Turn.Smooth(0, 0.25f, _rising), 0));
         }
 
         private (int, float)[]? _lowest;

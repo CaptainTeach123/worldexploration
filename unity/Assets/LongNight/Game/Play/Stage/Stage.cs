@@ -106,9 +106,10 @@ namespace LongNight.Play
             double speed = r == null ? 0 : System.Math.Sqrt(r.VelocityX * r.VelocityX + r.VelocityZ * r.VelocityZ);
             _slain.Add(e.Id); if (e.How == HarmKind.Shadow) _drunk.Add(e.Id);
             TurnHeads(a.Position, 1.1f);
-            _deaths[e.Id] = FiendShow.DeathOf(e.Kind, e.IsHeavy, speed, _lastDeath[(int)e.Kind], UnityEngine.Random.Range(0, 1000), out _lastDeath[(int)e.Kind]);
             Actor? by = Find(e.By, session.Id);
             Vector3 away = by == null ? Vector3.zero : a.Position - by.Position; away.y = 0;
+            double from = r == null || by == null ? 0 : GameMath.Heading(session.Id == e.By ? session.View.X - r.Pose.X : UnitySpace.X(by.Position.x) - r.Pose.X, session.Id == e.By ? session.View.Z - r.Pose.Z : by.Position.z - r.Pose.Z) - r.Pose.Yaw;
+            _deaths[e.Id] = FiendShow.DeathOf(e.Kind, e.IsHeavy, speed, from, _lastDeath[(int)e.Kind], UnityEngine.Random.Range(0, 1000), out _lastDeath[(int)e.Kind]);
             _pushed[e.Id] = (away.sqrMagnitude > 0.01f ? away.normalized * (e.IsHeavy ? 5.5f : 1.6f) : Vector3.zero) + (r == null ? Vector3.zero : Space.Point(r.VelocityX, 0, r.VelocityZ) * 0.6f);
         }
         /// <summary>Slain by the shadow of a Professor, who drinks what they are made of.</summary>

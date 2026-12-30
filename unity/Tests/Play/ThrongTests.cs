@@ -97,6 +97,8 @@ namespace LongNight.Play.Tests
                 }
                 // Somebody who only stands there is pushed evenly.
                 Assert.That(stand.Tremble, Is.LessThan(0.006));
+                // Nobody is drawn inside somebody who walks, however slow the line. A dodge goes through them on purpose.
+                Assert.That(walk.Drawn, Is.LessThan(0.08)); Assert.That(stand.Drawn, Is.LessThan(0.08));
             }
         }
 

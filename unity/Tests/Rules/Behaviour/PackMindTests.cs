@@ -73,7 +73,7 @@ namespace LongNight.Rules.Tests
         [Test]
         public void ShadesSpeakSeldomAndNeverOverAnything()
         {
-            int spoken = 0; var moments = new HashSet<TauntMoment>();
+            int spoken = 0, silences = 0; var moments = new HashSet<TauntMoment>();
             for (int seed = 1; seed <= 14; seed++)
             {
                 var random = new Random(seed);
@@ -92,7 +92,7 @@ namespace LongNight.Rules.Tests
                     {
                         foreach (GameEvent e in b.Events)
                         {
-                            if (e is PackEvent { Deed: PackDeed.Hush }) hushed = s.Now;
+                            if (e is PackEvent { Deed: PackDeed.Hush } h) { hushed = s.Now; silences++; if (h.Player == b.Id && last.TryGetValue(b.Id, out double word)) Assert.That(s.Now - word, Is.GreaterThanOrEqualTo(Taunts.LineLasts - 0.001), "somebody still speaks into the silence"); }
                             if (!(e is TauntEvent t)) continue;
                             if (t.To == b.Id) { spoken++; moments.Add(t.Moment); Assert.That(!said.TryGetValue((b.Id, t.Moment), out double when) || s.Now - when > 25, "the same matter again"); said[(b.Id, t.Moment)] = s.Now; }
                             Assert.That(!last.TryGetValue(b.Id, out double before) || s.Now - before >= Taunts.LineLasts + Taunts.PauseSwarming - 0.001, $"two voices at once for {b.Id}: {s.Now - before}");
@@ -107,8 +107,24 @@ namespace LongNight.Rules.Tests
                     foreach (NightBot b in bots) b.Step();
                 }
             }
-            TestContext.Out.WriteLine($"{spoken} lines in 14 nights, about {string.Join(", ", moments)}");
-            Assert.That(spoken, Is.GreaterThan(30)); Assert.That(moments.Count, Is.GreaterThanOrEqualTo(6));
+            TestContext.Out.WriteLine($"{spoken} lines and {silences} silences in 14 nights, about {string.Join(", ", moments)}");
+            Assert.That(spoken, Is.GreaterThan(30)); Assert.That(silences, Is.GreaterThan(30)); Assert.That(moments.Count, Is.GreaterThanOrEqualTo(6));
+        }
+
+        /// <summary>A line begun one second before the pack is ready. It lets the voice end first, and nobody begins another one.</summary>
+        [Test]
+        public void TheSilenceWaitsForTheLastWord()
+        {
+            (GameServer s, Bot a, ServerPlayer p) = Demons.Road();
+            s.PackOf(p, FiendKind.Murmur, 0, Demons.Ring(4, 10));
+            Pack k = s.Packs[0]; k.Nerve = 0; k.Mind.Restart(PackMind.Stalk); k.HasFeinted = true;
+            void Keep() { k.Chosen = p.Id; k.NextChoice = s.Now + 9; s.Tick(); }
+            for (int i = 0; i < 40 * 30 && !a.Events.OfType<TauntEvent>().Any(); i++) { k.Nerve = 0.3; Keep(); }
+            Assert.That(a.Events.OfType<TauntEvent>().Any()); double spoke = s.Now;
+            for (int i = 0; i < 30; i++) { k.Nerve = 0.3; Keep(); }
+            a.Events.Clear(); double silent = 0;
+            for (int i = 0; i < 8 * 30 && silent == 0; i++) { k.Nerve = Math.Max(k.Nerve, 1); Keep(); if (k.Mind.Current == PackMind.Hush) silent = s.Now; }
+            Assert.That(silent - spoke, Is.InRange(Taunts.LineLasts - 0.001, Taunts.LineLasts + 0.5)); Assert.That(a.Events.OfType<TauntEvent>(), Is.Empty);
         }
 
         [Test]

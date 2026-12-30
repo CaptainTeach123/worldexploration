@@ -56,6 +56,10 @@ namespace LongNight.Rules
         public double FireGap { get; internal set; } = double.PositiveInfinity;
         /// <summary>Inside a ring of salt.</summary>
         public bool IsWarded { get; internal set; }
+        /// <summary>In the river, where only shades can follow. Not on the bridge.</summary>
+        public bool IsInWater { get; internal set; }
+        /// <summary>Height of their feet.</summary>
+        public double Y { get; internal set; }
         /// <summary>Metres per second at which they and their nearest friend move apart.</summary>
         public double Parting { get; internal set; }
         public double StaggeredAt { get; internal set; } = -99;

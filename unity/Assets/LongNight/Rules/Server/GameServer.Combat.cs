@@ -78,7 +78,10 @@ namespace LongNight.Rules
             {
                 ServerPlayer p = _players[i];
                 Body b = p.Body;
-                if (!p.IsUp || !IsInTheWorld(p) || !blow.Covers(Now, b.X, b.Z) || !blow.Meets(p.Id) || Avoids(p, move)) continue;
+                if (!p.IsUp || !IsInTheWorld(p) || !blow.Covers(Now, b.X, b.Z) ) continue;
+                // No demon strikes through a trunk or a wall. Whoever steps behind one while it winds up is safe there.
+                if (foe is Fiend f && !f.Reaches(b.X, b.Y, b.Z)) continue;
+                if (!blow.Meets(p.Id) || Avoids(p, move)) continue;
                 ServerPlayer? shield = _charms.ShieldOf(p);
                 if (shield != null && (move.CanBlock || _charms.IsRooted(shield)))
                 {
@@ -175,23 +178,43 @@ namespace LongNight.Rules
             for (int i = 0; i < 2; i++, side = -side)
             {
                 double a = yaw + side * Math.PI / 2, dx = StableMath.Sin(a), dz = StableMath.Cos(a);
-                if (!IsRoom(b, dx, dz, metres)) continue;
                 double speed = metres / PlayerStep.DragTime * 1.12;
+                if (!IsRoom(b, dx, dz, metres, speed)) continue;
                 b.Begin(ActionId.Drag);
                 b.DodgeX = dx * speed; b.DodgeZ = dz * speed;
                 return;
             }
         }
 
-        private bool IsRoom(Body b, double dx, double dz, double metres)
+        /// <summary>What a throw goes beyond the metres that it is meant to: on open road 4 become 4.84, because they slide on when it lets go of them.</summary>
+        private const double ThrowSlides = 1.3;
+
+        /// <summary>
+        /// Whether somebody can be thrown one way. The straight line is looked at first, as far as the slide goes. Then the
+        /// whole throw is taken on a copy of them, step by step as it will really be, because a slope turns it.
+        /// </summary>
+        private bool IsRoom(Body b, double dx, double dz, double metres, double speed)
         {
+            const double every = 0.25, steepest = 0.35;
             double y = b.Y;
-            for (double d = 0.8; d <= metres + 0.6; d += 0.8)
+            int looks = (int)Math.Ceiling(metres * ThrowSlides / every);
+            for (int i = 1; i <= looks; i++)
             {
-                double x = b.X + dx * d, z = b.Z + dz * d, h = Physics.GroundHeight(x, z);
-                if (Physics.IsBlocked(x, z, 0.3) || h < y - 1.1) return false;
+                double x = b.X + dx * i * every, z = b.Z + dz * i * every, h = Physics.GroundHeight(x, z);
+                if (Physics.IsBlocked(x, z, 0.3) || h < y - (i == 1 ? 0.6 : steepest)) return false;
                 y = h;
             }
+            Body ghost = b.Copy();
+            ghost.Begin(ActionId.Drag);
+            ghost.DodgeX = dx * speed; ghost.DodgeZ = dz * speed;
+            var still = new InputCommand(0, 0, 0, b.Yaw);
+            while (ghost.Action == ActionId.Drag || (ghost.Action == ActionId.Stagger && ghost.Speed > 0.1))
+            {
+                PlayerStep.Run(ghost, still, Physics);
+                if (Physics.IsBlocked(ghost.X, ghost.Z, 0)) return false;
+            }
+            // And not to the very edge of the water either.
+            for (int i = 0; i < 8; i++) if (Physics.IsBlocked(ghost.X + StableMath.Sin(i * GameMath.Tau / 8) * 0.35, ghost.Z + StableMath.Cos(i * GameMath.Tau / 8) * 0.35, 0)) return false;
             return true;
         }
 

@@ -39,7 +39,9 @@ namespace LongNight.Rules
             return cell;
         }
 
-        public bool IsBlocked(double x, double z, double radius)
+        public bool IsBlocked(double x, double z, double radius) => IsWalled(x, z, radius) || (_map.Terrain.IsInRiver(x, z) && !_map.Terrain.Bridge.Covers(x, z));
+
+        public bool IsWalled(double x, double z, double radius)
         {
             Solid[] walls = Near(x, z).Walls;
             for (int i = 0; i < walls.Length; i++)
@@ -47,7 +49,7 @@ namespace LongNight.Rules
                 // The piers of the bridge stop those who swim, not those who cross.
                 if (walls[i].Overlaps(x, z, radius) && !(walls[i].Top < _map.Terrain.Bridge.Y && _map.Terrain.Bridge.Covers(x, z))) return true;
             }
-            return _map.Terrain.IsInRiver(x, z) && !_map.Terrain.Bridge.Covers(x, z);
+            return false;
         }
 
         public double GroundHeight(double x, double z) => _map.Terrain.Bridge.Covers(x, z) ? _map.Terrain.Bridge.Y : _map.Height(x, z);

@@ -148,6 +148,12 @@ namespace LongNight.Sound
             return lasts;
         }
 
+        /// <summary>Whatever a shade is saying is taken away softly, within a fifth of a second.</summary>
+        public void EndTaunts()
+        {
+            foreach (Voice v in _shots) if (v.Cue == _taunt) { v.IsEnding = true; _speakingUntil = Mathf.Min(_speakingUntil, Time.unscaledTime + 0.2f); }
+        }
+
         /// <summary>Not called Start, because Unity takes a method of that name for its own.</summary>
         private Voice? StartVoice(Cue cue, string files, in Layer layer, Vector3 at, float strength)
         {
@@ -286,6 +292,7 @@ namespace LongNight.Sound
             foreach (Voice v in _shots)
             {
                 if (v.IsFree) continue;
+                if (v.IsEnding) { v.Level = Mathf.MoveTowards(v.Level, 0, dt * 5); if (v.Level <= 0) { v.Release(); continue; } Muffle(v, Vector3.Distance(v.Position, _ear.position)); }
                 if (v.IsOver && !AudioListener.pause) v.Release();
                 else if (muffle) Muffle(v, Vector3.Distance(v.Position, _ear.position));
             }

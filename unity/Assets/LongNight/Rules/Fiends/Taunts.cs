@@ -40,9 +40,9 @@ namespace LongNight.Rules
         internal const double LineLasts = 3.2, PauseStalking = 7, PauseSwarming = 4;
         /// <summary>The same thing is not said again to the same person for so long.</summary>
         private const double Stale = 26;
-        private const double AfterWarning = 0.45;
+        private const double AfterWarning = 0.45, AfterRush = 1;
 
-        private sealed class Ear { public double Next; public readonly double[] Said = NewSaid(); private static double[] NewSaid() { var s = new double[Names.Taunts.All.Count]; for (int i = 0; i < s.Length; i++) s[i] = -999; return s; } }
+        private sealed class Ear { public double Next, Until; public readonly double[] Said = NewSaid(); private static double[] NewSaid() { var s = new double[Names.Taunts.All.Count]; for (int i = 0; i < s.Length; i++) s[i] = -999; return s; } }
 
         private readonly GameServer _world;
         private readonly Dictionary<int, Ear> _ears = new Dictionary<int, Ear>();
@@ -59,10 +59,15 @@ namespace LongNight.Rules
             return e;
         }
 
+        /// <summary>Whether nobody speaks within their hearing.</summary>
+        public bool IsSilentFor(int player) => !_ears.TryGetValue(player, out Ear? e) || _world.Now >= e.Until;
+
         /// <summary>After every thought of a pack.</summary>
         public void Step(Pack k)
         {
             State<Pack> now = k.Mind.Current;
+            // Nothing over the first cry of a rush either.
+            if (now == PackMind.Press && k.Mind.Time < AfterRush) return;
             bool swarms = now == PackMind.Press, stalks = now == PackMind.Stalk || now == PackMind.Break || now == PackMind.Row;
             if ((!swarms && !stalks) || !(k.FindPrey(k.Chosen) is Prey p)) return;
             if (_world.IsUnrest && _world.Clock.Phase == DayPhase.Night && Say(k, TauntMoment.Dawn, p, swarms)) return;
@@ -88,7 +93,7 @@ namespace LongNight.Rules
         {
             if (_world.Now < k.HoldsUntil || _world.Now < _warnedAt + AfterWarning) return false;
             // The silence before a rush is that of every pack.
-            foreach (Pack o in _world.Packs) if (o.Mind.Current == PackMind.Hush && GameMath.Distance(o.X, o.Z, to.X, to.Z) < Pack.Knows) return false;
+            foreach (Pack o in _world.Packs) if ((o.Mind.Current == PackMind.Hush || PackMind.IsAboutToHush(o)) && GameMath.Distance(o.X, o.Z, to.X, to.Z) < Pack.Knows) return false;
             Ear ear = EarOf(to.Id);
             if (_world.Now < ear.Next || _world.Now < ear.Said[(int)moment] + Stale) return false;
             // Near them in a fight. Before that from the wrong side: from where they do not look.
@@ -105,7 +110,12 @@ namespace LongNight.Rules
             ear.Said[(int)moment] = _world.Now;
             double next = _world.Now + LineLasts + (swarms ? PauseSwarming : PauseStalking);
             // Whoever stands near hears it too, as a murmur. So it is a voice for them as well, and theirs has to wait.
-            foreach (ServerPlayer q in _world.Players) if (q.Id == to.Id || q.DistanceTo(by.X, by.Z) < 30) EarOf(q.Id).Next = Math.Max(EarOf(q.Id).Next, next);
+            foreach (ServerPlayer q in _world.Players)
+            {
+                if (q.Id != to.Id && q.DistanceTo(by.X, by.Z) >= 30) continue;
+                Ear e = EarOf(q.Id);
+                e.Next = Math.Max(e.Next, next); e.Until = _world.Now + LineLasts;
+            }
             _world.Tell(new TauntEvent(moment, by.Id, to.Id, GameMath.RoundTo(by.X), GameMath.RoundTo(by.Y + 1.5), GameMath.RoundTo(by.Z)), by.X, by.Z, Simulation.DemonRadius);
             return true;
         }

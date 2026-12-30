@@ -27,6 +27,10 @@
 - **The demons have borrowed voices, and their leader a borrowed body.** A Reeve is the Voice with a staff. Riblings and Murmurs have their own bodies, and still the voices of others. The taunts have no recordings, so they can only be read.
 - **The push of a pack is not foretold to the inch.** Over a slow line that loses packets, nine of ten answers of the server move the player by less than 22 cm, and a single one by up to 70 cm.
 
+- **A corner of the hem of a shade goes into the ground** by up to 14 cm for a moment in some falls. Everything else of its skin stays above, or within 7 cm.
+- **A dodge goes through small demons on purpose,** so for a moment one is seen inside the player.
+- **Shades in the deep of the river are under water,** as the player is. Only the marks of their blows are seen well there.
+
 - **The circles of the dark on the map have not been seen in Unity.** They were drawn in a web browser from the same triangles. At the smallest zoom some of their names find no room and are left out.
 - **Only walked through so far.** Fights, beasts, trade and company have not been played in Unity. `unity/README.md` says what was checked outside.
 - **Scraps of what is cut away hang in the air:** the rags of a chain across a street, half a lantern, the edge of a crown.

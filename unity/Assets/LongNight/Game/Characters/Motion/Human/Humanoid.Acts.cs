@@ -64,7 +64,7 @@ namespace LongNight.Motion
             Swing(ref _pitch, ref _pitchSpeed, free ? 0 : Turn.Clamp(push.Z * 0.017f + _slowing * 0.008f, -0.22f, 0.19f), dt); Swing(ref _roll, ref _rollLean, free ? 0 : Turn.Clamp(-push.X * 0.014f - bank, -0.20f, 0.20f), dt);
             // Whoever has run or fought breathes hard, and it takes a while to pass.
             _effort = Turn.Clamp(_effort + dt * (Blow != null ? 0.45f : _speed > 4.2f ? 0.16f : _speed > 2.6f ? 0.03f : -0.09f)); _breath += dt * (1.5f + 3.6f * _effort); _inhale = Turn.Sin(_breath) * (0.010f + 0.034f * _effort) * (Blow != null ? 0.3f : 1);
-            if (_single is { Free: true }) return;
+            if (_single is { Free: true }) { Shudder(dt); return; }
             Recoil();
             // Weight goes into a turn, a start and a stop with the whole trunk, and the head stays level.
             if (_style.Beast == null) { _s.Rotate(_mid, Turn.Vector(new Vector3(-_inhale * 0.7f, 0, 0))); _s.Rotate(_chest, Turn.Vector(new Vector3(-_inhale * 0.5f, 0, 0))); _s.Rotate(_neck, Turn.Vector(new Vector3(_inhale * 0.9f, 0, 0))); _s.Rotate(_ls, Turn.Vector(new Vector3(0, 0, -_inhale * 1.3f))); _s.Rotate(_rs, Turn.Vector(new Vector3(0, 0, _inhale * 1.3f))); }
@@ -117,13 +117,17 @@ namespace LongNight.Motion
             if (_single != null)
             {
                 Single o = _single; _singleTime = o.Hold || act == "gather" || (act == "dodge" && o == Single.Roll) ? Math.Max(_singleTime + dt * 0.5f, f.ActTime) : _singleTime + dt;
-                if (!o.Hold && (_singleTime >= o.Seconds || act == "move" && _speed > 0.9f && o.IsIdle)) { _single = null; _ease = 0.34f; } // Whoever walks on has done.
+                if (!o.Hold && (_singleTime >= o.Seconds || act == "move" && _speed > 0.9f && o.IsIdle)) 
+                {
+                    _single = null; _ease = 0.34f; // Whoever walks on has done.
+                    if (_style.Beast != null) { MotionKey next = Beast(f, act, walk, dt, ref stance); _ease = Math.Max(_ease, 0.4f); return next; }
+                }
                 else
                 {
                     _clips[o.Clip].Sample(o.At(_singleTime), _b); _b.Q[_tool] = _toolTurn;
                     if (!o.Free && _legsBusy > 0.01f) { Overlay(_b, 1 - 0.4f * _legsBusy, _legsBusy); } else { _s.Load(_b); }
                     if (!o.Free && _style.Beast == null && Arsenal.GripOf(f.Weapon) is { StowJoint: null }) Burden(0, 1 - _legsBusy); // A spear or a pole is leant on, and the other hand does the work.
-                    _stance = Turn.Damp(_stance, 0, 14, dt); _ease = o.Ease; return new MotionKey(o.Clip, _count);
+                    _stance = Turn.Damp(_stance, 0, 14, dt); _ease = _style.Falls && o.Free && _rising > 0.4f ? Math.Max(0.35f, o.Ease) : o.Ease; return new MotionKey(o.Clip, _count);
                 }
             }
             Lurk(walk);

@@ -54,6 +54,8 @@ namespace LongNight.Rules
                 k.Look();
                 if (Clock.Phase == DayPhase.Day) continue;
                 k.Mind.Tick(Dt * ThinkEvery);
+                // Whichever way a rush comes to nothing, a fire, a border or nobody left to want, whoever was told of it is told that it is over.
+                if (k.IsToldToPress && k.Mind.Current != PackMind.Press) Tell(k, PackDeed.Break, null);
                 Taunts.Step(k);
                 ExplainPack(k);
             }
@@ -79,6 +81,8 @@ namespace LongNight.Rules
         private void End(Pack k)
         {
             _packs.Remove(k);
+            // Whether it was slain to the last or has gone: nobody may go on waiting for it.
+            if (!k.IsToldGone) Tell(k, PackDeed.Gone, null);
             var end = new PackEnd(k, k.Slain >= k.Size ? PackEnding.Beaten : k.Ending, k.X, k.Z);
             PackDirector.HasEnded(end);
             PackEnded?.Invoke(end);
@@ -108,8 +112,12 @@ namespace LongNight.Rules
             Turns.Clear(); Taunts.Clear();
         }
 
-        internal void Tell(Pack k, PackDeed deed, Prey? prey) =>
+        internal void Tell(Pack k, PackDeed deed, Prey? prey)
+        {
+            if (deed == PackDeed.Rush) k.IsToldToPress = true; else if (deed != PackDeed.Chosen) k.IsToldToPress = false;
+            k.IsToldGone |= deed == PackDeed.Gone || deed == PackDeed.Burn;
             Tell(new PackEvent(deed, k.Id, prey == null || prey.IsDecoy ? 0 : prey.Id, k.Members.Count, GameMath.RoundTo(k.X), GameMath.RoundTo(k.Z)), k.X, k.Z, Simulation.DemonRadius);
+        }
 
         /// <summary>The first time that a pack comes at them it counts as met, and the next one is no longer gentle.</summary>
         internal void HasRushed(Pack k)
@@ -197,7 +205,7 @@ namespace LongNight.Rules
             {
                 IFoe f = _foes[i];
                 double dx = f.X - p.Body.X, dz = f.Z - p.Body.Z, reach = far + f.Radius;
-                if (dx * dx + dz * dz > reach * reach || !f.IsSolid) continue;
+                if (dx * dx + dz * dz > reach * reach || !f.IsSolid || !Bodies.AreLevel(f.Y, p.Body.Y)) continue;
                 _crowd.Add(new Bulk { Id = f.Id, X = f.X, Z = f.Z, VelocityX = f.VelocityX, VelocityZ = f.VelocityZ, Radius = f.Radius, Weight = f.Weight, Presses = f.Presses });
             }
         }
@@ -229,7 +237,7 @@ namespace LongNight.Rules
                 Fiend a = _fiends[i];
                 if (!a.IsSolid) continue;
                 for (int k = i + 1; k < _fiends.Count; k++) if (_fiends[k].IsSolid) Part(a, _fiends[k]);
-                foreach (ServerPlayer p in _players) if (IsBodily(p) && IsInTheWorld(p)) GiveWay(a, p);
+                foreach (ServerPlayer p in _players) if (IsBodily(p) && IsInTheWorld(p) && Bodies.AreLevel(a.Y, p.Body.Y)) GiveWay(a, p);
             }
         }
 
@@ -291,7 +299,8 @@ namespace LongNight.Rules
             get
             {
                 double hush = 0;
-                foreach (Pack k in _packs) hush = Math.Max(hush, k.Mind.Current == PackMind.Hush ? 1 : k.Mind.Current == PackMind.Stalk || k.Mind.Current == PackMind.Feint ? 0.6 : 0);
+                // In the middle of the noise of another pack nobody would hear that anything has fallen silent.
+                foreach (Pack k in _packs) hush = Math.Max(hush, k.Mind.Current == PackMind.Hush ? IsPackPressing(k.X, k.Z, Pack.InEarshot) ? 0 : 1 : k.Mind.Current == PackMind.Stalk || k.Mind.Current == PackMind.Feint ? 0.6 : 0);
                 return hush;
             }
         }
@@ -315,7 +324,7 @@ namespace LongNight.Rules
         // --- What they are told ---
 
         [Flags]
-        internal enum PackLesson { None = 0, Look = 1, Together = 2, Chosen = 4, Push = 8, Fire = 16 }
+        internal enum PackLesson { None = 0, Look = 1, Together = 2, Chosen = 4, Push = 8, Fire = 16, Water = 32 }
 
         private void ExplainPack(Pack k)
         {
@@ -323,7 +332,8 @@ namespace LongNight.Rules
             foreach (ServerPlayer p in _players)
             {
                 if (!p.IsHere || !p.IsUp || p.PacksMet > 2 || p.DistanceTo(k.X, k.Z) > 30 || Now < p.NextLesson) continue;
-                if (now == PackMind.Stalk && k.Mind.Time > 2) Teach(p, PackLesson.Look, "Something keeps step with you", "They stand still while you look at them, and not for ever. Turn to the ones that matter. With a lantern in your hand they stand longer.");
+                if (k.Chosen == p.Id && IsWater(p.Body.X, p.Body.Z)) Teach(p, PackLesson.Water, "The river keeps off only half of them", "What goes on four legs stays on the bank. The shades walk in after you. When none of them is left that can, the rest will go, and others come later.");
+                else if (now == PackMind.Stalk && k.Mind.Time > 2) Teach(p, PackLesson.Look, "Something keeps step with you", "They stand still while you look at them, and not for ever. Turn to the ones that matter. With a lantern in your hand they stand longer.");
                 else if (now == PackMind.Press && k.Mind.Time > 1.5 && k.Chosen == p.Id) Teach(p, PackLesson.Push, "They push, and you can push back", "Their touch does you no harm, only a blow that you have seen coming. Walk into them, run through them, or {Dodge} out of the ring.");
                 else if (now == PackMind.Break && k.Chosen == p.Id && DistanceToCompanion(p) < 60) Teach(p, PackLesson.Chosen, "They have picked you", "The eye beside a name shows whom they want. They will try to walk you away from the others.");
                 else if (now == PackMind.Break && DistanceToCompanion(p) < 60) Teach(p, PackLesson.Together, "Stay within a few steps of one another", "Fewer of them dare to strike at somebody who has a friend beside them.");

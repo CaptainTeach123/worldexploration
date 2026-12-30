@@ -27,6 +27,7 @@ namespace LongNight.Rules.Tests
 
         public double GroundHeight(double x, double z) => _index.GroundHeight(x, z);
         public bool IsBlocked(double x, double z, double radius) => _index.IsBlocked(x, z, radius);
+        public bool IsWalled(double x, double z, double radius) => _index.IsWalled(x, z, radius);
         public double Raycast(double x, double y, double z, double dx, double dy, double dz, double max) => throw new NotSupportedException();
         public void Focus(IReadOnlyList<GroundPoint> players, int budget) { }
         public void SetGate(bool open) { }

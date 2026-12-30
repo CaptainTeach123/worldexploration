@@ -78,6 +78,10 @@ namespace LongNight.Play
             switch (e.Deed)
             {
                 case PackDeed.Stalk: if (!was) _t.Interface.Hud.Omen("Something keeps step with you."); break;
+                case PackDeed.Hush:
+                    // The server waits for the last word to end. Over a slow line, or a long recording, something of it may be left.
+                    if (_pack.Hush > 0) { _whisperFor = 0; _t.Sound.EndTaunts(); }
+                    break;
                 case PackDeed.Rush:
                     // Everything that was silent, at once.
                     _stage.Shake(at, 0.35f, 30); _t.Input.Rumble(0.5f, 0.3f, 0.35f);

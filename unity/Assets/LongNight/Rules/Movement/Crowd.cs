@@ -39,6 +39,9 @@ namespace LongNight.Rules
         /// <summary>Whoever has moved less than the last number of metres in so many seconds, although they wanted to, may dodge without breath and through everything but a great beast.</summary>
         public const double HemmedTime = 1.5, HemmedMove = 0.5;
 
+        /// <summary>Whether two stand on the same ground, and not one on the bridge and the other in the river below it.</summary>
+        public static bool AreLevel(double y, double other) => Math.Abs(y - other) < 2.5;
+
         /// <summary>From how near a body counts as touching, and how gently that begins, so that a centimetre decides nothing.</summary>
         internal const double Touch = 0.25;
         /// <summary>The fastest at which two bodies that share a place are moved apart: by something small, and by something large.</summary>

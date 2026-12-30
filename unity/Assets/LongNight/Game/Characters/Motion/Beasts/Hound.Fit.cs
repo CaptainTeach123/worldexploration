@@ -7,6 +7,39 @@ namespace LongNight.Motion
     /// <summary>The same motion in another body: the Ribling, which is longer and lower, holds its neck level, and has a jaw that opens.</summary>
     public sealed partial class Hound
     {
+        private string _told = "", _plays = ""; private float _toldTime, _limp, _limpLeft, _splay, _curl; private bool _mirrors, _begins, _wasDown; private int _falls;
+
+        /// <summary>
+        /// Which movement answers an act, by whether it stands or lies there already and by the side from which it was struck.
+        /// It is slain, thrown again and burnt where it lies, and nothing puts it on its feet for that first.
+        /// </summary>
+        private string Fallen(string act, float time, float dt)
+        {
+            if (act != _told || time + 0.12f < _toldTime)
+            {
+                _wasDown = _limp > 0.35f && (_plays == "thrown_down" || _told == "thrown" && _toldTime > 0.18f); _begins = _told.Length > 0 && act == _told; _told = act; _plays = act;
+                if (_wasDown) _plays = RiblingActs.FromTheGround(act);
+                // Away from the blow. From ahead and from behind it is one side as often as the other.
+                else if (act == "thrown" || act.StartsWith("dead", StringComparison.Ordinal)) { float side = _toldOfBlow > 0 ? _hurtFrom.X : 0; _mirrors = Math.Abs(side) > 0.35f ? side < 0 : ((_falls++ + (int)(_seed * 97)) & 1) == 0; }
+                else if (RiblingActs.Of(act) != null) _mirrors = false;
+                _limpLeft = _limp - RiblingActs.Limp(_plays, time);
+            }
+            _toldTime = time;
+            // Legs that have let go of the ground take hold of it again over a while, whatever begins.
+            _limpLeft *= (float)Math.Exp(-dt * 9); if (Math.Abs(_limpLeft) < 0.004f) _limpLeft = 0;
+            _limp = Turn.Clamp(RiblingActs.Limp(_plays, time) + _limpLeft); RiblingActs.Lies(_plays, time, out _splay, out _curl);
+            return _plays;
+        }
+        private Vector3 _hurtFrom;
+
+        /// <summary>The same pose in a mirror. The channels are named in <see cref="HoundActs"/>.</summary>
+        private void Mirror()
+        {
+            _v[Key.HipsAt] = -_v[Key.HipsAt]; foreach (int at in Turned) { _v[at + 1] = -_v[at + 1]; _v[at + 2] = -_v[at + 2]; } _v[Key.LeftAt + 1] = -_v[Key.LeftAt + 1];
+            (_v[Key.RaiseAt], _v[Key.RaiseAt + 1]) = (_v[Key.RaiseAt + 1], _v[Key.RaiseAt]); (_v[Key.ElbowAt], _v[Key.ElbowAt + 1]) = (_v[Key.ElbowAt + 1], _v[Key.ElbowAt]);
+        }
+        private static readonly int[] Turned = { Key.HipTurn, Key.ChestTurn, Key.HeadTurn, Key.RightAt };
+
         private bool _fits; private int _jaw = -1; private Vector3 _snout;
 
         /// <summary>The paws stand under this body's own shoulders and hips.</summary>
@@ -28,10 +61,10 @@ namespace LongNight.Motion
             if (_jaw < 0) return; float open = 0.03f + 0.03f * Turn.Sin(_t * 1.7f);
             if (track != null)
             {
-                string act = track.Blow.Name; bool falls = act.StartsWith("dead", StringComparison.Ordinal); float wide = falls ? 0.30f : act == "reel" || act == "thrown" || act == "stumble" ? 0.45f : act == "hound_howl" || act == "burn" ? 0.62f : act == "press" ? 0.22f : 0.55f;
+                string act = track.Blow.Name; bool falls = act.StartsWith("dead", StringComparison.Ordinal); float wide = falls ? 0.30f : act == "reel" || act == "thrown" || act == "thrown_down" || act == "stumble" ? 0.45f : act == "hound_howl" || act == "burn" ? 0.62f : act == "press" ? 0.22f : 0.55f;
                 if (act == "press") open += wide * (0.5f + 0.5f * Turn.Sin(_t * 3.1f)); // It gnaws at whatever it leans on.
                 else if (act == "tilt") open += 0.16f * Turn.Smooth(0.2f, 0.9f, time);
-                else if (falls || act == "burn" || act == "reel" || act == "thrown" || act == "stumble") open = wide * Turn.Smooth(0, 0.18f, time) * (falls || act == "burn" ? 1 : 1 - Turn.Smooth(0.5f, 1, time / Math.Max(0.1f, track.Warn + track.Active + track.Recover)));
+                else if (falls || act == "burn" || act == "reel" || act == "thrown" || act == "thrown_down" || act == "stumble") open = wide * Turn.Smooth(0, 0.18f, time) * (falls || act == "burn" ? 1 : 1 - Turn.Smooth(0.5f, 1, time / Math.Max(0.1f, track.Warn + track.Active + track.Recover)));
                 else if (track.Warn > 0.01f) { float shut = act == "hound_howl" || act == "hound_hollow" ? track.Warn + track.Active : track.Warn + track.Active * 0.3f; open += wide * Turn.Smooth(0.35f, 0.95f, time / track.Warn) * (1 - Turn.Smooth(shut, shut + 0.09f, time)); }
             }
             _pose.Q[_jaw] = Turn.Euler(open, 0, 0);

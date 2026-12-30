@@ -330,6 +330,7 @@ namespace LongNight.Session
         {
             DrawnTime = _playback.Advance(_now * 1000);
             double k = 1 - Math.Exp(-real * 16);
+            _solidity = _prediction == null || _prediction.Body.Action == ActionId.Dodge ? 0 : Math.Min(1, _solidity + real * 5);
             foreach (KeyValuePair<int, Remote> pair in _remotes)
             {
                 Remote r = pair.Value;
@@ -359,8 +360,25 @@ namespace LongNight.Session
             // The crowd stands at the end of the last step, and the picture is on its way to the next.
             double t = _accumulated - Dt, x = ahead[at].X + ahead[at].VelocityX * t + r.OffX, z = ahead[at].Z + ahead[at].VelocityZ * t + r.OffZ, k = r.Nearness;
             if (GameMath.Distance(x, z, then.X, then.Z) > 3) return then;
-            return new DrawnPose(GameMath.Lerp(then.X, x, k), then.Y, GameMath.Lerp(then.Z, z, k), then.Yaw);
+            x = GameMath.Lerp(then.X, x, k); z = GameMath.Lerp(then.Z, z, k);
+            if (ahead[at].IsSmall) KeepOut(ref x, ref z, (ahead[at].Radius + Moving.Radius - 0.04) * _solidity, r.Id);
+            return new DrawnPose(x, then.Y, z, then.Yaw);
         }
+
+        /// <summary>
+        /// Moves a small one out of the circle in which the player is drawn. Over a slow line the two are foretold a little
+        /// apart from what the server says, and it would stand in the player for some frames. It changes only the picture.
+        /// </summary>
+        private void KeepOut(ref double x, ref double z, double wanted, int id)
+        {
+            double dx = x - View.X, dz = z - View.Z, d = Math.Sqrt(dx * dx + dz * dz);
+            if (d >= wanted) return;
+            if (d < 1e-3) { dx = Math.Sin(id); dz = Math.Cos(id); d = 1; }
+            x = View.X + dx / d * wanted; z = View.Z + dz / d * wanted;
+        }
+
+        /// <summary>1, and 0 in a dodge, which goes through bodies on purpose. It comes back a little later, so that nobody is moved in a jump.</summary>
+        private double _solidity = 1;
 
         public void Dispose() => _link.Dispose();
     }

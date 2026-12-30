@@ -12,7 +12,7 @@ namespace LongNight.Motion.Tests
     {
         private const float Dt = 1 / 60f;
         private static readonly string[] Kinds = Names.Fiends.All.Select(k => k.Name()).ToArray();
-        private static int DeathsOf(string kind) => kind == "reeve" ? 2 : 4;
+        private static int DeathsOf(string kind) => kind == "reeve" ? 2 : kind == "murmur" ? 7 : 4;
         private static Vector3[] Pose(Stage s) => s.Figure.Bones.P.Take(s.Figure.Bones.Core).ToArray();
         private static float Apart(Vector3[] a, Vector3[] b) => a.Zip(b, (x, y) => (x - y).Length()).Max();
 
@@ -111,8 +111,43 @@ namespace LongNight.Motion.Tests
                     if (side == 0) ends.Add(Pose(s));
                 }
             }
-            if (kind != "murmur") for (int i = 0; i < ends.Count; i++) for (int k = 0; k < i; k++) Assert.That(Apart(ends[i], ends[k]) / Library.Make(kind, 0).Bones.Rig.Height, Is.GreaterThan(0.06f), $"{kind}: deaths {k + 1} and {i + 1} look alike");
-            if (kind == "murmur") { var starts = new HashSet<string>(); for (int side = 0; side < 4; side++) for (int d = 1; d <= 4; d++) { var s = new Stage(kind, null, 0); s.Run("act still 0.5", Dt); s.Figure.Hurt(Vector3.Transform(Vector3.UnitZ, Turn.Yaw(side * Turn.Pi / 2 + s.Now.Yaw)), 0.5f); s.Run($"act dead_{d} 0.3", Dt); starts.Add(((Humanoid)s.Figure).Playing.Name); } Assert.That(starts.Count, Is.GreaterThanOrEqualTo(5), string.Join(", ", starts)); }
+            // How they lie in the end is what is seen of them the longest. On average every joint is somewhere else.
+            for (int i = 0; i < ends.Count; i++) for (int k = 0; k < i; k++)
+            {
+                float mean = ends[i].Zip(ends[k], (x, y) => (x - y).Length()).Average() / Library.Make(kind, 0).Bones.Rig.Height; TestContext.Out.WriteLine($"{kind} {k + 1} and {i + 1}: {mean:F2}");
+                Assert.That(mean, Is.GreaterThan(kind == "ribling" ? 0.3f : 0.04f), $"{kind}: deaths {k + 1} and {i + 1} end alike"); Assert.That(Apart(ends[i], ends[k]) / Library.Make(kind, 0).Bones.Rig.Height, Is.GreaterThan(kind == "ribling" ? 0.6f : 0.06f), $"{kind}: deaths {k + 1} and {i + 1} look alike");
+            }
+        }
+
+        /// <summary>It falls away from the blow: struck from the left it lies on the other side than struck from the right.</summary>
+        [Test]
+        public void ARiblingFallsAwayFromTheBlow([Values("thrown", "dead_1", "dead_3", "dead_4")] string act)
+        {
+            float Lies(int side) { var s = new Stage("ribling", null, 0); s.Run("act still 0.6", Dt); s.Figure.Hurt(Vector3.Transform(Vector3.UnitZ, Turn.Yaw(side * Turn.Pi / 2 + s.Now.Yaw)), 0.9f); s.Run($"act {act} {(act == "thrown" ? "0.5" : "3")}", Dt); Solver b = s.Figure.Bones; return Vector3.Transform(Vector3.UnitY, b.R[b.Rig.Of("Pelvis")]).X; }
+            float right = Lies(1), left = Lies(3); Assert.That(left, Is.EqualTo(-right).Within(0.12f)); Assert.That(Math.Abs(right), Is.GreaterThan(act == "dead_3" ? 0.05f : 0.6f));
+        }
+
+        /// <summary>
+        /// Slain, burnt, struck and thrown again while it lies there. Whatever begins, begins from the ground: neither the head nor
+        /// a paw or a hand is anywhere else in the next frame. Metres at the size at which they are drawn. The falls of a shade are
+        /// recordings, played fast, in which a hand may well fly further than that later on, so with them only the beginning counts.
+        /// </summary>
+        [Test]
+        public void WhateverBeginsOnTheGroundBeginsFromThere([Values("ribling", "murmur")] string kind, [Values(0.25f, 0.35f, 0.6f, 0.9f)] float lies, [Values(0, 1, 2, 3)] int side)
+        {
+            string[] ends = kind == "ribling" ? new[] { "Head", "Pelvis", "ForePawL", "ForePawR", "HindPawL", "HindPawR" } : new[] { "Head", "Hips", "LeftHand", "RightHand", "LeftFoot", "RightFoot" };
+            foreach (string act in new[] { "dead_1", "dead_2", "dead_3", "dead_4", "thrown", "reel", "burn" })
+            {
+                var s = new Stage(kind, null, side); Skeleton rig = s.Figure.Bones.Rig; float size = FiendForm.Of(kind).OwnSize, most = 0; string when = ""; Vector3 from = Vector3.Transform(Vector3.UnitZ, Turn.Yaw(side * Turn.Pi / 2));
+                s.Run("act still 0.6", Dt); s.Figure.Hurt(from, 0.9f);
+                Vector3[] was = null!; int own = 0; string before = "";
+                void See(Stage q) { Vector3[] now = ends.Select(e => Watch.World(q, q.Figure.Bones.P[rig.Of(e)])).ToArray(); own = q.Now.Act == before ? own + 1 : 0; before = q.Now.Act; if (was != null) for (int i = 0; i < now.Length; i++) if ((now[i] - was[i]).Length() * size is float d && d > most && q.Now.Act != "still" && (kind == "ribling" || own < 12)) { most = d; when = $"{ends[i]} {q.Now.Act} {q.Now.ActTime:0.00}"; } was = now; }
+                s.Run($"act thrown {lies.ToString(System.Globalization.CultureInfo.InvariantCulture)}", Dt, See); float throws = most; string at = when; most = 0;
+                // The same act begins again, as when it is thrown twice.
+                if (act != "thrown") { s.Figure.Hurt(-from, 0.9f); s.Run($"act {act} 1.2", Dt, See); } else { s.Figure.Hurt(-from, 0.9f); s.Run("act thrown 1", Dt, See); }
+                TestContext.Out.WriteLine($"{act}: {most * 100:F0} cm a frame, {when}; the throw itself {throws * 100:F0}, {at}");
+                Assert.That(most, Is.LessThan(0.3f), $"{kind}, {act} after {lies} s on the ground, from side {side}: {when}");
+            }
         }
 
         /// <summary>The next to die takes another number (FiendShow.DeathOf), and another number is another death, from every side and by light and heavy blows.</summary>
@@ -120,7 +155,7 @@ namespace LongNight.Motion.Tests
         public void NoTwoShadesInARowDieAlike([Values(0, 1, 2, 3)] int side, [Values(0.5f, 0.95f)] float strength)
         {
             var falls = new List<string>();
-            for (int d = 1; d <= 4; d++) { var s = new Stage("murmur", null, 0); s.Run("act still 0.5", Dt); s.Figure.Hurt(Vector3.Transform(Vector3.UnitZ, Turn.Yaw(side * Turn.Pi / 2 + s.Now.Yaw)), strength); s.Run($"act dead_{d} 0.3", Dt); falls.Add(((Humanoid)s.Figure).Playing.Name); }
+            for (int d = 1; d <= 7; d++) { var s = new Stage("murmur", null, 0); s.Run("act still 0.5", Dt); s.Figure.Hurt(Vector3.Transform(Vector3.UnitZ, Turn.Yaw(side * Turn.Pi / 2 + s.Now.Yaw)), strength); s.Run($"act dead_{d} 0.3", Dt); falls.Add(((Humanoid)s.Figure).Playing.Name); }
             Assert.That(falls, Is.Unique);
         }
 

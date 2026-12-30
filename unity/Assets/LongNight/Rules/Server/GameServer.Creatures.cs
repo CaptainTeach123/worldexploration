@@ -35,6 +35,10 @@ namespace LongNight.Rules
         bool ICreatureWorld.IsSanctuary(double x, double z) => Map.IsSanctuary(x, z);
         bool ICreatureWorld.IsRiver(double x, double z) => Map.Terrain.IsInRiver(x, z);
         bool ICreatureWorld.IsMired(double x, double z) => ThingNear(EntityKind.Reeds, x, z, MireRadius) != null || _charms.IsBriared(x, z);
+        /// <summary>In the river itself, and not on the bridge over it.</summary>
+        private bool IsWater(double x, double z) => Map.Terrain.IsInRiver(x, z) && !Map.Terrain.Bridge.Covers(x, z);
+        /// <summary>Between the bridge and the water below it, where nobody can step from the one to the other.</summary>
+        internal bool IsBridgeEdge(double fromX, double fromZ, double x, double z) => Map.Terrain.Bridge.Covers(fromX, fromZ) != Map.Terrain.Bridge.Covers(x, z) && (IsWater(fromX, fromZ) || IsWater(x, z));
         void ICreatureWorld.Say(Beast beast, string name, string text) => Tell(new SayEvent(beast.Id, name, text), beast.X, beast.Z);
         void ICreatureWorld.Spend(in Ward ward) { if (_things.Find(ward.Id) is Thing t) t.Until = Now - Dt; }
 
@@ -126,7 +130,7 @@ namespace LongNight.Rules
                 q.Light = p.LanternLit ? 0.7 : FireNear(b.X, b.Z, 8) != null ? 0.8 : 0; q.HasLamp = p.LanternLit;
                 q.Crouched = (p.Held & Buttons.Crouch) != 0;
                 q.Apart = DistanceToCompanion(p); q.Party = party;
-                q.IsOverlooked = p.Charm.IsOverlooked; q.IsDecoy = false;
+                q.IsOverlooked = p.Charm.IsOverlooked; q.IsDecoy = false; q.Y = b.Y; q.IsInWater = IsWater(b.X, b.Z);
                 if (_packs.Count > 0) Regard(p, q);
             }
             for (int i = 0; i < _things.Count; i++)
@@ -135,7 +139,7 @@ namespace LongNight.Rules
                 if (t.Kind != EntityKind.Echo) continue;
                 Prey q = NextPrey();
                 q.Id = t.Id; q.Name = "Somebody"; q.X = t.X; q.Z = t.Z; q.Yaw = t.Yaw; q.Speed = 1; q.Health = 1; q.Down = q.Safe = q.HasLamp = q.Crouched = q.IsOverlooked = false; q.Light = 0;
-                q.Apart = double.PositiveInfinity; q.Party = 1; q.IsDecoy = true;
+                q.Apart = double.PositiveInfinity; q.Party = 1; q.IsDecoy = true; q.Y = t.Y; q.IsInWater = IsWater(t.X, t.Z);
             }
         }
 

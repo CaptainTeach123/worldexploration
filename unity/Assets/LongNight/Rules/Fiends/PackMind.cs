@@ -15,6 +15,8 @@ namespace LongNight.Rules
         internal const double HushTime = 1.2;
         /// <summary>A run is a run from this speed on.</summary>
         private const double Runs = 4.4;
+        /// <summary>For so long they wait on the bank for somebody in the river. Then they go, and the night goes on without them.</summary>
+        internal const double WaitsAtWater = 9;
         private const double SpottedAt = 26, LoseAt = 45, LoseAfter = 5;
         /// <summary>How far they stand off while they stalk: hunters, stalkers, opportunists.</summary>
         private static readonly double[] RingLeast = { 9, 9.5, 13 }, RingMost = { 11.5, 14, 17 };
@@ -51,6 +53,8 @@ namespace LongNight.Rules
                 if (k.Runner != p.Id) { k.Runner = p.Id; k.Fled = 0; }
                 k.Fled = p.Speed > Runs ? k.Fled + dt : Math.Max(0, k.Fled - dt * 0.5);
                 if (k.Fled > k.Numbers.LetsGo) return Leave;
+                k.Stranded = p.IsInWater && !k.CanWade ? k.Stranded + dt : Math.Max(0, k.Stranded - dt);
+                if (k.Stranded > WaitsAtWater) return Leave;
                 if (Depth.StepAt(p.X, p.Z) < k.LeastStep && k.Mind.Current != Row) return Row;
             }
             return null;
@@ -106,7 +110,8 @@ namespace LongNight.Rules
                 foreach (Fiend f in k.Members) if (f.IsWatched && p.HasLamp) k.Nerve -= 0.02 * dt;
                 k.Nerve = GameMath.Clamp(k.Nerve);
                 if (!k.HasFeinted && k.Nerve > 0.55 && k.Step >= 2) { k.HasFeinted = true; return Feint; }
-                return k.Nerve >= 1 ? Hush : null;
+                // A silence into which somebody still speaks is none. So they let the last word end.
+                return k.Nerve >= 1 && k.World.Taunts.IsSilentFor(k.Chosen) ? Hush : null;
             });
 
         /// <summary>One of them runs in and out again, without a blow. Whoever strikes at it only loses breath.</summary>
@@ -121,6 +126,9 @@ namespace LongNight.Rules
             Send(k, f, Gait.Run, p.Id, p.X + StableMath.Sin(a) * r, p.Z + StableMath.Cos(a) * r);
             return null;
         });
+
+        /// <summary>It is about to fall silent, and only waits for a voice to end. Nobody begins another one.</summary>
+        public static bool IsAboutToHush(Pack k) => k.Mind.Current == Stalk && k.Nerve >= 1;
 
         /// <summary>Everything stops. Steps, breath and voices, and even the wind.</summary>
         public static readonly State<Pack> Hush = new State<Pack>("hush", Rule,
@@ -239,7 +247,7 @@ namespace LongNight.Rules
                 // In the last step it looks where everybody will be in a moment.
                 if (k.Step == Depth.Deepest && p.Party > 1 && p.Apart < 13) want += 0.05 * GameMath.Clamp(p.Parting);
                 // Of two who are alike it takes the nearer.
-                double score = want - d * 0.002;
+                double score = want - d * 0.002 - (p.IsInWater ? k.CanWade ? 0.1 : 0.6 : 0);
                 if (score > most) { most = score; best = p; k.Want = p.Id == k.Chosen || want > k.Want ? want : k.Want; }
             }
             if (best == null) { k.Chosen = 0; k.Want = 0; return; }
@@ -362,6 +370,8 @@ namespace LongNight.Rules
                 if (d < least && !k.IsBehindABar(q)) { least = d; friend = q; }
             }
 
+            // Whoever cannot follow into the water stands on the bank and looks.
+            bool isInWater = p.IsInWater;
             bool lures = k.MayLure && friends > 0;
             double away = friends > 0 ? GameMath.Heading(p.X - fx / friends, p.Z - fz / friends) : 0;
 
@@ -372,7 +382,13 @@ namespace LongNight.Rules
                 if (f.Now == Fiend.State.Act) { if (!f.Nature.IsLeader) strikers++; continue; }
                 if (f.IsFree) free++;
             }
-            foreach (Fiend f in k.Members) f.IsSent = f.Now == Fiend.State.Act;
+            foreach (Fiend f in k.Members)
+            {
+                f.IsSent = f.Now == Fiend.State.Act;
+                if (!isInWater || f.Wades || f.IsSent) continue;
+                f.IsSent = true;
+                Send(k, f, GameMath.Distance(f.X, f.Z, p.X, p.Z) > 13 ? Gait.Run : Gait.Hold, p.Id, p.X, p.Z);
+            }
             Fiend? first = null;
             for (; strikers < wanted; strikers++)
             {

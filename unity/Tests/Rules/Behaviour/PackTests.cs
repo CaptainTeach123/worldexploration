@@ -309,6 +309,21 @@ namespace LongNight.Rules.Tests
             Assert.That(states, Does.Contain("row"), "they stand there side by side and look");
         }
 
+        /// <summary>Whoever was told of a rush is told that it has come to nothing: behind a fire, and when the last of them is slain.</summary>
+        [Test]
+        public void TheEndOfARushIsToldWhateverEndsIt()
+        {
+            (GameServer s, Bot a, ServerPlayer p) = Demons.Road(CallingId.Farmer);
+            a.Dev("demons ribling", 5, 11); s.Run(0.5); Pack k = s.Packs.Last();
+            PackDeed Last() => a.Events.OfType<PackEvent>().Last(e => e.Pack == k.Id && e.Deed != PackDeed.Chosen).Deed;
+            Assert.That(k.Mind.Current, Is.EqualTo(PackMind.Press)); Assert.That(Last(), Is.EqualTo(PackDeed.Rush));
+            p.Pack[ItemId.Salt] = 1; a.Send(new UseMessage(ItemId.Salt));
+            for (int i = 0; i < 90 && k.Mind.Current == PackMind.Press; i++) { p.Health = p.FullHealth; s.Tick(a); }
+            Assert.That(k.Mind.Current, Is.EqualTo(PackMind.Stalk)); s.Run(0.1); Assert.That(Last(), Is.EqualTo(PackDeed.Break));
+            foreach (Fiend f in k.Members.ToArray()) s.Land(f, new Blow { By = p, Harm = 999, Weapon = WeaponId.Sword, Stagger = 1, Flags = BlowFlags.First });
+            s.Run(0.2); Assert.That(s.Packs, Is.Empty); Assert.That(Last(), Is.EqualTo(PackDeed.Gone)); Assert.That(a.Events.OfType<PackEvent>().Count(e => e.Deed == PackDeed.Gone), Is.EqualTo(1));
+        }
+
         // --- Beginning and end ---
 
         [Test]
@@ -399,6 +414,20 @@ namespace LongNight.Rules.Tests
             }
             Assert.That(landed, Is.GreaterThanOrEqualTo(5), "it still strikes");
             Assert.That(gaps.Max(), Is.LessThan(11));
+        }
+
+        /// <summary>Whoever lies on the ground is shoved along by the next blow. It neither staggers there nor is it thrown again before it gets up.</summary>
+        [TestCase(FiendKind.Ribling)] [TestCase(FiendKind.Murmur)]
+        public void NothingLiftsThemOffTheGroundToStaggerThem(FiendKind kind)
+        {
+            (GameServer s, Bot a, ServerPlayer p) = Demons.Road();
+            Fiend f = s.Puppets(p, kind, (0, 1.3)).Members[0]; double full = f.FullHealth;
+            void Strike(double share, double stagger) => s.Land(f, new Blow { By = p, Harm = full * share, Weapon = WeaponId.Sword, Stagger = stagger, Flags = BlowFlags.First });
+            Strike(0.01, 1); s.Tick(a); Assert.That(f.Animation, Is.EqualTo("thrown")); double began = f.AnimationStart;
+            s.Run(0.25); double z = f.Z; Strike(0.2, 0.2); s.Tick(a); Strike(0.25, 0.2); s.Run(0.1);
+            Assert.That((f.Animation, f.AnimationStart), Is.EqualTo(("thrown", began)), "two light blows that would make it reel"); Assert.That(f.Z, Is.GreaterThan(z + 0.05), "but it slides");
+            Strike(0.01, 1); s.Tick(a); Assert.That(f.AnimationStart, Is.EqualTo(began), "nor is it thrown from there");
+            s.Run(kind == FiendKind.Ribling ? 1 : 1.4); Assert.That(f.Now, Is.EqualTo(Fiend.State.Free)); Strike(0.01, 1); s.Tick(a); Assert.That(f.AnimationStart, Is.GreaterThan(began), "it is when it stands again");
         }
 
         [Test]

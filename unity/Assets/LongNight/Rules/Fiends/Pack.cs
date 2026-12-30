@@ -54,6 +54,8 @@ namespace LongNight.Rules
     {
         /// <summary>It knows nothing of anybody further away.</summary>
         internal const double Knows = 60;
+        /// <summary>A pack that swarms within this of another one drowns the silence of it.</summary>
+        internal const double InEarshot = 34;
         /// <summary>From how far somebody notices what looks at them, and within what angle of where they look.</summary>
         internal const double LookReach = 14, LookAngle = 0.6;
 
@@ -118,10 +120,16 @@ namespace LongNight.Rules
         public bool Tilts => _world.Now < TiltsUntil;
         /// <summary>Multiplies how long they stand between two bursts.</summary>
         public double Restless { get; set; } = 1;
+        /// <summary>The company was told that it is upon them, and not yet that it is no longer.</summary>
+        public bool IsToldToPress { get; set; }
+        /// <summary>The company was told that it is gone, or burns.</summary>
+        public bool IsToldGone { get; set; }
         public PackEnding Ending { get; set; } = PackEnding.LetGo;
 
         // For use by the mind alone.
         public double NextTilt, Lonely, Opening, Fled, Besieged, Raid, NextChoice, Drift, NextTaunt, UntilLeaves;
+        /// <summary>For how long the one whom it wants has stood in the river, where none of those who are left can go.</summary>
+        public double Stranded;
         public int Shot, Runner;
         public bool HasRushed, HasSavoured, HasFeinted, WasAtBorder, IsSpent;
         public double RunnerSince;
@@ -201,6 +209,9 @@ namespace LongNight.Rules
                 x = b.X + dx / d * wanted; z = b.Z + dz / d * wanted;
             }
         }
+
+        /// <summary>Whether any of them can go into the water.</summary>
+        public bool CanWade { get { foreach (Fiend f in Members) if (f.Wades) return true; return false; } }
 
         public bool IsBehindABarOf(int player) => Chosen == player && FindPrey(player) is Prey p && IsBehindABar(p);
         public bool IsBehindABar(Prey p) => p.IsWarded || (p.FireGap < 7 && IsInside(p.X, p.Z));

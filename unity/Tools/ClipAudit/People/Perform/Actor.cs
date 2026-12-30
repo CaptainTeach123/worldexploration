@@ -18,6 +18,7 @@ namespace LongNight.ClipAudit
         public double GroundHeight(double x, double z) => Height((float)-x, (float)z, 0);
         public double Raycast(double x, double y, double z, double dx, double dy, double dz, double max) => max;
         public bool IsBlocked(double x, double z, double radius) => false;
+        public bool IsWalled(double x, double z, double radius) => false;
         public void Focus(IReadOnlyList<GroundPoint> players, int budget = int.MaxValue) { }
         public void SetGate(bool open) { }
     }

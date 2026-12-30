@@ -50,7 +50,7 @@ namespace LongNight.Session
                 FiendKind? kind = isBeast ? null : FiendNature.KindOf(e.Kind);
                 if (!isBeast && kind == null) continue;
                 double dx = e.X - b.X, dz = e.Z - b.Z;
-                if (dx * dx + dz * dz > reach * reach || !IsSolid(e)) continue;
+                if (dx * dx + dz * dz > reach * reach || !IsSolid(e) || !Bodies.AreLevel(e.Y, b.Y)) continue;
                 var f = new Bulk { Id = e.Id, X = e.X, Z = e.Z, Presses = e.Animation == "press" };
                 if (kind is FiendKind k) { FiendNature n = FiendNature.Of(k); f.Radius = n.Radius; f.Weight = n.Weight; }
                 else { f.Radius = Species.Of(Targets.CreatureOf(e.Kind)).Radius; f.Weight = Bodies.Great; }

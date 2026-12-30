@@ -29,6 +29,9 @@ namespace LongNight.Rules
         /// </summary>
         bool IsBlocked(double x, double z, double radius);
 
+        /// <summary>The same without the river, for whoever can wade.</summary>
+        bool IsWalled(double x, double z, double radius);
+
         /// <summary>
         /// Prepares the ground around players. At most <paramref name="budget"/> chunks are made in one call, the nearest first.
         /// </summary>
@@ -44,6 +47,14 @@ namespace LongNight.Rules
         {
             int n = (int)System.Math.Ceiling(GameMath.Distance(bx, bz, ax, az) / 1.2);
             for (int i = 1; i < n; i++) if (physics.IsBlocked(ax + (bx - ax) * i / n, az + (bz - az) * i / n, 0)) return false;
+            return true;
+        }
+
+        /// <summary>Whether nothing solid stands between two places, however thin and however near. Water is no wall.</summary>
+        public static bool HasClearReach(this IPhysics physics, double ax, double az, double bx, double bz)
+        {
+            int n = (int)System.Math.Ceiling(GameMath.Distance(bx, bz, ax, az) / 0.15);
+            for (int i = 1; i < n; i++) if (physics.IsWalled(ax + (bx - ax) * i / n, az + (bz - az) * i / n, 0)) return false;
             return true;
         }
 

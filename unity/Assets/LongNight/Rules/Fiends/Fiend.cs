@@ -55,6 +55,8 @@ namespace LongNight.Rules
         internal const double OutTime = 0.55, OutClear = 3, OutFar = 3;
         /// <summary>From sunrise until nothing is left of it, and how much later the last of them begin to burn.</summary>
         internal const double BurnTime = 1.6, LeaderBurn = 2.6, BurnSpread = 0.9;
+        /// <summary>For this share of a throw it lies on the ground, or is on its way there. It cannot be thrown again before it gets up.</summary>
+        private const double LiesFor = 0.8;
         /// <summary>How quickly a throw spends itself.</summary>
         private const double Slide = 7;
 
@@ -262,6 +264,8 @@ namespace LongNight.Rules
             double d = GameMath.Distance(X, Z, p.X, p.Z);
             if (World.Now >= RestsUntil && Choose(p, d) is Move m) { Begin(m, p); return; }
             double keep = Math.Max(Nature.Strike, 0);
+            // Something solid between them: round it, however near they are.
+            if (d < 3 && !Reaches(p.X, p.Y, p.Z)) keep = 0.7;
             if (d > keep + 0.25) { Play(d > 3 ? "run" : "creep"); Walk(p.X, p.Z, d > 3 ? Nature.Run : 2.6 + p.Speed * 0.6, keep, dt); if (d < 4) Face(p.X, p.Z, dt, Nature.Spin); return; }
             Play("still"); Face(p.X, p.Z, dt, Nature.Spin);
         }
@@ -308,8 +312,12 @@ namespace LongNight.Rules
             Move? m = null;
             for (int i = 0; i < moves.Count; i++) { double a = Appeal(moves[i], i, d); if (a <= 0) continue; m = moves[i]; if ((roll -= a) <= 0) break; }
             if (m == null || !World.Turns.May(this, p, m)) return null;
-            return d < 3 || World.Physics.HasClearLine(X, Z, p.X, p.Z) ? m : null;
+            return Reaches(p.X, p.Y, p.Z) ? m : null;
         }
+
+        /// <summary>Whether a blow could get to somebody at all: nothing solid between them, a thin trunk included, and not from the river up to the bridge.</summary>
+        internal bool Reaches(double x, double y, double z) =>
+            Math.Abs(y - Y) < 1.6 + 0.6 * GameMath.Distance(X, Z, x, z) && World.Physics.HasClearReach(X, Z, x, z);
 
         private double Appeal(Move m, int place, double d) => d < m.Near || d > m.Far || Pack.Step < m.Manner || _readyAt[place] > World.Now ? 0 : m.Weight;
 
@@ -399,6 +407,8 @@ namespace LongNight.Rules
         private bool Lose(State state, string animation, double seconds, double rest, bool isTurnedAside)
         {
             if (Now == State.Burn || Now == State.Out) return false;
+            // Whoever lies on the ground cannot stagger. A blow only shoves it.
+            if (Now == State.Thrown && (state == State.Reel || World.Now < AnimationStart + (_until - AnimationStart) * LiesFor)) return false;
             bool hadBlow = IsWindingUp;
             if (hadBlow && !isTurnedAside && World.Now < LostUntil) return false;
             if (hadBlow) { TakeBack(); if (!isTurnedAside) LostUntil = World.Now + rest; }
@@ -517,7 +527,11 @@ namespace LongNight.Rules
             return false;
         }
 
+        /// <summary>The shades walk into the river after somebody. Some of them come from there. Everything else in a pack stays on the bank.</summary>
+        internal bool Wades => Kind == FiendKind.Murmur;
+        private bool IsClosed(double x, double z) => Wades ? World.Physics.IsWalled(x, z, Nature.Radius) : World.Physics.IsBlocked(x, z, Nature.Radius);
+
         /// <summary>Whether it could be at a place at all: open ground, outside every sanctuary, and nothing there that it will not cross. Whoever is caught in something may get out of it.</summary>
-        internal bool CanStand(double x, double z) => (!World.Physics.IsBlocked(x, z, Nature.Radius) || World.Physics.IsBlocked(X, Z, Nature.Radius)) && !World.Map.IsSanctuary(x, z) && !Pack.IsBarred(this, x, z);
+        internal bool CanStand(double x, double z) => (!IsClosed(x, z) || IsClosed(X, Z)) && !(Wades && World.IsBridgeEdge(X, Z, x, z)) && !World.Map.IsSanctuary(x, z) && !Pack.IsBarred(this, x, z);
     }
 }

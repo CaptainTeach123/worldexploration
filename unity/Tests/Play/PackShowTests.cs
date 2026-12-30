@@ -86,6 +86,34 @@ namespace LongNight.Play.Tests
             p.Tell(E(PackDeed.Rush)); Run(20, 99); Assert.That(p.Press, Is.EqualTo(PackPress.None));
         }
 
+        /// <summary>In the middle of a fight with one pack the silence of another is not shown. The eyes stay lit and the music goes on.</summary>
+        [Test]
+        public void ASecondPackDoesNotFallSilentInTheMiddleOfAFight()
+        {
+            var p = new PackSense(); p.Step(5, 0.05); p.Tell(E(PackDeed.Rush)); p.Step(5, 0.05);
+            p.Tell(E(PackDeed.Hush, 2)); Assert.That(p.Hush, Is.Zero); Assert.That(p.SinceHush, Is.GreaterThan(FiendShow.AllShut)); p.Step(5, 0.05); Assert.That(p.Press, Is.EqualTo(PackPress.Pressed));
+            // The first has gone, and then it is heard.
+            p.Tell(E(PackDeed.Gone)); p.Tell(E(PackDeed.Hush, 2)); Assert.That(p.Hush, Is.EqualTo(1)); Assert.That(p.SinceHush, Is.Zero);
+        }
+
+        /// <summary>
+        /// The first pack is slain to the last while a second one stalks, over a real server. From then on the player is stalked
+        /// and no longer in a fight, or the second pack would come without any dread.
+        /// </summary>
+        [Test]
+        public void WhoeverSlaysAPackIsStalkedByTheNextAndNotStillInTheFight()
+        {
+            GameServer server = Worlds.Server();
+            var link = new SlowLink(server, 0); var session = new ClientSession(link, new WorldMap(), new PlainPhysics(new WorldMap())); session.Join("Tester", null, CallingId.Soldier);
+            var pack = new PackSense(); session.Happened += e => { if (e is PackEvent p) pack.Tell(p); }; double now = 1;
+            void Run(int ticks) { for (int i = 0; i < ticks; i++) { now += Simulation.Step; link.Tick(); session.Update(now, Simulation.Step); foreach (ServerPlayer p in server.Players) p.Health = p.FullHealth; foreach (Pack k in server.Packs) if (k.Mind.Current == PackMind.Stalk) k.Nerve = 0; if (session.Snapshot == null) continue; Targets.NearestFiend(session.Remotes, session.View, 60, out double near); pack.Step(near, Simulation.Step); } }
+            Run(40); session.Send(new DevMessage("road", 1240)); session.Send(new DevMessage("night")); Run(20); server.Players[0].PacksMet = 3;
+            session.Send(new DevMessage("demons ribling", 3, 4)); Run(20); Assert.That(pack.Press, Is.EqualTo(PackPress.Pressed));
+            session.Send(new DevMessage("demons ribling", 4, 14)); Run(2); Pack first = server.Packs[0], second = server.Packs[1]; second.Nerve = 0; second.Mind.Restart(PackMind.Stalk); Run(10); Assert.That(second.Mind.Current, Is.EqualTo(PackMind.Stalk)); Assert.That(pack.Press, Is.EqualTo(PackPress.Pressed), "the first is still here");
+            foreach (Fiend f in first.Members.ToArray()) server.Land(f, new Blow { By = server.Players[0], Harm = 999, Weapon = WeaponId.Axe, Stagger = 1, Flags = BlowFlags.First });
+            Run(6); Assert.That(server.Packs, Is.EqualTo(new[] { second })); Assert.That(pack.Press, Is.EqualTo(PackPress.Stalked)); Run(150); Assert.That(pack.Level, Is.LessThan(0.55));
+        }
+
         [Test]
         public void AMarkOfADemonBeginsNoFightWithABeast()
         {
@@ -125,8 +153,8 @@ namespace LongNight.Play.Tests
                 int last = 0; var seen = new HashSet<string>();
                 for (int i = 0; i < 300; i++)
                 {
-                    string act = FiendShow.DeathOf(k, random.Next(2) == 0, random.NextDouble() * 6, last, random.Next(1000), out int number);
-                    Assert.That(number, Is.Not.EqualTo(last)); last = number; seen.Add(act);
+                    string act = FiendShow.DeathOf(k, random.Next(2) == 0, random.NextDouble() * 6, random.NextDouble() * 6.28, last, random.Next(1000), out int number);
+                    Assert.That(number, Is.Not.EqualTo(last)); Assert.That(act, Is.EqualTo("dead_" + number)); last = number; seen.Add(act);
                 }
                 Assert.That(seen.Count, Is.EqualTo(FiendShow.DeathsOf(k))); Assert.That(seen.Count, Is.GreaterThanOrEqualTo(k == FiendKind.Reeve ? 2 : 3));
             }
