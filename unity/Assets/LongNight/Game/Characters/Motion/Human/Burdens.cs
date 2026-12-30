@@ -161,7 +161,7 @@ namespace LongNight.Motion
         {
             // With flowers: they are bent over, laid straight, and looked at for a long time.
             Blow b = New("lay", 16).Stance(-0.07f, 0.06f, 0, 0.08f, -0.07f, 0.4f); b.At(0).Still().Hips(0, -0.006f, 0).Hip(0.03f, 0).Chest(0.14f, 0).Head(0.45f, 0).Right(0.045f, 0.62f, 0.17f).Left(-0.02f, 0.64f, 0.17f).Elbows(0.2f, 0.2f); b.At(0.16f).Still().Head(0.5f, 0.05f);
-            b.At(0.28f).Still().Hips(0, -0.20f, -0.04f).Hip(0.35f, 0).Chest(0.80f, 0.05f).Head(0.8f, 0).Right(0.09f, 0.24f, 0.27f).Left(-0.02f, 0.20f, 0.32f); b.At(0.42f).Still().Hips(0, -0.21f, -0.04f).Right(0.03f, 0.22f, 0.30f); b.At(0.56f).Still().Hips(0, -0.01f, 0).Hip(0.03f, 0).Chest(0.18f, 0).Head(0.52f, 0).Right(0.045f, 0.62f, 0.17f).Left(-0.02f, 0.64f, 0.17f); b.At(0.8f).Still().Chest(0.13f, 0.03f).Head(0.44f, -0.05f); b.Again(1, 0).Still();
+            b.At(0.28f).Still().Hips(0, -0.10f, -0.06f).Hip(0.45f, 0).Chest(1.05f, 0.05f).Head(1.0f, 0).Right(0.09f, 0.26f, 0.30f).Left(-0.02f, 0.22f, 0.33f); b.At(0.42f).Still().Hips(0, -0.105f, -0.06f).Right(0.03f, 0.24f, 0.31f); b.At(0.56f).Still().Hips(0, -0.01f, 0).Hip(0.03f, 0).Chest(0.18f, 0).Head(0.52f, 0).Right(0.045f, 0.62f, 0.17f).Left(-0.02f, 0.64f, 0.17f); b.At(0.8f).Still().Chest(0.13f, 0.03f).Head(0.44f, -0.05f); b.Again(1, 0).Still();
         }
         private static void Pray()
         {
@@ -190,8 +190,8 @@ namespace LongNight.Motion
         private static void Play()
         {
             // Hopping on the spot, with arms that do not know where to go.
-            Blow b = New(Pastime.Play, 1.5f); b.At(0).Hips(0, -0.045f, 0).Hip(0.08f, 0).Chest(0.20f, 0.1f).Head(0, 0).Right(0.17f, 0.55f, 0.02f).Left(-0.17f, 0.55f, 0.02f).Elbows(0.4f, 0.4f); b.At(0.17f).Hips(0.01f, 0.02f, 0.01f).Chest(-0.05f, 0).Head(-0.15f, 0).Right(0.24f, 0.88f, 0.08f).Left(-0.24f, 0.84f, 0.08f).Elbows(0.8f, 0.8f).Raise(0.055f, 0.055f); b.At(0.30f).Hips(0, -0.05f, 0).Chest(0.22f, 0).Right(0.18f, 0.60f, 0.10f).Left(-0.18f, 0.60f, 0.10f).Raise(0, 0);
-            b.At(0.5f).Hips(0.02f, -0.03f, 0).Chest(0.10f, 0.35f, -0.08f).Head(0, 0.2f, -0.1f).Right(0.20f, 0.75f, 0.10f).Raise(0.10f, 0); b.At(0.66f).Hips(0, -0.05f, 0).Raise(0, 0); b.At(0.82f).Hips(-0.02f, -0.03f, 0).Chest(0.10f, -0.35f, 0.08f).Head(0, -0.2f, 0.1f).Left(-0.20f, 0.75f, 0.10f).Raise(0, 0.10f); b.Again(1, 0).Raise(0, 0);
+            Blow b = New(Pastime.Play, 1.5f); b.At(0).Hips(0, -0.045f, 0).Hip(0.08f, 0).Chest(0.20f, 0.1f).Head(0, 0).Right(0.17f, 0.55f, 0.02f).Left(-0.17f, 0.55f, 0.02f).Elbows(0.4f, 0.4f); b.At(0.17f).Hips(0.01f, 0.02f, 0.01f).Chest(-0.05f, 0).Head(-0.15f, 0).Right(0.24f, 0.88f, 0.08f).Left(-0.24f, 0.84f, 0.08f).Elbows(0.8f, 0.8f).Raise(0.045f, 0.045f); b.At(0.30f).Hips(0, -0.05f, 0).Chest(0.22f, 0).Right(0.18f, 0.60f, 0.10f).Left(-0.18f, 0.60f, 0.10f).Raise(0, 0);
+            b.At(0.5f).Hips(0.02f, -0.03f, 0).Chest(0.10f, 0.35f, -0.08f).Head(0, 0.2f, -0.1f).Right(0.20f, 0.75f, 0.10f).Raise(0.075f, 0); b.At(0.66f).Hips(0, -0.05f, 0).Raise(0, 0); b.At(0.82f).Hips(-0.02f, -0.03f, 0).Chest(0.10f, -0.35f, 0.08f).Head(0, -0.2f, 0.1f).Left(-0.20f, 0.75f, 0.10f).Raise(0, 0.075f); b.Again(1, 0).Raise(0, 0);
         }
         private static void Guard()
         {

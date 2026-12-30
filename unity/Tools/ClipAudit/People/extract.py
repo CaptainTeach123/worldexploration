@@ -42,7 +42,7 @@ for name in rigs:
     f = ART / f'Characters/{name}.fbx'
     if f.exists() and stale(OUT / f'{name}.npz', f, ART / 'Characters/rigs.json'): person(name)
 import lnm
-for f in sorted((ART / 'Meshes/Gear').glob('*.lnm')):
+for f in sorted([*(ART / 'Meshes/Gear').glob('*.lnm'), *(ART / 'Characters/Gear').glob('*.lnm')]):
     if not stale(OUT / f'gear_{f.stem}.npz', f): continue
     head, lods = lnm.read(f); m = lods[0]
     key, first, back = np.unique(np.round(m.p, 4), axis=0, return_index=True, return_inverse=True); F = back.reshape(-1)[m.i]; keep = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])

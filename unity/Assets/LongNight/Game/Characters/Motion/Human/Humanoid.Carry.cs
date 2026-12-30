@@ -86,7 +86,7 @@ namespace LongNight.Motion
                 case Load.Right:
                     // A mug is tipped by as much as the head goes back.
                     Vector3 ahead = Vector3.Transform(Vector3.UnitZ, _s.R[_head] * Quaternion.Conjugate(_rest[_head])); float tip = mesh == "mug" ? Turn.Smooth(0.06f, 0.45f, ahead.Y) * 1.25f : 0;
-                    Prop = new Held { Shown = true, Place = right, Turn = mesh == "mug" ? Quaternion.Normalize(Turn.Vector(new Vector3(-tip, 0, 0)) * Turn.Yaw(0.5f)) : Quaternion.Normalize(_s.R[_rh] * Along) }; break;
+                    Prop = new Held { Shown = true, Place = mesh == "mug" ? right + Vector3.Transform(new Vector3(-0.030f, 0.012f, 0.026f) * _tall, face) : right, Turn = mesh == "mug" ? Quaternion.Normalize(Turn.Vector(new Vector3(-tip, 0, 0)) * Turn.Yaw(0.5f)) : Quaternion.Normalize(_s.R[_rh] * Along) }; break;
                 case Load.Left:
                     if (mesh == "book_open") { Vector3 at = left + Vector3.Transform(new Vector3(0.045f * _tall, 0.018f * _tall, 0.01f), face), eyes = _s.P[_head] + new Vector3(0, 0.03f * _tall, 0) - at; Prop = new Held { Shown = true, Place = at, Turn = Turn.Frame(Vector3.UnitY + Vector3.Transform(Vector3.UnitZ, face) * 0.9f, eyes) }; }
                     else if (mesh == "book") Prop = new Held { Shown = true, Place = left + Vector3.Transform(new Vector3(0.012f, 0.012f, 0.012f) * _tall, face), Turn = Quaternion.Normalize(face * Turn.Euler(0.15f, 0.25f, 0.30f)) };
@@ -112,9 +112,9 @@ namespace LongNight.Motion
 
         private Vector3 _clearSheath; private bool _freshSheath = true;
         /// <summary>The scabbard at the hip, or the loops on the back. A weapon that is put away lies in it.</summary>
-        private (Vector3, Quaternion) Leather(Grip g, float dt)
+        private (Vector3, Quaternion) Leather(Grip g, bool limp, float dt)
         {
-            (Vector3 at, Quaternion turn) = Stowed(g); if (g.StowJoint == "Hips") turn = Avoid(at, turn, g, 0, dt, ref _clearSheath, ref _freshSheath);
+            (Vector3 at, Quaternion turn) = Stowed(g); if (limp) at = Level(at, ref turn, g); else if (g.StowJoint == "Hips") turn = Avoid(at, turn, g, 0, dt, ref _clearSheath, ref _freshSheath);
             SheathName = g.Name switch { "sword" => "scabbard", "knife" => "knife_sheath", "axe" => "axe_loop", "crossbow" => "bow_loop", _ => "" }; Sheath = new Held { Shown = SheathName.Length > 0, Place = at, Turn = turn };
             if (g.StowJoint != "Hips") { Quaternion chest = Upper(); Strap = new Held { Shown = true, Turn = chest, Place = _s.P[_chest] - Vector3.Transform(_rig.Joints[_chest].Position, chest) }; }
             return (at, turn);

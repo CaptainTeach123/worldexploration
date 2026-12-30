@@ -19,14 +19,19 @@ namespace LongNight.Characters
         private readonly WorldGround _ground;
         private readonly CharacterFactory _factory;
         private readonly SkinnedMeshRenderer[] _skins;
-        private readonly HeldItem _weapon, _lantern; private HeldItem? _prop, _other, _sheath, _strap;
+        private readonly HeldItem _weapon, _lantern; private HeldItem? _held, _other, _sheath, _strap;
         private readonly string _always, _strapName;
         /// <summary>Children are drawn from grown models. Their motion is worked out at full size, in a world that is larger by as much.</summary>
         private readonly float _scale; private readonly IGround _surface;
+        /// <summary>Beyond these distances from the camera townsfolk are worked out more simply, and in every second frame. A person of 1.8 m is then about 175 and 125 pixels tall at 1440p, which is an eighth and a twelfth of the screen.</summary>
+        private const float PlainFrom = 32, HalfFrom = 45;
+        private readonly bool _townsfolk; private readonly int _turn; private readonly GroundPatch _patch = new GroundPatch();
+        private ActorFrame _frame; private Vector3 _at; private string? _prop; private float _step, _length; private bool _due; private System.Exception? _fault;
         private bool _wasSeen; private int _shown;
 
-        internal CharacterView(GameObject body, IFigure figure, BoneBinding? bones, WorldGround ground, CharacterFactory factory, string always, float scale)
+        internal CharacterView(GameObject body, IFigure figure, BoneBinding? bones, WorldGround ground, CharacterFactory factory, string always, float scale, bool townsfolk, int turn)
         {
+            _townsfolk = townsfolk; _turn = turn;
             _scale = scale; _surface = scale == 1 ? (IGround)ground : new ScaledGround(ground, scale); if (figure is Humanoid h) h.Scale = scale; if (scale != 1) body.transform.localScale = new Vector3(scale, scale, scale);
            
             _body = body; _figure = figure; _person = figure as Humanoid; _bones = bones; _ground = ground; _factory = factory; _always = always; _strapName = "strap_" + figure.Bones.Rig.Name; _skins = body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
@@ -51,17 +56,33 @@ namespace LongNight.Characters
                 Place = s.position.ToMotion() / _scale, Yaw = Turn.Wrap(s.yaw * Mathf.Deg2Rad), Velocity = s.velocity.ToMotion() / _scale, Act = s.act ?? "", ActTime = s.actTime, Weapon = string.IsNullOrEmpty(s.weapon) ? _always.Length > 0 && s.prop == null ? _always : null : s.weapon, Prop = s.prop,
                 Lantern = s.lantern, Alert = s.alert, Talking = s.talking, Crouching = s.crouching, Health = s.health, LookAt = s.lookAt.ToMotion() / _scale, HasLookAt = s.lookAt != Vector3.zero,
             };
-            Camera? eye = Camera.main; f.Far = eye != null && (eye.transform.position - s.position).sqrMagnitude > FarAway * FarAway;
+            // How much is worked out depends on how large somebody is on the screen, and not on where the player stands.
+            Transform? eye = _factory.Eye; float far = eye != null ? (eye.position - s.position).sqrMagnitude : 0; f.Far = far > FarAway * FarAway; f.Plain = _townsfolk && far > PlainFrom * PlainFrom;
             // Whoever is out of sight only changes place. The first frames are always played, because nothing has been drawn yet.
             bool seen = _shown < 3 || IsSeen(); if (seen && !_wasSeen) _figure.Forget(); _wasSeen = seen; if (_shown < 3) _shown++;
-            if (seen && _bones != null) _figure.Update(f, Mathf.Clamp(dt, 0.0005f, LongestStep), _ground.IsReady ? _surface : null);
-            _body.transform.SetPositionAndRotation(s.position, Quaternion.Euler(0, (seen ? _figure.Facing : f.Yaw) * Mathf.Rad2Deg, 0));
-            if (!seen || _bones == null) return;
-            _bones.Write();
-            if (_person == null) return;
-            string? held = _person.Weapon.Shown ? f.Weapon ?? (_person.PropAsWeapon ? s.prop : CrookOrNothing()) : null; float size = _person.Stature / 1.86f, own = 1 / _scale;
+            _step += dt; if (!seen || _bones == null) { _step = 0; _due = false; _body.transform.SetPositionAndRotation(s.position, Quaternion.Euler(0, f.Yaw * Mathf.Rad2Deg, 0)); return; }
+            // Small in the distance, they are worked out in every second frame, one half of the crowd and then the other. Their place is that of every frame.
+            _frame = f; _at = s.position; _prop = s.prop; _due = _shown < 3 || far < HalfFrom * HalfFrom || (Time.frameCount + _turn & 1) == 0;
+            if (_due) { _patch.Look(_ground.IsReady ? _surface : null, f.Place); _length = Mathf.Clamp(_step, 0.0005f, LongestStep); _step = 0; }
+            if (_townsfolk) MotionCrew.Add(this); else { Think(); Put(); }
+        }
+
+        /// <summary>The part that may run on another core. Nothing in it belongs to Unity.</summary>
+        internal void Think()
+        {
+            if (!_due) return;
+            try { _figure.Update(_frame, _length, _patch.IsKnown ? _patch : null); } catch (System.Exception e) { _fault = e; }
+        }
+
+        /// <summary>Puts the result on the bones.</summary>
+        internal void Put()
+        {
+            if (_body == null) return; if (_fault != null) { _factory.Tell($"{_body.name} cannot move: {_fault}"); _fault = null; }
+            _body.transform.SetPositionAndRotation(_at, Quaternion.Euler(0, _figure.Facing * Mathf.Rad2Deg, 0)); if (!_due) return;
+            _bones!.Write(); if (_person == null) return;
+            string? held = _person.Weapon.Shown ? _frame.Weapon ?? (_person.PropAsWeapon ? _prop : CrookOrNothing()) : null; float size = _person.Stature / 1.86f, own = 1 / _scale;
             _weapon.Show(held, _person.Weapon, size); _lantern.Show(_person.Lantern.Shown ? _person.LanternName : null, _person.Lantern, own);
-            Extra(ref _prop, "Prop", _person.Prop, _person.PropName, own); Extra(ref _other, "Other", _person.Other, _person.OtherName, own); Extra(ref _sheath, "Sheath", _person.Sheath, _person.SheathName, size); Extra(ref _strap, "Strap", _person.Strap, _strapName, 1);
+            Extra(ref _held, "Prop", _person.Prop, _person.PropName, own); Extra(ref _other, "Other", _person.Other, _person.OtherName, own); Extra(ref _sheath, "Sheath", _person.Sheath, _person.SheathName, size); Extra(ref _strap, "Strap", _person.Strap, _strapName, 1);
         }
 
         /// <summary>Most people never carry any of these, so the objects are made when they are first needed.</summary>

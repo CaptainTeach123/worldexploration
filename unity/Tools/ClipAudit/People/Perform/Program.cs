@@ -11,17 +11,18 @@ using LongNight.Rules;
 string art = args[1]; Dictionary<string, Skeleton> rigs = Skeleton.ReadAll(File.ReadAllText(Path.Combine(art, "Art/Characters/rigs.json"))); ClipSet[] clips = ClipSet.ReadAll(File.ReadAllBytes(Path.Combine(art, "Art/Characters/motion.bytes")));
 foreach (string job in args.Skip(2))
 {
-    string[] j = job.Split(':'); string kind = j[0]; string? weapon = j[1] == "-" ? null : j[1]; string programme = j[3]; int seed = int.Parse(j[4]);
+    string[] j = job.Split(':'); string kind = j[0]; string? weapon = j[1] == "-" ? null : j[1]; string programme = j[3]; string? prop = null; if (programme == "work") { prop = weapon == "pole" ? "lamp_pole" : weapon; weapon = null; } int seed = int.Parse(j[4]);
     var floor = new Floor { Slope = programme == "uphill" ? 0.35f : programme == "downhill" ? -0.35f : 0, Step = programme == "steps" ? 0.16f : 0 };
     IFigure figure; try { figure = Figures.Make(kind, seed, rigs, clips); } catch (Exception e) { Console.WriteLine($"{job} cannot move yet: {e.Message}"); continue; }
     string file = Path.Combine(args[0], job.Replace(':', '_')); using var to = new BinaryWriter(File.Create(file + ".bin"));
-    var a = new Actor(figure, kind, weapon, floor, to) { Lantern = j[2] == "1" };
+    var a = new Actor(figure, kind, weapon, floor, to) { Lantern = j[2] == "1", Prop = prop };
     switch (programme)
     {
         case "travel": Programmes.Travel(a); break;
         case "fight": Programmes.Fight(a); break;
         case "cuts": Programmes.Cuts(a, weapon != null); break;
         case "life": Programmes.Life(a, figure as Humanoid); break;
+        case "work": Programmes.Work(a, prop); break;
         case "beast": Programmes.Beast(a, kind); break;
         default: Programmes.Terrain(a, weapon != null); break;
     }
@@ -116,6 +117,22 @@ namespace LongNight.ClipAudit
             if (h != null) foreach (string trade in Trades) { h.Trade = trade; a.Scene("trade " + (trade == "" ? "none" : trade)).Hold(14); }
             for (int from = 0; from < 360; from += 90) a.Scene("hurt").Force(ActionId.Stagger, 0.9, from);
             a.Scene("down").Force(ActionId.Down, 3.5); a.Stand(); a.Scene("getting up").Hold(2); a.Scene("drag").Do("drag", 2); a.Scene("after drag").Hold(1.5); a.Health = 0; a.Scene("dead").Force(ActionId.Dead, 5);
+        }
+        /// <summary>The day of somebody in the town with one thing in the hands: every act that goes with it, and the ways between.</summary>
+        public static void Work(Actor a, string? prop)
+        {
+            string[] acts = prop switch
+            {
+                "broom" => new[] { "sweep", "stand", "talk" }, "shovel" => new[] { "dig", "stand" }, "lamp_pole" => new[] { "light", "douse", "stand" }, "halberd" => new[] { "guard", "talk" }, "buckets" => new[] { "draw", "pour", "stand" }, "basket" => new[] { "buy", "unpack", "shutter", "stand", "talk", "warm" },
+                "crate" => new[] { "load", "unpack", "buy", "stand" }, "barrel" => new[] { "load", "unpack", "pour", "stand" }, "bread" => new[] { "eat", "stand" }, "mug" => new[] { "drink", "talk" }, "book" => new[] { "preach", "pray", "read", "stand" }, "flowers" => new[] { "mourn", "pray", "stand" }, "handcart" => new[] { "load", "unpack", "stand" }, "hoop" => new[] { "play", "look" },
+                _ => new[] { "stand", "trade", "hammer", "grind", "wipe", "guard", "pray", "warm", "shutter", "knock", "look", "argue", "read", "mourn", "eat", "drink", "buy", "pack", "play", "draw", "sweep" },
+            };
+            a.Scene("stands").Do("move", 1);
+            foreach (string act in acts)
+            {
+                a.Scene("to " + act).Do("move", 1.6, 1.1f); a.Way += 60; a.Aim = a.Way; a.Scene($"to {act}, turning").Do("move", 0.9, 1.1f, 40); a.Talking = act == "talk"; a.Scene(act).Do(act, act is "mourn" or "preach" or "read" or "guard" ? 14 : 7.5); a.Talking = false;
+            }
+            foreach (float v in new[] { 0.95f, 1.5f, 2.1f }) { a.Scene($"{v:0.00} m/s").Do("move", 2, v); a.Scene($"{v:0.00} m/s, curve").Do("move", 1.5, v, -80); } a.Scene("stops").Do("move", 1.5);
         }
         /// <summary>Kinds of work that <c>Humanoid.Trade</c> knows.</summary>
         private static readonly string[] Trades = "smith,herbs,inn,guard,priest,warm,".Split(',');

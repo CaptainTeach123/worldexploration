@@ -10,7 +10,7 @@ HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[3]; sys.path.insert(
 
 # Deepest allowed in metres for a body of 1.8 m (beasts by their size), and the share of all frames that may pass 2 cm.
 LIMITS = json.loads((HERE / 'limits.json').read_text())
-CALLINGS = ['soldier', 'merchant', 'farmer', 'cook']; WEAPONS = ['sword', 'knife', 'axe', 'spear', 'crossbow']; FOLK = ['townsman', 'townswoman', 'guard', 'hunter']; BEASTS = ['warden', 'voice', 'marrow', 'saint', 'hound']
+CALLINGS = ['soldier', 'merchant', 'farmer', 'cook']; WEAPONS = ['sword', 'knife', 'axe', 'spear', 'crossbow']; FOLK = ['townsman', 'townswoman', 'guard', 'hunter']; PROPS = ['-', 'broom', 'shovel', 'pole', 'halberd', 'buckets', 'basket', 'crate', 'barrel', 'bread', 'mug', 'book', 'flowers', 'handcart', 'hoop']; BEASTS = ['warden', 'voice', 'marrow', 'saint', 'hound']
 
 
 def jobs(quick):
@@ -24,6 +24,7 @@ def jobs(quick):
         out += [(f'{k}:-:1:life:{i}', 6), (f'{k}:-:0:travel:{i}', 6)]
         if not quick: out += [(f'{k}:{WEAPONS[i]}:0:{t}:1', 12) for t in ('uphill', 'downhill', 'steps')]
     for i, k in enumerate(FOLK): out += [(f'{k}:-:0:life:{i}', 6), (f'{k}:-:1:travel:{i + 1}', 6)]
+    for i, p in enumerate(PROPS): out.append((f"{['townsman', 'townswoman', 'guard', 'hunter'][i % 3] if p != 'halberd' else 'guard'}:{p}:0:work:{i}", 6))
     for k in BEASTS: out.append((f'{k}:-:0:beast:1', 6))
     if not quick: out += [('warden:-:0:uphill:1', 12), ('hound:-:0:steps:1', 12), ('townswoman:-:0:uphill:1', 12), ('townswoman:-:1:steps:1', 12)]
     return out
@@ -33,7 +34,7 @@ def one(task):
     """Measures one run and writes every finding down."""
     import numpy as np, measure as M, show
     work, job, body = task; name = job.replace(':', '_'); kind, w, lamp, programme, seed = job.split(':'); t = time.time(); rows = []
-    fig = show.figure(work, kind); run = M.read(Path(work) / 'run' / f'{name}.bin'); holds = w if w != '-' else 'crook' if kind == 'saint' else None; weapon = show.gear(work, holds, fig) if holds and (Path(work) / f'mesh/gear_{holds}.npz').exists() else None; found_names = []
+    fig = show.figure(work, kind); run = M.read(Path(work) / 'run' / f'{name}.bin'); holds = w if w != '-' else 'crook' if kind == 'saint' else None; weapon = show.gear(work, holds, fig if programme != 'work' or w in ('broom', 'shovel', 'pole', 'halberd') else None) if holds and (Path(work) / f'mesh/gear_{show.mesh_of(holds)}.npz').exists() else None; found_names = []
     for f, found in M.frames(fig, run, weapon, show.gear(work, 'lantern') if lamp == '1' else None, programme, 1, body):
         for k, v in found.items():
             if k not in found_names: found_names.append(k)

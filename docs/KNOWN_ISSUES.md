@@ -26,7 +26,7 @@
 - **Nobody has opened the project in Unity yet.** `unity/README.md` says what was checked outside.
 - **Light, fog and exposure are guesses.** Begin with `tools/unity/detail/day.ts`.
 - **Up to seven lamps with shadows are drawn again in every frame**, with six pictures each, and the lantern and camp fires besides. This is probably the most expensive part, and has not been measured. `NightQuality.LampsWithShadows` sets the number. Together they must not need more than the 64 squares of the shadow atlas.
-- **What townsfolk do with their hands and what they carry is not drawn yet,** and neither are laid-out stalls, the hand cart and the smaller size of children. The rules send all of it.
+- **Laid-out stalls are not drawn.** The rules send them.
 - **The new lines of townsfolk have no recordings,** so they are read and not heard.
 - **Snapshots in the square are large,** about 60 KiB a second for each guest at noon.
 - **Townsfolk do not flee,** shelter from a storm, or react to a fallen traveller in the street.

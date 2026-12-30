@@ -191,6 +191,9 @@ def frames(fig, run, weapon, lantern, programme, every=1, body=3, which=None):
             g = run[field][f]; Q = follow(gear.points, g[:3], g[3:]); grip = matrices(p[hand], q[hand])[None]; held = np.linalg.norm(grip[0, :, :3] @ palm + grip[0, :, 3] - g[:3]) < 0.10 * fig.size; state = label if held or label == 'lantern' else 'weapon put away'
             if label == 'weapon' and flags & 8: state = 'weapon on the ground'
             skip = np.linalg.norm(Q - g[:3], axis=1) < 0.10 * fig.size if held else np.zeros(len(Q), bool)
+            if programme == 'work' and label == 'weapon':
+                state = 'load'  # Hands lie on it in many places, and none of those is a mistake.
+                for h in (hl, hr): skip |= np.linalg.norm(Q - (matrices(p[h], q[h])[None][0, :, :3] @ palm + p[h]), axis=1) < 0.12 * fig.size
             d, who = depths(Q, skip, V, fig.F, fig.start, fig.C, fig.R, fig.A, use, fig.tpart)
             for name, parts in (('head', ('head', 'hat', 'hair')), ('trunk', ('trunk', 'cape')), ('coat', ('coat',)), ('legs', ('thigh L', 'thigh R', 'shin L', 'shin R', 'foot L', 'foot R')), ('arms', ('arm L', 'arm R', 'forearm L', 'forearm R', 'sleeve L', 'sleeve R'))):
                 m = np.isin(who, [ID[x] for x in parts]); put(f'{state} in {name}', np.where(m, d, 0), who, Q, gear.step ** 2)

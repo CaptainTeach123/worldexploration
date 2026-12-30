@@ -32,6 +32,8 @@ namespace LongNight.ClipAudit
         private readonly string? _weapon; private long _count; private string _scene = "";
         public int Frames { get; private set; }
         public bool Lantern, Alert, Talking, Crouching; public float Health = 1, Look = float.NaN;
+        /// <summary>What somebody of the town carries. It is written down in the place of the weapon.</summary>
+        public string? Prop;
         /// <summary>Where the player aims and walks: degrees in Unity, to the right of north.</summary>
         public float Aim, Way, Speed;
 
@@ -97,21 +99,22 @@ namespace LongNight.ClipAudit
                 var f = new ActorFrame
                 {
                     Place = new Vector3((float)-(x + (_b.X - x) * k), (float)(y + (_b.Y - y) * k), (float)(z + (_b.Z - z) * k)), Yaw = Turn.Wrap((float)-(yaw + turned * k)), Velocity = new Vector3((float)-(vx + (_b.VelocityX - vx) * k), _b.Grounded || act != null ? 0 : (float)_b.VelocityY, (float)(vz + (_b.VelocityZ - vz) * k)),
-                    Act = name, ActTime = (float)Math.Max(0, time - (1 - k) / 30), Weapon = _weapon, Lantern = Lantern, Alert = Alert, Talking = Talking, Crouching = Crouching || Speed > 0 && Speed < 1.4f && !_beast, Health = Health,
+                    Act = name, ActTime = (float)Math.Max(0, time - (1 - k) / 30), Weapon = _weapon, Prop = Prop, Lantern = Lantern, Alert = Alert, Talking = Talking, Crouching = Crouching || Speed > 0 && Speed < 1.4f && !_beast, Health = Health,
                 };
                 if (!float.IsNaN(Look)) { f.HasLookAt = true; f.LookAt = f.Place + Vector3.Transform(new Vector3(0, 1.6f, 5), Turn.Yaw(f.Yaw + Look * Turn.Pi / 180)); }
                 _figure.Update(f, 1 / 60f, _floor); Write(f);
             }
         }
 
+        private Held Load(Humanoid h) => Prop == null || h.PropAsWeapon ? h.Weapon : h.Prop.Shown ? h.Prop : h.Lantern;
         private void V(Vector3 v) { _out.Write(v.X); _out.Write(v.Y); _out.Write(v.Z); }
         private void Q(Quaternion q) { _out.Write(q.X); _out.Write(q.Y); _out.Write(q.Z); _out.Write(q.W); }
 
         private void Write(in ActorFrame f)
         {
             string label = _scene + "|" + f.Act; int scene = _scenes.IndexOf(label); if (scene < 0) { scene = _scenes.Count; _scenes.Add(label); }
-            _out.Write(scene); _out.Write(f.ActTime); V(f.Place); _out.Write(_figure.Facing); _out.Write(Turn.Length(f.Velocity.X, f.Velocity.Z)); _out.Write((f.Velocity.Y != 0 ? 1 : 0) | (_figure is Humanoid h0 ? (h0.Weapon.Shown ? 2 : 0) | (h0.Lantern.Shown ? 4 : 0) | (h0.Weapon.Loose ? 8 : 0) : 0));
-            Held w = (_figure as Humanoid)?.Weapon ?? default, l = (_figure as Humanoid)?.Lantern ?? default; V(w.Place); Q(w.Turn); V(l.Place); Q(l.Turn);
+            _out.Write(scene); _out.Write(f.ActTime); V(f.Place); _out.Write(_figure.Facing); _out.Write(Turn.Length(f.Velocity.X, f.Velocity.Z)); _out.Write((f.Velocity.Y != 0 ? 1 : 0) | (_figure is Humanoid h0 ? (Load(h0).Shown ? 2 : 0) | (h0.Lantern.Shown ? 4 : 0) | (h0.Weapon.Loose ? 8 : 0) : 0));
+            Held w = _figure is Humanoid h1 ? Load(h1) : default, l = (_figure as Humanoid)?.Lantern ?? default; V(w.Place); Q(w.Turn); V(l.Place); Q(l.Turn);
             Solver s = _figure.Bones; for (int j = 0; j < s.P.Length; j++) { V(s.P[j]); Q(s.R[j]); }
             Frames++;
         }

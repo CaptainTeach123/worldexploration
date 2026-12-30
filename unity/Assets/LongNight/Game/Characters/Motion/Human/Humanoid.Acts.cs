@@ -58,14 +58,24 @@ namespace LongNight.Motion
             Vector3 push = (velocity - _pull) / Math.Max(dt, 1e-3f); _pull = velocity; push = Turn.Limit(Vector3.Transform(new Vector3(push.X, 0, push.Z), Turn.Yaw(-_yaw)), 16);
             _slowing = Turn.Damp(_slowing, (_speed - before) / dt, 8, dt); bool free = _single != null || Blow != null || _style.Beast != null;
             float bank = Turn.Clamp(_turned / dt, -5, 5) * _speed * 0.011f;
-            _pitch = Turn.Damp(_pitch, free ? 0 : Turn.Clamp(push.Z * 0.014f + _slowing * 0.006f, -0.16f, 0.15f), 8, dt); _roll = Turn.Damp(_roll, free ? 0 : Turn.Clamp(-push.X * 0.012f - bank, -0.17f, 0.17f), 7, dt);
+            Swing(ref _pitch, ref _pitchSpeed, free ? 0 : Turn.Clamp(push.Z * 0.017f + _slowing * 0.008f, -0.22f, 0.19f), dt); Swing(ref _roll, ref _rollLean, free ? 0 : Turn.Clamp(-push.X * 0.014f - bank, -0.20f, 0.20f), dt);
+            // Whoever has run or fought breathes hard, and it takes a while to pass.
+            _effort = Turn.Clamp(_effort + dt * (Blow != null ? 0.45f : _speed > 4.2f ? 0.16f : _speed > 2.6f ? 0.03f : -0.09f)); _breath += dt * (1.5f + 3.6f * _effort); _inhale = Turn.Sin(_breath) * (0.010f + 0.034f * _effort) * (Blow != null ? 0.3f : 1);
             if (_single is { Free: true }) return;
             Recoil();
             // Weight goes into a turn, a start and a stop with the whole trunk, and the head stays level.
+            if (_style.Beast == null) { _s.Rotate(_mid, Turn.Vector(new Vector3(-_inhale * 0.7f, 0, 0))); _s.Rotate(_chest, Turn.Vector(new Vector3(-_inhale * 0.5f, 0, 0))); _s.Rotate(_neck, Turn.Vector(new Vector3(_inhale * 0.9f, 0, 0))); _s.Rotate(_ls, Turn.Vector(new Vector3(0, 0, -_inhale * 1.3f))); _s.Rotate(_rs, Turn.Vector(new Vector3(0, 0, _inhale * 1.3f))); }
             Vector3 give = new Vector3(_pitch, 0, _roll) + new Vector3(_flinch.X, _flinch.Y, _flinch.Z);
             if (give.LengthSquared() < 1e-7f) return;
             _s.Rotate(_hips, Turn.Vector(new Vector3(_pitch * 0.25f + _flinch.X * 0.15f, 0, _roll * 0.45f + _flinch.Z * 0.15f)));
             _s.Rotate(_low, Turn.Vector(give * 0.3f)); _s.Rotate(_mid, Turn.Vector(give * 0.25f)); _s.Rotate(_chest, Turn.Vector(give * 0.3f)); _s.Rotate(_head, Turn.Vector(new Vector3(-give.X * 0.45f, give.Y * 0.3f, -give.Z * 0.6f)));
+        }
+
+        private float _pitchSpeed, _rollLean, _effort, _breath, _inhale;
+        /// <summary>A trunk that is set in motion goes a little too far, and comes back.</summary>
+        private static void Swing(ref float at, ref float speed, float to, float dt)
+        {
+            int n = Math.Max(1, (int)Math.Ceiling(dt / 0.012f)); float q = dt / n; for (int i = 0; i < n; i++) { speed += ((to - at) * 118 - speed * 11.5f) * q; at += speed * q; }
         }
 
         private void Recoil()
@@ -100,7 +110,7 @@ namespace LongNight.Motion
             if (_single != null)
             {
                 Single o = _single; _singleTime = o.Hold || act == "gather" || (act == "dodge" && o == Single.Roll) ? Math.Max(_singleTime + dt * 0.5f, f.ActTime) : _singleTime + dt;
-                if (!o.Hold && _singleTime >= o.Seconds) { _single = null; }
+                if (!o.Hold && (_singleTime >= o.Seconds || act == "move" && _speed > 0.9f && o.IsIdle)) { _single = null; _ease = 0.34f; } // Whoever walks on has done.
                 else
                 {
                     _clips[o.Clip].Sample(o.At(_singleTime), _b); _b.Q[_tool] = _toolTurn;
@@ -216,7 +226,7 @@ namespace LongNight.Motion
                 case "voice":
                     // A start every now and then, at once and gone again within a fifth of a second.
                     float beat = c * 1.35f + _seed * 7, part = Turn.Repeat(beat), jerk = part < 0.085f ? Turn.Smooth(0, 0.085f, part) : (float)Math.Exp(-(part - 0.085f) * 7); uint n = (uint)(int)beat * 2654435761u; float a = ((n >> 8 & 0xff) / 255f - 0.5f) * jerk, b = ((n >> 16 & 0xff) / 255f - 0.5f) * jerk;
-                    _v[Key.HeadTurn + 2] += a * 0.75f; _v[Key.HeadTurn + 1] += b * 0.55f; _v[Key.ChestTurn + 2] -= a * 0.14f; _v[Key.LeftAt + 1] += b * 0.05f; _v[Key.RightAt + 1] -= a * 0.05f; break;
+                    _v[Key.HeadTurn + 2] += a * 0.75f; _v[Key.HeadTurn + 1] += b * 0.55f; _v[Key.ChestTurn + 2] -= a * 0.14f; break;
                 case "saint":
                     float chant = Turn.Sin(c * 0.95f), breath = Turn.Sin(c * 1.7f) * rest; _v[Key.HipsAt] += chant * 0.007f; _v[Key.ChestTurn + 2] += chant * 0.030f; _v[Key.HeadTurn + 2] += Turn.Sin(c * 0.95f - 0.7f) * 0.06f; _v[Key.ChestTurn] += breath * 0.030f; _v[Key.HeadTurn] -= breath * 0.04f; break;
             }

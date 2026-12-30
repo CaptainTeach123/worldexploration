@@ -21,6 +21,10 @@ namespace LongNight.Motion
             public int Root;
             public int First;
             public float Reach;
+            /// <summary>Which of the solids it can touch at all.</summary>
+            public int[] Meets = Array.Empty<int>();
+            /// <summary>Share of its speed that the cloth keeps in one step.</summary>
+            public float Keep, KeepCoarse;
         }
 
         private readonly Solver _s;
@@ -50,7 +54,7 @@ namespace LongNight.Motion
         public Cloth(Solver s, Body? body)
         {
             _s = s; _body = body; ChainInfo[] all = s.Rig.Chains; _chains = new Chain[all.Length]; int n = 0;
-            for (int i = 0; i < all.Length; i++) { _chains[i] = new Chain { Info = all[i], First = n, Root = s.Parent(all[i].Joints[0]) }; n += all[i].Joints.Length; }
+            for (int i = 0; i < all.Length; i++) { _chains[i] = new Chain { Info = all[i], First = n, Root = s.Parent(all[i].Joints[0]), Keep = (float)Math.Exp(-all[i].Drag * Fine), KeepCoarse = (float)Math.Exp(-all[i].Drag * Coarse) }; n += all[i].Joints.Length; }
             _at = new Vector3[n]; _was = new Vector3[n]; _rest = new Vector3[n]; _length = new float[n]; _root = new Vector3[all.Length]; _beside = new int[n]; _besideLength = new float[n];
             foreach (Chain c in _chains) for (int k = 0; k < c.Info.Joints.Length; k++)
             {
@@ -65,8 +69,10 @@ namespace LongNight.Motion
                 Chain a = ring[i], b = ring[(i + 1) % ring.Count];
                 for (int k = 0; k < a.Info.Joints.Length; k++) { _beside[a.First + k] = b.First + k; _besideLength[a.First + k] = Vector3.Distance(RestEnd(a, k), RestEnd(b, k)); }
             }
-            _solids = body == null ? Array.Empty<int>() : new[] { Body.LeftThigh, Body.RightThigh, Body.LeftShin, Body.RightShin, Body.Belly, Body.Trunk, Body.LeftArm, Body.RightArm };
+            _solids = new[] { Body.LeftThigh, Body.RightThigh, Body.LeftShin, Body.RightShin, Body.Belly, Body.Trunk, Body.LeftArm, Body.RightArm };
             if (body == null) return;
+            // A coat meets the legs, a cape the arms, and a sleeve whatever the arm hangs beside.
+            foreach (Chain c in _chains) c.Meets = c.Info.Loop < 0 ? new[] { 0, 1, 4, 5 } : c.Root == 0 ? s.Rig.Height > 2.2f ? new[] { 0, 1, 2, 3, 4, 5 } : new[] { 0, 1, 2, 3, 4 } : new[] { 5, 6, 7 };
             _room = new float[n * _solids.Length * 3];
             foreach (Chain c in _chains) for (int k = 0; k < c.Info.Joints.Length; k++)
             {
@@ -129,7 +135,7 @@ namespace LongNight.Motion
             {
                 Chain c = _chains[n]; ChainInfo f = c.Info; Quaternion q = Hang(c);
                 Vector3 from = _root[n] = _s.P[c.Root] + Vector3.Transform(_s.Offset(f.Joints[0]), _s.R[c.Root]);
-                float Step = _step, keep = (float)Math.Exp(-f.Drag * Step); Vector3 pull = new Vector3(0, -9.8f * f.Heavy, 0) + wind * (f.Heavy > 0 ? 1 : 0); Quaternion bent = q;
+                float Step = _step, keep = Simple ? c.KeepCoarse : c.Keep; Vector3 pull = new Vector3(0, -9.8f * f.Heavy, 0) + wind * (f.Heavy > 0 ? 1 : 0); Quaternion bent = q;
                 for (int k = 0; k < f.Joints.Length; k++)
                 {
                     int i = c.First + k; Vector3 now = _at[i], cut = from + Vector3.Transform(_rest[i], bent);
@@ -137,8 +143,9 @@ namespace LongNight.Motion
                     // Cloth is cut to hang. It never folds further than this from the way it was made.
                     Vector3 way = Turn.Unit(next - from, cut - from), made = Vector3.Transform(_rest[i], bent) / _length[i];
                     // A hat nods by a few degrees and stays on its head.
-                    float most = f.Heavy <= 0 ? 0.09f : f.Loop >= 0 ? k == 0 ? 0.75f : 0.6f : 1.3f, apart = (float)Math.Acos(Turn.Clamp(Vector3.Dot(way, made), -1));
-                    if (apart > most) { way = Vector3.Transform(made, Turn.Part(Turn.Arc(made, way), most / apart)); next = from + way * _length[i]; now = Vector3.Lerp(now, next, 0.5f); }
+                    float most = f.Heavy <= 0 ? 0.09f : f.Loop >= 0 ? k == 0 ? 0.75f : 0.6f : 1.3f, straight = Vector3.Dot(way, made);
+                    if (straight < (f.Heavy <= 0 ? 0.99595f : f.Loop < 0 ? 0.2675f : k == 0 ? 0.73169f : 0.82534f)) { // The cosines of these angles.
+                        float apart = (float)Math.Acos(Turn.Clamp(straight, -1)); way = Vector3.Transform(made, Turn.Part(Turn.Arc(made, way), most / apart)); next = from + way * _length[i]; now = Vector3.Lerp(now, next, 0.5f); }
                     _was[i] = now; _at[i] = next = from + way * _length[i];
                     bent = Quaternion.Normalize(Turn.Arc(Vector3.Transform(_rest[i], bent), next - from) * bent); from = next;
                 }
@@ -173,7 +180,7 @@ namespace LongNight.Motion
             for (int k = 0; k < f.Joints.Length; k++)
             {
                 int i = c.First + k; Vector3 p = _at[i];
-                for (int s = 0; s < _solids.Length; s++)
+                foreach (int s in c.Meets)
                 {
                     int solid = _solids[s]; bool arm = solid >= Body.LeftArm;
                     // Sleeves do not mind the arm they hang on, and a coat does not mind arms at all.

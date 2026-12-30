@@ -123,14 +123,14 @@ namespace LongNight.Motion
                 // Through a roll the weapon lies along the axis of the roll, which stays level while the body goes round it.
                 Quaternion turn = Quaternion.Normalize(_s.R[_rh] * _toolTurn); Vector3 at = _s.At(_rh, _palm);
                 if (rolls) { Quaternion flat = Turn.Frame(Vector3.UnitX, Vector3.Transform(Vector3.UnitZ, turn)); turn = Turn.Blend(turn, flat, Turn.Smooth(0, 0.1f, _singleTime) * (1 - Turn.Smooth(0.44f, 0.56f, _singleTime))); }
-                float hold = Turn.Smooth(0.42f, 0.68f, _drawn); (Vector3 rest, Quaternion lies) = g.StowJoint != null ? Leather(g, dt) : default;
+                float hold = Turn.Smooth(0.42f, 0.68f, _drawn); (Vector3 rest, Quaternion lies) = g.StowJoint != null ? Leather(g, limp, dt) : default;
                 if (hold < 1 && g.StowJoint != null)
                 {
                     at = Vector3.Lerp(rest, at, hold); if (g.StowJoint != "Hips") at += new Vector3(0.9f, 0.25f, 0) * (hold * (1 - hold) * _tall); // Round the shoulder, not through the head.
                     turn = Turn.Blend(lies, turn, hold);
                 }
                 if (!f.Plain && !limp && _style.Holds == null && (hold > 0.02f || g.StowJoint != "Hips")) turn = Avoid(at, turn, g, hold, dt, ref _clearAxis, ref _fresh);
-                if (limp && act != "drag") Drop(f, g, ref at, ref turn, dt); else { Weapon = new Held { Place = Level(at, ref turn, g), Turn = turn, Shown = true }; }
+                if (limp && act != "drag" && (_drawn >= 0.5f || _dropped)) Drop(f, g, ref at, ref turn, dt); else { Weapon = new Held { Place = Level(at, ref turn, g), Turn = turn, Shown = true }; }
                 bool grips = _grips > 0.02f && _light < 0.5f && !limp && !rolls && _drawn > 0.6f; _shownBoth = Turn.Damp(_shownBoth, grips ? _grips : 0, 16, dt);
                 if (_shownBoth > 0.02f) { _shownAlong = _shownBoth < 0.05f ? _along : Turn.Damp(_shownAlong, _along, strikes ? 40 : 14, dt); LeftOn(at, turn, _shownAlong, _shownBoth, g.Stock); }
             }
@@ -300,7 +300,7 @@ namespace LongNight.Motion
         /// <summary>The weapon leaves the hand of whoever falls, and comes to lie beside them.</summary>
         private void Drop(in ActorFrame f, Grip g, ref Vector3 at, ref Quaternion turn, float dt)
         {
-            if (!_dropped && (f.ActTime < 0.28f || _drawn < 0.5f)) { Weapon = new Held { Place = Level(at, ref turn, g), Turn = turn, Shown = true }; return; }
+            if (!_dropped && f.ActTime < 0.28f) { Weapon = new Held { Place = Level(at, ref turn, g), Turn = turn, Shown = true }; return; }
             Quaternion face = Turn.Yaw(f.Yaw);
             if (!_dropped)
             {

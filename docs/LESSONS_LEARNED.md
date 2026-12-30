@@ -40,4 +40,7 @@
 - **A shorter day changes prices as well.** Everything that refills "each day" pays almost four times as much for an hour of play.
 - **Fog is brighter than wet stone.** With all of the sky in it, 20% of fog hid three quarters of a dark street. Between houses it may see only a third of the sky.
 - **Judge exposure in a street and in the open.** A curve tuned in the square left narrow streets black at noon.
+- **An automatic rig does not put its bones into the middle of a leg.** They lay up to 10 cm off. Cloth that was laid round the bones therefore stood off like a hoop skirt, in every pose, and looked like a fault of the cloth. Measure where the flesh is before building anything round a bone, and never let cloth keep further off than it is cut at rest.
+- **Look at a hat.** A chain with a stiff spring and a generous limit let the hats of all callings flap by 60 degrees in every blow, for one or two frames. No test asked about hats.
+- **A shared cache in a static dictionary fails when tests run side by side.** Fill it before use, or lock it.
 - **A tube flattened by `flat` gets narrower, not lower.** `lyingDown` in `tools/unity/detail/kit/index.ts` turns that round for things that lie on the ground.

@@ -50,11 +50,14 @@ namespace LongNight.Characters
             if (m.dyes.Length > 0 && kind == "npc") foreach (SkinnedMeshRenderer r in body.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.sharedMaterial = m.dyes[number * 47 % 17 % m.dyes.Length];
             float scale = kind == "npc" ? Models.SizeOf(number) : 1; BoneBinding? bones = BoneBinding.Make(body, figure.Bones, out string problem); if (bones != null && scale < 1) bones.Bone(figure.Bones.Rig.Of("Head")).localScale = Vector3.one * 1.22f; // The head of a child is large for its body.
             if (bones == null) Tell($"{model} stands still, because {problem}. Select Assets/LongNight/Art/Characters/{model}.fbx, choose Reimport, and then Long Night > Build Everything.");
-            return new CharacterView(body, figure, bones, _ground, this, kind == "npc" && (number == 5 || number == 6) ? "spear" : "", scale);
+            return new CharacterView(body, figure, bones, _ground, this, kind == "npc" && (number == 5 || number == 6) ? "spear" : "", scale, kind == "npc", seed);
         }
 
         internal bool TryGear(string name, out CharacterLibrary.Gear gear) => _gear.TryGetValue(name, out gear!);
         internal int Layer => _library.layer;
+        private Camera? _camera; private int _cameraFrame = -1;
+        /// <summary>The camera, looked up once in a frame for everybody.</summary>
+        internal Transform? Eye { get { if (_cameraFrame != Time.frameCount) { _cameraFrame = Time.frameCount; _camera = Camera.main; } return _camera != null ? _camera.transform : null; } }
         /// <summary>Says a thing once.</summary>
         internal void Tell(string what) { if (_told.Add(what)) Debug.LogError("[Long Night] " + what); }
     }

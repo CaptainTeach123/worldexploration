@@ -10,6 +10,8 @@ namespace LongNight.Motion
         public readonly string Clip; public readonly float From, To, Seconds, Ease;
         /// <summary>Stays in its last pose, finishes after its act has ended, or leaves the ground.</summary>
         public readonly bool Hold, Tail, Free;
+        /// <summary>Is broken off by whoever walks on.</summary>
+        public bool IsIdle => Clip.StartsWith("gather", System.StringComparison.Ordinal) || Clip == "pick_up";
         /// <summary>Lies on the back at the end, which decides how they get up again.</summary>
         public bool OnBack;
         /// <summary>Share of the time in which half of the clip has passed. Below a half the body goes down fast and then comes to rest.</summary>
@@ -34,7 +36,7 @@ namespace LongNight.Motion
         public static readonly Single GetUp = new Single("kneel", 1.66f, 0, 1.25f, 0.45f, tail: true) { Half = 0.55f }, SitUp = new Single("getup_back", 0.1f, 3.1f, 1.7f, 0.42f, tail: true) { Half = 0.55f };
         private static readonly Single Kneel = new Single("kneel", 0, 1.66f, 0.8f, 0.3f, hold: true);
         private static readonly Single Drag = new Single("fall", 0.1f, 1.9f, 0.6f, 0.12f, hold: true, free: true), DragOnBack = new Single("fall_back", 0.3f, 1.5f, 0.6f, 0.12f, hold: true, free: true) { OnBack = true };
-        private static readonly Single[] Gathers = { new Single("gather", 0.4f, 7, 5.2f, 0.35f, tail: true), new Single("gather_squat", 0, 4, 4.4f, 0.4f, tail: true), new Single("gather_pull", 0, 3.5f, 4.2f, 0.4f, tail: true) };
+        private static readonly Single[] Gathers = { new Single("gather", 0.4f, 7, 4.4f, 0.3f, tail: true), new Single("gather_squat", 0, 4, 2.9f, 0.3f, tail: true), new Single("gather_pull", 0, 3.5f, 2.8f, 0.3f, tail: true), new Single("pick_up", 0, 3.1f, 2.3f, 0.3f, tail: true) };
 
         private static Single Fall(string clip, float from, float to, float seconds, bool back, float half = 0.44f) => new Single(clip, from, to, seconds, 0.13f, hold: true, free: true) { OnBack = back, Half = half };
         /// <summary>By the side of the blow: from ahead, from behind, and from either side.</summary>
