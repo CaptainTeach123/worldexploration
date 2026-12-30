@@ -1,0 +1,72 @@
+import * as THREE from 'three/webgpu';
+import { Assets } from '@nocturne/engine/assets/assets';
+import { Atmosphere } from '@nocturne/engine/renderer/atmosphere';
+import { LightPool } from '@nocturne/engine/renderer/lightPool';
+import { env } from '@nocturne/engine/renderer/env';
+import { NocturneRenderer } from '@nocturne/engine/renderer/nocturneRenderer';
+import { QUALITY, type Preset, type Quality } from '@nocturne/engine/renderer/quality';
+import { clamp, smoothstep } from '@tln/shared/math';
+import type { Weather } from '@tln/shared/protocol';
+import { daylightAt, sunHeight } from '@tln/game/sim/clock';
+import type { WorldMap } from '@tln/game/world/worldMap';
+import { Library } from './library';
+import { WorldView } from './worldView';
+
+export interface SkyState { t: number; duskAt: number; nightAt: number; weather: Weather; wet: number; gate: boolean }
+const WEATHER: Record<Weather, { cloud: number; mist: number; rain: number; storm: number }> = {
+  clear: { cloud: 0.25, mist: 0.05, rain: 0, storm: 0 }, overcast: { cloud: 0.72, mist: 0.15, rain: 0, storm: 0 }, mist: { cloud: 0.6, mist: 1, rain: 0, storm: 0 }, rain: { cloud: 0.95, mist: 0.35, rain: 0.7, storm: 0 }, storm: { cloud: 1, mist: 0.3, rain: 1, storm: 1 },
+};
+
+/** Renderer, sky, lights and world bound together. The game, the studio and the visual tests all share it. */
+export class Stage {
+  readonly renderer: NocturneRenderer;
+  readonly assets = new Assets('assets/');
+  readonly lib = new Library(this.assets);
+  readonly quality: Quality;
+  readonly pool: LightPool;
+  readonly sky: Atmosphere;
+  readonly world: WorldView;
+  time = 0;
+  /** Smoothed weather, so that conditions change gradually. */
+  readonly now = { ...WEATHER.overcast };
+  onThunder: () => void = () => {};
+  private readonly look = new THREE.Vector3();
+  private bolt = 9;
+
+  constructor(canvas: HTMLCanvasElement, readonly map: WorldMap, preset: Preset, o: { webgl?: boolean } = {}) {
+    this.quality = QUALITY[preset];
+    this.renderer = new NocturneRenderer(canvas, this.quality, o.webgl);
+    const { scene } = this.renderer;
+    this.pool = new LightPool(scene, this.quality.lights, this.quality.lanternShadow);
+    this.sky = new Atmosphere(scene, this.quality.shadowMap, this.quality.shadowRange);
+    this.world = new WorldView(scene, map, this.lib, this.pool, this.quality);
+  }
+  async init(): Promise<void> {
+    await this.renderer.init();
+    this.renderer.buildPipeline(this.pool, this.sky.key);
+    await this.world.load();
+  }
+  get night(): number { return env.night.value as number; }
+
+  update(s: SkyState, focus: THREE.Vector3, dt: number, cut = false): void {
+    this.time += dt;
+    const w = WEATHER[s.weather], k = cut ? 1 : 1 - Math.exp(-dt * 0.12), n = this.now;
+    n.cloud += (w.cloud - n.cloud) * k; n.mist += (w.mist - n.mist) * k; n.rain += (w.rain - n.rain) * k; n.storm += (w.storm - n.storm) * k;
+    const light = daylightAt(s.t, s.duskAt, s.nightAt), dusk = smoothstep(s.duskAt - 0.05, s.duskAt + 0.02, s.t) * (1 - smoothstep(s.nightAt - 0.035, s.nightAt, s.t)) + Math.max(0, 1 - s.t / 0.035) * 0.55 + smoothstep(0.985, 1, s.t) * 0.55;
+    const night = clamp(1 - light - dusk * 0.35), region = this.map.region(focus.x, focus.z), cam = this.renderer.camera;
+    if (n.storm > 0.5 && (this.bolt -= dt) < 0) { this.bolt = 6 + Math.random() * 16; this.sky.flash = 1; this.onThunder(); }
+    env.wet.value = s.wet; (env.focus.value as THREE.Vector3).copy(focus);
+    const inside = this.indoor(focus);
+    this.sky.update({ sun: sunHeight(s.t, s.nightAt), arc: clamp(s.t / s.nightAt), night, dusk: clamp(dusk), ...n, baseY: this.map.height(focus.x, focus.z) - 1, regional: region === 'gravehaven' ? 0.75 : region === 'wychwood' ? 1.25 : region === 'abbey' ? 0.6 : 1, indoor: inside }, focus, this.time, cut ? 100 : dt);
+    this.sky.dome.position.copy(cam.position);
+    cam.getWorldDirection(this.look);
+    this.world.update(focus, { dt: cut ? 100 : dt, lampsLit: light < 0.62 || n.rain > 0.5, rain: n.rain * (1 - inside), gateOpen: s.gate, budget: cut ? 1000 : 6 });
+    if (cut) this.pool.settle(cam.position, this.look, this.time); else this.pool.update(cam.position, this.look, this.time, dt);
+  }
+  /** 1 inside a roofed church. */
+  indoor(p: THREE.Vector3): number {
+    for (const c of this.map.settlements) if (c.kind === 'church' && !(c.p?.ruin)) { const dx = p.x - c.x, dz = p.z - c.z, s = Math.sin(c.yaw), k = Math.cos(c.yaw), lx = dx * k - dz * s, lz = dx * s + dz * k, half = (c.p!.naveW / 2 + c.p!.aisleW); if (Math.abs(lx) < half && lz < 0 && lz > -(c.p!.bays * 6 + 8)) return smoothstep(0, 5, -lz); }
+    return 0;
+  }
+  render(): void { this.renderer.render(this.sky.exposure); }
+}

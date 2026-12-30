@@ -1,0 +1,54 @@
+import * as THREE from 'three/webgpu';
+import type { WeaponId, Weather } from '@tln/shared/protocol';
+import type { WorldMap } from '@tln/game/world/worldMap';
+import type { Cast } from './characters/cast';
+import type { Stage } from './view/stage';
+
+export interface Shot { cam: [number, number, number]; look: [number, number, number]; t: number; weather: Weather; wet?: number; fov?: number; /** Heights are relative to the ground under each point. */ ground?: boolean; gate?: boolean; actors?: { kind: string; look?: number; at: [number, number]; yaw: number; act: string; t: number; speed?: number; lantern?: boolean; weapon?: WeaponId }[]; fire?: [number, number]; /** Light carried at the camera, as in play. */ lantern?: boolean }
+const DUSK = 25 / 45, NIGHT = 30 / 45;
+
+/** Repeatable compositions for visual regression tests and review. */
+export function shots(map: WorldMap): Record<string, Shot> {
+  const at = (s: number, off = 0): [number, number] => { const p = map.terrain.road.at(s); return [p.x - p.dz * off, p.z + p.dx * off]; };
+  const along = (s: number, d: number, h: number, lh: number, t: number, weather: Weather, off = 0, wet?: number): Shot => { const a = at(s, off), b = at(s + d); return { cam: [a[0], h, a[1]], look: [b[0], lh, b[1]], t, weather, wet, ground: true }; };
+  const poi = (id: string, dx: number, dz: number, h: number, lh: number, t: number, weather: Weather): Shot => { const p = map.pois.find((q) => q.id === id)!; return { cam: [p.x + dx, h, p.z + dz], look: [p.x, lh, p.z], t, weather, ground: true }; };
+  const N = 0.82, D = 0.3, T = (DUSK + NIGHT) / 2 - 0.005, ab = map.terrain.abbey;
+  return {
+    square_day: { cam: [-13, 2.6, -25], look: [4, 11, 26], t: D, weather: 'overcast', ground: true, fov: 62 },
+    street_night: { cam: [-1.6, 2.1, -100], look: [0.6, 7.5, -40], t: N, weather: 'mist', wet: 0.8, ground: true },
+    square_night: { cam: [-15, 2.2, -24], look: [5, 9, 26], t: N, weather: 'rain', wet: 1, ground: true, fov: 62 },
+    street_dusk: { cam: [2.4, 1.9, -36], look: [-0.5, 5, -118], t: T, weather: 'clear', wet: 0.4, ground: true },
+    cathedral_inside: { cam: [1.5, 2.4, 31], look: [-0.4, 8, 82], t: N, weather: 'clear', ground: true, fov: 66 },
+    gate_outside: { cam: [7, 2.4, -172], look: [0, 9, -118], t: T, weather: 'overcast', ground: true },
+    road_day: along(1700, 26, 2, 2.6, D, 'mist'), road_night: { ...along(1240, 26, 1.9, 2.2, N, 'mist', 0, 0.7), lantern: true },
+    bridge_dusk: { ...along(2940, 60, 3.4, 1, T, 'overcast', 13), fov: 58 },
+    chapel_night: { ...poi('chapel', 17, 21, 2.6, 4, N, 'clear'), lantern: true }, stones_dusk: poi('stones', 14, 16, 2.2, 3.5, T, 'mist'), cottage_day: poi('cottage', 11, 11, 2, 2.4, D, 'overcast'),
+    abbey_far: { ...along(map.terrain.road.length - 330, 200, 3.5, 24, 0.4, 'overcast', 6), fov: 48 }, abbey_court: { cam: [ab.x + 5, 2.4, ab.z + 37], look: [ab.x - 1, 11, ab.z], t: T, weather: 'clear', ground: true, fov: 64 },
+    lineup: { cam: [0.5, 1.9, -11.5], look: [0.5, 1.15, -20], t: D, weather: 'overcast', ground: true, fov: 50, actors: [
+      { kind: 'player', at: [-3.2, -17], yaw: 0, act: 'move', t: 0, weapon: 'sword', lantern: true }, { kind: 'player', at: [-1.7, -17], yaw: 0.5, act: 'light1', t: 0.26, weapon: 'sword' }, { kind: 'player', at: [0, -17], yaw: 0.9, act: 'move', t: 0, speed: 3.4, weapon: 'spear' }, { kind: 'npc', look: 5, at: [1.5, -17], yaw: 0, act: 'move', t: 0 },
+      { kind: 'npc', look: 21, at: [2.8, -17], yaw: 0, act: 'move', t: 0, speed: 1.05 }, { kind: 'npc', look: 20, at: [4, -17], yaw: -0.3, act: 'move', t: 0 }] },
+    creatures: { cam: [0, 2.0, -9], look: [0, 1.7, -20], t: D, weather: 'overcast', ground: true, fov: 55, actors: [{ kind: 'hound', at: [-3.6, -14.5], yaw: 0.7, act: 'stare', t: 1 }, { kind: 'hound', at: [-1.6, -16], yaw: 1.4, act: 'run', t: 1, speed: 7 }, { kind: 'voice', at: [1.2, -15], yaw: 0, act: 'beckon', t: 1 }, { kind: 'voice', at: [2.9, -15.5], yaw: -0.4, act: 'rend', t: 0.45 }, { kind: 'warden', at: [0, -24], yaw: 0, act: 'walk', t: 1, speed: 2 }] },
+    moonlit_field: { cam: [-60, 7, -300], look: [0, 22, -40], t: 0.86, weather: 'clear', ground: true },
+  };
+}
+
+/** Render one shot and leave it on screen. */
+export async function compose(stage: Stage, cast: Cast, s: Shot, frames = 2): Promise<void> {
+  const c = stage.renderer.camera, y = (p: [number, number, number]): number => (s.ground ? Math.max(stage.map.height(p[0], p[2]), 0) : 0) + p[1];
+  c.position.set(s.cam[0], y(s.cam), s.cam[2]); c.fov = s.fov ?? 54; c.updateProjectionMatrix(); c.lookAt(s.look[0], y(s.look), s.look[2]); c.updateMatrixWorld(true);
+  const dir = c.getWorldDirection(new THREE.Vector3()), f = c.position.clone().addScaledVector(dir, 12);
+  const sky = { t: s.t, duskAt: DUSK, nightAt: NIGHT, weather: s.weather, wet: s.wet ?? 0.35, gate: s.gate ?? true };
+  const lamp = s.lantern ? stage.pool.add({ x: c.position.x + dir.x * 3.4 + dir.z * 0.5, y: c.position.y - 0.7, z: c.position.z + dir.z * 3.4 - dir.x * 0.5, intensity: 22, radius: 15, priority: 50, air: 0.2, flicker: 0 }) : null;
+  stage.time = 40; stage.world.flora.update(c.position, true); stage.update(sky, f, 0, true);
+  for (let i = 0; i < 600 && stage.world.pending > 0; i++) { await new Promise((r) => setTimeout(r, 25)); stage.update(sky, f, 0, true); }
+  await stage.assets.ready();
+  const cast_ = (s.actors ?? []).map((a) => {
+    const o = cast.spawn(a.kind, a.look), y0 = stage.map.height(a.at[0], a.at[1]), st = { x: a.at[0], y: y0, z: a.at[1], yaw: a.yaw, speed: a.speed ?? 0, act: a.act, actT: a.t, lantern: !!a.lantern, weapon: a.weapon };
+    stage.renderer.scene.add(o.root); for (let i = 0; i < 40; i++) o.update(st, 1 / 30, (x, z) => stage.map.height(x, z));
+    const p = new THREE.Vector3(), l = o.lamp(p) ? stage.pool.add({ x: p.x, y: p.y, z: p.z, intensity: 24, radius: 15, priority: 40, air: 0.35, flicker: 0 }) : null;
+    return () => { o.dispose(); if (l) stage.pool.remove(l); };
+  });
+  for (let i = 0; i < frames; i++) { stage.update(sky, f, 0, true); stage.render(); await new Promise((r) => requestAnimationFrame(r)); }
+  if (lamp) stage.pool.remove(lamp);
+  cast_.forEach((f) => f());
+}

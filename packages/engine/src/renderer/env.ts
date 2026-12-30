@@ -1,0 +1,39 @@
+import * as THREE from 'three/webgpu';
+import { fbm2 } from '@tln/shared/math';
+import { uniform } from 'three/tsl';
+
+/** Uniforms shared by every material. The atmosphere system writes them once per frame. */
+export const env = {
+  time: uniform(0),
+  wet: uniform(0.3),
+  wind: uniform(0.35),
+  night: uniform(0),
+  /** Brightness of windows and stained glass. */
+  windows: uniform(0),
+  sunDir: uniform(new THREE.Vector3(0.4, 0.7, 0.3)),
+  sunColor: uniform(new THREE.Color(1, 0.95, 0.85)),
+  skyTop: uniform(new THREE.Color(0.2, 0.3, 0.5)),
+  horizon: uniform(new THREE.Color(0.6, 0.65, 0.7)),
+  fogDensity: uniform(0.006),
+  fogBase: uniform(20),
+  fogFalloff: uniform(0.045),
+  mist: uniform(0.3),
+  cloud: uniform(0.6),
+  /** Position of the local player, used to bend undergrowth. */
+  focus: uniform(new THREE.Vector3()),
+};
+
+let noiseTex: THREE.DataTexture | null = null;
+/** Tileable noise: R is fbm, G a second fbm, B fine detail. Far cheaper than evaluating noise per pixel. */
+export function noiseTexture(): THREE.DataTexture {
+  if (noiseTex) return noiseTex;
+  const N = 256, d = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = x / N, v = y / N, i = (y * N + x) * 4;
+    d[i] = fbm2(u * 6, v * 6, 5, 3, 6) * 255; d[i + 1] = fbm2(u * 4, v * 4, 5, 40, 4) * 255; d[i + 2] = fbm2(u * 32, v * 32, 3, 90, 32) * 255; d[i + 3] = 255;
+  }
+  noiseTex = new THREE.DataTexture(d, N, N, THREE.RGBAFormat);
+  noiseTex.wrapS = noiseTex.wrapT = THREE.RepeatWrapping;
+  noiseTex.minFilter = THREE.LinearMipmapLinearFilter; noiseTex.magFilter = THREE.LinearFilter; noiseTex.generateMipmaps = true; noiseTex.needsUpdate = true;
+  return noiseTex;
+}

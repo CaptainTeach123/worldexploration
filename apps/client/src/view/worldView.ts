@@ -1,0 +1,97 @@
+import * as THREE from 'three/webgpu';
+import { ChunkStreamer } from '@nocturne/engine/world/chunkStreamer';
+import type { LightPool, LightSource } from '@nocturne/engine/renderer/lightPool';
+import type { Quality } from '@nocturne/engine/renderer/quality';
+import { GATE } from '@tln/game/world/gravehaven';
+import { CHUNK, type LightSpot } from '@tln/game/world/types';
+import type { WorldMap } from '@tln/game/world/worldMap';
+import { Flames, lampHalos, Precipitation } from './effects';
+import { Flora, isFlora } from './flora';
+import { GeometryPool } from './geometry';
+import { TILES, type Library } from './library';
+
+const FLICKER: Record<LightSpot['kind'], number> = { lamp: 0.07, torch: 0.3, candle: 0.2, forge: 0.35, window: 0 };
+
+/** The visible world: terrain, settlements, flora, water and flames, streamed around a focus point. */
+export class WorldView {
+  readonly root = new THREE.Group();
+  readonly geo = new GeometryPool();
+  readonly flora: Flora;
+  readonly flames = new Flames();
+  readonly sky = new Precipitation();
+  /** Extra flames for this frame, such as campfires. */
+  readonly fires: { x: number; y: number; z: number; s: number }[] = [];
+  private readonly terrain: ChunkStreamer;
+  private readonly statics: ChunkStreamer;
+  private readonly groups = new Map<string, THREE.Group>();
+  private readonly lod = new Map<string, number>();
+  private readonly lamps: { l: LightSpot; s: LightSource }[] = [];
+  private readonly torches: { x: number; y: number; z: number; s: number }[] = [];
+  private gate: THREE.Group | null = null;
+  private gateY = 6.4;
+
+  constructor(readonly scene: THREE.Scene, readonly map: WorldMap, readonly lib: Library, readonly pool: LightPool, quality: Quality, viewRadius = 640) {
+    scene.add(this.root);
+    this.flora = new Flora(this.root, map, lib, this.geo, quality);
+    this.terrain = new ChunkStreamer(CHUNK, viewRadius, (cx, cz, key) => this.loadTerrain(cx, cz, key, this.want(cx, cz)), (key) => { this.drop(`t${key}`); this.lod.delete(key); });
+    this.statics = new ChunkStreamer(CHUNK, viewRadius * 1.15, (cx, cz, key) => this.loadStatics(cx, cz, key), (key) => this.drop(`s${key}`));
+    for (const l of map.lights) this.lamps.push({ l, s: pool.add({ ...l, flicker: FLICKER[l.kind] }) });
+    for (const p of map.settlements) { if (p.kind === 'brazier') this.torches.push({ x: p.x, y: p.y + 0.95, z: p.z, s: 0.85 }); }
+    this.root.add(this.flames.mesh, lampHalos(map.lights), this.sky.rain, this.sky.motes, this.river());
+  }
+  async load(): Promise<void> {
+    await this.flora.load();
+    const g = new THREE.Group(), parts = await this.geo.request({ t: 'proto', kind: 'portcullis', seed: 1, detail: 1, tiles: TILES });
+    for (const p of parts) { const m = new THREE.Mesh(p.geo, this.lib.get(p.mat)); m.castShadow = true; g.add(m); }
+    g.position.set(GATE.x, this.map.terrain.cityY, GATE.z); this.root.add(g); this.gate = g;
+  }
+  private readonly focus = new THREE.Vector3();
+  private want(cx: number, cz: number): number { const d = Math.hypot((cx + 0.5) * CHUNK - this.focus.x, (cz + 0.5) * CHUNK - this.focus.z); return d < 120 ? 32 : d < 260 ? 16 : 8; }
+  private drop(key: string): void { const g = this.groups.get(key); if (!g) return; this.root.remove(g); g.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); this.groups.delete(key); }
+  private loadTerrain(cx: number, cz: number, key: string, n: number): void {
+    this.lod.set(key, n);
+    void this.geo.request({ t: 'terrain', cx, cz, n }).then((parts) => {
+      if (this.lod.get(key) !== n) { parts.forEach((p) => p.geo.dispose()); return; }
+      this.drop(`t${key}`);
+      const g = new THREE.Group(), m = new THREE.Mesh(parts[0].geo, this.lib.get('terrain')); m.receiveShadow = true; m.position.set(cx * CHUNK, 0, cz * CHUNK); g.add(m); this.groups.set(`t${key}`, g); this.root.add(g);
+    });
+  }
+  private loadStatics(cx: number, cz: number, key: string): void {
+    const list = this.map.fixedIn(cx, cz).filter((p) => !isFlora(p.kind));
+    if (!list.length) return;
+    const ox = (cx + 0.5) * CHUNK, oz = (cz + 0.5) * CHUNK;
+    void this.geo.request({ t: 'static', ox, oz, list: [...list], tiles: TILES }).then((parts) => {
+      if (!this.statics.loaded.has(key)) return;
+      const g = new THREE.Group();
+      for (const p of parts) { const m = new THREE.Mesh(p.geo, this.lib.get(p.mat)); m.castShadow = !['flame', 'wax', 'ember', 'pane', 'stained'].includes(p.mat); m.receiveShadow = true; m.position.set(ox, 0, oz); g.add(m); }
+      this.groups.set(`s${key}`, g); this.root.add(g);
+    });
+  }
+  private river(): THREE.Mesh {
+    const pos: number[] = [], idx: number[] = [], t = this.map.terrain;
+    for (let i = 0; i <= 200; i++) { const x = -1000 + i * 10, z = t.riverLine(x); pos.push(x, t.riverY, z - 15, x, t.riverY, z + 15); if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, this.lib.get('water')); m.receiveShadow = true; m.frustumCulled = false;
+    return m;
+  }
+  /** Work not finished yet. The loading screen and visual tests wait for zero. */
+  get pending(): number { return this.geo.pending + this.backlog; }
+  private backlog = 1;
+
+  update(c: THREE.Vector3, o: { dt: number; lampsLit: boolean; rain: number; gateOpen: boolean; budget?: number }): void {
+    this.focus.copy(c);
+    const budget = o.budget ?? 6;
+    this.backlog = this.geo.pending > 24 ? this.backlog : this.terrain.update([c], budget) + this.statics.update([c], budget);
+    if (this.geo.pending < 12) { let n = 0; for (const [key, e] of this.terrain.loaded) { const w = this.want(e.cx, e.cz); if (w !== this.lod.get(key)) { this.loadTerrain(e.cx, e.cz, key, w); if (++n >= 4) break; } } }
+    this.flora.update(c);
+    for (const { l, s } of this.lamps) s.on = l.kind === 'candle' || l.kind === 'forge' || l.kind === 'torch' || o.lampsLit;
+    this.flames.begin();
+    for (const t of this.torches) if ((t.x - c.x) ** 2 + (t.z - c.z) ** 2 < 180 ** 2) this.flames.put(t.x, t.y, t.z, t.s);
+    for (const f of this.fires) this.flames.put(f.x, f.y, f.z, f.s);
+    this.flames.end();
+    this.sky.set(o.rain);
+    const ty = o.gateOpen ? 6.4 : 0;
+    this.gateY += Math.max(-o.dt * 2.6, Math.min(o.dt * 1.2, ty - this.gateY));
+    if (this.gate) this.gate.position.y = this.map.terrain.cityY + this.gateY;
+  }
+}
