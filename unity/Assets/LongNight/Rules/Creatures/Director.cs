@@ -23,7 +23,7 @@ namespace LongNight.Rules
 
         private Stage _stage;
         private CreatureKind _beast;
-        private double _nextStep, _omensBegan, _wait;
+        private double _nextStep, _omensBegan, _wait, _heldSince;
         private int _omens, _returns;
         /// <summary>Whether this night will have a hunt, and whether it is settled.</summary>
         private bool _tonight, _isDone = true;
@@ -124,7 +124,7 @@ namespace LongNight.Rules
         private void ChooseBeast()
         {
             if (!_tonight || _world.Now < _wait || UntilDawn < _world.Pace.HuntNeeds || !(LairOfOutside() is CreatureKind beast)) return;
-            _stage = Stage.Omens; _beast = beast; _nextStep = _omensBegan = _world.Now; _omens = _returns = 0;
+            _stage = Stage.Omens; _beast = beast; _nextStep = _omensBegan = _world.Now; _omens = _returns = 0; _heldSince = 0;
         }
 
         private void GiveOmens()
@@ -181,7 +181,9 @@ namespace LongNight.Rules
             if (_world.Now < _nextStep || _world.Clock.Phase != DayPhase.Night) return;
             Beast b = _world.BeastOf(_beast);
             bool mindsFire = _beast != CreatureKind.Marrow && _beast != CreatureKind.Warden;
-            if (mindsFire && _outside.TrueForAll(p => _world.FireNear(p.Body.X, p.Body.Z, 10) != null))
+            if (_omens >= Hunting.OmenCount && _heldSince == 0) _heldSince = _world.Now;
+            // A company that never leaves its fire is not let off for ever: it comes to the edge of the light, and waits there.
+            if (mindsFire && _world.Now - _heldSince < _world.Pace.FireHolds && _outside.TrueForAll(p => _world.FireNear(p.Body.X, p.Body.Z, 10) != null))
             {
                 // It waits for somebody to leave the fire.
                 _nextStep = _world.Now + 6;
@@ -196,7 +198,7 @@ namespace LongNight.Rules
                 return;
             }
             double kept = _stage == Stage.Away ? Math.Min(1, b.Health / b.FullHealth + Hunting.Breath) : _wounds.TryGetValue(_beast, out double w) ? w : 1;
-            if (TryPlace(b, kept)) { _stage = Stage.Hunt; _hasHunted = true; } else _nextStep = _world.Now + 4;
+            if (TryPlace(b, kept)) { _stage = Stage.Hunt; _hasHunted = true; _heldSince = 0; } else _nextStep = _world.Now + 4;
         }
 
         /// <summary>Finds open ground out of sight, ahead of the company when possible, and never near anybody.</summary>

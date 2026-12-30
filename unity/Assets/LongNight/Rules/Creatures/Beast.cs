@@ -87,6 +87,8 @@ namespace LongNight.Rules
         /// <summary>Seconds kept off by something that it will not cross, and since when nobody was within reach.</summary>
         internal double Kept { get; set; }
         internal double Lonely { get; set; }
+        /// <summary>Seconds that it has spent in the sun since dawn found it.</summary>
+        internal double InSun { get; set; }
         /// <summary>Manner in which a promise or a prayer was last accepted.</summary>
         internal int BowedIn { get; set; } = -1;
         /// <summary>Went home because a promise was kept, not because it was driven off.</summary>
@@ -136,7 +138,7 @@ namespace LongNight.Rules
         {
             PutAt(x, z);
             Health = FullHealth * health; Asleep = false; Hidden = Species.StartsUnseen; HasMet = false; Target = 0; Drive = 0; Flag = false; Goal = null;
-            Kept = Lonely = Shaken = 0; OpenUntil = BareUntil = BareAgain = RiposteUntil = 0; BowedIn = -1; IsAtPeace = false; Move = null; Blow = null; LastMove = null;
+            Kept = Lonely = Shaken = InSun = 0; OpenUntil = BareUntil = BareAgain = RiposteUntil = 0; BowedIn = -1; IsAtPeace = false; Move = null; Blow = null; LastMove = null;
             Array.Clear(_readyAt, 0, _readyAt.Length);
             Memory.Clear(); ClearPath();
             Manner = Hunting.MannerAt(health);

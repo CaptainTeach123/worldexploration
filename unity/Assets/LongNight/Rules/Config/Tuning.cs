@@ -87,7 +87,7 @@ namespace LongNight.Rules
         /// <summary>Nothing wakes nearer than this to anybody, and nothing much further than the second.</summary>
         public const double Clear = 55, Far = 78;
         /// <summary>Chance of a hunt on a night on the road after a night with one, after a silent one, and after two silent ones.</summary>
-        internal static readonly double[] Odds = { 0.38, 0.62, 0.92 };
+        internal static readonly double[] Odds = { 0.5, 0.8, 1 };
         /// <summary>Signs before the beast itself. How long they take is in <see cref="Pace"/>.</summary>
         public const int OmenCount = 4;
         /// <summary>How often a beast that broke off comes back in one night.</summary>
@@ -95,8 +95,9 @@ namespace LongNight.Rules
         /// <summary>
         /// A fight that has begun goes on after sunrise. In daylight a beast strikes and bears less, and goes as soon
         /// as nobody stands within the last number of metres.
+        /// It bears the sun for no longer than the last number of seconds, however close they stand.
         /// </summary>
-        public const double SunBlow = 0.75, SunWound = 1.3, SunLeave = 16;
+        public const double SunBlow = 0.75, SunWound = 1.3, SunLeave = 16, SunBears = 45;
         /// <summary>Health for each hunter beyond the first, as a share of what one faces. Its blows never grow.</summary>
         public const double PerHunter = 1.0;
         /// <summary>Share of its health that a beast wins back by the next night, and each time it breaks off. This is the price of running.</summary>

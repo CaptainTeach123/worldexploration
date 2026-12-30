@@ -34,7 +34,7 @@ namespace LongNight.Rules
 
         private static void Write(WelcomeMessage m, JsonWriter w)
         {
-            w.Field("t", "welcome"); w.Field("id", m.Id); w.Field("token", m.Token); w.Field("tick", m.Tick);
+            w.Field("t", "welcome"); w.Field("id", m.Id); w.Field("token", m.Token); w.Field("tick", m.Tick); w.Field("wild", (long)m.Wild);
             w.Name("cycle").BeginObject();
             w.Field("dawn", m.Cycle.Dawn); w.Field("daylight", m.Cycle.Daylight); w.Field("twilight", m.Cycle.Twilight); w.Field("night", m.Cycle.Night);
             w.EndObject();

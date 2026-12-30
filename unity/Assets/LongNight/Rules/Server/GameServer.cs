@@ -19,6 +19,7 @@ namespace LongNight.Rules
         private readonly Pace _pace;
         private readonly WeatherSystem _weather;
         private readonly ITown _town;
+        private readonly uint _wildSeed;
         private readonly List<ServerPlayer> _players = new List<ServerPlayer>();
         private readonly List<Beast> _beasts = new List<Beast>();
         private readonly List<Townsperson> _people = new List<Townsperson>();
@@ -47,6 +48,7 @@ namespace LongNight.Rules
             _charms = new Charms(this);
             Director = new Director(this, _huntRandom);
             _hunts = options.Hunts;
+            _wildSeed = unchecked(options.Seed * 747796405u + 2891336453u);
 
             // The order below decides every id and the first random numbers.
             foreach (Territory t in map.Territories) { _beasts.Add(new Beast(NextId(), t, this)); _musters.Add(new Muster()); }

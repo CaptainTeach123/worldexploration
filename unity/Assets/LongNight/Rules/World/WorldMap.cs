@@ -20,7 +20,15 @@ namespace LongNight.Rules
         private readonly List<Landmark> _landmarks = new List<Landmark>();
 
         /// <summary>The world that is played: the bare world with the <see cref="Dressing"/> laid over it.</summary>
-        public WorldMap() : this(Dressing.Added, Dressing.Removed) { }
+        public WorldMap() : this(Dressing.Added, Dressing.Removed)
+        {
+            // Whoever dallied on the first day is too far from the gate at dusk and has not come to the first trees.
+            // Travellers have always left a little firewood at the last shrine, for exactly that hour.
+            Landmark? shrine = FindLandmark("lastlight");
+            if (shrine == null || !Terrain.Road.TryNearest(shrine.X, shrine.Z, out RoadHit at)) return;
+            Wayside w = Terrain.Road.Beside(at.Along + 5, 4.2);
+            Gather = new List<GatherSpot>(Gather) { new GatherSpot(w.X, w.Z, ItemId.Wood, Survival.FireStartWood) };
+        }
 
         /// <summary>The world of the browser game, which the recordings were made in.</summary>
         public static WorldMap Bare() => new WorldMap(null, null);
@@ -62,7 +70,7 @@ namespace LongNight.Rules
         public IReadOnlyList<Territory> Territories { get; }
         public IReadOnlyList<ClueSpot> Clues { get; }
         /// <summary>Wood and rowan that anyone can gather. See <see cref="Forage"/> for what only farmers see.</summary>
-        public IReadOnlyList<GatherSpot> Gather { get; }
+        public IReadOnlyList<GatherSpot> Gather { get; private set; }
 
         public double Height(double x, double z) => Terrain.Height(x, z);
 

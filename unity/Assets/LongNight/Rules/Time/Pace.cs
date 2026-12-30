@@ -36,6 +36,8 @@ namespace LongNight.Rules
         /// <summary>From the first sign to the beast, at least and at most: a sixth of a night and up.</summary>
         public double OmensLeast { get; private set; }
         public double OmensMost { get; private set; }
+        /// <summary>What minds a fire stays away from one for so long, and then comes to the edge of its light.</summary>
+        public double FireHolds { get; private set; }
         /// <summary>From breaking off until it comes back.</summary>
         public double BackLeast { get; private set; }
         public double BackMost { get; private set; }
@@ -87,6 +89,7 @@ namespace LongNight.Rules
             SignLasts = c.Night,
             HuntWaitLeast = c.Twilight * 0.1, HuntWaitMost = c.Twilight * 0.1 + c.Night / 4,
             OmensLeast = c.Night / 6, OmensMost = c.Night * 0.28,
+            FireHolds = c.Night * 0.12,
             BackLeast = c.Night / 10, BackMost = c.Night / 5,
             HuntNeeds = c.Night * 0.4, ReturnNeeds = c.Night * 0.3,
             GrowsBackAfter = c.Length,

@@ -101,7 +101,7 @@ namespace LongNight.Rules
             p.TownVersion = 0; p.TownSentAt = -99;
             p.Connection = from;
             from.Player = p;
-            from.Link.Send(new WelcomeMessage(p.Id, p.Token, Clock.Cycle, new Journal(p.Journal), TickCount));
+            from.Link.Send(new WelcomeMessage(p.Id, p.Token, Clock.Cycle, new Journal(p.Journal), TickCount, _wildSeed));
             if (from.IsClosed) Leave(from);
         }
 

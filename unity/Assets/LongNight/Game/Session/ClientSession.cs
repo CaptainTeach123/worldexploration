@@ -63,6 +63,8 @@ namespace LongNight.Session
         /// Null until the player has been near enough to see it. It stays as it was last seen from further away.
         /// </summary>
         public TownState? Town { get; private set; }
+        /// <summary>From the server, for <see cref="Wilds"/>.</summary>
+        public uint WildSeed { get; private set; }
         public Dictionary<int, Remote> Remotes => _remotes;
         /// <summary>The predicted body. Null until the first snapshot.</summary>
         public Body? Body => _prediction?.Body;
@@ -139,7 +141,7 @@ namespace LongNight.Session
                 case SnapshotMessage m: Take(m); break;
                 case EventsMessage m: for (int i = 0; i < m.Events.Count; i++) Tell(m.Events[i]); break;
                 case WelcomeMessage m:
-                    Id = m.Id; Cycle = m.Cycle; Lessons.Clear(); Lessons.AddRange(m.Journal.Lessons); _sequence = 0; _prediction = null; IsDead = false; Clear();
+                    Id = m.Id; Cycle = m.Cycle; WildSeed = m.Wild; Lessons.Clear(); Lessons.AddRange(m.Journal.Lessons); _sequence = 0; _prediction = null; IsDead = false; Clear();
                     Joined?.Invoke(m.Token);
                     break;
                 case TownMessage m: Town = m.State; break;
