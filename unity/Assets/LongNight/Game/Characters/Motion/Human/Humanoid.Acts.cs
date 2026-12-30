@@ -115,6 +115,7 @@ namespace LongNight.Motion
                 {
                     _clips[o.Clip].Sample(o.At(_singleTime), _b); _b.Q[_tool] = _toolTurn;
                     if (!o.Free && _legsBusy > 0.01f) { Overlay(_b, 1 - 0.4f * _legsBusy, _legsBusy); } else { _s.Load(_b); }
+                    if (!o.Free && _style.Beast == null && Arsenal.GripOf(f.Weapon) is { StowJoint: null }) Burden(0, 1 - _legsBusy); // A spear or a pole is leant on, and the other hand does the work.
                     _stance = Turn.Damp(_stance, 0, 14, dt); _ease = o.Ease; return new MotionKey(o.Clip, _count);
                 }
             }

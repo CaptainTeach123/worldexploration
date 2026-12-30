@@ -118,7 +118,7 @@ namespace LongNight.Motion
             }
             bool wasFlat = was == "down" || was == "drag" || was == "dead";
             bool rises = wasFlat && act == "move"; Single? next = _style.Beast != null ? null : rises ? _onBack ? Single.SitUp : Single.GetUp : Single.IsFall(act) ? wasFlat ? _single : Fallen() : act == "drag" ? Single.DragFrom(_onBack) : Single.Of(single, _count);
-            if (next != null && next.Free && next != Single.Roll) _onBack = next.OnBack;
+            if (next != null && next.Free && next != Single.Roll) _onBack = next.OnBack; if (wasFlat && !Single.IsFall(act) && act != "drag" && Arsenal.GripOf(f.Weapon)?.StowJoint != null) _drawn = 0; // Whoever has just been on the ground has put the weapon away, or it would swing through them on the way up.
             if (next != null) { if (next != _single) _singleTime = rises ? 0 : f.ActTime; _single = next; }
             else if (_single != null && !(_single.Tail && act == "move")) _single = null;
             if (act == "stagger") Stagger();

@@ -49,7 +49,7 @@ def summary(work, wanted):
     for job, _ in wanted:
         d = np.load(Path(work) / 'found' / (job.replace(':', '_') + '.npz')); rows, size = d['rows'], float(d['size']); scene, scenes = d['scene'], d['scenes']
         for i, n in enumerate(d['names']):
-            r = rows[rows[:, 1] == i]; n = str(n); each = 1 if n.startswith(('weapon', 'lantern', 'feet', 'hem', 'body')) else int(d['body']); total = int(d['frames']) / each; scale = 1 if n == 'cloth stretched' else size; deep = 1.6 if n == 'cloth stretched' else 0.02 * size; worst = {}
+            r = rows[rows[:, 1] == i]; n = str(n); each = 1 if n.startswith(('weapon', 'load', 'lantern', 'feet', 'hem', 'body', 'hat')) else int(d['body']); total = int(d['frames']) / each; scale = 1 if n == 'cloth stretched' else size; deep = 1.6 if n == 'cloth stretched' else 0.02 * size; worst = {}
             for q in r[np.argsort(-r[:, 2])]:
                 s = str(scenes[scene[int(q[0])]])
                 if s not in worst: worst[s] = (int(q[0]), q[2] / scale, q[3])

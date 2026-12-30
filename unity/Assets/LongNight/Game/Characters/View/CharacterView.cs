@@ -64,7 +64,7 @@ namespace LongNight.Characters
             // Small in the distance, they are worked out in every second frame, one half of the crowd and then the other. Their place is that of every frame.
             _frame = f; _at = s.position; _prop = s.prop; _due = _shown < 3 || far < HalfFrom * HalfFrom || (Time.frameCount + _turn & 1) == 0;
             if (_due) { _patch.Look(_ground.IsReady ? _surface : null, f.Place); _length = Mathf.Clamp(_step, 0.0005f, LongestStep); _step = 0; }
-            if (_townsfolk) MotionCrew.Add(this); else { Think(); Put(); }
+            MotionCrew.Add(this);
         }
 
         /// <summary>The part that may run on another core. Nothing in it belongs to Unity.</summary>

@@ -7,10 +7,10 @@ using UnityEngine;
 namespace LongNight.Characters
 {
     /// <summary>
-    /// Works out how townsfolk move on all cores at once. Each figure touches only itself, the shared clips, which
+    /// Works out how everybody moves on all cores at once, after the game has said where they are. Each figure touches only itself, the shared clips, which
     /// nobody changes, and heights of the ground that were looked up before. So the motion system needs neither
     /// Burst nor anything else from Unity, and can still be run and tested without it.
-    /// Players and beasts are not put off to this moment, because blades and lamps ask for their bones at once.
+    /// Whoever asks for a bone during Update gets that of the frame before. Trails of blades and lamps do, and it does not show.
     /// </summary>
     [DefaultExecutionOrder(-500)]
     internal sealed class MotionCrew : MonoBehaviour
@@ -25,7 +25,7 @@ namespace LongNight.Characters
 
         public static void Add(CharacterView v)
         {
-            if (_one == null) { var o = new GameObject("Motion of townsfolk") { hideFlags = HideFlags.DontSave }; DontDestroyOnLoad(o); _one = o.AddComponent<MotionCrew>(); Waiting.Clear(); }
+            if (_one == null) { var o = new GameObject("Motion of characters") { hideFlags = HideFlags.DontSave }; DontDestroyOnLoad(o); _one = o.AddComponent<MotionCrew>(); Waiting.Clear(); }
             Waiting.Add(v);
         }
 

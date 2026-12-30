@@ -336,7 +336,7 @@ namespace LongNight.Motion
             // It leans away from whatever it would swing into, and lies down on the ground when the hand is low.
             if (_out < 0.5f && !f.Far) for (int pass = 0; pass < 2; pass++) for (int i = 1; i <= 2; i++)
             {
-                float along = i * 0.17f; Vector3 p = ring + aim * along, clear = limp ? Vector3.Zero : Coat(p, -1, 1, _lampWide * 0.8f); foreach (int part in LampSolids) clear += _body.Parts[part].Push(p + clear, _lampWide, aside); aim = Turn.Unit(aim + clear / along, aim);
+                float along = i * 0.17f; Vector3 p = ring + aim * along, clear = limp ? Vector3.Zero : Coat(p, -1, 1, _lampWide * 0.8f); foreach (int part in LampSolids) clear += _body.Parts[part].Push(p + clear, _lampWide, aside); if (!limp) clear += OffCoat(p + clear, _lampWide * 0.75f); aim = Turn.Unit(aim + clear / along, aim);
             }
             float room = Math.Max(0, ring.Y - 0.03f), reach = _lampLong + 0.02f, sink = -aim.Y * reach;
             if (sink > room)
@@ -345,6 +345,25 @@ namespace LongNight.Motion
             }
             _lampAim = _lampAim == Vector3.Zero ? aim : Turn.Unit(Vector3.Lerp(_lampAim, aim, Turn.Pull(35, dt)), aim);
             if (ring.Y < _lampWide) ring.Y = _lampWide; Lantern.Place = ring; Lantern.Turn = Quaternion.Normalize(Turn.Arc(hang, _lampAim) * turn);
+        }
+
+        /// <summary>The way out of the coat as it hung a frame ago. A skirt that swings out at a stop pushes the lamp along.</summary>
+        private Vector3 OffCoat(Vector3 p, float wide)
+        {
+            Vector3 push = Vector3.Zero; Vector3 mid = _s.P[_hips];
+            foreach (ChainInfo c in _rig.Chains)
+            {
+                if (c.Loop < 0 || _s.Parent(c.Joints[0]) != _hips) continue;
+                for (int k = 0; k < c.Joints.Length; k++)
+                {
+                    int j = c.Joints[k]; Vector3 a = _s.P[j], b = k + 1 < c.Joints.Length ? _s.P[c.Joints[k + 1]] : _s.At(j, c.Tip); if (p.Y > a.Y + wide || p.Y < Math.Min(a.Y, b.Y) - wide) continue;
+                    // Clothes count as filled: whatever is nearer to the middle than the cloth is inside.
+                    float t = Turn.Clamp((a.Y - p.Y) / Math.Max(0.02f, a.Y - b.Y)); Vector3 q = Vector3.Lerp(a, b, t), o = new Vector3(q.X - mid.X, 0, q.Z - mid.Z); float r = o.Length(); if (r < 0.03f) continue; o /= r;
+                    var d = new Vector3(p.X - mid.X, 0, p.Z - mid.Z); float side = Math.Abs(d.X * o.Z - d.Z * o.X), along = Vector3.Dot(d, o); if (along < 0 || side > 0.42f * r + 0.02f) continue;
+                    float deep = r + wide - along; if (deep > push.Length()) push = o * deep;
+                }
+            }
+            return push;
         }
 
         // --- Passing the time ----------------------------------------------------------------------------------------

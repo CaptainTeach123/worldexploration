@@ -325,7 +325,7 @@ Nothing here uses the Animator of Unity. A motion system in plain C# works out e
 - **`CharacterView.Struck(from, strength)`** makes a body give way to the side from which it was hit. Without it the view guesses from the health that is lost.
 - **To look at everything:** build, then choose Long Night > Characters > Gallery and press Play.
 
-**Cost.** Townsfolk are worked out on all cores by `View/MotionCrew.cs`, with ordinary C# in a job of Unity and without Burst. Players and beasts stay on the main thread, because blades and lamps ask for their bones at once. Beyond 32 m from the camera sleeves are no longer kept out of coats, beyond 45 m people are worked out in every second frame, beyond 75 m they lose feet and cloth, and whoever is not seen only changes place.
+**Cost.** Everybody is worked out on all cores by `View/MotionCrew.cs`, with ordinary C# in a job of Unity and without Burst. Beyond 32 m from the camera sleeves are no longer kept out of coats, beyond 45 m people are worked out in every second frame, beyond 75 m they lose feet and cloth, and whoever is not seen only changes place.
 
 COSTTABLE
 
