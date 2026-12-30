@@ -21,7 +21,7 @@ namespace LongNight.Motion
         {
             float speed = own.Length(), v = _speed, big = (float)Math.Sqrt(_h / 0.98f); bool guard = act == "block", crouch = (f.Crouching || act == "crouch") && !guard;
             bool strikes = Arsenal.IsBlow(f.Weapon, act), busy = _single is { Free: true } || _hop >= 0 || strikes; // The drive of a blow is a step, and never a run.
-            bool runs = strikes && Arsenal.Of(f.Weapon!, act, _count).Runs(f.ActTime), fences = Fences(f, act, own, crouch, strikes); if (fences) busy = true; _runs = Turn.Damp(_runs, runs ? 1 : 0, runs ? 24 : 12, dt);
+            bool runs = strikes && Arsenal.Of(f.Weapon!, act, _count).Runs(f.ActTime), fences = Fences(f, act, own, crouch, strikes); bool hauled = _style.HasHook && act == "haul"; if (fences || hauled) busy = true; _runs = Turn.Damp(_runs, runs ? 1 : 0, runs ? 24 : 12, dt);
             bool goes = runs && v > 1 || v > (_walking ? 0.16f : 0.26f) && !_style.Glide && !busy && !(speed < 1.1f && _slowing < -4);
             float w = 0; _leftOn = _rightOn = true; float heading = 0, stride = 1;
             if (v <= 0.02f) { _aside = _back = false; _mode = ""; }
@@ -89,7 +89,7 @@ namespace LongNight.Motion
                 Quaternion chest = _s.R[_chest], mid = _s.R[_mid]; _s.Rotate(_hips, Turn.Yaw(_hipsTurned));
                 _s.Orient(_low, Turn.Blend(_s.R[_low], Turn.Yaw(-_hipsTurned * 0.35f) * _s.R[_low], 1)); _s.Orient(_mid, Turn.Blend(_s.R[_mid], mid, 0.8f)); _s.Orient(_chest, chest);
             }
-            _legsBusy = Turn.Damp(_legsBusy, runs ? 0.8f : strikes || fences ? 0 : Turn.Smooth(0.7f, 1.9f, v), strikes ? 24 : 12, dt);
+            _legsBusy = Turn.Damp(_legsBusy, runs ? 0.8f : strikes || fences || hauled ? 0 : Turn.Smooth(0.7f, 1.9f, v), strikes || hauled ? 24 : 12, dt);
             return w;
         }
         /// <summary>How much the legs run under a blow. See <see cref="Blow.RunsFrom"/>.</summary>
@@ -119,7 +119,9 @@ namespace LongNight.Motion
         /// <summary>Feet on the ground, or the body on it when it rolls or lies.</summary>
         private void Stand(in ActorFrame f, IGround? ground, Vector2 own, float walk, float dt)
         {
-            bool lies = _single is { Free: true }, free = lies || _hop is > 0.05f and < 0.56f || _air > 0.5f || _style.HasHook && f.Act == "haul" && f.ActTime > 0.05f, runs = Blow != null && Blow.Runs(f.ActTime);
+            // His feet leave the ground in the moment in which the chain snatches him, and come under him again when it lets go.
+            bool hauled = _style.HasHook && f.Act == "haul"; _trail = Turn.Damp(_trail, hauled && f.ActTime > 0.03f ? 1 : 0, hauled ? 24 : 15, dt); if (_trail < 0.004f) _trail = 0;
+            bool lies = _single is { Free: true }, free = lies || _hop is > 0.05f and < 0.56f || _air > 0.5f || _trail > 0.5f, runs = Blow != null && Blow.Runs(f.ActTime);
             _rising = Turn.Clamp(_rising + (lies ? 9 : -dt / 1.3f)); if (_rising > 0 && !lies && !_style.Glide) OffTheFloor(); // On the way up nothing goes through the floor either.
             _sure = Turn.Clamp(_sure + (lies ? -dt / 0.1f : dt / 0.18f)); bool strikes = Blow != null && _style.Beast == null;
             if (!_style.Glide && !f.Far && (_sure > 0 || !lies))
@@ -132,7 +134,7 @@ namespace LongNight.Motion
                     StepTime = (strikes ? 0.17f : _guard > 0.5f || _armed > 0.5f ? 0.24f : 0.32f) * (float)Math.Sqrt(_h / 0.98f), Stray = strikes ? 0.13f : _armed > 0.5f ? 0.12f : 0.10f, Hem = Math.Max(_style.Hem, across), Drag = strikes ? 0.6f : 0, Free = free,
                     LeftStance = _leftFoot, RightStance = _rightFoot, LeftTurn = _leftFootTurn, RightTurn = _rightFootTurn, Stance = stance, LeftRaise = _raiseLeft, RightRaise = _raiseRight, Ground = free ? null : ground, LeftStays = _leftStays, RightStays = _rightStays, Lead = _lead, Ahead = _fences ? 0.11f : 0,
                 };
-                float sink = _style.Beast != null ? 0.42f : strikes && f.Weapon == "rapier" ? 0.17f : strikes ? 0.3f : _armed > 0.5f || _guard > 0.5f ? 0.34f : 0.2f; _feet.Sink = _sinks = _sinks == 0 ? sink : Turn.Damp(_sinks, sink, 22, dt); _feet.Plan(frame); _feet.Put(dt, _sure);
+                float sink = _style.Beast != null ? 0.42f : strikes && f.Weapon == "rapier" ? 0.17f : strikes ? 0.3f : _armed > 0.5f || _guard > 0.5f ? 0.34f : 0.2f; _feet.Sink = _sinks = _sinks == 0 ? sink : Turn.Damp(_sinks, sink, 22, dt); _feet.Plan(frame); _feet.Put(dt, _sure * (1 - _trail));
             }
             else _feet.Forget();
             if (_style.Glide) { Hover(f, dt); return; }
@@ -144,7 +146,7 @@ namespace LongNight.Motion
             if (lies) { Joint head = _rig.Joints[_head]; low = Math.Min(low, _s.At(_head, _s.RestLocal(_head, new Vector3(head.Position.X, _rig.Height, head.Position.Z))).Y - 0.01f * _tall); }
             _s.Shift(new Vector3(0, -low * (1 - _sure), 0));
         }
-        private float _sure = 1, _rising;
+        private float _sure = 1, _rising, _trail;
         private void OffTheFloor()
         {
             float low = 0; foreach ((int j, float r) in Lowest()) low = Math.Min(low, _s.P[j].Y - r * _tall); if (low < 0) _s.Shift(new Vector3(0, -low * Turn.Smooth(0, 0.25f, _rising), 0));

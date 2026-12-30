@@ -29,9 +29,20 @@ namespace LongNight.Motion
             if (!_style.HasHook || !IsHooking(act)) return false;
             Track t = act == "hook" ? Shoots : Hangs; t.Sample(f.ActTime, _v); float hips = 1 - _legsBusy * 0.8f; bool armed = f.Weapon != null && _drawn > 0.5f;
             if (flies) { _v[Key.HipsAt + 1] += 0.020f * Turn.Sin(f.ActTime * 9); _v[Key.ChestTurn + 2] += 0.05f * Turn.Sin(f.ActTime * 7); }
-            _edge = -Vector3.UnitY; Strike(_v, 1, hips, 1, armed); _grips = 0;
+            _edge = -Vector3.UnitY; Strike(_v, 1, hips, 1, armed); _grips = 0; if (flies) Trail(f.ActTime);
             Footing(t, 0); _stance = Turn.Damp(_stance, 1 - walk, 20, dt); _ease = 0.12f;
             return true;
+        }
+
+        /// <summary>His legs at the end of a chain. Nobody can run so fast: they hang behind him, one knee bent more than the other, and swing a little.</summary>
+        private void Trail(float t)
+        {
+            float k = Turn.Mix(0.35f, 1, Turn.Smooth(0, 0.20f, t)), sway = 0.07f * Turn.Sin(t * 8), late = 0.07f * Turn.Sin(t * 8 - 1.2f);
+            Leg(_lu, _ll, _feet.Left.Ankle, 0.72f * k + sway, 1.02f * k + late, -0.05f); Leg(_ru, _rl, _feet.Right.Ankle, 0.40f * k - sway * 0.6f, 1.22f * k - late * 0.6f, 0.06f);
+        }
+        private void Leg(int thigh, int shin, int foot, float back, float bent, float side)
+        {
+            _s.Orient(thigh, Turn.Euler(back, 0, side) * _rest[thigh]); _s.Orient(shin, Turn.Euler(bent, 0, side) * _rest[shin]); _s.Orient(foot, Turn.Euler(bent + 0.45f, 0, side) * _rest[foot]);
         }
 
         /// <summary>
@@ -76,18 +87,39 @@ namespace LongNight.Motion
             if (Weapon.Shown && _drawn > 0.6f) { _edge = -Vector3.UnitY; Wield(at + new Vector3(0.03f, 0.03f, 0) * size, Turn.Unit(new Vector3(0.22f, 0.42f, 0.88f), Vector3.UnitZ), 0.4f, k); } else Hand(true, at, 0.4f, k);
         }
 
-        /// <summary>Where the launcher is, once the arm is where it stays.</summary>
+        /// <summary>
+        /// Turns the launcher about its own length, once in a frame. The drum lies on top when the arm points ahead, and outside
+        /// and ahead when it hangs. It goes there by itself and does not follow the roll of the forearm, which swings with every stride.
+        /// </summary>
         private void Harness(float dt)
         {
-            HookArm.Shown = _style.HasHook; if (!HookArm.Shown) return;
-            Vector3 elbow = _s.P[_lf], along = Turn.Unit(_s.P[_lh] - elbow, -Vector3.UnitY);
-            // The drum lies on top when the arm points ahead, and outside and ahead when it hangs. At rest it looks ahead from the bone.
-            Vector3 want = new Vector3(-0.6f, 0.8f, 0), top = Turn.Unit(want - along * Vector3.Dot(want, along), Vector3.UnitZ); Joint bone = _rig.Joints[_lf], end = _rig.Joints[_lh];
-            Vector3 line = Turn.Unit(end.Position - bone.Position, -Vector3.UnitY), face = Turn.Unit(Vector3.UnitZ - line * line.Z, Vector3.UnitY), now = Vector3.Transform(face, _s.R[_lf] * Quaternion.Conjugate(bone.Rotation)); now = Turn.Unit(now - along * Vector3.Dot(now, along), top);
-            float round = (float)Math.Atan2(Vector3.Dot(Vector3.Cross(now, top), along), Vector3.Dot(now, top)); _drum = _drumSeen ? _drum + Turn.Wrap(round - _drum) * Turn.Pull(18, dt) : round; _drumSeen = true;
-            Quaternion keep = _s.R[_lh]; _s.Rotate(_lf, Turn.Vector(along * _drum)); _s.Orient(_lh, keep);
-            HookArm.Place = elbow; HookArm.Turn = Turn.Frame(along, Vector3.Transform(now, Turn.Vector(along * _drum)));
+            if (!_style.HasHook) { HookArm.Shown = false; return; }
+            Vector3 along = Iron(), want = Outwards - along * Vector3.Dot(Outwards, along), top = Turn.Unit(want, Vector3.UnitZ);
+            if (!_drumSeen) { _drumSeen = true; _drum = top; }
+            else
+            {
+                _drum = Vector3.Transform(_drum, Turn.Arc(_iron, along)); _drum = Turn.Unit(_drum - along * Vector3.Dot(_drum, along), top);
+                // An arm that points outwards itself leaves nothing to choose, so it is not in a hurry there.
+                _drum = Vector3.Transform(_drum, Turn.Vector(along * (Round(_drum, top, along) * Turn.Pull(18 * Turn.Clamp(want.Length() * 2), dt))));
+            }
+            _iron = along; Quaternion keep = _s.R[_lh]; _s.Rotate(_lf, Turn.Vector(along * Round(Drum(along), _drum, along))); _s.Orient(_lh, keep); Seat();
         }
-        private float _drum; private bool _drumSeen;
+
+        /// <summary>Where the launcher is, on the arm as it is now. It turns nothing.</summary>
+        private void Seat()
+        {
+            HookArm.Shown = _style.HasHook; if (!HookArm.Shown) return; Vector3 along = Iron(); HookArm.Place = _s.P[_lf]; HookArm.Turn = Turn.Frame(along, Drum(along));
+        }
+
+        private static readonly Vector3 Outwards = new Vector3(-0.6f, 0.8f, 0);
+        private Vector3 Iron() => Turn.Unit(_s.P[_lh] - _s.P[_lf], -Vector3.UnitY);
+        private static float Round(Vector3 from, Vector3 to, Vector3 about) => (float)Math.Atan2(Vector3.Dot(Vector3.Cross(from, to), about), Vector3.Dot(from, to));
+        /// <summary>Where the drum looks on the bone of the forearm as it is turned now. At rest it looks ahead.</summary>
+        private Vector3 Drum(Vector3 along)
+        {
+            Joint bone = _rig.Joints[_lf]; Vector3 line = Turn.Unit(_rig.Joints[_lh].Position - bone.Position, -Vector3.UnitY), face = Turn.Unit(Vector3.UnitZ - line * line.Z, Vector3.UnitY), now = Vector3.Transform(face, _s.R[_lf] * Quaternion.Conjugate(bone.Rotation));
+            return Turn.Unit(now - along * Vector3.Dot(now, along), Vector3.UnitZ);
+        }
+        private Vector3 _drum, _iron; private bool _drumSeen;
     }
 }

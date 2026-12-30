@@ -37,6 +37,44 @@ namespace LongNight.Motion.Tests
             TestContext.WriteLine($"{most:0.0} radians per second, {at}"); Assert.That(most, Is.LessThan(45), at); // An arm that is thrown back in a tenth of a second reaches 41.
         }
 
+        /// <summary>
+        /// On top when the arm points ahead, outside when it hangs, in the launcher and in the bone below it alike. The fist
+        /// goes round with the crank that is seen.
+        /// </summary>
+        [Test]
+        public void TheDrumLiesOnTopOrOutside()
+        {
+            float worst = 0, off = 0, turn = 0; string at = ""; int guard = 0, shot = 0, taut = 0, haul = 0, wound = 0; Vector3 last = default;
+            new Stage("veteran", "rapier").Run("on lantern, wait 1, on alert, wait 1.5, block 1, act hook 0.5, on hook, on taut, wait 0.6, off taut, off hook, wait 2, act hook 0.5, on hook, act haul 0.8 15, off hook, wait 1", 1 / 120f, s =>
+            {
+                var h = (Humanoid)s.Figure; Skeleton k = h.Bones.Rig; int f = k.Of("LeftForeArm"); string act = s.Now.Act; float t = s.Now.ActTime; Vector3 along = Along(h), drum = Vector3.Transform(Vector3.UnitZ, h.HookArm.Turn);
+                if (act == "haul" && t > 0.15f) turn = Math.Max(turn, MathF.Abs(Round(Vector3.Transform(last, Turn.Arc(_before, along)), drum, along)) * 120); last = drum; _before = along;
+                if (h.Winds > 0.97f) { wound++; Vector3 hand = h.Bones.At(k.Of("RightHand"), new Vector3(0, 0.047f, 0.016f) * h.Stature), crank = h.HookArm.Place + Vector3.Transform(new Vector3(0.095f, 0.118f, 0.032f) * h.Stature / 1.86f, h.HookArm.Turn); off = Math.Max(off, (hand - crank).Length()); }
+                bool steady = act == "hook" ? t is > 0.24f and < 0.3f : act == "haul" ? t > 0.15f : act == "block" ? t > 0.5f : s.Now.HookTaut ? t > 0.3f : s.Time is > 0.6f and < 1 or > 2 and < 2.5f; if (!steady) return;
+                if (act == "hook") shot++; else if (act == "haul") haul++; else if (s.Now.HookTaut) taut++; else guard++;
+                Vector3 want = new Vector3(-0.6f, 0.8f, 0); want = Vector3.Normalize(want - along * Vector3.Dot(want, along)); Vector3 bone = Vector3.Transform(Vector3.UnitZ, h.Bones.R[f] * Quaternion.Conjugate(k.Joints[f].Rotation)); bone = Vector3.Normalize(bone - along * Vector3.Dot(bone, along));
+                foreach (Vector3 seen in new[] { drum, bone }) { float a = MathF.Abs(Round(seen, want, along)) * 180 / MathF.PI; if (a > worst) { worst = a; at = $"{act} {t:0.00} at {s.Time:0.00}"; } }
+            });
+            TestContext.WriteLine($"at most {worst:0.0} degrees off, {at}; turns at {turn:0.0} radians per second in the haul; the fist {off:0.000} m from the middle of the crank");
+            Assert.That(Math.Min(Math.Min(guard, shot), Math.Min(taut, Math.Min(haul, wound))), Is.GreaterThan(5)); Assert.That(worst, Is.LessThan(10), at); Assert.That(turn, Is.LessThan(8)); Assert.That(off, Is.LessThan(0.09f));
+        }
+        private Vector3 _before;
+        private static float Round(Vector3 a, Vector3 b, Vector3 about) => MathF.Atan2(Vector3.Dot(Vector3.Cross(a, b), about), Vector3.Dot(a, b));
+
+        /// <summary>He is pulled, and does not run: both feet hang behind him and clear of the ground, whatever the frame rate.</summary>
+        [TestCase(30)] [TestCase(60)] [TestCase(144)]
+        public void HisLegsTrailBehindTheHook(int fps)
+        {
+            float low = 9, ahead = -9, swing = 0, down = 0; Vector3 left = default;
+            new Stage("veteran", "rapier").Run("on alert, wait 1, act hook 0.5, on hook, act haul 0.8 15, off hook, wait 1", 1f / fps, s =>
+            {
+                var h = (Humanoid)s.Figure; if (s.Now.Act != "haul" || s.Now.ActTime < 0.17f) { down = Math.Min(h.Feet.Left.Contact, h.Feet.Right.Contact); return; }
+                foreach (string side in new[] { "Left", "Right" }) ahead = Math.Max(ahead, P(s, side + "Foot").Z - P(s, "Hips").Z); low = Math.Min(low, Math.Min(h.Feet.Sole(h.Feet.Left), h.Feet.Sole(h.Feet.Right)));
+                Vector3 foot = P(s, "LeftFoot") - P(s, "Hips"); if (left != default) swing = Math.Max(swing, (foot - left).Length() * fps); left = foot;
+            });
+            TestContext.WriteLine($"{fps}: soles at least {low:0.00} m up, ankles at least {-ahead:0.00} m behind the hips, a foot moves at {swing:0.0} m/s at most"); Assert.That(low, Is.GreaterThan(0.1f)); Assert.That(ahead, Is.LessThan(-0.15f)); Assert.That(down, Is.GreaterThan(0.9f), "he stands again");
+        }
+
         private static IEnumerable<string> Tasks { get { foreach (string s in Works.Names) yield return s; foreach (string s in Pastimes.Names) yield return s; yield return "gather"; yield return "revive"; yield return "kneel"; yield return "cook"; } }
 
         /// <summary>No work of any kind puts the launcher where a hand would have to close.</summary>
