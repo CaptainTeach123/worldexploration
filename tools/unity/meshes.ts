@@ -12,13 +12,12 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import * as THREE from 'three/webgpu';
 import { MeshBuilder } from '@nocturne/engine/renderer/meshBuilder';
-import type { Placement } from '@tln/game/world/types';
 import { Cast } from '../../apps/client/src/characters/cast';
 import { TUFTS } from '../../apps/client/src/kit/trees';
 import { produce, type GeoRequest } from '../../apps/client/src/view/geometryWorker';
 import { TILES, type Library } from '../../apps/client/src/view/library';
 import { buildThing } from '../../apps/client/src/view/things';
-import { ART, borrow, json, put, ROOT, SOURCE, writeMesh, type Part } from './lib';
+import { ART, borrow, json, put, SOURCE, writeMesh, type Part } from './lib';
 import { build, STREWN } from './dressing/build';
 import { scene } from './prototypes';
 

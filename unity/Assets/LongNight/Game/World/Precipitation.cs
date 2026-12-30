@@ -85,7 +85,7 @@ namespace LongNight.World
 
         private static ParticleSystem Make(string name, Material material, Transform parent, int most)
         {
-            var o = new GameObject(name) { hideFlags = HideFlags.DontSave };
+            var o = new GameObject(name);
             o.transform.SetParent(parent, false);
             ParticleSystem system = o.AddComponent<ParticleSystem>();
             ParticleSystem.MainModule main = system.main;

@@ -79,8 +79,9 @@ UVs are in **metres** for materials with `uvInMetres`, so their tiling is `1 / t
 
 | Group | Content |
 |---|---|
-| `Buildings` | Houses, three churches, forge, cottage, gatehouse, city wall, towers, archways, bridge and the portcullis. No two houses are alike, so all 97 are here |
+| `Buildings` | Houses, three churches, forge, cottage, gatehouse, city wall, towers, archways, bridge and the portcullis. No two houses are alike, so all 87 that stand are here |
 | `Props` | Street furniture, graves, ruins, wagons. Common kinds are cut down to 2 to 12 individuals that repeat (table `INDIVIDUALS` in `tools/unity/prototypes.ts`) |
+| `Dressing` | Statues, coffins, carts, shrines, railings, terraces and paving, made by `tools/unity/dressing`. Drawn as `Props` are |
 | `Trees` | Four levels each. `tints` colour leaves only. Wood takes the brightness `0.4 + 0.2 * (r + g + b)` |
 | `Undergrowth` | Plants, sticks, stones and leaves on the ground |
 | `Things` | `fire`, `ward` (ring of salt at its true radius), `tripwire`, `bolt`, `clue_*`, and `gather_<item>_*` |
@@ -127,6 +128,8 @@ float32 scaleY
 uint16  mesh         index into trees.meshes
 uint16  tint         index into `tints` of that mesh in the catalogue
 ```
+
+`marks.json`: stains, leaves and papers for decal projectors. `picture` counts through the atlas named in `materials.json` under `marks`, row by row from the top left, `across` in a row. `position` is on the ground, `yaw` turns the picture, whose top points along +Z, and `size` is its width and length in metres.
 
 `Undergrowth/plants_{tile}.bytes`: a deflate stream for each tile, which inflates to 14 bytes for each of its `count` plants. The arrays follow one another, each `count` long, with plain numbers (no deltas):
 

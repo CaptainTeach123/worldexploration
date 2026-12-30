@@ -73,12 +73,19 @@ namespace LongNight.World
             Shader.SetGlobalTexture(ShaderIds.Noise, library.noise);
             // Snow begins on the climb to the abbey and lies everywhere at its gate.
             Shader.SetGlobalVector(ShaderIds.Snow, new Vector4(library.abbeyCentre.z + 760, library.abbeyCentre.z + 140, 0, 0));
+            NightQuality.Changed += ChangeQuality;
             _started = true;
+        }
+
+        private void ChangeQuality()
+        {
+            _atmosphere.SetRays(NightQuality.TracesRays);
+            if (_camera != null) NightQuality.Prepare(_camera);
         }
 
         private Transform Folder(string title)
         {
-            var o = new GameObject(title) { hideFlags = HideFlags.DontSave };
+            var o = new GameObject(title);
             o.transform.SetParent(transform, false);
             return o.transform;
         }
@@ -87,6 +94,7 @@ namespace LongNight.World
         {
             if (Current == this) Current = null;
             if (!_started) return;
+            NightQuality.Changed -= ChangeQuality;
             _ground.Dispose();
             _atmosphere.Dispose();
         }
@@ -150,7 +158,7 @@ namespace LongNight.World
             }
             _plants.Draw(_focus);
 
-            if (_camera == null || !_camera.isActiveAndEnabled) _camera = Camera.main;
+            if (_camera == null || !_camera.isActiveAndEnabled) { _camera = Camera.main; if (_camera != null) NightQuality.Prepare(_camera); }
             float lifted = _cutaway.Update(_focus, _camera, dt);
             _indoor = Mathf.MoveTowards(_indoor, Mathf.Max(_indoorWanted, lifted), dt * 1.6f);
             _air.Drift(_airWanted, dt * 0.12f);

@@ -43,6 +43,8 @@ namespace LongNight.World
         private readonly Fog _fog;
         private readonly ColorAdjustments _grade;
         private readonly HDShadowSettings _shadows;
+        private readonly ScreenSpaceReflection _mirror;
+        private readonly GlobalIllumination _bounce;
 
         private float _flash, _nextFlash = 6, _ground;
         private bool _placed;
@@ -52,7 +54,7 @@ namespace LongNight.World
 
         public Atmosphere(Transform parent)
         {
-            _root = new GameObject("Atmosphere") { hideFlags = HideFlags.DontSave };
+            _root = new GameObject("Atmosphere");
             _root.transform.SetParent(parent, false);
             _profile = ScriptableObject.CreateInstance<VolumeProfile>();
             _profile.hideFlags = HideFlags.DontSave;
@@ -94,6 +96,16 @@ namespace LongNight.World
             contact.maxDistance.Override(60);
             _profile.Add<MicroShadowing>().enable.Override(true);
 
+            ScreenSpaceAmbientOcclusion corners = _profile.Add<ScreenSpaceAmbientOcclusion>();
+            corners.intensity.Override(1.1f);
+            corners.radius.Override(1.4f);
+            corners.directLightingStrength.Override(0.2f);
+            _mirror = _profile.Add<ScreenSpaceReflection>();
+            _mirror.enabled.Override(true);
+            _mirror.reflectSky.Override(true);
+            _bounce = _profile.Add<GlobalIllumination>();
+            SetRays(NightQuality.TracesRays);
+
             Tonemapping tone = _profile.Add<Tonemapping>();
             tone.mode.Override(TonemappingMode.ACES);
             Bloom bloom = _profile.Add<Bloom>();
@@ -128,9 +140,17 @@ namespace LongNight.World
             _rimLight = _rim.GetComponent<Light>();
         }
 
+        /// <summary>Traces reflections and bounced light, or falls back to what the screen shows.</summary>
+        public void SetRays(bool on)
+        {
+            _mirror.tracing.Override(on ? RayCastingMode.Mixed : RayCastingMode.RayMarching);
+            _bounce.enable.Override(on);
+            _bounce.tracing.Override(on ? RayCastingMode.Mixed : RayCastingMode.RayMarching);
+        }
+
         private HDAdditionalLightData Directional(string name)
         {
-            var o = new GameObject(name) { hideFlags = HideFlags.DontSave };
+            var o = new GameObject(name);
             o.transform.SetParent(_root.transform, false);
             HDAdditionalLightData light = o.AddHDLight(LightType.Directional);
             light.interactsWithSky = false;

@@ -21,7 +21,7 @@ namespace LongNight.World
             _library = library;
             for (int i = 0; i < Most; i++)
             {
-                var o = new GameObject("Mark") { hideFlags = HideFlags.DontSave };
+                var o = new GameObject("Mark");
                 o.transform.SetParent(parent, false);
                 o.SetActive(false);
                 DecalProjector mark = o.AddComponent<DecalProjector>();
