@@ -10,7 +10,7 @@ namespace LongNight.Rules
 
         public MarrowWidow() : base(CreatureKind.Marrow, "The Marrow Widow", 950, 0.7, 3.2, new Senses(44, 6.2, 1.4, 0.5))
         {
-            Company = new[] { 2.6, 4.9, 7.2 };
+            Company = new[] { 2.6, 5.1, 7.7 };
             Walk = 2; Run = 5; Keep = 3.6; Spin = 3.2; Pace = new[] { 1.4, 1.1, 0.8 }; Footing = 9;
             Cry = Voice("marrow_cry", "groan", 1.5); HurtCry = Voice("marrow_hurt", "shriek", 0.75);
         }

@@ -23,7 +23,7 @@ namespace LongNight.Rules
 
         public BorrowedVoice() : base(CreatureKind.Voice, "The Borrowed Voice", 1500, 0.45, 2.3, new Senses(60, 6.2, 2.2, 0.6))
         {
-            Company = new[] { 1.65, 2.6, 3.5 };
+            Company = new[] { 1.65, 2.45, 3.2 };
             Patience = 35; Walk = 2.6; Run = 5; Keep = 4; Spin = 6; Pace = new[] { 1.5, 1.2, 0.9 }; Footing = 10;
             Cry = Voice("voice_cry", "shriek", 0.8); HurtCry = Voice("voice_hurt", "shriek", 1.1);
         }

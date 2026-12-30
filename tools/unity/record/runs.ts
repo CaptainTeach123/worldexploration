@@ -115,7 +115,7 @@ export const NIGHT: DayCycleConfig = { daylight: 2, twilight: 1, night: 5000 }, 
 export function travel(p: Player, map: WorldMap, k: number, lane: number, speed = 0): void {
   if (!p.snap) return;
   const me = p.snap.self, road = map.terrain.road, beat = k % 400;
-  if (beat > 330) { p.move(0, 0, beat === 334 ? BTN.heavy : beat === 384 ? BTN.dodge : beat > 398 ? BTN.block : 0, 1); return; }
+  if (beat > 330) { p.move(0, 0, beat === 332 ? BTN.heavy : beat === 394 ? BTN.dodge : beat > 396 ? BTN.block : 0, 1); return; }
   const s = road.nearest(me.x, me.z)?.s ?? 0, q = road.beside(s + 9, lane), a = p.to(q); p.move(Math.sin(a), Math.cos(a), speed);
 }
 
