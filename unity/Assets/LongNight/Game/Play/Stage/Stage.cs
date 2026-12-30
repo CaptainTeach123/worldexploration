@@ -118,6 +118,7 @@ namespace LongNight.Play
                 act = act, actTime = hands.Length > 0 ? _pastimeAge : up ? session.ActTime : self.Body.ActionTime, weapon = b.Weapon, lantern = self.LanternLit && up, crouching = b.Action == ActionId.Move && (b.Held & Buttons.Crouch) != 0,
                 alert = isAlert, health = (float)(self.Health / 100), lookAt = at + Vector3.up * 1.5f + Space.Heading(aim) * 6,
             }, this, dt);
+            if (self.Cooking != null && up) Sound.Loop(-11, "pot_loop", at + Vector3.up * 0.4f, 1);
             if (self.LanternLit && up) Sound.Loop(-10, "lamp_loop", at + Vector3.up, 1);
         }
 

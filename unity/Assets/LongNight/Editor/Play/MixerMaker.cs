@@ -29,7 +29,10 @@ namespace LongNight.Editor.Play
             ("All interface", "InterfaceVolume", new[] { Bus.Interface }),
         };
 
-        /// <summary>Levels in decibels, by snapshot. What is not listed stays at its usual level.</summary>
+        /// <summary>
+        /// Levels in decibels, by snapshot. What is not listed stays at 0, because each recording is played at its measured
+        /// level already. Making room for speech and warnings is the work of Desk, and the limit that of MasterLimiter.
+        /// </summary>
         private static readonly (string Name, (Bus Bus, float Level)[] Levels)[] Snapshots =
         {
             ("Walk", new (Bus, float)[0]),
@@ -39,8 +42,6 @@ namespace LongNight.Editor.Play
             ("Fallen", new[] { (Bus.Beds, -9f), (Bus.Steps, -16f), (Bus.Place, -12f), (Bus.Beasts, -9f), (Bus.Combat, -14f), (Bus.Body, 3f) }),
             ("Menu", new[] { (Bus.Beds, -6f), (Bus.Steps, -9f), (Bus.Place, -8f), (Bus.Music, -4f) }),
         };
-
-        private static float Usual(Bus bus) => bus == Bus.Beds ? -3 : bus == Bus.Steps ? -2 : bus == Bus.Music ? -3 : 0;
 
         public static AudioMixer? Make(string path)
         {
@@ -86,20 +87,10 @@ namespace LongNight.Editor.Play
                 foreach (Bus bus in g.Inside) buses[bus] = Group(desk, parent, bus.ToString());
             }
             foreach ((object group, string slider) in outer) Expose(desk, group, slider);
-            var sends = new List<object>();
-            object musicDuck = Effect(desk, buses[Bus.Music], "Duck Volume"), bedDuck = Effect(desk, buses[Bus.Beds], "Duck Volume");
-            foreach (Bus loud in new[] { Bus.Voice, Bus.Beasts })
-                foreach (object duck in new[] { musicDuck, bedDuck })
-                {
-                    object send = Effect(desk, buses[loud], "Send");
-                    Set(send, "sendTarget", duck);
-                    sends.Add(send);
-                }
-
             // The first snapshot is copied once everything is in place, and each copy is then given levels of its own.
             object first = ((Array)Get(desk, "snapshots")).GetValue(0);
             ((UnityEngine.Object)first).name = Snapshots[0].Name;
-            Levels(desk, first, buses, Snapshots[0].Levels, sends, new[] { musicDuck, bedDuck });
+            Levels(desk, first, buses, Snapshots[0].Levels);
             for (int i = 1; i < Snapshots.Length; i++)
             {
                 Set(desk, "TargetSnapshot", first);
@@ -107,7 +98,7 @@ namespace LongNight.Editor.Play
                 var all = (Array)Get(desk, "snapshots");
                 object copy = all.GetValue(all.Length - 1);
                 ((UnityEngine.Object)copy).name = Snapshots[i].Name;
-                Levels(desk, copy, buses, Snapshots[i].Levels, sends, new[] { musicDuck, bedDuck });
+                Levels(desk, copy, buses, Snapshots[i].Levels);
             }
             Set(desk, "TargetSnapshot", first);
             Set(desk, "startSnapshot", first);
@@ -121,16 +112,6 @@ namespace LongNight.Editor.Play
             Call(desk.GetType(), desk, "AddChildToParent", group, parent);
             Call(desk.GetType(), desk, "AddGroupToCurrentView", group);
             return group;
-        }
-
-        private static object Effect(object desk, object group, string name)
-        {
-            object effect = Activator.CreateInstance(TypeOf("AudioMixerEffectController"), Any, null, new object[] { name }, null);
-            Call(effect.GetType(), effect, "PreallocateGUIDs");
-            AssetDatabase.AddObjectToAsset((UnityEngine.Object)effect, (UnityEngine.Object)desk);
-            int count = ((Array)Get(group, "effects")).Length;
-            Call(group.GetType(), group, "InsertEffect", effect, count);
-            return effect;
         }
 
         private static void Expose(object desk, object group, string name)
@@ -149,14 +130,10 @@ namespace LongNight.Editor.Play
             Set(desk, "exposedParameters", exposed);
         }
 
-        private static void Levels(object desk, object snapshot, Dictionary<Bus, object> buses, (Bus Bus, float Level)[] changes, List<object> sends, object[] ducks)
+        private static void Levels(object desk, object snapshot, Dictionary<Bus, object> buses, (Bus Bus, float Level)[] changes)
         {
             foreach (KeyValuePair<Bus, object> b in buses)
-                Call(b.Value.GetType(), b.Value, "SetValueForVolume", desk, snapshot, Usual(b.Key) + changes.Where(c => c.Bus == b.Key).Sum(c => c.Level));
-            foreach (object send in sends) Call(send.GetType(), send, "SetValueForMixLevel", desk, snapshot, 0f);
-            foreach (object duck in ducks)
-                foreach ((string parameter, float value) in new[] { ("Threshold", -28f), ("Ratio", 3f), ("Attack Time", 0.03f), ("Release Time", 0.7f), ("Make-up Gain", 0f), ("Knee", 10f) })
-                    Call(duck.GetType(), duck, "SetValueForParameter", desk, snapshot, parameter, value);
+                Call(b.Value.GetType(), b.Value, "SetValueForVolume", desk, snapshot, 0f + changes.Where(c => c.Bus == b.Key).Sum(c => c.Level));
         }
 
         // --- The way in ---

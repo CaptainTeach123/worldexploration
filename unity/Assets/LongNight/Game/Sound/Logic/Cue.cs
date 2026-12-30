@@ -19,7 +19,9 @@ namespace LongNight.Sound
 
         public string Name { get; }
         public Bus Bus { get; }
-        /// <summary>Loudness, 1 being the file as it is.</summary>
+        /// <summary>What a beast sounds before a blow. Everything else makes room for it.</summary>
+        public bool IsWarning => Name.EndsWith("_warn", StringComparison.Ordinal) || Name.EndsWith("_doom", StringComparison.Ordinal);
+        /// <summary>Loudness, 1 being as it was measured. See <see cref="Levels"/>.</summary>
         public double Level { get; }
         /// <summary>Distance in metres at which nothing is left of it. Zero for a sound that has no place.</summary>
         public double Reach { get; }

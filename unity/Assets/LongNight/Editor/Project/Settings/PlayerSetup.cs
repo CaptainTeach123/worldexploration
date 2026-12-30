@@ -13,7 +13,7 @@ namespace LongNight.Editor.Project
     {
         private static readonly (int layer, string name)[] Layers = { (8, "Ground"), (9, "World"), (10, "Characters"), (11, "Props") };
 
-        [BuildStep(0, "Project settings", Version = 3)]
+        [BuildStep(0, "Project settings", Version = 4)]
         public static void Run()
         {
             if (!Application.unityVersion.StartsWith("6000.3.", StringComparison.Ordinal))
@@ -33,14 +33,17 @@ namespace LongNight.Editor.Project
             UseTheNewInput();
         }
 
-        /// <summary>Beds, three tiers of music, fires and a fight in the rain are more than the 32 sounds that Unity plays at once.</summary>
+        /// <summary>
+        /// Beds, three tiers of music, fires and a fight in the rain are more than the 32 sounds that Unity plays at once. And
+        /// its usual buffer keeps a blow back by about a twentieth of a second. 256 samples is what the menu calls Best Latency.
+        /// </summary>
         private static void MoreVoices()
         {
             SerializedObject? audio = ProjectFile.Open("AudioManager");
-            SerializedProperty? voices = audio?.FindProperty("m_RealVoiceCount");
-            if (voices == null || voices.intValue >= 72) return;
-            voices.intValue = 72;
-            audio!.ApplyModifiedPropertiesWithoutUndo();
+            if (audio == null) return;
+            if (audio.FindProperty("m_RealVoiceCount") is SerializedProperty voices && voices.intValue < 72) voices.intValue = 72;
+            foreach (string name in new[] { "m_DSPBufferSize", "m_RequestedDSPBufferSize" }) if (audio.FindProperty(name) is SerializedProperty buffer) buffer.intValue = 256;
+            audio.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>The GPU Resident Drawer draws through variants that a build would otherwise throw away.</summary>

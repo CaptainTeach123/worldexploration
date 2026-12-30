@@ -16,18 +16,27 @@ namespace LongNight.Editor.Play
     {
         private static readonly Regex Take = new Regex(@"^(?<cue>.+?)_(?<take>\d+)$", RegexOptions.CultureInvariant);
 
-        [BuildStep(520, "Sounds and mixing desk", Version = 1, Optional = true)]
+        [BuildStep(520, "Sounds and mixing desk", Version = 2, Optional = true)]
         public static void Run()
         {
             SoundLibrary library = PlayPaths.Open<SoundLibrary>(PlayPaths.Library);
-            library.entries = Gather();
+            library.entries = Gather(ReadLevels());
             library.mixer = MixerMaker.Make(PlayPaths.Mixer);
             EditorUtility.SetDirty(library);
             AssetDatabase.SaveAssetIfDirty(library);
             Report(library);
         }
 
-        private static List<SoundLibrary.Entry> Gather()
+        private static Levels ReadLevels()
+        {
+            // Read from the disk: Unity does not know that it has to import this file before the step runs.
+            string file = PlayPaths.Sounds + "/sounds.json";
+            if (File.Exists(file)) return Levels.Parse(File.ReadAllText(file));
+            Debug.LogWarning($"[Long Night] {file} is missing, so every sound is played equally loud.");
+            return new Levels();
+        }
+
+        private static List<SoundLibrary.Entry> Gather(Levels levels)
         {
             var takes = new SortedDictionary<string, List<(int Number, AudioClip Clip)>>(StringComparer.Ordinal);
             if (AssetDatabase.IsValidFolder(PlayPaths.Sounds))
@@ -43,7 +52,7 @@ namespace LongNight.Editor.Play
                     list.Add((m.Success ? int.Parse(m.Groups["take"].Value) : 0, clip));
                 }
             }
-            return takes.Select(t => new SoundLibrary.Entry { cue = t.Key, takes = t.Value.OrderBy(x => x.Number).Select(x => x.Clip).ToArray() }).ToList();
+            return takes.Select(t => new SoundLibrary.Entry { cue = t.Key, takes = t.Value.OrderBy(x => x.Number).Select(x => x.Clip).ToArray(), gains = t.Value.OrderBy(x => x.Number).Select(x => (float)levels.Of(x.Clip.name)).ToArray() }).ToList();
         }
 
         /// <summary>One line about what is missing, so that a gap is known before it is noticed in a fight.</summary>
