@@ -5,3 +5,4 @@ dist
 /tests/visual/output
 .vite
 .claude/worktrees
+__pycache__
