@@ -14,7 +14,7 @@ namespace LongNight.Characters
         public HeldItem(string name, Transform body, CharacterFactory factory, bool followed = false)
         {
             _factory = factory; _followed = followed; _object = new GameObject(name) { layer = factory.Layer }; Transform = _object.transform; Transform.SetParent(body, false);
-            _mesh = _object.AddComponent<MeshFilter>(); _renderer = _object.AddComponent<MeshRenderer>(); _renderer.enabled = false; _renderer.motionVectorGenerationMode = MotionVectorGenerationMode.Object;
+            _mesh = _object.AddComponent<MeshFilter>(); _renderer = _object.AddComponent<MeshRenderer>(); _renderer.enabled = false; _renderer.renderingLayerMask = DrawLayers.People; _renderer.motionVectorGenerationMode = MotionVectorGenerationMode.Object;
         }
 
         public Transform Transform { get; }

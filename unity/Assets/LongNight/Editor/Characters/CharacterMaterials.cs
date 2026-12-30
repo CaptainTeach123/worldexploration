@@ -44,7 +44,7 @@ namespace LongNight.Editor.Characters
             ["straw"] = (new Color(0.27f, 0.185f, 0.08f), 0, 0.22f), ["page"] = (new Color(0.55f, 0.50f, 0.39f), 0, 0.18f), ["leaf"] = (new Color(0.055f, 0.085f, 0.035f), 0, 0.30f), ["water"] = (new Color(0.018f, 0.024f, 0.026f), 0, 0.94f),
         };
 
-        [BuildStep(300, "Characters: materials", Version = 7, Optional = true)]
+        [BuildStep(300, "Characters: materials", Version = 8, Optional = true)]
         public static IEnumerator Run()
         {
             CharacterPaths.Make(CharacterPaths.Materials); MakeWeave(); Shader shader = Shader.Find("LongNight/Surface"); if (shader == null) shader = Shader.Find("HDRP/Lit");

@@ -94,9 +94,16 @@ def bake(full, g, colour, name, d):
     return out
 
 
+def far(base):
+    """From the camera of the game white ribs on black hide were all that was left of a Ribling: a beetle, and no hound. So the
+    hide is lifted, and the bone is old, brown and only a little lighter than it. base goes from 0 to 1, as on a screen."""
+    light = base @ np.array([0.30, 0.59, 0.11]); gain = np.interp(light, [0, 0.15, 0.35, 0.70, 1], [1.75, 1.6, 0.90, 0.52, 0.45]); bone = np.interp(light, [0.22, 0.5], [0, 1])[..., None]
+    return np.clip(base * gain[..., None] * (1 - bone + bone * np.array([1.06, 0.90, 0.74])), 0, 1)
+
+
 def finish(maps, name, d):
     """Turns what was baked into the four pictures. Matt on the whole: what made the first one look like plastic was its gloss."""
-    base, mask, glow = d['paint'](maps, paint.blur); half = lambda a: a.reshape(SIZE // 2, 2, SIZE // 2, 2, -1).mean((1, 3))
+    base, mask, glow = d['paint'](maps, paint.blur); base = far(base) if name == 'ribling' else base; half = lambda a: a.reshape(SIZE // 2, 2, SIZE // 2, 2, -1).mean((1, 3))
     paint.keep(PICTURES / f'{name}_body_base.jpg', base); paint.keep(PICTURES / f'{name}_body_normal.jpg', maps['normal'], 94); paint.keep(PICTURES / f'{name}_body_mask.png', half(mask)); paint.keep(PICTURES / f'{name}_body_glow.png', np.repeat(half(glow), 4, 2))  # No JPG: around the eyes it would sparkle.
 
 

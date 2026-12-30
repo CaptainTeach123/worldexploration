@@ -18,7 +18,7 @@ namespace LongNight.Editor.Project
     {
         private const string Folder = "Assets/LongNight/Built/Settings";
 
-        [BuildStep(10, "HDRP and quality levels", Version = 5)]
+        [BuildStep(10, "HDRP and quality levels", Version = 6)]
         public static void Run()
         {
             KeepTheWizardAway();
@@ -68,6 +68,8 @@ namespace LongNight.Editor.Project
             s.supportVolumetricClouds = false;
             s.supportSubsurfaceScattering = true;
             s.supportDecals = true;
+            // Bodies refuse every mark on the ground, also those that glow. See DrawLayers.
+            s.supportDecalLayers = true;
             s.supportMotionVectors = true;
             s.supportWater = false;
             s.supportDistortion = true;

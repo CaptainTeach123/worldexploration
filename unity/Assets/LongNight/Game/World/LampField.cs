@@ -51,7 +51,7 @@ namespace LongNight.World
                 light.slopeBias = 0.6f;
                 light.shadowUpdateMode = ShadowUpdateMode.OnDemand;
                 light.alwaysDrawDynamicShadows = true;
-                light.SetLightLayer(UnityEngine.Rendering.HighDefinition.RenderingLayerMask.LightLayerDefault, UnityEngine.Rendering.HighDefinition.RenderingLayerMask.LightLayerDefault);
+                light.SetLightLayer((UnityEngine.Rendering.HighDefinition.RenderingLayerMask)DrawLayers.All, (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)DrawLayers.All);
                 o.SetActive(false);
                 _pool[i] = light;
                 _lights[i] = o.GetComponent<Light>();

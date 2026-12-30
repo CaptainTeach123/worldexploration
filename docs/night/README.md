@@ -49,7 +49,18 @@ Measured outside Unity, with .NET 8 on an i9-12900KF, in milliseconds. The serve
 
 - **On the server nothing dominates.** Even 120 take a hundredth of its time. Only the first two packs do much, so more of them hardly cost more.
 - **For the player the Murmurs dominate,** with 80% of the motion: they have cloth, rags and hair on about 95 bones, a Ribling has 22. The motion runs on all cores. What cannot is writing the bones into Unity, on the main thread. At about 0.65 microseconds for a bone that `unity/README.md` estimates, 24 demons take 0.8 ms, 48 take 1.6, and 96 take 3.2, halved by the rule above to 1.6. Mono is about twice as slow as .NET 8.
-- **The graphics card is not known,** and will most likely be the first limit: skin, shadows of the moon and seven lamps, and smoke. Stand on the forest road with F3 on, note the pictures a second, and press F4 again and again.
+- **Seen in Unity** (editor, RTX 3080, 1920x1080, quality High, forest road at night, alone, while other programs used a quarter to a half of the processor). The packs called one after another, no cap on the frames:
+
+  | Demons | Pictures a second | Main thread, ms | Graphics card, ms | Slowest of 100, ms |
+  |---|---|---|---|---|
+  | 0 | 144 to 149 | 5.3 to 5.6 | 4.9 to 5.2 | 8.6 |
+  | 12 | 116 to 124 | 6.3 to 6.9 | 5.3 | 11.9 |
+  | 24 | 99 to 105 | 7.8 to 8.4 | 5.3 | 15.1 |
+  | 48 | 95 | 8.7 | 5.3 to 5.9 | 15.2 |
+  | 96 | 87 to 92 | 9.0 to 9.6 | 5.4 | 15.5 |
+  | 200 | 74 to 82 | 10.3 to 11.2 | 5.6 | 19.6 |
+
+  There is no cliff. The main thread is the limit and not the graphics card, which was guessed wrongly here before. Four players and weaker computers have not been measured.
 
 `dotnet run -c Release --project unity/Tools/Balance -- swarm` and `dotnet run -c Release --project unity/Tests/Motion/Strips -- --swarm` measure it again, and `ASwarmCostsTheSessionLittle` in `ThrongTests` the session.
 

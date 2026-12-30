@@ -54,7 +54,6 @@ namespace LongNight.World
         /// </summary>
         public const float Opened = 1.5f;
         /// <summary>The rendering layer of people. Only they are lit by the rim light, which throws no shadow and would shine through walls.</summary>
-        private const uint People = 1u << 1;
 
         private readonly ShadowsMidtonesHighlights _tones;
         private float _flash, _nextFlash = 6, _ground, _reach;
@@ -162,11 +161,11 @@ namespace LongNight.World
             // The light itself fades towards the horizon. Thinner shadows would let it through the houses.
             _key.SetShadowDimmer(1, 1);
             // Sun and moon also draw the shadows of plants, which stand on a rendering layer that lamps leave out.
-            _key.SetLightLayer(UnityEngine.Rendering.HighDefinition.RenderingLayerMask.LightLayerDefault, UnityEngine.Rendering.HighDefinition.RenderingLayerMask.LightLayerDefault | (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)PlantField.ShadeLayer);
+            _key.SetLightLayer((UnityEngine.Rendering.HighDefinition.RenderingLayerMask)DrawLayers.All, (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)(DrawLayers.All | PlantField.ShadeLayer));
             // Silver along the edges of cloaks and stones, from behind and without a shadow of its own.
             _rim = Directional("Rim");
             _rim.affectsVolumetric = false;
-            _rim.SetLightLayer((UnityEngine.Rendering.HighDefinition.RenderingLayerMask)People, (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)People);
+            _rim.SetLightLayer((UnityEngine.Rendering.HighDefinition.RenderingLayerMask)DrawLayers.People, (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)DrawLayers.People);
             _rim.transform.rotation = Quaternion.Euler(24, 100, 0);
             _keyLight = _key.GetComponent<Light>();
             _rimLight = _rim.GetComponent<Light>();

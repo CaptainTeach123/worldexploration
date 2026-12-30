@@ -72,6 +72,7 @@ namespace LongNight.Detail
                 _roomLight[i] = r.intensity * Brightness;
                 HDAdditionalLightData d = o.AddComponent<HDAdditionalLightData>();
                 d.affectsVolumetric = true;
+                d.SetLightLayer((UnityEngine.Rendering.HighDefinition.RenderingLayerMask)DrawLayers.All, (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)DrawLayers.All);
                 l.enabled = false;
                 _rooms[i] = l;
             }

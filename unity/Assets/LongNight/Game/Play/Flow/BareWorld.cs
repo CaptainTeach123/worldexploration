@@ -59,7 +59,7 @@ namespace LongNight.Play
             var sun = new GameObject("Light");
             sun.transform.SetParent(transform, false);
             sun.transform.rotation = Quaternion.Euler(52, 30, 0);
-            sun.AddHDLight(LightType.Directional);
+            sun.AddHDLight(LightType.Directional).SetLightLayer((UnityEngine.Rendering.HighDefinition.RenderingLayerMask)DrawLayers.All, (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)DrawLayers.All);
             _light = sun.GetComponent<Light>();
         }
 

@@ -23,6 +23,7 @@ namespace LongNight.Play
             go.transform.SetParent(parent, false);
             _data = go.AddHDLight(LightType.Point);
             _light = go.GetComponent<Light>();
+            _data.SetLightLayer((UnityEngine.Rendering.HighDefinition.RenderingLayerMask)DrawLayers.All, (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)DrawLayers.All);
             if (still) { _data.shadowUpdateMode = ShadowUpdateMode.OnDemand; _data.alwaysDrawDynamicShadows = true; }
             _light.color = colour; _light.range = range; _light.intensity = 0;
             _data.shapeRadius = 0.05f; _data.shadowNearPlane = 0.2f; _data.volumetricDimmer = volume;

@@ -48,8 +48,8 @@ namespace LongNight.Characters
             if (!_models.TryGetValue(model, out CharacterLibrary.Model? m)) { Tell($"There is no model for {kind} {look}. Choose Long Night > Build Everything."); foreach (CharacterLibrary.Model any in _models.Values) { m = any; model = any.kind; break; } }
             GameObject body = UnityEngine.Object.Instantiate(m!.prefab!); body.name = $"{model} {seed}";
             var figure = Figures.Make(model, kind == "npc" ? number * 7 + seed : seed, _rigs, _clips); if (figure is Humanoid h) h.Trade = trade;
-            // The second layer is that of the light which draws the edges of people. See Game/World/Atmosphere.cs.
-            foreach (SkinnedMeshRenderer r in body.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { r.renderingLayerMask |= 1u << 1; if (town && model == cast.Body) r.sharedMaterial = Dyed(r.sharedMaterial, cast); }
+            // Off the layer of the world, so that no warning on the ground climbs up a body, and on that of the light which draws their edges.
+            foreach (SkinnedMeshRenderer r in body.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { r.renderingLayerMask = DrawLayers.People; if (town && model == cast.Body) r.sharedMaterial = Dyed(r.sharedMaterial, cast); }
             float scale = town ? cast.Stature : 1; BoneBinding? bones = BoneBinding.Make(body, figure.Bones, out string problem); if (bones != null && town) Build(bones, figure.Bones.Rig, cast);
             if (bones == null) Tell($"{model} stands still, because {problem}. Select Assets/LongNight/Art/Characters/{model}.fbx, choose Reimport, and then Long Night > Build Everything.");
             return new CharacterView(body, figure, bones, _ground, this, kind == "npc" && (number == 5 || number == 6) ? "spear" : "", scale, kind == "npc", seed);
@@ -72,7 +72,7 @@ namespace LongNight.Characters
             var lights = new List<Renderer>(); var glow = new FiendLights(); float size = isOwn ? form.OwnSize : form.Size;
             foreach (SkinnedMeshRenderer r in body.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
-                r.renderingLayerMask |= 1u << 1; if (isOwn) { if (r.sharedMaterial != null) { (glow.Bright, glow.Dull) = Skins(r.sharedMaterial, form); r.sharedMaterial = glow.Bright; } continue; }
+                r.renderingLayerMask = DrawLayers.People; if (isOwn) { if (r.sharedMaterial != null) { (glow.Bright, glow.Dull) = Skins(r.sharedMaterial, form); r.sharedMaterial = glow.Bright; } continue; }
                 Material[] all = r.sharedMaterials; for (int i = 0; i < all.Length; i++) if (all[i] != null) all[i] = Blackened(all[i], kind, form.Tint);
                 r.sharedMaterials = all;
             }
@@ -81,7 +81,7 @@ namespace LongNight.Characters
                 Transform head = bones.Bone(figure.Bones.Rig.Of("Head"));
                 foreach (System.Numerics.Vector3 at in new[] { eyes.A, eyes.B })
                 {
-                    var eye = new GameObject("Eye"); eye.layer = body.layer; eye.AddComponent<MeshFilter>().sharedMesh = Ball(); MeshRenderer light = eye.AddComponent<MeshRenderer>(); light.sharedMaterial = shine; light.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; light.receiveShadows = false; lights.Add(light);
+                    var eye = new GameObject("Eye"); eye.layer = body.layer; eye.AddComponent<MeshFilter>().sharedMesh = Ball(); MeshRenderer light = eye.AddComponent<MeshRenderer>(); light.sharedMaterial = shine; light.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; light.receiveShadows = false; light.renderingLayerMask = DrawLayers.People; lights.Add(light);
                     eye.transform.position = head.position + body.transform.rotation * new Vector3(at.X, at.Y, at.Z); eye.transform.localScale = Vector3.one * form.EyeSize; eye.transform.SetParent(head, true);
                 }
             }
