@@ -56,7 +56,7 @@ After an edit of the table: `meshes.ts shops`, `shops/rules.ts`, `ClipAudit/fit.
 ## For whoever merges
 
 1. Raise `Protocol.Version`: `ShopId` has four new members, `TownState.Shops` eight places instead of four, and there are fourteen new names of acts.
-2. Exports lie in two commits: `Exports (shops)` and the one called *Unfinished* before it, which also holds one change by hand, in `unity/Tools/ClipAudit/People/Perform/Program.cs`. Where they conflict, take either side and run the exports once, after streets and before life. `Rules/Town/ShopRooms.Table.cs` is one of them, and nothing compiles without it.
+2. Drop no commit. Exports lie in `Exports (shops)` and in the one before it called *Unfinished*, which also holds edits by hand (tools, notes, `ClipAudit/People/Perform/Program.cs`). Merge all of it, take either side where exported files conflict, and run the exports once, after streets and before life. `Rules/Town/ShopRooms.Table.cs` is one of them, and nothing compiles without it.
 3. `NightShopCut` sets `cut` and `plan` back inside the house. If the cut of the streets has other names for them, those two lines change. A lid of the streets must not lie over a house whose room is lifted, which is while `_LN_RoomLow.y` is 1.
 4. `Residents.cs` has two calls: `Traders();` in the place of the three keepers, and `Newcomers();` after `Children();`, so that new people come after the 45.
 5. Rooms, signs, lanterns and goods need new prefabs, and build steps run again only when their number rises. This branch has prefabs 6, library 5 and scene 6. Take the highest number of all branches and add one, if another branch was built in between, or the scene step stops with *"… is missing"*.
