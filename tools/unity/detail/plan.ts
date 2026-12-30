@@ -39,7 +39,7 @@ export function detailed(): Detail {
   // Things of the dressing that have no solid, but that something else must not stand in.
   for (const p of d.flat) if (['mend', 'rosette', 'roots'].includes(p.kind)) keepFree(p.x, p.z, 0.35);
   /** People come and go through their own doors, so the step before each stays free of anything solid. */
-  const steps = base.settlements.filter((h) => h.kind === 'house').map((h) => before(h, front(h).x, 1.15)), onStep = (c: Collider): boolean => { const R = c.t === 'cyl' ? c.r : Math.hypot(c.hx, c.hz); return steps.some(([x, z]) => { if (Math.hypot(x - c.x, z - c.z) > R + 0.95) return false; if (c.t === 'cyl') return true; const s = Math.sin(c.yaw), k = Math.cos(c.yaw), dx = x - c.x, dz = z - c.z; return Math.abs(dx * k - dz * s) < c.hx + 0.85 && Math.abs(dx * s + dz * k) < c.hz + 0.85; }); };
+  const steps = base.settlements.filter((h) => h.kind === 'house').map((h) => before(h, front(h).x, 1.15)), onStep = (c: Collider): boolean => { const R = c.t === 'cyl' ? c.r : Math.hypot(c.hx, c.hz); return steps.some(([x, z]) => { if (Math.hypot(x - c.x, z - c.z) > R + 1.5) return false; if (c.t === 'cyl') return true; const s = Math.sin(c.yaw), k = Math.cos(c.yaw), dx = x - c.x, dz = z - c.z; return Math.abs(dx * k - dz * s) < c.hx + 1.4 && Math.abs(dx * s + dz * k) < c.hz + 1.4; }); };
   /** Slope over the footprint of a thing, in metres. Nothing is set down where one side would hang in the air. */
   const tilt = (x: number, z: number, r: number): number => { const h = [0, 1, 2, 3].map((i) => ground(x + Math.sin(i * HP) * r, z + Math.cos(i * HP) * r)); return Math.max(...h) - Math.min(...h); };
   const lean: Detail['lean'] = new Map();

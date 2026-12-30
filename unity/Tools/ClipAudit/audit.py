@@ -74,7 +74,7 @@ def part_twins(k, n):
         by = collections.defaultdict(float); where = {}
         for x, y, w, at in zip(m.mat[i[ok]], m.mat[j[ok]], a[ok], p[ok]):
             key = '/'.join(sorted((x, y))); by[key] += w; where.setdefault(key, []).append(at)
-        exact = collections.defaultdict(float); p, _, i, j, a = standing.twin(m, 0.12 if m.area.sum() > 3000 else 0.07, 0.0004)
+        exact = collections.defaultdict(float); p, _, i, j, a = standing.twin(m, 0.12 if m.area.sum() > 3000 else 0.07, 0.0)
         for x, y, w in zip(m.mat[i], m.mat[j], a): exact['/'.join(sorted((x, y)))] += w
         for key, w in by.items():
             if w > 0.05: u = users.get(name) or [S.Item(0, name, name, (0, 0, 0), 0, 1)]; out.append(row('twin', w, u[0].out(np.median(where[key], 0)[None])[0], u[0], materials=key, exact=round(min(w, exact[key]), 2), times=len(u)))
@@ -141,7 +141,7 @@ def numbers(rows):
     q['things that hang on nothing'] = len(w('hangs on nothing'))
     q['things sunk by more than half a metre or half their height'] = len(w('sunk', lambda r: r['size'] > 0.5 or r['of'] > 0.5))
     q['visible flicker within meshes in square metres, all placements'] = round(sum(r['size'] * r['times'] for r in w('twin')), 1)
-    q['of that within half a millimetre'] = round(sum(r['exact'] * r['times'] for r in w('twin')), 1)
+    q['of that within a fifth of a millimetre, where a depth buffer cannot tell them apart'] = round(sum(r['exact'] * r['times'] for r in w('twin')), 1)
     q['pairs of things with a flickering face'] = len(w('coplanar')); q['things with a face in the ground'] = len(w('in the ground'))
     q['things that a body can stand in by more than 15 cm'] = len(w('stands in', lambda r: r['size'] > 0.15 and r['area'] > 0.05))
     q['things whose solid reaches more than 15 cm past them'] = len(w('invisible wall'))

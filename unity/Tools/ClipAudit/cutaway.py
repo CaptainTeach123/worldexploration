@@ -51,7 +51,7 @@ def measure(s, place, turns=(0, 45, 90, 135, 180, 225, 270, 315), d=16.0):
                 along = (p - cam) @ v / L; away = np.linalg.norm(p - cam - v * along[:, None], axis=1); R = radius * (0.45 + 0.55 * np.clip(along, 0, 1))
                 c = np.clip((R - away) / (R * 0.38), 0, 1) * np.clip((0.965 - along) * 22, 0, 1) * np.clip((p[:, 1] - focus[1] + 0.45) * 2.2, 0, 1)
                 # Houses on the side of the camera are drawn as a plan.
-                home = np.array([o >= 0 and g.items[o].kind == 'house' for o in w]); back = np.array([o >= 0 and -math.cos(math.radians(g.items[o].yaw) - a) > 0.25 for o in w]); ahead = (p[:, 0] - x) * math.sin(a) + (p[:, 2] - z) * math.cos(a); c = np.maximum(c, home * np.clip((ahead - 1.2 + 17.2 * back) * 0.8, 0, 1) * np.clip((p[:, 1] - focus[1] + 0.1) * 1.8, 0, 1))
+                home = np.array([o >= 0 and g.items[o].kind == 'house' for o in w]); rear = np.array([o >= 0 and -math.cos(math.radians(g.items[o].yaw) - a) > 0.25 for o in w]); ahead = (p[:, 0] - x) * math.sin(a) + (p[:, 2] - z) * math.cos(a); c = np.maximum(c, home * np.clip((ahead - 1.2 + 17.2 * rear) * 0.8, 0, 1) * np.clip((p[:, 1] - focus[1] + 0.1) * 1.8, 0, 1))
                 if roof is not None: c = np.maximum(c, np.clip((p[:, 1] - (y + CEILING)) * 1.4, 0, 1))
                 return back | ((c > 0.5) & (w != -1))
             return f
