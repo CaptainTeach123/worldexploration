@@ -10,7 +10,7 @@ HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[3]; sys.path.insert(
 
 # Deepest allowed in metres for a body of 1.8 m (beasts by their size), and the share of all frames that may pass 2 cm.
 LIMITS = json.loads((HERE / 'limits.json').read_text())
-CALLINGS = ['soldier', 'merchant', 'farmer', 'cook']; WEAPONS = ['sword', 'knife', 'axe', 'spear', 'crossbow']; FOLK = ['townsman', 'townswoman', 'guard', 'hunter']; PROPS = ['-', 'broom', 'shovel', 'pole', 'halberd', 'buckets', 'basket', 'crate', 'barrel', 'bread', 'mug', 'book', 'flowers', 'handcart', 'hoop']; BEASTS = ['warden', 'voice', 'marrow', 'saint', 'hound']
+CALLINGS = ['soldier', 'merchant', 'farmer', 'cook', 'professor']; WEAPONS = ['sword', 'knife', 'axe', 'spear', 'crossbow']; FOLK = ['townsman', 'townswoman', 'guard', 'hunter']; PROPS = ['-', 'broom', 'shovel', 'pole', 'halberd', 'buckets', 'basket', 'crate', 'barrel', 'bread', 'mug', 'book', 'flowers', 'handcart', 'hoop']; BEASTS = ['warden', 'voice', 'marrow', 'saint', 'hound']
 
 
 def jobs(quick):

@@ -17,9 +17,8 @@ OUT = ROOT / 'unity/Assets/LongNight/Art/Characters'
 CLIPS = ROOT / 'unity/Reference/Motion'
 TMP = Path(os.environ.get('TLN_TMP', ROOT / 'node_modules/.unity-export'))
 FPS = 30
-if os.environ.get('PYTHONHASHSEED') != '0':  # The exporter derives its identifiers from hash().
+if __name__ == '__main__' and os.environ.get('PYTHONHASHSEED') != '0':  # The exporter derives its identifiers from hash().
     os.execve(sys.executable, [sys.executable, *sys.argv], {**os.environ, 'PYTHONHASHSEED': '0'})
-data = json.loads((TMP / 'characters.json').read_text())
 
 
 def arr(s, t, w):
@@ -209,19 +208,27 @@ def clips(path, sets):
     path.write_bytes(b''.join(out)); print(path.name, path.stat().st_size, 'bytes')
 
 
-only = set(sys.argv[1:]); people = data['people']; facts, rigs = {}, {}; bare = people['hunter']['joints']
-for name, d in people.items():
-    d['P'] = arr(d['position'], 'f4', 3); chains = []; J, W = arr(d['skinJoint'], 'u2', 4), arr(d['skinWeight'], 'f4', 4); d['joints'], d['J'], d['W'], chains = dress(name, d, d['P'], J, W, arr(d['index'], 'u4', 3)); rigs[name] = rig(name, d, chains)
-    facts[name] = {'file': f'{name}.fbx', 'height': round(d['height'], 4), 'materials': [d['material']] + ([d['second']['material']] if 'second' in d else []), 'rig': 'Generic' if name == 'hound' else 'Humanoid', 'triangles': len(arr(d['index'], 'u4', 3))}
-    if name != 'hound': facts[name]['tPose'] = tpose(d['joints'])
-    if only and name not in only: continue
-    reset(); body(name, d, skeleton(d['joints'])); save(OUT / f'{name}.fbx', False)
-for name, c in data['clips'].items():
-    if not only or name in only: clip(CLIPS / f'{name}.fbx', bare, data['joints'], c)
-for name, c in data['hound']['clips'].items():
-    if not only or f'hound_{name}' in only: clip(CLIPS / f'hound_{name}.fbx', people['hound']['joints'], data['hound']['joints'], c)
-clips(OUT / 'motion.bytes', [(data['joints'], data['clips']), (data['hound']['joints'], data['hound']['clips'])])
-(OUT / 'rigs.json').write_text('{\n' + ',\n'.join(f' "{n}": ' + json.dumps(q, separators=(',', ':')) for n, q in rigs.items()) + '\n}\n')
-bones = lambda n: '[\n    ' + ',\n    '.join(json.dumps(b) for b in facts[n]['tPose']) + '\n   ]'
-text = '{\n "version": 1,\n "note": "Bone name to Unity HumanBodyBones name. tPose lists local transforms in Unity space for HumanDescription.skeleton.",\n "human": ' + json.dumps(HUMAN) + ',\n "clipSkeleton": "hunter",\n "characters": {\n' + ',\n'.join(f'  "{n}": {{' + ', '.join(f'"{k}": {json.dumps(v)}' for k, v in f.items() if k != 'tPose') + (f',\n   "tPose": {bones(n)}' if 'tPose' in f else '') + '}' for n, f in facts.items()) + '\n }\n}\n'
-json.loads(text); (OUT / 'avatars.json').write_text(text)
+def write(rigs, facts):
+    """rigs.json and avatars.json. Whoever is in them already and is not made in this run stays as he is: the Professor has a script of her own."""
+    old = lambda f: json.loads((OUT / f).read_text()) if (OUT / f).exists() else {}
+    rigs = {**old('rigs.json'), **rigs}; facts = {**old('avatars.json').get('characters', {}), **facts}
+    (OUT / 'rigs.json').write_text('{\n' + ',\n'.join(f' "{n}": ' + json.dumps(q, separators=(',', ':')) for n, q in rigs.items()) + '\n}\n')
+    bones = lambda n: '[\n    ' + ',\n    '.join(json.dumps(b) for b in facts[n]['tPose']) + '\n   ]'
+    text = '{\n "version": 1,\n "note": "Bone name to Unity HumanBodyBones name. tPose lists local transforms in Unity space for HumanDescription.skeleton.",\n "human": ' + json.dumps(HUMAN) + ',\n "clipSkeleton": "hunter",\n "characters": {\n' + ',\n'.join(f'  "{n}": {{' + ', '.join(f'"{k}": {json.dumps(v)}' for k, v in f.items() if k != 'tPose') + (f',\n   "tPose": {bones(n)}' if 'tPose' in f else '') + '}' for n, f in facts.items()) + '\n }\n}\n'
+    json.loads(text); (OUT / 'avatars.json').write_text(text)
+
+
+if __name__ == '__main__':
+    data = json.loads((TMP / 'characters.json').read_text()); only = set(sys.argv[1:]); people = data['people']; facts, rigs = {}, {}; bare = people['hunter']['joints']
+    for name, d in people.items():
+        d['P'] = arr(d['position'], 'f4', 3); chains = []; J, W = arr(d['skinJoint'], 'u2', 4), arr(d['skinWeight'], 'f4', 4); d['joints'], d['J'], d['W'], chains = dress(name, d, d['P'], J, W, arr(d['index'], 'u4', 3)); rigs[name] = rig(name, d, chains)
+        facts[name] = {'file': f'{name}.fbx', 'height': round(d['height'], 4), 'materials': [d['material']] + ([d['second']['material']] if 'second' in d else []), 'rig': 'Generic' if name == 'hound' else 'Humanoid', 'triangles': len(arr(d['index'], 'u4', 3))}
+        if name != 'hound': facts[name]['tPose'] = tpose(d['joints'])
+        if only and name not in only: continue
+        reset(); body(name, d, skeleton(d['joints'])); save(OUT / f'{name}.fbx', False)
+    for name, c in data['clips'].items():
+        if not only or name in only: clip(CLIPS / f'{name}.fbx', bare, data['joints'], c)
+    for name, c in data['hound']['clips'].items():
+        if not only or f'hound_{name}' in only: clip(CLIPS / f'hound_{name}.fbx', people['hound']['joints'], data['hound']['joints'], c)
+    clips(OUT / 'motion.bytes', [(data['joints'], data['clips']), (data['hound']['joints'], data['hound']['clips'])])
+    write(rigs, facts)

@@ -16,19 +16,25 @@ ring   chains around the body. top and bottom are heights, flesh is how near a l
        share is how much of the old weight the chains take, arc limits it to a part of the circle (degrees, 0 ahead)
 hang   chains along a bone, for sleeves and rags on an arm
 cap    one bone for a hat. All above `over` belongs to it, and the brim beyond `brim` above `under`
-seam   'open' when there are legs behind the coat, and 'closed' when the skirt has a bottom out of which the shins grow
+bag    one bone for a thing that hangs on a belt, and swings from `pivot`. Down to `over` it is still sewn to the belt
+seam   'open' when there are legs behind the coat, 'closed' when the skirt has a bottom out of which the shins grow,
+       and 'apart' when the boots are pieces of their own
+part   which pieces the row is about, for a model that comes with the parts of its surface told apart (d['part'])
 stiff, drag and heavy are the character of the cloth: pull towards its cut, loss of speed, and pull of the earth
 """
 COAT = dict(kind='ring', parent='Hips', limb='leg', soft=0.05, stiff=26, drag=3.2, heavy=0.5)
 CAPE = dict(kind='ring', parent='Spine', limb='arm', soft=0.05, stiff=60, drag=5, heavy=0.35)
 SLEEVE = dict(kind='hang', soft=0.06, stiff=9, drag=2.6, heavy=1.0)
 HAT = dict(kind='cap', parent='Head', stiff=260, drag=11, heavy=0.0)
+BAG = dict(kind='bag', parent='Hips', stiff=70, drag=5, heavy=0.8)
 CLOTH = {
     'soldier': [dict(COAT, seam='open', name='Coat', chains=10, rows=3, top=1.06, bottom=0.40, flesh=0.085), dict(CAPE, name='Cape', chains=8, rows=1, top=1.43, bottom=1.24, flesh=0.075, share=0.55), dict(HAT, name='Hat', pivot=(0, 1.74, -0.01), over=1.79, under=1.735, brim=0.125)],
     'merchant': [dict(COAT, seam='open', name='Coat', chains=10, rows=3, top=1.05, bottom=0.50, flesh=0.085), dict(HAT, name='Hat', pivot=(0, 1.75, 0), over=1.765, under=1.735, brim=0.115)],
     'farmer': [dict(COAT, seam='open', name='Coat', chains=10, rows=3, top=1.05, bottom=0.36, flesh=0.085, heavy=0.6), dict(HAT, name='Hat', pivot=(0, 1.73, -0.01), over=1.77, under=1.68, brim=0.14)],
     'cook': [dict(COAT, seam='closed', name='Skirt', chains=10, rows=3, top=0.99, bottom=0.36, flesh=0.085, heavy=0.6)],
     'townswoman': [dict(COAT, seam='closed', name='Skirt', chains=8, rows=3, top=0.98, bottom=0.10, flesh=0.075, heavy=0.7), dict(CAPE, name='Cape', chains=6, rows=1, top=1.30, bottom=1.14, flesh=0.065, share=0.5)],
+    'professor': [dict(COAT, seam='apart', part=('dress', 'apron', 'plants'), name='Skirt', chains=8, rows=3, top=0.99, bottom=0.25, flesh=0.085, heavy=0.7), dict(CAPE, part=('shawl',), name='Cape', chains=6, rows=1, top=1.34, bottom=1.17, flesh=0.10, share=0.5), dict(HAT, part=('hat',), name='Hat', pivot=(0, 1.655, -0.02)),
+        dict(BAG, part=('satchel',), name='Satchel', pivot=(-0.262, 1.045, 0.055), over=1.02, tip=0.20, stiff=120, drag=6), dict(BAG, part=('bundle',), name='Herbs', pivot=(-0.155, 1.03, 0.235), over=1.03, tip=0.26, stiff=90, drag=5)],
     'townsman': [dict(COAT, seam='closed', name='Tunic', chains=8, rows=1, top=0.94, bottom=0.62, flesh=0.085)],
     'guard': [dict(COAT, seam='open', name='Tunic', chains=8, rows=1, top=0.98, bottom=0.72, flesh=0.09)],
     'hunter': [dict(COAT, seam='open', name='Coat', chains=8, rows=2, top=1.00, bottom=0.55, flesh=0.08)],
@@ -53,7 +59,11 @@ class Dresser:
         _, first, back = np.unique(np.round(position, 5), axis=0, return_index=True, return_inverse=True)
         self.back = back.reshape(-1); self.P = position[first].astype(float); n = len(first); self.W = np.zeros((n, len(self.joints)))
         for c in range(4): np.add.at(self.W, (np.arange(n), joint[first, c]), weight[first, c])
-        F = self.back[index]; E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); self.E = np.unique(np.sort(E[E[:, 0] != E[:, 1]], axis=1), axis=0); self.chains = []
+        self.part = d['part'][first] if 'part' in d else None; F = self.back[index]; E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); self.E = np.unique(np.sort(E[E[:, 0] != E[:, 1]], axis=1), axis=0); self.chains = []
+
+    def of(self, s):
+        """1 for the points that a row is about."""
+        return np.isin(self.part, s['part']).astype(float) if self.part is not None and 'part' in s else np.ones(len(self.P))
 
     def share_of(self, words): return self.W[:, [i for i, j in enumerate(self.joints) if any(w in j['name'] for w in words)]].sum(1)
 
@@ -77,6 +87,7 @@ class Dresser:
         distance would tie a coat that lies close to the thigh to the thigh, and tear it whenever the knee comes up.
         Some skirts are closed below and have no thighs inside. There only what grows out of the bottom is a leg.
         """
+        if s['seam'] == 'apart': return np.ones(len(self.P))
         way = np.full(len(self.P), 9.0)
         for side in ('Left', 'Right'):
             foot = np.flatnonzero(self.W[:, [i for i, j in enumerate(self.joints) if j['name'] in (f'{side}Foot', f'{side}ToeBase')]].sum(1) > 0.5); way = np.minimum(way, (self.along(foot) + 0.055 * self.tall) / (np.linalg.norm(self.P - self.at[f'{side}Foot'], axis=1) + 0.055 * self.tall))
@@ -123,7 +134,7 @@ class Dresser:
         loose = None if arms or 'seam' not in s else self.cloth_share(s); c = (ramp(self.near(s['limb']), s['flesh'], s['flesh'] + s['soft']) if loose is None else loose) * ramp(P[:, 1], top + 0.5 * (top - bottom) / R, top - 0.3 * (top - bottom) / R)
         if arms: c *= ramp(P[:, 1], bottom - 0.12 * self.tall, bottom - 0.05 * self.tall) * (1 - self.share_of(['Hand', 'Leg', 'Hips'])) * ramp(rad, 0.03 * self.tall, 0.06 * self.tall)
         else: c *= np.clip(1 - 2 * self.share_of(['Arm', 'Hand']), 0, 1) * ramp(P[:, 1], bottom - 0.10 * self.tall, bottom - 0.02 * self.tall)
-        use = c > 0.6; at = np.zeros((n, R + 1, 3))
+        c = c * self.of(s); use = c > 0.6; at = np.zeros((n, R + 1, 3))
         for i in range(n):
             a = i * step; off = np.abs((ang - a + np.pi) % (2 * np.pi) - np.pi); last = None
             for r in range(R + 1):
@@ -161,7 +172,10 @@ class Dresser:
         self.lay(c, lay); return int(use.sum())
 
     def cap(self, s):
-        P = self.P; hd = self.at['Head']; pv = np.array(s['pivot'], float); pv[0] = hd[0]; pv[2] += hd[2]; rad = np.hypot(P[:, 0] - pv[0], P[:, 2] - pv[2]); c = np.maximum(ramp(P[:, 1], s['over'] - 0.025, s['over']), ramp(P[:, 1], s['under'] - 0.02, s['under']) * ramp(rad, s['brim'] - 0.015, s['brim'])); i = self.chain(s, s['name'], [pv, pv + [0, 0.12, 0]])[0]; self.lay(c, [(i, np.ones(len(P)))]); return int((c > 0.5).sum())
+        P = self.P; hd = self.at['Head']; pv = np.array(s['pivot'], float); pv[0] = hd[0]; pv[2] += hd[2]; rad = np.hypot(P[:, 0] - pv[0], P[:, 2] - pv[2]); c = self.of(s) if 'part' in s else np.maximum(ramp(P[:, 1], s['over'] - 0.025, s['over']), ramp(P[:, 1], s['under'] - 0.02, s['under']) * ramp(rad, s['brim'] - 0.015, s['brim'])); i = self.chain(s, s['name'], [pv, pv + [0, 0.12, 0]])[0]; self.lay(c, [(i, np.ones(len(P)))]); return int((c > 0.5).sum())
+
+    def bag(self, s):
+        pv = np.array(s['pivot'], float); c = self.of(s) * ramp(self.P[:, 1], pv[1] + 0.02, s['over']); i = self.chain(s, s['name'], [pv, pv - [0, s['tip'], 0]])[0]; self.lay(c, [(i, np.ones(len(self.P)))]); return int((c > 0.5).sum())
 
     def finish(self):
         """Four bones for each vertex, as Unity skins them by default."""

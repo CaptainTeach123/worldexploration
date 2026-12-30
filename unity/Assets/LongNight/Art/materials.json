@@ -901,6 +901,18 @@
    "roughness": 1,
    "maskBlue": "1 on cloth, 0 on skin"
   },
+  "professor_body": {
+   "kind": "character",
+   "base": "Textures/Characters/professor_body_base.jpg",
+   "normal": "Textures/Characters/professor_body_normal.jpg",
+   "mask": "Textures/Characters/professor_body_mask.png",
+   "uvInMetres": false,
+   "castShadows": true,
+   "doubleSided": true,
+   "metallic": 1,
+   "roughness": 1,
+   "maskBlue": "1 on cloth, 0 on skin"
+  },
   "marrow_body": {
    "kind": "character",
    "base": "Textures/Characters/marrow_body_base.jpg",
@@ -1044,7 +1056,8 @@
    "soldier": "soldier",
    "merchant": "merchant",
    "farmer": "farmer",
-   "cook": "cook"
+   "cook": "cook",
+   "professor": "professor"
   }
  }
 }
