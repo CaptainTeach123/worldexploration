@@ -316,7 +316,10 @@ void NightDarken(float3 p, float3 n, inout SurfaceData s)
 {
     float k = NightShade(p, n).dark;
     s.baseColor = lerp(s.baseColor, Luminance(s.baseColor) * float3(0.13, 0.12, 0.155) + float3(0.0060, 0.0052, 0.0078), k);
-    s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.46, k * 0.8);
+    s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.30, k * 0.9);
+    // By day the sky is mirrored in anything black and turned her grey. A shadow gives back almost none of it.
+    s.ambientOcclusion *= 1 - 0.78 * k;
+    s.specularOcclusion *= 1 - 0.85 * k;
     s.metallic *= 1 - 0.7 * k;
 }
 

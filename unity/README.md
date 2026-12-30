@@ -221,7 +221,7 @@ The recordings were made without beasts, and leave out clues, folklore, death an
 - **On the screen** (`Visit.Craft.cs`, `Effects/Auras.cs`). Y, or a side button of the mouse, casts on the companion whom she points at (`Targets.ToMend`), the wounded first, and on herself when it is nobody, with Alt held, or with U. I turns her into the shadow and back, and N shares a herb. On a gamepad these are LB with RB, LT, RT and the right stick pressed. Rings on the ground are painted once (`RingPicture`) and use the material of the marks, so nothing has to be built anew for them. Nobody has seen any of it in Unity yet.
 - **The shadow of herself.** `CharacterState.shadow` goes from 0 to 1 over the act `turn_shadow` and back over `turn_light` (`Shade`). What the body makes of it is up to the character view.
 - **Her sounds** are recipes in `LayerTable`, made of recordings that were there: `cast`, `spell`, `turn_shadow`, `turn_light`.
-- **Her lines are not recorded yet.** `story_professor` and the five `say_*_hail_professor` are silent, and `SoundTests` lists them.
+- **Her lines are recorded**: `story_professor` and the five `say_*_hail_professor`, in `Art/Sound/Voice`. How they were made is in `Art/Sound/CREDITS.md`.
 
 **Saves.** `FilePersistence` keeps a world in a folder. A dead character is saved as a `CharacterSave` whose `Death` is set. Keep that file: it is what stops the token from opening the character again.
 
