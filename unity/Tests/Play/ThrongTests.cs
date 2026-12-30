@@ -100,6 +100,21 @@ namespace LongNight.Play.Tests
             }
         }
 
+        /// <summary>What a swarm costs whoever plays it, without the picture: news, prediction, and the places at which everybody is drawn.</summary>
+        [Test]
+        public void ASwarmCostsTheSessionLittle()
+        {
+            foreach (int count in new[] { 6, 6, 12, 24, 48, 96, 120 })
+            {
+                GameServer server = Worlds.Server(seed: 7); var link = new LossyLink(server, 1, 0, 3); var session = new ClientSession(link, new WorldMap(), new PlainPhysics(new WorldMap())); session.Join("Tester", null, CallingId.Soldier);
+                double now = 1, owed = 0, turn = 0; session.Controls = () => new Intent { MoveX = Math.Sin(turn), MoveZ = Math.Cos(turn), Yaw = turn }; var clock = new System.Diagnostics.Stopwatch(); var ms = new List<double>(); long made = 0;
+                void Run(double seconds, bool counts) { for (double end = now + seconds; now < end;) { now += 1 / 60.0; owed += 1 / 60.0; turn += 0.01; while (owed >= Simulation.Step) { owed -= Simulation.Step; link.Tick(); foreach (ServerPlayer p in server.Players) p.Health = p.FullHealth; } long before = GC.GetAllocatedBytesForCurrentThread(); clock.Restart(); session.Update(now, 1 / 60.0); if (counts) { ms.Add(clock.Elapsed.TotalMilliseconds); made += GC.GetAllocatedBytesForCurrentThread() - before; } } }
+                Run(1.5, false); session.Send(new DevMessage("road", 1240)); Run(0.5, false); session.Send(new DevMessage("swarm", count)); Run(5, false); Run(20, true); ms.Sort();
+                TestContext.Out.WriteLine($"{count,3}: {ms.Average():F3} ms a frame, 99 of 100 under {ms[ms.Count * 99 / 100]:F2}, {made / ms.Count} bytes; {session.Remotes.Values.Count(r => Targets.IsFiend(r.State.Kind))} seen, {session.Prediction!.Throng.Ahead.Count} near");
+                Assert.That(session.Remotes.Values.Count(r => Targets.IsFiend(r.State.Kind)), Is.EqualTo(count)); Assert.That(ms.Average(), Is.LessThan(2));
+            }
+        }
+
         /// <summary>With an empty crowd the step is the old one to the last bit, or no recording would hold.</summary>
         [Test]
         public void AnEmptyCrowdChangesNothing()

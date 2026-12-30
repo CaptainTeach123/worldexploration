@@ -17,6 +17,10 @@ using LongNight.Motion.Tests;
 ClipSet[]? raw = null; if (args[0] == "--clip") { raw = ClipSet.ReadAll(File.ReadAllBytes(args[1])); args = args[2..]; }
 // With --read <motion.bytes> <kind> <clip> <frames a second> it prints a clip in the numbers of a Key, so that a blow can be written after it.
 if (args[0] == "--read") { Read(args[1], args[2], args[3], float.Parse(args[4], CultureInfo.InvariantCulture)); return; }
+// With --swarm [counts] it prints what the motion of so many demons costs in one frame, and how many bones Unity has to move for it.
+if (args[0] == "--swarm") { Swarm(args.Length > 1 ? args.Skip(1).Select(int.Parse).ToArray() : new[] { 6, 12, 24, 48, 96, 120 }); return; }
+// With --hunt <trace> <folder of meshes> <picture.ppm> <metres across> <light> <seconds,seconds...> it draws a hunt of real minds at the camera of the game. The trace comes from unity/Tools/Balance, "trace" or "swarm trace".
+if (args[0] == "--hunt") { Hunt(args[1], args[2], args[3], N(args[4]), N(args[5]), args[6].Split(',').Select(N).ToArray()); return; }
 // With --bend <joint> it prints how far a joint leans forward in every frame of the rows.
 string? bend = null; if (args[0] == "--bend") { bend = args[1]; args = args[2..]; }
 string? frames = null; if (args[0] == "--frames") { frames = args[1]; args = args[2..]; }
@@ -54,6 +58,54 @@ for (string? line; (line = Console.ReadLine()) != null;)
         if (s.Weapon.Shown) Thing(s.Weapon, weapon ?? (who[0] == "saint" ? "crook" : stage.Now.Prop ?? "broom"), unit); foreach ((Held held, string name) in s.More) if (held.Shown && File.Exists(Path.Combine(folder, name + ".mesh"))) Thing(held, name, name.StartsWith("strap") ? 1 : held.Equals(s.More[2].H) ? unit : 1);
     }
     picture.Save(row == 0 ? args[1] : args[1].Replace(".ppm", $".{row}.ppm"), 0.5f * Math.Max(1, MathF.Round(tall / 1.8f))); row++;
+}
+
+static void Hunt(string trace, string folder, string file, float across, float light, float[] times)
+{
+    const float Dt = 1 / 30f; float F(string s) => float.Parse(s, CultureInfo.InvariantCulture); const int Width = 1500, Height = 900;
+    var ticks = File.ReadLines(trace).Select(l => l.Split(' ')).Where(w => w[1] != "K").GroupBy(w => F(w[0])).Select(g => (Time: g.Key, All: g.ToDictionary(w => w[2]))).ToArray(); float from = ticks[0].Time; var soups = new Dictionary<string, Soup>(); Soup Get(string n) => soups.TryGetValue(n, out Soup? s) ? s : soups[n] = new Soup(Path.Combine(folder, n + ".mesh"));
+    var stages = new Dictionary<string, (Stage S, Vector3 At, Vector3 V, string Act, float Since)>(); int next = 0, shot = 0; string KindOf(string k) => k == "P" ? "soldier" : k == "R" ? "ribling" : k == "M" ? "murmur" : "reeve";
+    for (float t = 0; next < times.Length; t += Dt)
+    {
+        int i = Math.Min(ticks.Length - 2, (int)(t * 10)); float k = Math.Clamp(t * 10 - i, 0, 1); var a = ticks[i].All; var b = ticks[i + 1].All;
+        foreach ((string id, string[] w) in a)
+        {
+            string[] to = b.TryGetValue(id, out string[]? n) ? n : w; bool isPlayer = w[1] == "P"; float size = isPlayer ? 1 : FiendForm.Of(KindOf(w[1])).OwnSize;
+            Vector3 at = new Vector3(-(F(w[3]) + (F(to[3]) - F(w[3])) * k), 0, F(w[4]) + (F(to[4]) - F(w[4])) * k) / size, v = new Vector3(-(F(to[3]) - F(w[3])), 0, F(to[4]) - F(w[4])) * 10 / size; string act = isPlayer ? w[6].ToLowerInvariant() : w[6];
+            if (!stages.TryGetValue(id, out var s)) s = (new Stage(KindOf(w[1]), isPlayer ? "sword" : null, int.Parse(id)), at, v, act, t); if (act != s.Act) { s.Act = act; s.Since = t; } if (v.Length() * size > 14) v = Vector3.Zero;
+            var f = s.S.Now; f.Place = at; f.Velocity = v; f.Yaw = -F(w[5]); f.Act = act; f.ActTime = t - s.Since; f.Health = F(w[7]); f.Alert = true; s.S.Now = f; s.S.Figure.Update(f, Dt, null); stages[id] = (s.S, at, v, s.Act, s.Since);
+        }
+        if (t < times[next]) continue; next++;
+        Vector3 mid = Vector3.Zero; foreach ((string id, string[] w) in a) if (w[1] == "P") mid = stages[id].At; var picture = new Picture(Width, Height, new Vector3(0, 1, 0), 42 * MathF.PI / 180, across, across * 1.5f) { Light = light }; Quaternion view = Turn.Yaw(-MathF.PI / 4); // The city stands across the screen.
+        foreach ((string id, string[] w) in a)
+        {
+            Stage s = stages[id].S; Skeleton rig = s.Figure.Bones.Rig; string kind = KindOf(w[1]); bool fiend = kind != "soldier"; FiendForm? form = fiend ? FiendForm.Of(kind) : null; bool own = fiend && Array.IndexOf(form!.Models, rig.Name) >= 0; float size = own ? form!.OwnSize : fiend ? form!.Size : 1; if (fiend && w[6] == "out" && s.Now.ActTime > 0.14f) continue;
+            Solver b0 = s.Figure.Bones; int joints = rig.Joints.Length; var skin = new Matrix4x4[joints]; for (int j = 0; j < joints; j++) { Quaternion q = Quaternion.Normalize(b0.R[j] * Quaternion.Conjugate(rig.Joints[j].Rotation)); skin[j] = Matrix4x4.CreateFromQuaternion(q); Vector3 o = b0.P[j] - Vector3.Transform(rig.Joints[j].Position, q); skin[j].M41 = o.X; skin[j].M42 = o.Y; skin[j].M43 = o.Z; }
+            Soup body = Get(rig.Name); Vector3 at = Vector3.Transform(stages[id].At * size - mid, view); Quaternion face = view * Turn.Yaw(s.Figure.Facing); Vector3 Put(Vector3 v) => Vector3.Transform(v * size, face) + at;
+            var p = new Vector3[body.Count]; for (int i0 = 0; i0 < p.Length; i0++) { Vector3 v = Vector3.Zero; for (int j = 0; j < 4; j++) { float u = body.Weight[i0 * 4 + j]; if (u > 0) v += Vector3.Transform(body.Place[i0], skin[body.Joint[i0 * 4 + j]]) * u; } p[i0] = Put(v); }
+            Gloom? g = null; if (fiend) { int hd = rig.Of("Head"); FiendForm.TryEyes(rig.Name, out (Vector3 A, Vector3 B) e); g = new Gloom(folder) { Share = own ? form!.Smoke : 0, Clock = t, At = at, Eye = form!.EyeSize * size * 0.6f, Left = Put(Vector3.Transform(rig.Joints[hd].Position + e.A, skin[hd])), Right = Put(Vector3.Transform(rig.Joints[hd].Position + e.B, skin[hd])) }; }
+            picture.Add(p, body, g, true); if (s.Figure is Humanoid h && (h.Weapon.Shown)) { Soup m = Get(fiend ? "crook" : "sword"); picture.Add(m.Place.Select(v => Put(Vector3.Transform(v, h.Weapon.Turn) + h.Weapon.Place)).ToArray(), m); }
+        }
+        picture.Save(file.Replace(".ppm", $".{shot++}.ppm"), 1);
+    }
+}
+
+static void Swarm(int[] counts)
+{
+    string[] acts = { "run", "press", "run", "still", "ribling_nip", "dart", "press", "run" }, shades = { "run", "press", "still", "run", "murmur_grasp", "press" }; const float Dt = 1 / 60f;
+    // The same mixture as the shortcut "swarm" of the game: a Reeve for every second twelve, two of five are shades.
+    string Kind(int i) => i % 24 == 12 ? "reeve" : i % 12 % 5 is 1 or 3 ? "murmur" : "ribling";
+    Console.WriteLine("so many   bones   one core, ms   eight threads, ms   bytes a frame   of it Riblings   Murmurs   Reeves");
+    bool warm = false; foreach (int n in counts.Prepend(24))
+    {
+        var all = Enumerable.Range(0, n).Select(i => new Stage(Kind(i), null, i)).ToArray(); foreach (Stage s in all) s.Run("act still 0.4", Dt); var f = all.Select(s => s.Now).ToArray();
+        void One(int i, int t) { string kind = all[i].Kind; string[] a = kind == "murmur" ? shades : acts; string act = kind == "reeve" ? "run" : a[(t / 45 + i) % a.Length]; if (act != f[i].Act) { f[i].Act = act; f[i].ActTime = 0; } float speed = act is "run" or "dart" ? 4 : act == "press" ? 0.9f : 0; f[i].Velocity = new Vector3(0, 0, speed); f[i].Place += f[i].Velocity * Dt; f[i].Yaw = 0; f[i].ActTime += Dt; all[i].Figure.Update(f[i], Dt, null); }
+        int time = 0; void Go(int frames) { for (int k = 0; k < frames; k++, time++) for (int i = 0; i < n; i++) One(i, time); }
+        Go(700); long before = GC.GetAllocatedBytesForCurrentThread(); var clock = System.Diagnostics.Stopwatch.StartNew(); Go(720); double one = clock.Elapsed.TotalMilliseconds / 720; long made = (GC.GetAllocatedBytesForCurrentThread() - before) / 720;
+        var eight = new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 8 }; clock.Restart(); for (int k = 0; k < 720; k++, time++) { int now = time; System.Threading.Tasks.Parallel.For(0, n, eight, i => One(i, now)); } double many = clock.Elapsed.TotalMilliseconds / 720;
+        double Of(string kind) { clock.Restart(); for (int k = 0; k < 240; k++, time++) for (int i = 0; i < n; i++) if (all[i].Kind == kind) One(i, time); return clock.Elapsed.TotalMilliseconds / 240; }
+        string row = $"{n,7}   {all.Sum(s => s.Figure.Bones.Rig.Joints.Length),5}   {one,12:F2}   {many,17:F2}   {made,13}   {Of("ribling"),14:F2}   {Of("murmur"),7:F2}   {Of("reeve"),6:F2}"; if (warm) Console.WriteLine(row); warm = true;
+    }
 }
 
 static void Write(string file, string weapon, float fps, List<(Vector3 Place, float Face, Vector3[] P, Quaternion[] R, Held Weapon, Held Lamp, string Act, float T, (Held H, string N)[] More)> shots)

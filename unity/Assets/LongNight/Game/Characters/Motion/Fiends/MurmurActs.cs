@@ -16,18 +16,18 @@ namespace LongNight.Motion
         }
 
         private static Blow Base(string name, float ease = 0.18f) => new Blow(name) { Ease = ease }.Stance(-0.055f, 0.02f, 0, 0.055f, -0.03f, 0.05f);
-        private static Key Hang(this Key k) => k.Hips(0, 0, 0).Hip(0.03f, 0).Chest(0.14f, 0).Head(0.32f, 0, 0.12f).Right(0.13f, 0.41f, 0.05f).Left(-0.13f, 0.40f, 0.04f).Elbows(0, 0);
+        private static Key Hang(this Key k) => k.Hips(0, 0, 0).Hip(0.03f, 0).Chest(0.14f, 0).Head(0.10f, 0, 0.12f).Right(0.13f, 0.41f, 0.05f).Left(-0.13f, 0.40f, 0.04f).Elbows(0, 0);
 
         private static Blow Idle() { Blow b = Base("murmur stands", 0.3f); b.At(0).Still().Hang(); b.At(1).Still(); return b; }
         /// <summary>It has raised its face.</summary>
-        private static Blow Stare() { Blow b = Base("murmur looks", 0.1f); b.At(0).Still().Hang().Chest(0.05f, 0).Head(-0.02f, 0, 0.05f); b.At(1).Still(); return b; }
+        private static Blow Stare() { Blow b = Base("murmur looks", 0.1f); b.At(0).Still().Hang().Chest(0.05f, 0).Head(-0.18f, 0, 0.05f); b.At(1).Still(); return b; }
         private static Blow Tilt() { Blow b = Base("murmur listens", 0.09f); b.At(0).Still().Hang().Chest(0.08f, 0, 0.06f).Head(0.02f, 0, 0.75f); b.At(1).Still(); return b; }
 
         /// <summary>Both palms on somebody's chest, and the whole of a dead man's weight behind them.</summary>
         private static Blow Press()
         {
-            Blow b = Base("murmur presses", 0.2f); b.At(0).Hips(0, -0.03f, 0.04f).Hip(0.18f, 0.1f).Chest(0.42f, 0.12f).Head(0.55f, 0, 0.35f).Right(0.09f, 0.70f, 0.30f).Left(-0.10f, 0.66f, 0.31f).Elbows(0.5f, 0.6f);
-            b.At(0.5f).Hips(0, -0.045f, 0.05f).Hip(0.2f, -0.1f).Chest(0.46f, -0.14f).Head(0.55f, 0.1f, 0.15f).Right(0.10f, 0.66f, 0.31f).Left(-0.09f, 0.71f, 0.30f); b.Again(1, 0); return b;
+            Blow b = Base("murmur presses", 0.2f); b.At(0).Hips(0, -0.03f, 0.04f).Hip(0.18f, 0.1f).Chest(0.42f, 0.12f).Head(0.10f, 0, 0.35f).Right(0.09f, 0.70f, 0.30f).Left(-0.10f, 0.66f, 0.31f).Elbows(0.5f, 0.6f);
+            b.At(0.5f).Hips(0, -0.045f, 0.05f).Hip(0.2f, -0.1f).Chest(0.46f, -0.14f).Head(0.05f, 0.1f, 0.15f).Right(0.10f, 0.66f, 0.31f).Left(-0.09f, 0.71f, 0.30f); b.Again(1, 0); return b;
         }
 
         private static Blow Grasp()

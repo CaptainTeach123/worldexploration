@@ -36,8 +36,14 @@ namespace LongNight.Characters
         private ActorFrame _frame; private Vector3 _at; private string? _prop; private float _step, _length; private bool _due; private System.Exception? _fault;
         private bool _wasSeen; private int _shown;
         /// <summary>Of a demon only. There are many of them, so they are worked out in every second frame from nearer on, and cast shadows only close by.</summary>
-        private readonly FiendLights? _lights; private readonly float _smallFrom; private bool _isVeiled, _isDull, _casts = true;
-        private const float ShadowFrom = 25;
+        private readonly FiendLights? _lights; private float _smallFrom; private bool _isVeiled, _isDull, _casts = true;
+        /// <summary>
+        /// So much is spared with up to 30 of them about, up to 70, and more. From how far away they move in every second frame, how far
+        /// shadows go, and how large a body counts for its level of detail. The player stands 18 m from the camera, so at 17 it is those
+        /// who come from behind, and with a hundred it is everybody. Nobody can follow the paws of a hundred.
+        /// </summary>
+        private static readonly float[] CrowdHalf = { 20, 17, 0 }, CrowdShadow = { 25, 21, 18 }, CrowdSize = { 1, 0.7f, 0.5f };
+        private readonly LODGroup? _levels; private readonly float _levelSize; private int _crowd;
         /// <summary>Made when somebody turns dark for the first time, which only the Professor does.</summary>
         private ShadowCoat? _coat;
         /// <summary>The shadow climbs a hand higher than her hat, because she raises her arms.</summary>
@@ -45,7 +51,7 @@ namespace LongNight.Characters
 
         internal CharacterView(GameObject body, IFigure figure, BoneBinding? bones, WorldGround ground, CharacterFactory factory, string always, float scale, bool townsfolk, int turn, FiendLights? lights = null)
         {
-            _lights = lights; _smallFrom = lights != null ? 20 : HalfFrom;
+            _lights = lights; _smallFrom = lights != null ? CrowdHalf[0] : HalfFrom; if (lights != null) { factory.Demons++; _levels = body.GetComponent<LODGroup>(); if (_levels != null) _levelSize = _levels.size; }
             _townsfolk = townsfolk; _turn = turn;
             _scale = scale; _surface = scale == 1 ? (IGround)ground : new ScaledGround(ground, scale); if (figure is Humanoid h) h.Scale = scale; if (scale != 1) body.transform.localScale = new Vector3(scale, scale, scale);
            
@@ -75,7 +81,8 @@ namespace LongNight.Characters
             Transform? eye = _factory.Eye; float far = eye != null ? (eye.position - s.position).sqrMagnitude : 0; f.Far = far > FarAway * FarAway; f.Plain = _townsfolk && far > PlainFrom * PlainFrom;
             // Whoever is out of sight only changes place. The first frames are always played, because nothing has been drawn yet.
             bool seen = _shown < 3 || IsSeen(); if (seen && !_wasSeen) _figure.Forget(); _wasSeen = seen; if (_shown < 3) _shown++;
-            if (_lights != null && _casts != far < ShadowFrom * ShadowFrom) { _casts = !_casts; foreach (SkinnedMeshRenderer r in _skins) r.shadowCastingMode = _casts ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off; }
+            int crowd = _factory.Demons > 70 ? 2 : _factory.Demons > 30 ? 1 : 0; if (_lights != null && crowd != _crowd) { _crowd = crowd; _smallFrom = CrowdHalf[crowd]; if (_levels != null) _levels.size = _levelSize * CrowdSize[crowd]; }
+            if (_lights != null && _casts != far < CrowdShadow[_crowd] * CrowdShadow[_crowd]) { _casts = !_casts; foreach (SkinnedMeshRenderer r in _skins) r.shadowCastingMode = _casts ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off; }
             _step += dt; if (!seen || _bones == null) { _step = 0; _due = false; _body.transform.SetPositionAndRotation(s.position, Quaternion.Euler(0, f.Yaw * Mathf.Rad2Deg, 0)); return; }
             // Small in the distance, they are worked out in every second frame, one half of the crowd and then the other. Their place is that of every frame.
             _frame = f; _at = s.position; _prop = s.prop; _due = _shown < 3 || far < _smallFrom * _smallFrom || (Time.frameCount + _turn & 1) == 0;
@@ -132,6 +139,7 @@ namespace LongNight.Characters
 
         private bool IsSeen() { foreach (SkinnedMeshRenderer r in _skins) if (r != null && r.isVisible) return true; return false; }
 
-        public void Dispose() { _coat?.Dispose(); if (_body != null) Object.Destroy(_body); }
+        private bool _isGone;
+        public void Dispose() { if (!_isGone && _lights != null) _factory.Demons--; _isGone = true; _coat?.Dispose(); if (_body != null) Object.Destroy(_body); }
     }
 }

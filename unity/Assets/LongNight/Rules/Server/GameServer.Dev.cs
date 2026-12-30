@@ -27,6 +27,8 @@ namespace LongNight.Rules
                 case "wave": if (Clock.Phase != DayPhase.Night) Clock.Time = DuskOf(1); p.PacksMet = System.Math.Max(p.PacksMet, 2); PackDirector.Call(p, a == 0 ? 1 : (int)a - 1); break;
                 case "gentle": if (Clock.Phase != DayPhase.Night) Clock.Time = DuskOf(1); p.PacksMet = 0; PackDirector.Call(p, 0); break;
                 case "demons": Summon(p, subject, (int)(a == 0 ? 1 : a), b == 0 ? 10 : b); break;
+                // So many at once, all at one player and none that flees, to find out what a computer bears: "swarm" 48.
+                case "swarm": Swarm(p, (int)GameMath.Clamp(a == 0 ? 24 : a, 1, MostInSwarm)); break;
                 case "peace": foreach (Fiend f in _fiends) f.Vanish(); break;
                 // The hour: a little after nightfall, half a minute before first light, noon.
                 case "night": Clock.Time = DuskOf(1); PackDirector.BeginPhase(DayPhase.Night); break;
@@ -53,6 +55,42 @@ namespace LongNight.Rules
                 f.PutAt(p.Body.X + StableMath.Sin(a) * distance, p.Body.Z + StableMath.Cos(a) * distance, a + System.Math.PI, FiendNature.Of(k).Health * (k == FiendKind.Reeve ? pack.Numbers.LeaderHealth : pack.Numbers.SmallHealth));
                 PutFiend(f);
             }
+        }
+
+        /// <summary>The most that "swarm" calls. A night of its own never has more than <see cref="PackDirector.MostAlive"/>.</summary>
+        internal const int MostInSwarm = 200;
+        private const int SwarmPack = 12;
+
+        /// <summary>
+        /// The shortcut "swarm": it takes the place of whatever is about, begins the night when it is day, and leads out to
+        /// the road whoever stands on hallowed ground, where no demon can go. In packs of twelve, two of five are shades, and
+        /// every second pack has its Reeve.
+        /// </summary>
+        private void Swarm(ServerPlayer p, int count)
+        {
+            if (Clock.Phase != DayPhase.Night || PackDirector.IsUnrest) Clock.Time = DuskOf(1);
+            Director.FallSilent(); foreach (Beast q in _beasts) if (!q.Asleep) q.Sleep();
+            foreach (Fiend f in _fiends) f.Vanish();
+            if (Depth.StepAt(p.Body.X, p.Body.Z) == 0) { RoadPoint r = Map.Terrain.Road.At(600); Teleport(p, r.X, r.Z); }
+            p.PacksMet = System.Math.Max(p.PacksMet, 3); p.Waves = PackDirector.Waves;
+            Pack? pack = null;
+            int put = 0, inPack = 0, packs = 0;
+            // From within, ring after ring, as near to one another as they can stand.
+            for (double r = 11; put < count && r < 60; r += 1.3)
+            {
+                int places = (int)(GameMath.Tau * r / 1.3);
+                for (int i = 0; i < places && put < count; i++)
+                {
+                    if (pack == null || inPack == SwarmPack) { pack = MakePack(p, PackTemper.Hunters); pack.IsRelentless = true; packs++; inPack = 0; }
+                    FiendKind kind = inPack == 0 && packs % 2 == 0 ? FiendKind.Reeve : inPack % 5 is 1 or 3 ? FiendKind.Murmur : FiendKind.Ribling;
+                    double a = i * GameMath.Tau / places + r, x = p.Body.X + StableMath.Sin(a) * r, z = p.Body.Z + StableMath.Cos(a) * r;
+                    var f = new Fiend(NextId(), kind, i % 3, pack, this);
+                    if (!f.CanStand(x, z) || Physics.IsBlocked(x, z, f.Nature.Radius)) continue;
+                    f.PutAt(x, z, a + System.Math.PI, FiendNature.Of(kind).Health * (kind == FiendKind.Reeve ? pack.Numbers.LeaderHealth : pack.Numbers.SmallHealth));
+                    PutFiend(f); put++; inPack++;
+                }
+            }
+            foreach (Pack k in _packs) k.Look();
         }
 
         /// <summary>An empty pack in the middle of a rush, for tools and tests.</summary>

@@ -90,7 +90,19 @@ namespace LongNight.Play
             else if (kind == EntityKind.Reeve) { _stage.Specks.Throw(Speck.Leaf, at, along * 2 + Vector3.up * 1.4f, 1.4f, 8, 0.07f, 1.2f); _stage.Specks.Throw(Speck.Dust, at, along, 0.7f, 4, 0.3f, 0.8f); }
             else if (kind == EntityKind.Ribling) { _stage.Specks.Throw(Speck.Dust, at, along * 1.4f + Vector3.up * 0.5f, 0.6f, 4, 0.25f, 0.8f); Blood(at, along, Mathf.Min(12, drops), weight * 0.5f); }
             else Blood(at, along, drops, weight);
+            if (target != null && Targets.IsFiend(kind))
+            {
+                // Straw and soot leave no blood behind, but they leave something. And the others look round.
+                if (kind != EntityKind.Ribling && weight > 0.35f) Smudge(at + along * 0.9f, along, 0.5f + weight * 0.7f);
+                if (weight > 0.45f) _stage.TurnHeads(target.Position, 0.7f);
+            }
             Hold(target, by, 0.045f + weight * (beast ? 0.09f : 0.05f));
+        }
+
+        private void Smudge(Vector3 down, Vector3 along, float size)
+        {
+            down.y = _stage.World.Surface(down, out string surface) + 0.02f;
+            if (surface != "water") _marks.Mark("scorch", down, along, size, 90);
         }
 
         private void Blood(Vector3 at, Vector3 along, int drops, float weight)

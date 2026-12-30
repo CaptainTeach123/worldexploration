@@ -92,6 +92,13 @@ namespace LongNight.Rules
         public bool IsGentle { get; set; }
         /// <summary>It has come at somebody.</summary>
         public bool IsMet { get; set; }
+        /// <summary>For measuring only, see the shortcut "swarm": it comes at once, and neither tires nor flees until it is dead or the night is over.</summary>
+        public bool IsRelentless { get; set; }
+        /// <summary>
+        /// Of several relentless packs, how many are before it. The first two strike and lean, and the others stand further out
+        /// behind them until there is room, or a hundred would want the same four metres. 0 for every other pack.
+        /// </summary>
+        public int Rank { get { int before = 0; if (IsRelentless) foreach (Pack o in _world.Packs) { if (o == this) break; if (o.IsRelentless) before++; } return before; } }
         /// <summary>False only to measure what pressing is worth: then whoever has no turn just goes round.</summary>
         public bool MayPress { get; set; } = true;
         /// <summary>False only to measure what it is worth that those who wait stand away from the friends of the one they want.</summary>

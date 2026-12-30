@@ -31,6 +31,20 @@ namespace LongNight.Motion.Tests
             }
         }
 
+        /// <summary>Riblings and shades wear their own bodies, both shades are about, and what is drawn is as large as what the rules push about.</summary>
+        [Test]
+        public void TheSmallOnesWearTheirOwnBodies()
+        {
+            var worn = new HashSet<string>();
+            foreach (string k in new[] { "ribling", "murmur" }) for (int id = 0; id < 8; id++)
+            {
+                FiendForm form = FiendForm.Of(k); string body = form.Body(id, Library.Rigs.ContainsKey, out bool isOwn); worn.Add(body); Assert.That(isOwn, body); Assert.That(FiendForm.TryEyes(body, out _), body);
+                Names.Fiends.TryParse(k, out FiendKind kind); FiendNature n = FiendNature.Of(kind); Skeleton rig = Library.Rigs[body]; Assert.That(rig.Height * form.OwnSize / n.Height, Is.InRange(0.95, 1.3), body);
+                float side = 0; Solver b = Library.Make(k, id).Bones; foreach ((int joint, Vector3 at) in rig.Hull) if (rig.Joints[joint].Name is "Chest" or "Pelvis" or "Spine" or "Hips" or "Spine01" or "Spine02") side = Math.Max(side, Math.Abs((rig.Joints[joint].Position + at).X) * form.OwnSize); Assert.That(side, Is.LessThan(n.Radius + 0.02), body);
+            }
+            Assert.That(worn, Is.EquivalentTo(new[] { "ribling", "murmur_shroud", "murmur_drowned" }));
+        }
+
         /// <summary>Every act that the rules send has something of its own, or is a way of walking.</summary>
         [TestCaseSource(nameof(Kinds))]
         public void EveryBlowIsLargeAndLandsOnTime(string kind)
@@ -163,7 +177,7 @@ namespace LongNight.Motion.Tests
             int bones = all.Sum(s => s.Figure.Bones.Rig.Joints.Length);
             var frames = all.Select(s => { ActorFrame f = s.Now; f.Act = "run"; f.Velocity = new Vector3(0, 0, 4); return f; }).ToArray();
             void Go(int n) { for (int t = 0; t < n; t++) for (int i = 0; i < 24; i++) { frames[i].Place += frames[i].Velocity * Dt; frames[i].ActTime += Dt; all[i].Figure.Update(frames[i], Dt, null); } }
-            Go(200); var clock = System.Diagnostics.Stopwatch.StartNew(); Go(300); double ms = clock.Elapsed.TotalMilliseconds / 300;
+            Go(200); long before = GC.GetAllocatedBytesForCurrentThread(); Go(100); Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.LessThan(256), "garbage in a frame"); var clock = System.Diagnostics.Stopwatch.StartNew(); Go(300); double ms = clock.Elapsed.TotalMilliseconds / 300;
             TestContext.Out.WriteLine($"{bones} bones, {ms:F2} ms in all for one frame on one core");
             Assert.That(bones, Is.LessThan(1200)); Assert.That(ms, Is.LessThan(6));
         }

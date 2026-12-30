@@ -101,7 +101,7 @@ namespace LongNight.Balance
             return r;
         }
 
-        private static void Write(StreamWriter w, GameServer s)
+        internal static void Write(StreamWriter w, GameServer s)
         {
             string N(double v) => v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
             foreach (ServerPlayer p in s.Players) w.WriteLine($"{N(s.Now)} P {p.Id} {N(p.Body.X)} {N(p.Body.Z)} {N(p.Aim)} {p.Body.Action} {N(p.Share)}");

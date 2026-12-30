@@ -92,24 +92,27 @@ namespace LongNight.Rules
     {
         /// <summary>Whoever is further away cannot matter within a step.</summary>
         public const double Reach = 4;
-        private const int Most = 32;
+        private const int Most = 48;
 
         private readonly Bulk[] _all = new Bulk[Most];
 
         public int Count { get; private set; }
         public ref Bulk this[int place] => ref _all[place];
 
-        public void Clear() => Count = 0;
+        /// <summary>More were near than there is room for. Whoever fills it then takes only those who are nearer, so that nobody who touches is ever left out.</summary>
+        public bool IsTooMuch { get; private set; }
+
+        public void Clear() { Count = 0; IsTooMuch = false; }
 
         public void Add(in Bulk one)
         {
-            if (Count == Most) return;
+            if (Count == Most) { IsTooMuch = true; return; }
             int at = Count++;
             for (; at > 0 && _all[at - 1].Id > one.Id; at--) _all[at] = _all[at - 1];
             _all[at] = one;
         }
 
-        public void CopyFrom(Crowd other) { Count = other.Count; Array.Copy(other._all, _all, Count); }
+        public void CopyFrom(Crowd other) { Count = other.Count; IsTooMuch = other.IsTooMuch; Array.Copy(other._all, _all, Count); }
 
         /// <summary>What the bodies around somebody do to one step.</summary>
         internal struct Pressure

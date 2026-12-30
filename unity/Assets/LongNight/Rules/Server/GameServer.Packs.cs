@@ -41,7 +41,7 @@ namespace LongNight.Rules
             _hasSearched = false;
             // The first omen of a great beast sends them away, and nothing rises until it is over.
             bool isCalm = Director.IsCalm;
-            if (_wasCalm && !isCalm) foreach (Pack k in _packs) if (k.Mind.Current != PackMind.Leave) k.Mind.Go(PackMind.Silent);
+            if (_wasCalm && !isCalm) foreach (Pack k in _packs) if (k.Mind.Current != PackMind.Leave && !k.IsRelentless) k.Mind.Go(PackMind.Silent);
             _wasCalm = isCalm;
             if (_hunts && TickCount % DirectorEvery == 7) PackDirector.Step();
             if (_packs.Count == 0) return;
@@ -187,15 +187,19 @@ namespace LongNight.Rules
         private Crowd? CrowdAround(ServerPlayer p)
         {
             if (!HasBodies) return null;
+            for (double far = Crowd.Reach; ; far *= 0.7) { GatherCrowd(p, far); if (!_crowd.IsTooMuch) return _crowd; }
+        }
+
+        private void GatherCrowd(ServerPlayer p, double far)
+        {
             _crowd.Clear();
             for (int i = 0; i < _foes.Count; i++)
             {
                 IFoe f = _foes[i];
-                double dx = f.X - p.Body.X, dz = f.Z - p.Body.Z, reach = Crowd.Reach + f.Radius;
+                double dx = f.X - p.Body.X, dz = f.Z - p.Body.Z, reach = far + f.Radius;
                 if (dx * dx + dz * dz > reach * reach || !f.IsSolid) continue;
                 _crowd.Add(new Bulk { Id = f.Id, X = f.X, Z = f.Z, VelocityX = f.VelocityX, VelocityZ = f.VelocityZ, Radius = f.Radius, Weight = f.Weight, Presses = f.Presses });
             }
-            return _crowd;
         }
 
         /// <summary>How far something can go in a direction before it runs into somebody who stands there.</summary>

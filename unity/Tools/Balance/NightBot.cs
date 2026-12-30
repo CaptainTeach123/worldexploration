@@ -63,6 +63,9 @@ namespace LongNight.Balance
         public void Dev(string command, double a = 0, double b = 0) => Say(new DevMessage(command, a, b));
         private void Say(ClientMessage m) => _connection.Receive(m);
 
+        /// <summary>Walks in a circle and strikes at nobody.</summary>
+        public void Turn(double yaw) => Act(yaw, Math.Sin(yaw), Math.Cos(yaw), Buttons.None);
+
         public void Prepare()
         {
             ServerPlayer p = _server.Players.Find(q => q.Id == Id)!;

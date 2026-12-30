@@ -163,6 +163,8 @@ namespace LongNight.Characters
 
         internal bool TryGear(string name, out CharacterLibrary.Gear gear) => _gear.TryGetValue(name, out gear!);
         internal int Layer => _library.layer;
+        /// <summary>So many demons are about, the fallen among them. With many of them each is made to cost less.</summary>
+        internal int Demons { get; set; }
         private Camera? _camera; private int _cameraFrame = -1;
         /// <summary>The camera, looked up once in a frame for everybody.</summary>
         internal Transform? Eye { get { if (_cameraFrame != Time.frameCount) { _cameraFrame = Time.frameCount; _camera = Camera.main; } return _camera != null ? _camera.transform : null; } }

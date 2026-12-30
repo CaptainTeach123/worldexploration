@@ -1,28 +1,53 @@
 # The new night
 
-The plan for demon packs, gear, levels and skill trees. **Stages 1 and 2 of `plan.md`, the common ground and the first night, are built.** Nobody has seen stage 2 in Unity yet. Read `plan.md` first: where it differs from the three designs, it wins. The two maps describe the code as it was when the designs were made. `(work)` stands for a folder of probes that is not in the repository.
+The plan for demon packs, gear, levels and skill trees. **Stages 1 and 2 of `plan.md`, the common ground and the first night, are built.** The Riblings and Murmurs have bodies of their own now. Nobody has seen stage 2 in Unity yet. Read `plan.md` first: where it differs from the three designs, it wins. The two maps describe the code as it was when the designs were made. `(work)` stands for a folder of probes that is not in the repository.
 
 ## Stage 2, the first night
 
 Packs of Riblings and Murmurs, and now and then a Reeve, hunt at night. Bodies are solid and push both ways. Touch never harms: only an announced blow that meets the body does.
 
-**To try it in a minute:** start alone in the editor and press F3 for the measurements. F6 is nightfall, F7 calls a wave (with Shift the third, with its leader), F8 is half a minute before first light, F9 makes you whole again. `docs/night/plan.md` says what each should look like.
+**To try it in a minute:** start alone in the editor and press F3 for the measurements. F6 is nightfall, F7 calls a wave (with Shift the third, with its leader), F4 calls a swarm of 12 and at each press twice as many (with Shift it sends all of them away), F8 is half a minute before first light, F9 makes you whole again. `docs/night/plan.md` says what each should look like.
 
 | What | Where |
 |---|---|
 | Bodies that push | `Rules/Movement/Crowd.cs`, foretold by `Game/Session/Throng.cs` |
 | What a kind can do | `Rules/Fiends/FiendNature.cs`, `FiendMoves.cs`, `Fiend.cs` |
 | What a pack thinks, and who may strike | `PackMind.cs`, `Turns.cs`, `Weakness.cs`, `PackDirector.cs` |
-| **Where a model comes in** | `Game/Characters/Motion/Fiends/FiendForms.cs`. Put a rigged model called `ribling`, `murmur`, `murmur_her` or `reeve` into `Art/Characters` and its skeleton into `rigs.json`. A Ribling needs the joints of the hound, the others those of a townsman or the Voice. Until then a blackened body stands in |
+| **Where a model comes in** | `Game/Characters/Motion/Fiends/FiendForms.cs`. `ribling` is drawn at 0.62 of the size at which it is modelled, `murmur_shroud` and `murmur_drowned` at true size, one or the other by the id. The Reeve still wears the Voice, blackened: a rigged model called `reeve` in `Art/Characters`, with the joints of the Voice in `rigs.json`, takes its place |
 | How they move and die | `RiblingActs.cs`, `MurmurActs.cs` beside it, times in `BeastTimes.cs` |
 | What the shades say | `tools/unity/taunts.txt`, then `python tools/unity/taunts.py`. A recording called `taunt_<moment>_<n>` is found by its name. Until there are any, the words are only shown |
 | Whole nights between bots | `unity/Tools/Balance`, `-- night 40 walk apart press` |
 
-**Measured, 40 nights a row, bots:** all of a careful company of four live in 100, 100, 88 and 75 of 100 nights in steps I to IV, and of a careless one in 100, 100, 78 and 40. Alone it is 100, 100, 78, 75 and 90, 92, 38, 15. A kept fire holds every small one off in steps I to III, as planned: the Snuffers of stage 3 are to bank it.
+**Measured, 40 nights a row, bots:** all of a careful company of four live in 100, 100, 80 and 72 of 100 nights in steps I to IV, and of a careless one in 100, 98, 82 and 32. Alone it is 100, 100, 75, 75 and 90, 95, 40, 15. Give or take 7. Since then badly hurt hunters go in first, which may cost a few of them. A kept fire holds every small one off in steps I to III, as planned: the Snuffers of stage 3 are to bank it.
 
 **How they part a company.** Four that lean on the one whom they want only pin them beside their friend. So while a friend is near, up to three hold that friend back and two lean on the chosen one. Two careless people were then further than 5 m apart for 7.0 of 20 seconds, against 3.4 when nobody pressed. It parts them, and does not make the night deadlier: those who press do not strike.
 
-**The budget of the bodies.** The stand-ins have 14,018 (hound), about 8,000 (townsfolk) and 14,000 triangles (Voice), where the plan allows 2,600 for a small one. 24 of them have 788 bones, and their motion takes 0.5 to 0.9 ms on one core. The time of the graphics card is not known.
+**The look of the bodies.** Murmurs are half smoke: the dark of the Professor's shadow (`_Shadow` in `NightSurface.hlsl`), at its full strength and without a place. So all of a kind share one material, and nothing is told to it in any frame. Their eyes, and those of the Riblings, glow in the picture and in two small balls that sit in it. In death, in a blink and in the silence before a rush both go out.
+
+**The budget of the bodies.** Each has three levels, of about 13,500, 5,000 and 1,700 triangles. By default a Ribling is drawn with 5,000 and a Murmur with 14,000. From 31 demons on everybody counts as smaller and the nearer half moves at full rate, and from 71 on all of them move in every second frame.
+
+## How many can there be?
+
+**`swarm`** is a command for developers: `new DevMessage("swarm", 48)`, `swarm|48` for a script, F4 in the editor. It works only where the game runs in the editor, alone. It takes the place of whatever is about, begins the night when it is day, leads out to the road whoever stands on hallowed ground, and calls 1 to 200 demons in packs of twelve, all at one player. They do not tire and do not flee. Only the first two packs strike and lean, the others wait behind them in rings. `god` keeps the player alive, `peace` sends them away. A night of its own still never has more than 24.
+
+Measured outside Unity, with .NET 8 on an i9-12900KF, in milliseconds. The server works 30 times a second, everything else in every frame:
+
+| Demons | Server, one tick | Of it bodies | Motion, one core | Motion, 8 threads | Session | Bones |
+|---|---|---|---|---|---|---|
+| 6 | 0.07 | 0.01 | 0.1 | 0.06 | 0.01 | 250 |
+| 12 | 0.10 | 0.01 | 0.2 | 0.12 | 0.03 | 581 |
+| 24 | 0.21 | 0.05 | 0.6 | 0.16 | 0.03 | 1,220 |
+| 48 | 0.20 | 0.04 | 1.1 | 0.23 | 0.04 | 2,440 |
+| 96 | 0.21 | 0.04 | 2.1 | 0.43 | 0.10 | 4,880 |
+| 120 | 0.23 | 0.06 | 2.5 | 0.53 | 0.08 | 6,100 |
+
+99 of 100 ticks of the server take less than 1 ms, and the slowest of 1,200 took 10. In the motion nothing is thrown away for the garbage collector, and in the session about 200 bytes a frame.
+
+- **On the server nothing dominates.** Even 120 take a hundredth of its time. Only the first two packs do much, so more of them hardly cost more.
+- **For the player the Murmurs dominate,** with 80% of the motion: they have cloth, rags and hair on about 95 bones, a Ribling has 22. The motion runs on all cores. What cannot is writing the bones into Unity, on the main thread. At about 0.65 microseconds for a bone that `unity/README.md` estimates, 24 demons take 0.8 ms, 48 take 1.6, and 96 take 3.2, halved by the rule above to 1.6. Mono is about twice as slow as .NET 8.
+- **The graphics card is not known,** and will most likely be the first limit: skin, shadows of the moon and seven lamps, and smoke. Stand on the forest road with F3 on, note the pictures a second, and press F4 again and again.
+
+`dotnet run -c Release --project unity/Tools/Balance -- swarm` and `dotnet run -c Release --project unity/Tests/Motion/Strips -- --swarm` measure it again, and `ASwarmCostsTheSessionLittle` in `ThrongTests` the session.
 
 ## What stage 1 has left for the next
 

@@ -132,7 +132,8 @@ namespace LongNight.Play
 
         /// <summary>
         /// For trying the night out, only in the editor, alone, and while the measurements are shown (F3): F6 is nightfall, F7
-        /// calls a wave, with Shift the third one, F8 is half a minute before first light, and F9 makes whole again.
+        /// calls a wave, with Shift the third one, F4 calls 12 at once,
+        /// and at each press twice as many, up to 192, with Shift it sends all of them away, F8 is half a minute before first light, and F9 makes whole again.
         /// </summary>
         private void ReadShortcuts(bool up)
         {
@@ -141,9 +142,12 @@ namespace LongNight.Play
             void Say(string command, double a = 0) { _session.Send(new DevMessage(command, a)); _t.Interface.Hud.Note(command + (a == 0 ? "" : " " + a)); }
             if (keys.f6Key.wasPressedThisFrame) Say("night");
             if (keys.f7Key.wasPressedThisFrame) Say("wave", keys.shiftKey.isPressed ? 3 : 1);
+            if (keys.f4Key.wasPressedThisFrame) { if (keys.shiftKey.isPressed) { _swarm = 0; Say("peace"); } else { _swarm = _swarm is 0 or 192 ? 12 : _swarm * 2; Say("swarm", _swarm); } }
             if (keys.f8Key.wasPressedThisFrame) Say("dawn");
             if (keys.f9Key.wasPressedThisFrame) Say("whole");
         }
+
+        private int _swarm;
 
         private BeltPlaces Places => _t.Interface.Pages.Belt;
 

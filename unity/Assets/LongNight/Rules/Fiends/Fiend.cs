@@ -127,6 +127,8 @@ namespace LongNight.Rules
         double IFoe.HurtBy(WeaponId weapon, bool silvered) => silvered ? 1.5 : 1;
 
         public bool IsFree => Now == State.Free;
+        /// <summary>From here on it limps, and is bolder or more careful by the temper of its pack.</summary>
+        public bool IsBadlyHurt => Health < FullHealth / 3;
         /// <summary>It is about to strike, and can still be robbed of it.</summary>
         public bool IsWindingUp => Now == State.Act && Blow != null && !Blow.HasLanded;
 
@@ -140,6 +142,7 @@ namespace LongNight.Rules
 
         public void Step(double dt)
         {
+            if (IsGone) return;
             _wasX = X; _wasZ = Z;
             Presses = false;
             bool slides = SlideOn(dt);
@@ -470,7 +473,7 @@ namespace LongNight.Rules
         }
 
         /// <summary>Nothing more of it, without an end that anybody could see. For whoever has gone far away.</summary>
-        public void Vanish() { TakeBack(); World.Turns.Drop(this); IsGone = true; }
+        public void Vanish() { TakeBack(); World.Turns.Drop(this); Now = State.Free; Move = null; Blow = null; IsGone = true; }
 
         // --- Body ---
 

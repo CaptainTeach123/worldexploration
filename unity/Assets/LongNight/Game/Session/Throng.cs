@@ -36,6 +36,11 @@ namespace LongNight.Session
         /// <param name="seconds">Between the two.</param>
         public void Begin(SnapshotMessage m, Dictionary<int, Remote> before, double seconds)
         {
+            for (double reach = Reach; ; reach *= 0.7) { Gather(m, before, seconds, reach); if (!Ahead.IsTooMuch) return; }
+        }
+
+        private void Gather(SnapshotMessage m, Dictionary<int, Remote> before, double seconds, double reach)
+        {
             Ahead.Clear(); _thrown.Clear();
             Body b = m.Self.Body;
             for (int i = 0; i < m.Entities.Count; i++)
@@ -45,7 +50,7 @@ namespace LongNight.Session
                 FiendKind? kind = isBeast ? null : FiendNature.KindOf(e.Kind);
                 if (!isBeast && kind == null) continue;
                 double dx = e.X - b.X, dz = e.Z - b.Z;
-                if (dx * dx + dz * dz > Reach * Reach || !IsSolid(e)) continue;
+                if (dx * dx + dz * dz > reach * reach || !IsSolid(e)) continue;
                 var f = new Bulk { Id = e.Id, X = e.X, Z = e.Z, Presses = e.Animation == "press" };
                 if (kind is FiendKind k) { FiendNature n = FiendNature.Of(k); f.Radius = n.Radius; f.Weight = n.Weight; }
                 else { f.Radius = Species.Of(Targets.CreatureOf(e.Kind)).Radius; f.Weight = Bodies.Great; }

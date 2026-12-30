@@ -41,6 +41,7 @@ namespace LongNight.Rules
             IReadOnlyList<Prey> prey = ((ICreatureWorld)w).Prey;
             for (int i = 0; i < prey.Count; i++) if (!prey[i].Safe && !prey[i].IsDecoy && GameMath.Distance(prey[i].X, prey[i].Z, k.X, k.Z) < Pack.Knows) isAnyoneNear = true;
             k.Lonely = isAnyoneNear ? 0 : k.Lonely + dt;
+            if (k.IsRelentless) { Choose(k); return k.Mind.Current == Press || k.Mind.Current == Stalk ? null : Press; }
             if (k.Lonely > LoseAfter) return Leave;
             if (k.Courage < (k.Leader != null ? 0.1 : 0.25)) return k.Members.Count < 3 ? Leave : Scatter;
             Choose(k);
@@ -79,11 +80,12 @@ namespace LongNight.Rules
             (k, dt) =>
             {
                 Prey? p = k.FindPrey(k.Chosen);
-                if (p == null) return k.Mind.Time > 8 ? Leave : null;
+                if (p == null) return k.Mind.Time > 8 && !k.IsRelentless ? Leave : null;
                 Encircle(k, p, dt);
                 if (k.World.Now > k.NextTilt) { k.NextTilt = k.World.Now + k.World.PackRandom.Range(9, 16); k.TiltsUntil = k.World.Now + 1.1; k.World.PlaySound("branch", k.X, k.World.Physics.GroundHeight(k.X, k.Z) + 0.6, k.Z, 0.12, 1.9); }
                 if (k.UntilLeaves > 0 && k.World.Now > k.UntilLeaves) return Leave;
                 if (k.World.IsUnrest) return null;
+                if (k.IsRelentless) return p.IsOpen && !k.IsBehindABar(p) ? Press : null;
 
                 if (k.IsBehindABar(p))
                 {
@@ -150,7 +152,7 @@ namespace LongNight.Rules
                 if (k.IsBehindABar(p)) { k.Nerve = 0.4; return Stalk; }
                 if (!k.HasSavoured && p.Health < 0.25 && p.Health > 0) { k.HasSavoured = true; k.HoldsUntil = k.World.Now + 1.2; k.TiltsUntil = k.World.Now + 1.2; }
                 Swarm(k, p);
-                if (k.Mind.Time < k.Raid) return null;
+                if (k.Mind.Time < k.Raid || k.IsRelentless) return null;
                 k.Nerve = k.Temper == PackTemper.Hunters ? 0.7 : 0.4;
                 return Break;
             });
@@ -364,7 +366,7 @@ namespace LongNight.Rules
             double away = friends > 0 ? GameMath.Heading(p.X - fx / friends, p.Z - fz / friends) : 0;
 
             // Those who strike now, or go in to.
-            int wanted = w.Turns.For(p, k.Step), strikers = 0, free = 0;
+            int rank = k.Rank, wanted = rank > 1 ? 0 : w.Turns.For(p, k.Step), strikers = 0, free = 0;
             foreach (Fiend f in k.Members)
             {
                 if (f.Now == Fiend.State.Act) { if (!f.Nature.IsLeader) strikers++; continue; }
@@ -380,7 +382,9 @@ namespace LongNight.Rules
                 {
                     if (f.IsSent || !f.IsFree || f.Nature.IsLeader || w.Now + 0.35 < f.RestsUntil) continue;
                     double d = GameMath.Distance(f.X, f.Z, p.X, p.Z), behind = Math.Abs(GameMath.WrapAngle(GameMath.Heading(f.X - p.X, f.Z - p.Z) - p.Gaze));
-                    double score = (f.Order.Gait == Gait.Strike ? 3 : 0) - d * 0.45 + (behind > 1.6 ? 1.6 : 0) - (f.IsWatched ? 2.5 : 0) - (f.Presses ? 0.8 : 0) + (lures ? 1.2 * StableMath.Cos(GameMath.Heading(f.X - p.X, f.Z - p.Z) - away) : 0);
+                    double score = (f.Order.Gait == Gait.Strike ? 3 : 0) - d * 0.45 + (behind > 1.6 ? 1.6 : 0) - (f.IsWatched ? 2.5 : 0) - (f.Presses ? 0.8 : 0) + (lures ? 1.2 * StableMath.Cos(GameMath.Heading(f.X - p.X, f.Z - p.Z) - away) : 0)
+                        // Badly hurt, a hunter has nothing left to lose, and everybody else lets others go first.
+                        + (!f.IsBadlyHurt ? 0 : k.Temper == PackTemper.Hunters ? 1.5 : -3);
                     if (score > most) { most = score; best = f; }
                 }
                 if (best == null) break;
@@ -396,7 +400,7 @@ namespace LongNight.Rules
             int left = 0;
             foreach (Fiend f in k.Members) if (!f.IsSent && f.IsFree && !f.Nature.IsLeader) left++;
             int holders = friend != null && least < 9 ? Math.Min(MostHold, left / 2) : 0, pressers = Math.Min(friend != null && least < 9 ? PressBesideFriend : MostPress, left - holders);
-            if (!k.MayPress) holders = pressers = 0;
+            if (!k.MayPress || rank > 1) holders = pressers = 0;
             if (walks && pressers > 1) { Lean(k, p, ahead); pressers--; }
             // Between two who stand shoulder to shoulder there is no room yet. Then they push from both sides of the gap.
             bool hasRoom = friend == null || least > 1.5;
@@ -407,8 +411,8 @@ namespace LongNight.Rules
             foreach (Fiend f in k.Members)
             {
                 if (f.IsSent) continue;
-                if (f.Nature.IsLeader) { f.Order = new Order { Gait = Gait.Strike, Prey = p.Id, X = p.X, Z = p.Z }; continue; }
-                double now = GameMath.Heading(f.X - p.X, f.Z - p.Z), a = now + (lures ? GameMath.Clamp(GameMath.WrapAngle(away + (around % 3 - 1) * 0.7 - now), -0.6, 0.6) : k.Id % 2 == 0 ? 0.5 : -0.5), r = 3.4 + around++ % 3 * 0.8;
+                if (f.Nature.IsLeader && rank <= 1) { f.Order = new Order { Gait = Gait.Strike, Prey = p.Id, X = p.X, Z = p.Z }; continue; }
+                double now = GameMath.Heading(f.X - p.X, f.Z - p.Z), a = now + (lures ? GameMath.Clamp(GameMath.WrapAngle(away + (around % 3 - 1) * 0.7 - now), -0.6, 0.6) : k.Id % 2 == 0 ? 0.5 : -0.5), r = 3.4 + around++ % 3 * 0.8 + rank * 1.1 + (f.IsBadlyHurt && k.Temper != PackTemper.Hunters ? 1.6 : 0);
                 double x = p.X + p.VelocityX * 0.6 + StableMath.Sin(a) * r, z = p.Z + p.VelocityZ * 0.6 + StableMath.Cos(a) * r;
                 Send(k, f, GameMath.Distance(f.X, f.Z, x, z) > 3.5 ? Gait.Run : p.Speed > 1.2 ? Gait.Follow : Gait.Burst, p.Id, x, z);
             }
@@ -421,7 +425,7 @@ namespace LongNight.Rules
             double least = 9, x = p.X + StableMath.Sin(side) * 0.8, z = p.Z + StableMath.Cos(side) * 0.8;
             foreach (Fiend f in k.Members)
             {
-                if (f.IsSent || !f.IsFree || f.Nature.IsLeader) continue;
+                if (f.IsSent || !f.IsFree || f.Nature.IsLeader || (f.IsBadlyHurt && k.Temper != PackTemper.Hunters)) continue;
                 double d = GameMath.Distance(f.X, f.Z, x, z) - (f.Order.Gait == Gait.Press && f.Order.Prey == p.Id ? 1 : 0);
                 if (d < least) { least = d; best = f; }
             }

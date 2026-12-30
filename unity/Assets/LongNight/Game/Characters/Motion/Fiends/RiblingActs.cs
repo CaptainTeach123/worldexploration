@@ -78,7 +78,7 @@ namespace LongNight.Motion
         /// <summary>The skull against somebody's hip, and all four feet behind it.</summary>
         private static void Press()
         {
-            Blow b = New("press", 0.16f, 0.6f); b.At(0).Rest(); b.At(0.6f).Body(0.02f, -0.16f, 0.12f).Pelvis(-0.14f, 0.1f).Chest(0.18f, -0.1f).Neck(0.35f, 0.15f, 0.2f).Head(0.45f, 0.1f, 0.35f).Tail(0.9f, 0.3f, 0.4f); b.At(1.6f).Body(-0.02f, -0.18f, 0.14f).Neck(0.4f, -0.15f, -0.2f).Head(0.45f, -0.1f, -0.35f); b.At(3).Still().Body(0.01f, -0.17f, 0.13f).Neck(0.38f, 0.1f, 0.1f).Head(0.45f, 0, 0.1f);
+            Blow b = New("press", 0.16f, 0.6f); b.At(0).Rest(); b.At(0.6f).Body(0.02f, -0.16f, -0.12f).Pelvis(-0.14f, 0.1f).Chest(0.18f, -0.1f).Neck(0.35f, 0.15f, 0.2f).Head(0.45f, 0.1f, 0.35f).Tail(0.9f, 0.3f, 0.4f); b.At(1.6f).Body(-0.02f, -0.18f, -0.09f).Neck(0.4f, -0.15f, -0.2f).Head(0.45f, -0.1f, -0.35f); b.At(3).Still().Body(0.01f, -0.17f, -0.11f).Neck(0.38f, 0.1f, 0.1f).Head(0.45f, 0, 0.1f);
         }
 
         private static void Reel()

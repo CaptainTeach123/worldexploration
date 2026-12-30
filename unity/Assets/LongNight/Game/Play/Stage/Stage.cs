@@ -96,7 +96,7 @@ namespace LongNight.Play
             StepFallen(dt);
         }
 
-        private sealed class Fallen { public Actor Actor = null!; public ActorFrame Frame; public float Age; public bool IsFiend; public Vector3 Slide; }
+        private sealed class Fallen { public Actor Actor = null!; public ActorFrame Frame; public float Age; public bool IsFiend, ByShadow; public Vector3 Slide; }
 
         /// <summary>A demon has been slain, and dies by what killed it.</summary>
         public void Fell(FellEvent e, ClientSession session)
@@ -104,12 +104,20 @@ namespace LongNight.Play
             if (!_actors.TryGetValue(e.Id, out Actor? a)) return;
             Remote? r = session.Remotes.TryGetValue(e.Id, out Remote? found) ? found : null;
             double speed = r == null ? 0 : System.Math.Sqrt(r.VelocityX * r.VelocityX + r.VelocityZ * r.VelocityZ);
-            _slain.Add(e.Id);
+            _slain.Add(e.Id); if (e.How == HarmKind.Shadow) _drunk.Add(e.Id);
+            TurnHeads(a.Position, 1.1f);
             _deaths[e.Id] = FiendShow.DeathOf(e.Kind, e.IsHeavy, speed, _lastDeath[(int)e.Kind], UnityEngine.Random.Range(0, 1000), out _lastDeath[(int)e.Kind]);
             Actor? by = Find(e.By, session.Id);
             Vector3 away = by == null ? Vector3.zero : a.Position - by.Position; away.y = 0;
             _pushed[e.Id] = (away.sqrMagnitude > 0.01f ? away.normalized * (e.IsHeavy ? 5.5f : 1.6f) : Vector3.zero) + (r == null ? Vector3.zero : Space.Point(r.VelocityX, 0, r.VelocityZ) * 0.6f);
         }
+        /// <summary>Slain by the shadow of a Professor, who drinks what they are made of.</summary>
+        private readonly HashSet<int> _drunk = new HashSet<int>();
+        private Vector3 _seenAt; private float _seenUntil = -1;
+
+        /// <summary>One of theirs is thrown or slain, and for a moment those near it look there and not at their prey.</summary>
+        public void TurnHeads(Vector3 at, float seconds) { _seenAt = at; _seenUntil = Time.time + seconds; }
+
         private readonly Dictionary<int, Vector3> _pushed = new Dictionary<int, Vector3>();
 
         /// <summary>This one will not vanish when the server takes it away: it falls first.</summary>
@@ -142,14 +150,16 @@ namespace LongNight.Play
             Vector3 to = f.Frame.position + f.Slide * dt; float ground = World.Surface(to, out _);
             if (Mathf.Abs(ground - f.Frame.position.y) < 0.6f) { to.y = ground; f.Frame.position = to; }
             f.Slide *= Mathf.Exp(-dt * 5);
-            if (f.Age > FiendLies) f.Frame.position += Vector3.down * dt * 0.28f;
+            // Whom the shadow has drunk does not lie there: it runs out of its shape at once.
+            float lies = f.ByShadow ? 0.7f : FiendLies, gone = lies + FiendGone - FiendLies;
+            if (f.Age > lies) f.Frame.position += Vector3.down * dt * 0.28f;
             f.Actor.Show(f.Frame, this, dt);
-            f.Actor.Veil(f.Age < FiendGone - 0.15f, f.Age < 0.35f && UnityEngine.Random.value < 0.6f);
+            f.Actor.Veil(f.Age < gone - 0.15f, f.Age < 0.35f && UnityEngine.Random.value < 0.6f);
             bool shade = f.Actor.Kind == EntityKind.Murmur;
-            float wanted = dt * (f.Age > FiendLies ? 34 : shade ? 12 : 0);
+            float wanted = dt * (f.Age > lies ? 34 : f.ByShadow ? 40 : shade ? 12 : 0);
             for (; wanted > UnityEngine.Random.value; wanted--)
-                Specks.Throw(shade ? Speck.Gloom : f.Actor.Kind == EntityKind.Reeve ? Speck.Leaf : Speck.Dust, f.Actor.Inside(UnityEngine.Random.value), Vector3.up * 0.6f, 0.35f, 1, shade ? 0.5f : f.Actor.Kind == EntityKind.Reeve ? 0.1f : 0.32f, 1.3f, 0.25f);
-            return f.Age < FiendGone;
+                Specks.Throw(f.ByShadow && UnityEngine.Random.value < 0.4f ? Speck.Violet : shade || f.ByShadow ? Speck.Gloom : f.Actor.Kind == EntityKind.Reeve ? Speck.Leaf : Speck.Dust, f.Actor.Inside(UnityEngine.Random.value), Vector3.up * 0.6f, 0.35f, 1, shade ? 0.5f : f.Actor.Kind == EntityKind.Reeve ? 0.1f : 0.32f, 1.3f, 0.25f);
+            return f.Age < gone;
         }
 
         private static bool IsActor(EntityKind kind) => kind == EntityKind.Player || kind == EntityKind.Npc || Targets.IsFoe(kind);
@@ -188,19 +198,20 @@ namespace LongNight.Play
             Vector3 ahead = at + Vector3.up * 1.5f + Space.Heading(r.Pose.Yaw) * 5, look = ahead;
             if (e.Target is int target && target != 0) look = target == session.Id ? eye : _actors.TryGetValue(target, out Actor? prey) ? prey.Position + Vector3.up * 1.3f : ahead;
             else if (e.Kind == EntityKind.Npc && (at - eye).sqrMagnitude < 4.5f * 4.5f) look = eye;
+            if (isFiend && Time.time < _seenUntil && (at - _seenAt).sqrMagnitude is > 0.5f and < 81) look = _seenAt + Vector3.up * 0.5f;
             a.Show(new ActorFrame
             {
                 position = at, yaw = Space.Yaw(r.Pose.Yaw), velocity = Space.Point(r.VelocityX, 0, r.VelocityZ), act = act, actTime = Math.Max(0, now - r.ActBegan), weapon = e.Weapon, prop = e.Prop,
                 lantern = e.Kind == EntityKind.Player && e.Light > 0 || e.Prop == TownProp.WatchLight, crouching = crouching, talking = talking, alert = e.Kind == EntityKind.Player && isAlert, health = (float)(e.Health ?? 1), shadow = ShadeOf(r.Id, act, now - r.ActBegan, e.Aura, dt), lookAt = look,
             }, this, dt);
-            if (isFiend) ShowFiend(a, r.Id, act, now - r.ActBegan, now, (at - eye).sqrMagnitude, dt);
+            if (isFiend) ShowFiend(a, r.Id, act, (float)(e.Health ?? 1), now - r.ActBegan, now, (at - eye).sqrMagnitude, dt);
         }
 
         /// <summary>Seconds since the silence before a rush began. Set by the visit.</summary>
         public double SinceHush { get; set; } = 99;
 
         /// <summary>What is wrong with it: eyes that go out, smoke that comes off a shade, and the end of one that is there no more.</summary>
-        private void ShowFiend(Actor a, int id, string act, double time, double now, float away, float dt)
+        private void ShowFiend(Actor a, int id, string act, float health, double time, double now, float away, float dt)
         {
             bool isSeen = FiendShow.IsBodySeen(act, time);
             a.Veil(isSeen, isSeen && act != "burn" && FiendShow.EyesShine(id, now, SinceHush));
@@ -214,10 +225,14 @@ namespace LongNight.Play
             {
                 for (float n = dt * 130; n > UnityEngine.Random.value; n--) Specks.Throw(UnityEngine.Random.value < 0.7f ? Speck.Leaf : Speck.Dust, a.Inside(0.6f), Vector3.up * 1.8f, 1.8f, 1, 0.09f, 1.6f, 0.3f);
             }
+            // Under a third of his strength the seams of a leader are open for good, and he runs out of them until the end.
+            if (a.Kind == EntityKind.Reeve && health < 0.34f && UnityEngine.Random.value < dt * 16) Specks.Throw(Speck.Leaf, a.Inside(UnityEngine.Random.Range(0.3f, 0.8f)), Vector3.up * 0.2f, 0.35f, 1, 0.07f, 1.5f, 0.12f);
             if (act != "burn") return;
             // The light comes out between the ribs, and then there is only what the wind takes.
             float k = Mathf.Clamp01((float)time / (a.Kind == EntityKind.Reeve ? 2.4f : 1.5f));
             for (float n = dt * (20 + 70 * k); n > UnityEngine.Random.value; n--) Specks.Throw(UnityEngine.Random.value < 0.55f ? Speck.Ember : Speck.Dust, a.Inside(UnityEngine.Random.value), Vector3.up * (0.8f + k), 0.45f, 1, UnityEngine.Random.value < 0.5f ? 0.05f : 0.3f, 1.4f, 0.22f);
+            // A crowd that burns is one fire for the ear.
+            if (_actors.Count > 40 && id % 5 != 0) return;
             Sound.Loop(-3000 - id, "fire_loop", a.Position + Vector3.up * 0.5f, 0.16f, 1.5f);
         }
 
@@ -238,7 +253,7 @@ namespace LongNight.Play
                 else if (_deaths.TryGetValue(r.Id, out string? death))
                 {
                     _pushed.TryGetValue(r.Id, out Vector3 slide); _deaths.Remove(r.Id); _pushed.Remove(r.Id);
-                    _fallen.Add(new Fallen { Actor = a, IsFiend = true, Slide = slide, Frame = new ActorFrame { position = a.Position, yaw = Space.Yaw(r.Pose.Yaw), act = death, health = 0, lookAt = a.Position + Vector3.down } });
+                    _fallen.Add(new Fallen { Actor = a, IsFiend = true, ByShadow = _drunk.Remove(r.Id), Slide = slide, Frame = new ActorFrame { position = a.Position, yaw = Space.Yaw(r.Pose.Yaw), act = death, health = 0, lookAt = a.Position + Vector3.down } });
                 }
                 else _fallen.Add(new Fallen { Actor = a, Frame = new ActorFrame { position = a.Position, yaw = Space.Yaw(r.Pose.Yaw), act = "dead", lookAt = a.Position + Vector3.down, alert = false } });
             }

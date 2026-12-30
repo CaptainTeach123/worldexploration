@@ -495,6 +495,47 @@ namespace LongNight.Rules.Tests
         // --- Time and memory ---
 
         /// <summary>24 bodies and four players. The budget is 0.5 ms for all packs, on .NET.</summary>
+        /// <summary>The shortcut for finding out what a computer bears: as many as were asked for, from anywhere, at any hour, all at one player, and none that goes away.</summary>
+        [TestCase(48, 1240.0)] [TestCase(120, 1240.0)] [TestCase(120, -1.0)]
+        public void ASwarmComesAndStays(int count, double along)
+        {
+            GameServer s = World.Server(isNew: true, hunts: true); Bot a = Bot.Join(s, "A"); if (along > 0) a.Dev("road", along); s.Clock.Time = 0.3; s.Run(0.5); ServerPlayer p = s.Player(a);
+            Assert.That(s.FiendCount, Is.Zero); a.Dev("swarm", count); s.Tick();
+            Assert.That(s.FiendCount, Is.EqualTo(count)); Assert.That(s.Clock.Phase, Is.EqualTo(DayPhase.Night)); Assert.That(s.Map.IsSanctuary(p.Body.X, p.Body.Z), Is.False);
+            foreach (FiendKind k in Names.Fiends.All) Assert.That(s.Fiends.Any(f => f.Kind == k), k.ToString());
+            int blows = 0; for (int i = 0; i < 40 * 30; i++) { p.Health = p.FullHealth; s.Tick(a, i * 0.01, Buttons.None, Math.Sin(i * 0.01), Math.Cos(i * 0.01)); blows = Math.Max(blows, s.Turns.Count); }
+            Assert.That(s.FiendCount, Is.EqualTo(count)); Assert.That(s.Packs.TrueForAll(k => k.Chosen == p.Id)); Assert.That(blows, Is.InRange(1, 9), "however many there are, few strike at once");
+            Assert.That(s.Fiends.Average(f => GameMath.Distance(f.X, f.Z, p.Body.X, p.Body.Z)), Is.LessThan(12));
+            var gaps = new List<double>(); for (int i = 0; i < s.Fiends.Count; i++) for (int k = 0; k < i; k++) if (s.Fiends[i].IsSolid && s.Fiends[k].IsSolid) gaps.Add(GameMath.Distance(s.Fiends[i].X, s.Fiends[i].Z, s.Fiends[k].X, s.Fiends[k].Z) / (s.Fiends[i].Nature.Radius + s.Fiends[k].Nature.Radius)); gaps.Sort(); TestContext.Out.WriteLine($"{count}: of touching, nearest {gaps[0]:F2}, tenth {gaps[9]:F2}, hundredth {gaps[99]:F2}, under a half {gaps.Count(g => g < 0.5)}");
+            Assert.That(gaps.Count(g => g < 0.5), Is.LessThanOrEqualTo(count / 24), "more than a few that are pushed into one another at this moment"); Assert.That(gaps[count / 4], Is.GreaterThan(0.9));
+            // Sent away in the middle of a blow, whichever it is.
+            for (int i = 0; i < 300 && !s.Fiends.Any(f => f.IsWindingUp); i++) { p.Health = p.FullHealth; s.Tick(); } Assert.That(s.Fiends.Any(f => f.IsWindingUp)); a.Dev("peace"); s.Run(0.2); Assert.That(s.FiendCount, Is.Zero);
+        }
+
+        /// <summary>Those who touch a player are always counted, however many there are.</summary>
+        [Test]
+        public void ACrowdThatIsTooLargeSaysSo()
+        {
+            var c = new Crowd(); for (int i = 0; i < 48; i++) c.Add(new Bulk { Id = 100 - i }); Assert.That(c.IsTooMuch, Is.False); Assert.That(c[0].Id, Is.EqualTo(53));
+            c.Add(new Bulk { Id = 1 }); Assert.That(c.IsTooMuch); Assert.That(c.Count, Is.EqualTo(48)); c.Clear(); Assert.That(c.IsTooMuch, Is.False);
+        }
+
+        /// <summary>Under a third of its strength a hunter goes in first, and those of another temper leave it to the others.</summary>
+        [TestCase(true)] [TestCase(false)]
+        public void WhoeverIsBadlyHurtIsBolderOrMoreCarefulByTheTemperOfThePack(bool goesIn)
+        {
+            PackTemper temper = goesIn ? PackTemper.Hunters : PackTemper.Stalkers; int hurt = 0, blows = 0;
+            for (uint seed = 1; seed <= 6; seed++)
+            {
+                (GameServer s, Bot a, ServerPlayer p) = Demons.Road(seed: seed); Pack k = s.PackOf(p, FiendKind.Ribling, 0, Demons.Ring(8, 5)); k.Temper = temper; k.IsRelentless = true;
+                foreach (Fiend f in k.Members.Take(4)) ((IFoe)f).Suffer(f.FullHealth * 0.7, p, 0, HarmKind.Shadow);
+                var began = new HashSet<Fiend>();
+                for (int i = 0; i < 20 * 30; i++) { p.Health = p.FullHealth; k.Courage = 1; s.Tick(a); foreach (Fiend f in k.Members) if (f.Now != Fiend.State.Act) began.Remove(f); else if (began.Add(f)) { blows++; if (f.IsBadlyHurt) hurt++; } }
+            }
+            TestContext.Out.WriteLine($"{temper}: {hurt} of {blows} blows by the four of eight who are badly hurt"); Assert.That(blows, Is.GreaterThan(30));
+            if (goesIn) Assert.That(hurt, Is.GreaterThan(blows * 0.55)); else Assert.That(hurt, Is.LessThan(blows * 0.35));
+        }
+
         [Test]
         public void TwentyFourBodiesCostLittleAndMakeNoGarbage()
         {
