@@ -80,6 +80,7 @@ namespace LongNight.Interface
             Maps = new MapViews(Hud.Layer);
             Title = new TitleView(root);
             Pages.KeyName = a => KeyName(a);
+            Hud.Places = Pages.Belt;
             _host = new PanelHost(root, () => Hud.LastWord);
             Moments = new MomentView(root, a => KeyName(a));
             _black = Ui.Box("layer");
@@ -94,7 +95,17 @@ namespace LongNight.Interface
 
         // --- Pages ---
 
-        public void OpenJournal() => _host.Show(new JournalPage(Pages, Close));
+        public void OpenJournal() => OpenJournal(0);
+        private void OpenJournal(int tab) => _host.Show(new JournalPage(Pages, OpenPack, tab));
+
+        public void OpenPack() => _host.Show(new PackPage(Pages, OpenJournal));
+        public bool IsPackOpen => _host.Open is PackPage;
+        /// <summary>The key of the pack leaves these pages for it. From any other it does nothing, or a bargain would be lost.</summary>
+        public bool LeadsToPack => _host.Open is JournalPage || _host.Open is MapPage;
+        /// <summary>Does the first thing that can be done with what is chosen.</summary>
+        public void ActOnPack() => (_host.Open as PackPage)?.Act();
+        public void PutOnBelt(int place) => (_host.Open as PackPage)?.PutOnBelt(place);
+        public void SetPackHelp(bool gamepad) => (_host.Open as PackPage)?.SetGamepad(gamepad);
         public void OpenPot() => _host.Show(new PotPage(Pages, Close));
 
         public void OpenMap() { if (Maps.Context != null) _host.Show(new MapPage(Maps.Context, a => KeyName(a))); }
@@ -104,7 +115,7 @@ namespace LongNight.Interface
         public void OpenSettings() => _host.Show(new SettingsPage(Options, () => SettingsClosed?.Invoke()));
 
         public void OpenPause(string where, Action leave, Action quit) =>
-            _host.Show(new PausePage(where, Close, OpenSettings, OpenJournal, leave, quit));
+            _host.Show(new PausePage(where, Close, OpenSettings, OpenJournal, OpenPack, leave, quit));
 
         /// <summary>Opens a trader's goods, or brings them up to date after a purchase, a sale or an argument.</summary>
         public void Shop(string trader, ShopEvent shop)

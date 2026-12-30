@@ -31,7 +31,8 @@ namespace LongNight.Play
             if (ui.Moments.IsTrophyOpen && (input.Pressed(PlayAction.Pause))) ui.Moments.Take();
             else if (ui.IsPageOpen)
             {
-                if (input.ClosesPage) ui.Close();
+                if (TurnsLeaf(input, ui)) { }
+                else if (input.ClosesPage) ui.Close();
                 else if (input.TurnsPage != 0) ui.TurnPage(input.TurnsPage);
                 ui.SteerMap(input.MapSteer, input.Gamepad, dt);
             }
@@ -40,6 +41,7 @@ namespace LongNight.Play
                 if (input.Pressed(PlayAction.Pause)) ui.OpenPause(PlaceName, _leave, _quit);
                 else if (input.Pressed(PlayAction.Journal)) ui.OpenJournal();
                 else if (input.Pressed(PlayAction.Map)) ui.OpenMap();
+                else if (input.Pressed(PlayAction.Pack)) ui.OpenPack();
                 else Act(input, dt);
             }
             if (ui.IsBusy) { _intent.Clear(); _wish = null; return; }
@@ -56,6 +58,28 @@ namespace LongNight.Play
             RawInput raw = input.Read(pointer);
             if (!_aimed && _session.Snapshot != null) { _aimed = true; _intent.Yaw = _session.Snapshot.Self.Body.Yaw; }
             _intent.Frame(raw, Space.ToRulesYaw(_t.Camera.Yaw), _session.View, help, dt);
+        }
+
+        /// <summary>The keys of the pack, the journal and the map go from one to the other. On the page of the pack there are a few more.</summary>
+        private static bool TurnsLeaf(InputReader input, InterfaceRoot ui)
+        {
+            if (!ui.IsPackOpen)
+            {
+                if (!ui.LeadsToPack || !input.Pressed(PlayAction.Pack)) return false;
+                ui.OpenPack();
+                return true;
+            }
+            ui.SetPackHelp(input.Gamepad);
+            if (input.Pressed(PlayAction.Pack)) ui.Close();
+            else if (input.Pressed(PlayAction.Journal)) ui.OpenJournal();
+            else if (input.Pressed(PlayAction.Map)) ui.OpenMap();
+            else if (input.Pressed(input.Gamepad ? PlayAction.BeltUse : PlayAction.Interact)) ui.ActOnPack();
+            else
+            {
+                for (int i = 0; i < Belt.Keys; i++) if (input.Pressed(PlayAction.Slot1 + i)) { ui.PutOnBelt(i); return true; }
+                return false;
+            }
+            return true;
         }
 
         private void Act(InputReader input, float dt)
@@ -82,7 +106,7 @@ namespace LongNight.Play
                 else if (kind == EntityKind.Fire || kind == EntityKind.Clue || kind == EntityKind.Grave) _stage.Busy("kneel", 1.4f);
             }
             if (input.Pressed(PlayAction.Lantern)) { _session.Send(new LanternMessage()); _t.Sound.PlayLayer(new Layer("gear_rattle", 1.4, 1.2), _stage.Ear, 1); }
-            if (input.Pressed(PlayAction.Camp)) { _session.Send(new CampMessage()); if (self.Pack[ItemId.Wood] >= Survival.FireStartWood) _stage.Busy("kneel", 1.6f); }
+            if (input.Pressed(PlayAction.Camp)) MakeCamp(self);
             if (input.Pressed(PlayAction.Rite)) _session.Send(new RiteMessage());
             ReadCraft(input, self, dt);
             if (input.Pressed(PlayAction.Cook))
@@ -97,17 +121,26 @@ namespace LongNight.Play
                 _session.Send(new EquipMessage(self.Weapons[(at + 1) % self.Weapons.Count]));
                 _t.Sound.PlayLayer(new Layer("gear_rattle", 1.6), _stage.Ear, 1);
             }
-            if (self.Pack[Belt.Order[_belt]] <= 0) _belt = Belt.Next(self.Pack, _belt, 1);
-            if (input.Pressed(PlayAction.BeltNext)) { _belt = Belt.Next(self.Pack, _belt, 1); _t.Sound.Play("ui_move"); }
-            if (input.Pressed(PlayAction.BeltBack)) { _belt = Belt.Next(self.Pack, _belt, -1); _t.Sound.Play("ui_move"); }
-            if (input.Pressed(PlayAction.BeltUse)) Use(_belt, self);
-            for (int i = 0; i < Belt.Keys; i++) if (input.Pressed(PlayAction.Slot1 + i)) Use(i, self);
+            if (self.Pack[Places[_belt]] <= 0) _belt = Places.Next(self.Pack, _belt, 1);
+            if (input.Pressed(PlayAction.BeltNext)) { _belt = Places.Next(self.Pack, _belt, 1); _t.Sound.Play("ui_move"); }
+            if (input.Pressed(PlayAction.BeltBack)) { _belt = Places.Next(self.Pack, _belt, -1); _t.Sound.Play("ui_move"); }
+            if (input.Pressed(PlayAction.BeltUse)) Use(Places[_belt], self);
+            for (int i = 0; i < Belt.Keys; i++) if (input.Pressed(PlayAction.Slot1 + i)) Use(Places[i], self);
         }
 
-        private void Use(int place, SelfState self)
+        private BeltPlaces Places => _t.Interface.Pages.Belt;
+
+        private void MakeCamp(SelfState self)
         {
-            ItemId item = Belt.Order[place];
+            _session.Send(new CampMessage());
+            if (self.Pack[ItemId.Wood] >= Survival.FireStartWood) _stage.Busy("kneel", 1.6f);
+        }
+
+        /// <summary>From the belt and from the page of the pack.</summary>
+        private void Use(ItemId item, SelfState self)
+        {
             if (self.Pack[item] <= 0) { _t.Sound.Play("refuse"); return; }
+            if (item == ItemId.Wood) { MakeCamp(self); return; }
             if (item == ItemId.Yarrow && IsProfessor) { ShareHerb(self); return; }
             _session.Send(new UseMessage(item));
             string cue = Items.Get(item).Food != null ? "meal" : item == ItemId.Salt ? "salt_pour" : item == ItemId.Bandage ? "cloth_move" : "gather";

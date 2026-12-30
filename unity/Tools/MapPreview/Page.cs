@@ -43,7 +43,7 @@ namespace LongNight.MapPreview
         public string Backdrop { get; set; } = "";
         public (string Name, double X, double Z)[] Mates { get; set; } = Array.Empty<(string, double, double)>();
 
-        private static string N(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+        internal static string N(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
 
         public void Write(string file, string uss)
         {
@@ -103,7 +103,7 @@ namespace LongNight.MapPreview
         private void Line(string icon, string name, string blurb, bool chosen) =>
             _b.Append($"<div class='line {(chosen ? "map-chosen" : "")}'>{Svg(icon, 50, "rgb(230,220,198)")}<div class=line-text><div class=line-name>{name}</div>{(blurb.Length > 0 ? $"<div class=line-blurb>{blurb}</div>" : "")}</div></div>");
 
-        private static string Svg(string icon, double size, string tone)
+        internal static string Svg(string icon, double size, string tone)
         {
             var b = new StringBuilder($"<svg width={N(size)} height={N(size)} viewBox='0 0 48 48' style='flex-shrink:0;overflow:visible'>");
             foreach (Drawing d in Icons.Of(icon))
@@ -195,7 +195,7 @@ namespace LongNight.MapPreview
         }
 
         /// <summary>The style sheet of Unity in the words of a browser.</summary>
-        private string Css(string uss, string folder)
+        internal static string Css(string uss, string folder)
         {
             uss = Regex.Replace(uss, @"-unity-font-definition: url\(""([^""]+)\.ttf""\)", "font-family: '$1'");
             uss = Regex.Replace(uss, "-unity-text-align: (\\w+)-(\\w+)", "text-align: $2");

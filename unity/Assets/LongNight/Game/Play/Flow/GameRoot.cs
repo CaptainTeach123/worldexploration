@@ -68,6 +68,9 @@ namespace LongNight.Play
             InterfaceRoot ui = _t.Interface;
             ui.Heard += cue => _t.Sound.Play(cue);
             ui.SettingsClosed += _t.Settings.Save;
+            BeltPlaces belt = ui.Pages.Belt;
+            belt.Read(profile["belt"]);
+            belt.Changed += () => { profile["belt"] = belt.Write(); profile.Save(); };
             TitleView title = ui.Title;
             title.Name = profile["name"] ?? "";
             title.Address = profile["address"] ?? "";
@@ -127,7 +130,7 @@ namespace LongNight.Play
             InputReader i = _t.Input;
             string K(PlayAction a) => i.NameOf(a);
             if (i.Gamepad) return $"The left stick walks and the right one aims. {K(PlayAction.Light)} strikes, {K(PlayAction.Guard)} guards, {K(PlayAction.Dodge)} dodges, {K(PlayAction.Interact)} speaks and gathers.";
-            return $"{K(PlayAction.Forward)} {K(PlayAction.Left)} {K(PlayAction.Back)} {K(PlayAction.Right)} walk, and you look where the mouse points. {K(PlayAction.Light)} strikes, {K(PlayAction.Guard)} guards, {K(PlayAction.Dodge)} dodges. {K(PlayAction.Lantern)} lights the lantern, {K(PlayAction.Camp)} makes a fire, {K(PlayAction.Interact)} speaks and gathers, {K(PlayAction.Journal)} opens the journal and your pack, {K(PlayAction.Map)} the map, and {K(PlayAction.WayOut)} shows the way out.";
+            return $"{K(PlayAction.Forward)} {K(PlayAction.Left)} {K(PlayAction.Back)} {K(PlayAction.Right)} walk, and you look where the mouse points. {K(PlayAction.Light)} strikes, {K(PlayAction.Guard)} guards, {K(PlayAction.Dodge)} dodges. {K(PlayAction.Lantern)} lights the lantern, {K(PlayAction.Camp)} makes a fire, {K(PlayAction.Interact)} speaks and gathers, {K(PlayAction.Journal)} opens the journal, {K(PlayAction.Pack)} your pack, {K(PlayAction.Map)} the map, and {K(PlayAction.WayOut)} shows the way out.";
         }
 
         private async void Go(Way way)

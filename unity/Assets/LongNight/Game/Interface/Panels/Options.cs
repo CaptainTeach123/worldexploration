@@ -179,10 +179,10 @@ namespace LongNight.Interface
     /// <summary>The way out, the settings, and a rest when nobody else is playing.</summary>
     internal sealed class PausePage : Page
     {
-        public PausePage(string where, Action goOn, Action settings, Action journal, Action leave, Action quit) : base("A breath")
+        public PausePage(string where, Action goOn, Action settings, Action journal, Action pack, Action leave, Action quit) : base("A breath")
         {
             Body.Add(Ui.Text(where, "epithet"));
-            foreach ((string word, Action deed) in new[] { ("Go on", goOn), ("Journal and pack", journal), ("Settings", settings), ("Leave for the title", leave), ("Close the game", quit) })
+            foreach ((string word, Action deed) in new[] { ("Go on", goOn), ("Pack", pack), ("Journal", journal), ("Settings", settings), ("Leave for the title", leave), ("Close the game", quit) })
             {
                 Button b = Ui.Word(word, deed);
                 b.name = word; b.style.alignSelf = Align.FlexStart;

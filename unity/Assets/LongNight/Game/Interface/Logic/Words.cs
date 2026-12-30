@@ -224,7 +224,7 @@ namespace LongNight.Interface
     {
         public const int Keys = 10;
 
-        /// <summary>The first ten have number keys. The rest are used from the pack.</summary>
+        /// <summary>Everything that can be used, as it lies on a new belt. The first ten have number keys. What the player has moved is in <see cref="BeltPlaces"/>.</summary>
         public static readonly IReadOnlyList<ItemId> Order = new[]
         {
             ItemId.Bandage, ItemId.Bread, ItemId.Oil, ItemId.Rowan, ItemId.Salt, ItemId.Silver, ItemId.Tripwire, ItemId.Bell, ItemId.Stew, ItemId.Broth,
@@ -235,12 +235,13 @@ namespace LongNight.Interface
         private static bool Contains(ItemId item) { foreach (ItemId i in Order) if (i == item) return true; return false; }
 
         /// <summary>The next thing on the belt that is carried. Returns the present one when there is no other.</summary>
-        public static int Next(Inventory pack, int from, int step)
+        public static int Next(Inventory pack, int from, int step, IReadOnlyList<ItemId>? order = null)
         {
-            for (int i = 1; i <= Order.Count; i++)
+            order ??= Order;
+            for (int i = 1; i <= order.Count; i++)
             {
-                int at = ((from + i * step) % Order.Count + Order.Count) % Order.Count;
-                if (pack[Order[at]] > 0) return at;
+                int at = ((from + i * step) % order.Count + order.Count) % order.Count;
+                if (pack[order[at]] > 0) return at;
             }
             return from;
         }

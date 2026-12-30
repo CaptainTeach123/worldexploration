@@ -16,7 +16,7 @@ namespace LongNight.Interface
         /// <summary>Predicted, so that it answers at once.</summary>
         public double stamina;
         public string? prompt;
-        /// <summary>The place on <see cref="Belt.Order"/> that a gamepad would use.</summary>
+        /// <summary>The place on the belt that a gamepad would use.</summary>
         public int belt;
         public bool gamepad;
         /// <summary>Null when no beast is fighting the company.</summary>
@@ -49,6 +49,7 @@ namespace LongNight.Interface
             _sayName = Ui.Text("", "say-name fell-italic backed"), _sayText = Ui.Text("", "say-text backed"), _questTitle = Ui.Text("", "quest-title fell"), _questText = Ui.Text("", "quest-text backed"),
             _bossName = Ui.Text("", "boss-name fell"), _bossWord = Ui.Text("", "boss-word italic"), _middle = Ui.Text("", "fell"), _omenText = Ui.Text("", "fell-italic backed"), _measure = Ui.Text("", "measure"), _state = Ui.Text("", "ember italic");
         private readonly VisualElement _prompt, _say, _quest, _boss, _toasts, _party, _rites, _crafts, _manaBox, _belt, _omen, _pot;
+        private readonly Label _packKey = Ui.Text("", "key craft-key");
         private readonly Gauge _potGauge = new Gauge(Ui.Ember, 8);
         private readonly List<Slot> _slots = new List<Slot>();
         private readonly List<(Label Label, float Until)> _notes = new List<(Label, float)>();
@@ -86,7 +87,7 @@ namespace LongNight.Interface
             _manaBox = Ui.Box("hidden", Spacer(7), _mana);
             VisualElement vitals = Ui.Box("vitals", _rites, _crafts, Ui.Box("arms backed", _arm, _armName, _purse, _state), _health, Spacer(7), _breath, _manaBox, Ui.Box("small-gauges", _food, _oil));
             _state.style.marginLeft = 22;
-            _belt = Ui.Box("belt");
+            _belt = Ui.Box("belt", Ui.Box("pack-hint backed", _packKey, Ui.Text("Pack")));
             for (int i = 0; i < Belt.Keys; i++) AddSlot(i);
             _prompt = Ui.Box("prompt hidden", _promptKey, _promptText);
             _say = Ui.Box("say fades gone", _sayName, _sayText);
@@ -228,16 +229,22 @@ namespace LongNight.Interface
             _state.Say(self.IsUnderPact ? "Do not be touched" : self.IsSpared ? "Spared, once" : self.IsOverlooked ? "Overlooked" : "");
         }
 
+        /// <summary>How the player has laid out the belt.</summary>
+        internal BeltPlaces Places { get; set; } = new BeltPlaces();
+        private int _laid;
+
         private void StepBelt(SelfState self, in HudFrame f)
         {
-            if (ReferenceEquals(self.Pack, _pack) && f.belt == _chosen && f.gamepad == _gamepad) return;
-            _pack = self.Pack; _chosen = f.belt; _gamepad = f.gamepad;
+            // Keys may be changed at any time.
+            if (f.gamepad != _gamepad || Time.frameCount % 60 == 0 || _packKey.text.Length == 0) _packKey.Say(KeyName(PlayAction.Pack));
+            if (ReferenceEquals(self.Pack, _pack) && f.belt == _chosen && f.gamepad == _gamepad && Places.Version == _laid) return;
+            _pack = self.Pack; _chosen = f.belt; _gamepad = f.gamepad; _laid = Places.Version;
             for (int i = 0; i < _slots.Count; i++)
             {
                 Slot s = _slots[i];
                 // The last place shows what a gamepad has chosen from beyond the ten.
                 int at = i == Belt.Keys - 1 && f.gamepad && f.belt >= Belt.Keys ? f.belt : i;
-                ItemId item = Belt.Order[at];
+                ItemId item = Places[at];
                 int count = self.Pack[item];
                 s.Icon.Name = item.Name();
                 s.Count.Say(count > 1 ? count.ToString() : "");

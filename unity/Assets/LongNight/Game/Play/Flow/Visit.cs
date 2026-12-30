@@ -101,6 +101,8 @@ namespace LongNight.Play
             p.Ask = _session.Send;
             p.AtFire = IsAtFire;
             p.Near = Near;
+            p.Use = item => { if (_session.Snapshot != null) Use(item, _session.Snapshot.Self); };
+            p.Pace = Pace.Of(_session.Cycle);
         }
 
         private bool IsAtFire()

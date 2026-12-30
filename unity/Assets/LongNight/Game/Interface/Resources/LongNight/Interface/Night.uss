@@ -199,3 +199,85 @@ ScrollView > .unity-scroll-view__content-and-vertical-scroll-container > .unity-
 .ahead-flat { position: absolute; left: -36px; top: -36px; width: 72px; height: 72px; scale: 1 0.67; opacity: 0.72; }
 .ahead-sign { width: 72px; height: 72px; }
 .ahead-text { position: absolute; left: -210px; width: 420px; top: 34px; font-size: 23px; white-space: normal; -unity-text-align: upper-center; color: rgb(226, 208, 170); transition-property: opacity; transition-duration: 0.6s; }
+
+/* --- The pack --- */
+.pack-hint { flex-direction: row; align-items: center; margin-right: 10px; margin-bottom: 4px; padding-left: 10px; font-size: 24px; color: rgb(214, 202, 176); }
+.pack-head { flex-direction: row; align-items: center; margin-bottom: 8px; }
+.pack-head > .word { margin-right: 44px; }
+.pack-purse { font-size: 36px; margin-left: 12px; }
+.pack-page { flex-direction: row; flex-grow: 1; flex-shrink: 1; margin-top: 16px; }
+.pack-body { width: 400px; flex-shrink: 0; }
+.pack-who { font-size: 44px; }
+.pack-calling { font-size: 25px; color: rgb(168, 156, 132); white-space: normal; }
+.pack-figure { flex-grow: 1; flex-shrink: 1; min-height: 0; margin: 10px 0 14px 0; background-size: contain; background-position: center; background-repeat: no-repeat; }
+.pack-vital { flex-direction: row; align-items: center; min-height: 42px; }
+.pack-vital-gauge { flex-grow: 1; margin: 0 16px 0 14px; }
+.pack-vital-text { width: 112px; font-size: 25px; -unity-text-align: middle-right; }
+.pack-condition { font-size: 24px; color: rgb(224, 144, 74); white-space: normal; min-height: 32px; margin-top: 4px; }
+.pack-shelf-name { font-size: 31px; color: rgb(207, 196, 171); margin-bottom: 6px; }
+.pack-middle { flex-grow: 1; flex-shrink: 1; margin: 0 40px 0 56px; }
+.pack-shelves { flex-grow: 1; flex-shrink: 1; }
+.pack-shelf { margin-bottom: 11px; }
+.pack-grid { flex-direction: row; flex-wrap: wrap; }
+.pack-slot { width: 142px; height: 142px; margin: 0 8px 8px 0; flex-shrink: 0; align-items: center; justify-content: center; background-color: rgba(38, 32, 26, 0.62); border-width: 2px; border-color: rgba(168, 156, 132, 0.26); transition-property: background-color, border-color; transition-duration: 0.12s; }
+.pack-slot-bare { background-color: rgba(28, 24, 20, 0.28); border-color: rgba(168, 156, 132, 0.1); }
+.pack-slot:hover { background-color: rgba(70, 52, 36, 0.7); }
+.pack-slot-bare:hover { background-color: rgba(28, 24, 20, 0.28); }
+.pack-slot-on { border-color: rgba(224, 144, 74, 0.62); border-bottom-width: 5px; }
+.pack-slot-gone > .pack-icon { opacity: 0.3; }
+.pack-slot-chosen { background-color: rgba(92, 58, 32, 0.72); border-color: rgb(236, 206, 156); }
+.pack-slot:focus { border-color: rgb(255, 205, 150); background-color: rgba(112, 68, 36, 0.8); }
+.pack-count { position: absolute; right: 9px; bottom: 7px; font-size: 31px; }
+.pack-key { position: absolute; left: 9px; top: 3px; font-size: 23px; color: rgb(224, 144, 74); }
+.pack-load { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background-color: rgba(168, 156, 132, 0.14); }
+.pack-load-fill { height: 4px; background-color: rgba(168, 156, 132, 0.62); }
+.pack-notches { position: absolute; left: 9px; bottom: 11px; flex-direction: row; }
+.pack-notch { width: 7px; height: 17px; margin-right: 5px; background-color: rgb(224, 144, 74); }
+.pack-worn { width: 110px; height: 110px; margin-bottom: 0; }
+.pack-belt-word { font-size: 24px; color: rgb(168, 156, 132); margin: 8px 0 7px 0; white-space: normal; }
+.pack-belt { flex-direction: row; margin-right: 15px; }
+.pack-belt > .pack-place { flex-grow: 1; flex-shrink: 1; flex-basis: 0; width: auto; height: 92px; margin: 0 7px 0 0; }
+.pack-place > .pack-count { font-size: 23px; right: 6px; bottom: 3px; }
+.pack-place > .pack-key { left: 7px; top: 1px; font-size: 21px; }
+.pack-place > .pack-load { display: none; }
+.pack-belt-open > .pack-place { border-color: rgba(224, 144, 74, 0.8); }
+.pack-belt-open > .pack-place:focus { border-color: rgb(255, 225, 180); }
+.pack-right { width: 590px; flex-shrink: 0; }
+.pack-about { flex-grow: 1; flex-shrink: 1; padding: 26px 30px 20px 30px; background-color: rgba(30, 25, 20, 0.6); border-width: 1px; border-color: rgba(168, 156, 132, 0.24); }
+.pack-about-head { flex-direction: row; align-items: center; margin-bottom: 18px; }
+.pack-picture { width: 176px; height: 176px; flex-shrink: 0; align-items: center; justify-content: center; background-color: rgba(8, 7, 6, 0.6); border-width: 1px; border-color: rgba(168, 156, 132, 0.4); }
+.pack-title { flex-grow: 1; flex-shrink: 1; margin-left: 24px; }
+.pack-kind { font-size: 24px; color: rgb(224, 144, 74); white-space: normal; }
+.pack-name { font-size: 44px; white-space: normal; }
+.pack-about-text { flex-grow: 1; flex-shrink: 1; }
+.pack-tale { font-size: 29px; color: rgb(207, 196, 171); white-space: normal; margin-bottom: 18px; }
+.pack-effect { font-size: 27px; white-space: normal; margin-bottom: 9px; }
+.pack-room { font-size: 25px; color: rgb(168, 156, 132); white-space: normal; margin-top: 4px; }
+.pack-edge { font-size: 27px; color: rgb(224, 144, 74); margin-bottom: 10px; white-space: normal; }
+.pack-quality { flex-direction: row; align-items: flex-start; margin-bottom: 12px; }
+.pack-quality-text { flex-grow: 1; flex-shrink: 1; margin-left: 14px; }
+.pack-compare { margin: 0 0 14px 0; }
+.pack-row { flex-direction: row; align-items: center; min-height: 36px; }
+.pack-row-name { width: 196px; font-size: 26px; color: rgb(207, 196, 171); }
+.pack-row-dots { width: 158px; font-size: 23px; align-items: center; }
+.pack-dot { width: 16px; height: 16px; margin-right: 8px; border-radius: 8px; border-width: 1px; border-color: rgba(168, 156, 132, 0.5); }
+.pack-dot-full { background-color: rgb(230, 220, 198); }
+.pack-dot-more { background-color: rgb(224, 144, 74); border-color: rgb(224, 144, 74); }
+.pack-dot-dim { background-color: rgba(168, 156, 132, 0.55); }
+.pack-acts { flex-direction: row; flex-wrap: wrap; margin-top: 12px; border-top-width: 1px; border-color: rgba(168, 156, 132, 0.24); padding-top: 8px; }
+.pack-act { flex-direction: row; align-items: center; font-size: 32px; padding: 6px 4px; margin: 0 34px 0 0; align-self: flex-start; }
+.pack-alone { font-size: 24px; color: rgb(168, 156, 132); white-space: normal; margin-top: 6px; }
+.pack-help { font-size: 23px; color: rgb(168, 156, 132); white-space: normal; margin-top: 12px; }
+/* Large words or a narrow screen leave less room beside one another. */
+.pack-narrow > .pack-body { width: 316px; }
+.pack-narrow > .pack-middle { margin: 0 26px 0 30px; }
+.pack-narrow > .pack-right { width: 470px; }
+.pack-narrow .pack-slot { width: 128px; height: 128px; }
+.pack-narrow .pack-worn { width: 97px; height: 88px; }
+.pack-narrow .pack-place { width: auto; height: 78px; margin-right: 5px; }
+.pack-narrow .pack-about { padding: 18px 20px 12px 20px; }
+.pack-narrow .pack-picture { width: 112px; height: 112px; }
+.pack-narrow .pack-about-head { margin-bottom: 12px; }
+.pack-narrow .pack-row-name { width: 168px; }
+.pack-narrow .pack-row-dots { width: 128px; }
+.pack-narrow .pack-dot { margin-right: 5px; }

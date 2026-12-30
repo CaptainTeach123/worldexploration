@@ -14,6 +14,7 @@ namespace LongNight.MapPreview
     {
         private static void Main(string[] args)
         {
+            if (args.Length > 1 && args[0] == "pack") { PackPreview.Write(args[1], args.Length > 2 ? args[2] : ""); return; }
             string folder = args.Length > 0 ? args[0] : "map-preview";
             Directory.CreateDirectory(folder);
             var map = new WorldMap();

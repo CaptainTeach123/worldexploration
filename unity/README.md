@@ -29,7 +29,7 @@ For Windows 10 or 11 with a graphics card like the RTX 3080. You need about 30 G
 
 - Before you press Play, the scene shows the houses in a plain afternoon light on a bare ground, and a line at the top says that this only stands in. Trees, weather, people and the real light are made when the game starts.
 - In the first minutes many things may be plain blue for a moment, because Unity compiles each shader when it is first seen. Look around, wait, and play again.
-- On the title page, choose who you are and then *Walk alone*. W A S D walk, and you look where the mouse points. The left mouse button strikes, M opens the map, O shows the way out of the city, Escape opens the menu, and F3 shows the pictures per second.
+- On the title page, choose who you are and then *Walk alone*. W A S D walk, and you look where the mouse points. The left mouse button strikes, I opens your pack, M opens the map, O shows the way out of the city, Escape opens the menu, and F3 shows the pictures per second.
 - Set the size of the Game window (the menu that says *Free Aspect*) to *Full HD* or *QHD*. Left alone, the game is drawn as small as the window and stretched, which looks soft and grainy. The editor is slower than the finished game, so judge the speed there.
 
 **6. Make a game that runs without Unity.** Choose *Long Night > Make a Windows Game*. Or close Unity, open PowerShell in the folder `unity`, and run:
@@ -105,6 +105,7 @@ Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera
 | Keys, sounds, ambience, score | The same tests: no key twice, every sound of the server and every layer has a cue, music changes on the bar |
 | Ways | `WayTests`: 160 places inside the walls to the gate, every shop, every landmark and every stage, step by step against the real solids. No way through the river, from both banks. An answer at 700 places in the wood |
 | Maps | `ChartTests` for places, turning, secrets and seams. The page and the small map drawn in a web browser from the game's own pieces and `Night.uss`, and looked at. Not seen in Unity |
+| Pack | `PackTests` for shelves, room, belt, words and dots. The page drawn in a web browser with `Night.uss` at three sizes of words. Not seen in Unity, and mouse, keys and gamepad on it are untried |
 | Look of marks and effect pictures | Painted with the game's own code and looked at |
 | Layout of the interface | Drawn in a web browser from `Night.uss`. UI Toolkit may break lines elsewhere |
 | Time from a key to the picture, alone at 60 frames a second | `FeelTests`, with the real session and server: 25 ms, at worst 33. The rest of Unity's own way to the screen is not in it |
@@ -154,6 +155,21 @@ Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera
 - *Settings > Play* has *Small map* (no, usual, large) and *Show the way* (no, on the maps, on the ground too). The key for the way out shows that way whatever is set.
 - The map does not stop the world, not even alone. The journal does not either.
 - To look at the maps without Unity: `dotnet run -c Release -- <folder>` in `unity/Tools/MapPreview` writes every piece as PNG and both maps as web pages.
+
+**Pack.** I opens it (left shoulder and Start on a gamepad), and a word at the top of the journal leads there. It does not stop the world. The sign beside the belt tells the key.
+
+| Part | Does |
+|---|---|
+| `Game/Interface/Logic/Pack` | No engine. `PackSheet` sorts what is carried onto shelves, `PackWords` says what a thing does with numbers asked of the rules, `Arsenal` gives the dots by which two weapons are compared, `BeltPlaces` is the belt as the player has laid it out |
+| `Game/Interface/Pack` | `PackPage` with `PackBody` (figure, gauges, worn trophies), `PackSlot` and `PackAbout` (the chosen thing and what can be done with it) |
+| `Resources/LongNight/Interface/Figures` | The five callings as pictures of 512 by 1024, rendered from the game's own bodies while they stand at rest |
+
+- E, X on a gamepad, or a double click does the first thing at once. Giving away needs its button. The number keys put what is chosen on that place of the belt.
+- The belt is kept in `profile.json` under `belt`, one for all characters. The server knows nothing of it.
+- Slots are made once. The page compares one number several times a second and lays itself out only when that has changed.
+- **For what is coming:** `PackThing.Gear` holds edge, qualities, name and history of a piece, and the page shows whatever is set. New items after `Relic` land on the shelf *For the smith*. Nothing in the game sets either yet.
+- Nothing can be dropped, because the rules know no such thing.
+- To look at it without Unity: `dotnet run -c Release -- pack <folder>` in `unity/Tools/MapPreview` writes web pages of an empty, a usual and a full pack, with a real server behind them.
 
 **Company.** "Open your world" listens on TCP port 7777, and the note at the start names the addresses. Over the internet the host has to forward that port or share a VPN.
 
@@ -218,7 +234,7 @@ The recordings were made without beasts, and leave out clues, folklore, death an
 
 - **Send the first two through `ClientSession.Send`.** It begins the act in the predicted body in the same frame, unless `Healer` says that the server will refuse it. `ClientSession.WhyNotCast` and `WhyNotTurn` give the reason in words, or null. `CanCast` makes no words and is the one to ask in every frame.
 - **Such a message keeps its place among the commands.** The server acts on it after the command that was sent before it, and `SelfState.Answered` counts those it has dealt with. So prediction runs them again at the right step and never has to be corrected. Any later act that no button asks for should go the same way: `PlayerStep.Begin`.
-- **On the screen** (`Visit.Craft.cs`, `Effects/Auras.cs`). Y, or a side button of the mouse, casts on the companion whom she points at (`Targets.ToMend`), the wounded first, and on herself when it is nobody, with Alt held, or with U. I turns her into the shadow and back, and N shares a herb. On a gamepad these are LB with RB, LT, RT and the right stick pressed. Rings on the ground are painted once (`RingPicture`) and use the material of the marks, so nothing has to be built anew for them. Nobody has seen any of it in Unity yet.
+- **On the screen** (`Visit.Craft.cs`, `Effects/Auras.cs`). Y, or a side button of the mouse, casts on the companion whom she points at (`Targets.ToMend`), the wounded first, and on herself when it is nobody, with Alt held, or with U. P turns her into the shadow and back, and N shares a herb. On a gamepad these are LB with RB, LT, RT and the right stick pressed. Rings on the ground are painted once (`RingPicture`) and use the material of the marks, so nothing has to be built anew for them. Nobody has seen any of it in Unity yet.
 - **The shadow of herself.** `CharacterState.shadow` goes from 0 to 1 over the act `turn_shadow` and back over `turn_light` (`Shade`). What the body makes of it is up to the character view.
 - **Her sounds** are recipes in `LayerTable`, made of recordings that were there: `cast`, `spell`, `turn_shadow`, `turn_light`.
 - **Her lines are not recorded yet.** `story_professor` and the five `say_*_hail_professor` are silent, and `SoundTests` lists them.
