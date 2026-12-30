@@ -1,0 +1,85 @@
+/**
+ * Exports every distinct building, prop, tree, rock, plant, weapon and small object of the browser game as mesh files for Unity.
+ *   TLN_SOURCE=<folder of raw exports> npx tsx tools/unity/meshes.ts
+ * Sculpted props come from <source>/props/<name>.low.glb.
+ * Writes unity/Assets/LongNight/Art/Meshes/<group>/<name>.lnm and Art/Meshes/catalog.json.
+ */
+import { rmSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { MeshoptSimplifier } from 'meshoptimizer';
+import * as THREE from 'three/webgpu';
+import { MeshBuilder } from '@nocturne/engine/renderer/meshBuilder';
+import type { Placement } from '@tln/game/world/types';
+import { WorldMap, type SceneFile } from '@tln/game/world/worldMap';
+import { Cast } from '../../apps/client/src/characters/cast';
+import { TUFTS } from '../../apps/client/src/kit/trees';
+import { produce, type GeoRequest } from '../../apps/client/src/view/geometryWorker';
+import { buildProp } from '../../apps/client/src/kit/props';
+import { TILES, type Library } from '../../apps/client/src/view/library';
+import { buildThing } from '../../apps/client/src/view/things';
+import { ART, borrow, json, put, ROOT, SOURCE, writeMesh, type Part } from './lib';
+import { prototypes } from './prototypes';
+
+const { VARIANTS, TURN } = borrow('apps/client/src/view/flora.ts', 'const VARIANTS', 'const WHITE', ['VARIANTS', 'TURN']) as { VARIANTS: Record<string, number>; TURN: Record<string, number[][]> };
+const { SURF } = borrow('apps/client/src/view/library.ts', 'const SURF', '/** Every material in the game', ['SURF'], {}, (s) => s) as { SURF: Record<string, { tile: number }> };
+/** Tiled surfaces get UVs in metres. Cards of foliage, glass and flames keep 0..1 across the picture. */
+const METRES: Record<string, number> = { ...Object.fromEntries(Object.entries(SURF).map(([k, v]) => [k, v.tile])), stained: TILES.stained, pane: TILES.pane };
+
+const out = `${ART}Meshes/`; rmSync(out, { recursive: true, force: true });
+const catalog: Record<string, unknown>[] = []; let bytes = 0;
+const same = (a: Part[], b: Part[]): boolean => a.length === b.length && a.every((p, i) => p.mat === b[i].mat && p.index.length === b[i].index.length && p.attrs.position.a.length === b[i].attrs.position.a.length && Array.prototype.every.call(p.attrs.position.a, (v: number, k: number) => v === b[i].attrs.position.a[k]));
+/** Writes one prototype. Levels that repeat the one before are left out, and `fade` keeps the distance of each one that stays. */
+function save(group: string, name: string, levels: Part[][], ends: number[], marks: { name: string; x: number; y: number; z: number }[] = [], extra: Record<string, unknown> = {}): void {
+  const lods: Part[][] = [], until: number[] = [];
+  levels.forEach((l, i) => { if (lods.length && same(l, lods[lods.length - 1])) until[until.length - 1] = ends[i]; else { lods.push(l); until.push(ends[i]); } });
+  const file = `${group}/${name}.lnm`, w = writeMesh(out + file, name, lods, marks, METRES); bytes += w.bytes;
+  catalog.push({ name, group, file, lods: w.lods.map((l, i) => ({ ...l, until: until[i] })), size: w.size, centre: w.centre, materials: w.materials, marks: marks.length ? marks.length : undefined, ...extra });
+}
+const parts = (b: MeshBuilder): Part[] => [...b.build()].map(([mat, g]) => ({ mat, attrs: Object.fromEntries(Object.entries(g.attributes).map(([k, a]) => [k, { a: a.array, n: a.itemSize }])), index: g.index!.array }));
+const group = (g: THREE.Object3D): Part[] => { const o: Part[] = []; g.traverse((m) => { if (m instanceof THREE.Mesh) o.push({ mat: (m.material as THREE.Material).name, attrs: Object.fromEntries(Object.entries((m.geometry as THREE.BufferGeometry).attributes).map(([k, a]) => [k, { a: a.array as Float32Array, n: a.itemSize }])), index: (m.geometry as THREE.BufferGeometry).index!.array }); }); return o; };
+const proto = (kind: string, seed: number, detail: number): Part[] => produce({ id: 0, t: 'proto', kind, seed, detail, tiles: TILES } as GeoRequest).parts;
+
+// Buildings and props. Distances are those of the browser game on its highest setting.
+const map = new WorldMap(JSON.parse(readFileSync(`${ROOT}assets/scenes/world.json`, 'utf8')) as SceneFile), { list } = prototypes(map);
+for (const [name, p] of list) {
+  const made = ([2, 1, 0] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; buildProp(b, p as Placement); return { parts: parts(b), marks: b.marks }; }), big = ['house', 'church', 'forge', 'cottage', 'gatehouse', 'wall', 'tower', 'archway', 'bridge'].includes(p.kind);
+  save(big ? 'Buildings' : 'Props', name, made.map((m) => m.parts), big ? [78, 170, 750] : [40, 110, 260], made[0].marks, { kind: p.kind });
+}
+save('Buildings', 'portcullis', [proto('portcullis', 1, 1)], [750], [], { kind: 'portcullis' });
+
+// Trees, rocks and undergrowth.
+const D = 64;
+for (const [kind, n] of Object.entries(VARIANTS)) for (let v = 0; v < n; v++) {
+  const far = kind === 'oldoak' ? 1.8 : 1, levels = kind === 'sapling' || kind === 'rock' ? [0, 1, 2] : [0, 1, 2, 3], ends = [D * 0.42 * far, D * far, D * 2.7 * far, 640].slice(0, levels.length); ends[ends.length - 1] = 640;
+  save('Trees', `${kind}_${v}`, levels.map((d) => proto(kind, 1000 + v * 77 + kind.length, d)), ends.map((e) => Math.round(e)), [], { kind, tints: TURN[kind === 'oldoak' ? 'oak' : kind] ?? TURN.other });
+}
+for (const [kind, t] of Object.entries(TUFTS)) for (let v = 0; v < t.n; v++) save('Undergrowth', `${kind}_${v}`, (t.near ? [0] : [0, 1]).map((d) => proto(`tuft_${kind}`, v + 1, d)), t.near ? [19] : [16, 44], [], { kind, flat: t.flat ? true : undefined, tints: TURN[kind] ?? TURN.other });
+
+// Things that come and go: fires, wards, plants to gather, evidence.
+const lib = { get: (name: string) => Object.assign(new THREE.Material(), { name }) } as unknown as Library;
+for (const kind of ['fire', 'ward', 'tripwire', 'bolt']) save('Things', kind, [group(buildThing(lib, kind, '', 0))], [120], [], { kind });
+for (const [kind, n] of Object.entries({ wood: 3, rowan: 3, mushroom: 3, berries: 3, turnip: 3, yarrow: 3 })) for (let v = 0; v < n; v++) save('Things', `gather_${kind}_${v}`, [group(buildThing(lib, 'gather', kind, v))], [90], [], { kind: `gather_${kind}` });
+for (let v = 0; v < 2; v++) save('Things', `clue_${v}`, [group(buildThing(lib, 'clue', '', v))], [90], [], { kind: 'clue' });
+// Weapons and the lantern: the grip is at the origin and the point is along +Y.
+const forge = Object.assign(Object.create(Cast.prototype) as { buildGear(n: string): THREE.Group }, { lib });
+for (const kind of ['sword', 'spear', 'axe', 'crossbow', 'knife', 'lantern']) save('Gear', kind, [group(forge.buildGear(kind))], [120], [], { kind });
+
+// Sculpted props, standing on their origin with the front along +Z, with two lighter levels.
+if (!SOURCE) throw new Error('Set TLN_SOURCE to the folder of raw exports');
+const { SCULPT } = borrow('apps/client/src/view/worldView.ts', 'const SCULPT', '/** Sculpted props arrive', ['SCULPT']) as { SCULPT: Record<string, { height: number; yaw: number }> }, io = new NodeIO().registerExtensions(ALL_EXTENSIONS); await MeshoptSimplifier.ready;
+for (const [name, d] of Object.entries(SCULPT)) {
+  const node = (await io.read(join(SOURCE, `props/${name.slice(2)}.low.glb`))).getRoot().listNodes().find((n) => n.getMesh())!, prim = node.getMesh()!.listPrimitives()[0], g = new THREE.BufferGeometry();
+  for (const [a, b, n] of [['POSITION', 'position', 3], ['NORMAL', 'normal', 3], ['TEXCOORD_0', 'uv', 2]] as const) g.setAttribute(b, new THREE.BufferAttribute(new Float32Array(prim.getAttribute(a)!.getArray()!), n));
+  g.applyMatrix4(new THREE.Matrix4().fromArray(node.getWorldMatrix())); g.computeBoundingBox(); const b = g.boundingBox!, k = d.height / (b.max.y - b.min.y); g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2).scale(k, k, k).rotateY(d.yaw);
+  const uv = g.getAttribute('uv').array as Float32Array; for (let i = 1; i < uv.length; i += 2) uv[i] = 1 - uv[i];
+  const P = g.getAttribute('position').array as Float32Array, N = g.getAttribute('normal').array as Float32Array, I = new Uint32Array(prim.getIndices()!.getArray()!), level = (share: number, err: number): Part[] => [{ mat: name, attrs: { position: { a: P, n: 3 }, normal: { a: N, n: 3 }, uv: { a: uv, n: 2 } }, index: share < 1 ? MeshoptSimplifier.simplifyWithAttributes(I, P, 3, N, 3, [0.4, 0.4, 0.4], null, Math.floor((I.length * share) / 3) * 3, err)[0] : I }];
+  // Vertices that a lighter level no longer uses are dropped.
+  const trim = (p: Part[]): Part[] => p.map((q) => { const map = new Map<number, number>(), index = Array.from(q.index, (i) => { let m = map.get(i); if (m === undefined) map.set(i, (m = map.size)); return m; }), ids = [...map.keys()]; return { mat: q.mat, index, attrs: Object.fromEntries(Object.entries(q.attrs).map(([a, v]) => [a, { a: ids.flatMap((i) => Array.from({ length: v.n }, (_, c) => v.a[i * v.n + c])), n: v.n }])) }; });
+  save('Sculpts', name, [level(1, 0), trim(level(0.4, 0.02)), trim(level(0.12, 0.08))], [d.height * 8, d.height * 20, d.height * 60].map(Math.round), [], { kind: name });
+}
+
+put(`${out}catalog.json`, `${json({ version: 1, colorMax: 4, meshes: catalog }, 2)}\n`);
+console.log(`${catalog.length} prototypes, ${(bytes / 1e6).toFixed(1)} MB`);
+for (const g of ['Buildings', 'Props', 'Trees', 'Undergrowth', 'Things', 'Gear', 'Sculpts']) { const l = catalog.filter((c) => c.group === g) as { lods: { triangles: number }[] }[]; console.log(g.padEnd(12), l.length, 'level 0 triangles', l.reduce((s, c) => s + c.lods[0].triangles, 0)); }

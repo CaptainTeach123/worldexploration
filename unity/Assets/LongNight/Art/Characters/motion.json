@@ -1,0 +1,589 @@
+{
+ "version": 1,
+ "fps": 30,
+ "clips": {
+  "block": {
+   "file": "Motion/block.fbx",
+   "seconds": 0.7333,
+   "loop": false,
+   "usedByBrowser": true
+  },
+  "walk_carry": {
+   "file": "Motion/walk_carry.fbx",
+   "seconds": 1,
+   "loop": true,
+   "usedByBrowser": false,
+   "gait": {"speed":0.161,"heading":-0.1039,"leftOff":0.6667,"rightOn":0.4333,"rightOff":1.2},
+   "travel": 0.1692
+  },
+  "crouch": {
+   "file": "Motion/crouch.fbx",
+   "seconds": 1.1333,
+   "loop": true,
+   "usedByBrowser": true,
+   "gait": {"speed":1.5724,"heading":0.0098,"leftOff":0.5588,"rightOn":0.5588,"rightOff":1.0294},
+   "travel": 1.6291
+  },
+  "walk_elder": {
+   "file": "Motion/walk_elder.fbx",
+   "seconds": 2.8333,
+   "loop": true,
+   "usedByBrowser": false,
+   "travel": 0.2038
+  },
+  "fall": {
+   "file": "Motion/fall.fbx",
+   "seconds": 3.2333,
+   "loop": false,
+   "usedByBrowser": true
+  },
+  "sprint": {
+   "file": "Motion/sprint.fbx",
+   "seconds": 0.5333,
+   "loop": true,
+   "usedByBrowser": true,
+   "gait": {"speed":6.2764,"heading":0.004,"leftOff":0.3125,"rightOn":0.5625,"rightOff":0.75},
+   "travel": 6.3583
+  },
+  "walk_monster": {
+   "file": "Motion/walk_monster.fbx",
+   "seconds": 1.5667,
+   "loop": true,
+   "usedByBrowser": false,
+   "gait": {"speed":0.6273,"heading":0.019,"leftOff":0.6383,"rightOn":0.4468,"rightOff":0.5106},
+   "travel": 0.0002
+  },
+  "gather": {
+   "file": "Motion/gather.fbx",
+   "seconds": 7.1,
+   "loop": false,
+   "usedByBrowser": false
+  },
+  "guardb": {
+   "file": "Motion/guardb.fbx",
+   "seconds": 1.7,
+   "loop": true,
+   "usedByBrowser": true,
+   "gait": {"speed":0.6459,"heading":-3.1389,"leftOff":0.6863,"rightOn":0.4706,"rightOff":1.098},
+   "travel": 0.002
+  },
+  "guardf": {
+   "file": "Motion/guardf.fbx",
+   "seconds": 1.7,
+   "loop": true,
+   "usedByBrowser": true,
+   "gait": {"speed":0.7268,"heading":0.011,"leftOff":0.6863,"rightOn":0.5294,"rightOff":1.2157},
+   "travel": 0.0014
+  },
+  "heavy": {
+   "file": "Motion/heavy.fbx",
+   "seconds": 2.2,
+   "loop": false,
+   "usedByBrowser": false
+  },
+  "hit": {
+   "file": "Motion/hit.fbx",
+   "seconds": 1.1333,
+   "loop": false,
+   "usedByBrowser": true
+  },
+  "idle_soldier": {
+   "file": "Motion/idle_soldier.fbx",
+   "seconds": 4,
+   "loop": true,
+   "usedByBrowser": false,
+   "travel": 0
+  },
+  "jog": {
+   "file": "Motion/jog.fbx",
+   "seconds": 0.7,
+   "loop": true,
+   "usedByBrowser": true,
+   "gait": {"speed":4.5163,"heading":0.0039,"leftOff":0.1905,"rightOn":0.5238,"rightOff":0.7143},
+   "travel": 0.0085
+  },
+  "jog_loose": {
+   "file": "Motion/jog_loose.fbx",
+   "seconds": 0.8,
+   "loop": true,
+   "usedByBrowser": false,
+   "gait": {"speed":4.995,"heading":-0.0027,"leftOff":0.1667,"rightOn":0.5,"rightOff":0.6667},
+   "travel": 0.0011
+  },
+  "kneel": {
+   "file": "Motion/kneel.fbx",
+   "seconds": 1.6667,
+   "loop": false,
+   "usedByBrowser": true
+  },
+  "lslash": {
+   "file": "Motion/lslash.fbx",
+   "seconds": 1.0667,
+   "loop": false,
+   "usedByBrowser": true
+  },
+  "mummy": {
+   "file": "Motion/mummy.fbx",
+   "seconds": 1.8333,
+   "loop": true,
+   "usedByBrowser": true,
+   "gait": {"speed":0.3604,"heading":0.0507,"leftOff":0.7091,"rightOn":0.5091,"rightOff":1.3273},
+   "travel": 0
+  },
+  "orc": {
+   "file": "Motion/orc.fbx",
+   "seconds": 2.7333,
+   "loop": true,
+   "usedByBrowser": true,
+   "gait": {"speed":0.3088,"heading":0.0042,"leftOff":0.6463,"rightOn":0.5,"rightOff":1.1463},
+   "travel": 0
+  },
+  "walk_ponder": {
+   "file": "Motion/walk_ponder.fbx",
+   "seconds": 1.6,
+   "loop": true,
+   "usedByBrowser": false,
+   "gait": {"speed":0.6491,"heading":0.0008,"leftOff":0.625,"rightOn":0.5208,"rightOff":1.125},
+   "travel": 0.0001
+  },
+  "ready": {
+   "file": "Motion/ready.fbx",
+   "seconds": 1.6667,
+   "loop": true,
+   "usedByBrowser": true,
+   "travel": 0
+  },
+  "roll": {
+   "file": "Motion/roll.fbx",
+   "seconds": 1.5333,
+   "loop": false,
+   "usedByBrowser": true
+  },
+  "run": {
+   "file": "Motion/run.fbx",
+   "seconds": 0.6333,
+   "loop": true,
+   "usedByBrowser": false,
+   "gait": {"speed":5.3705,"heading":-0.0007,"leftOff":0.2105,"rightOn":0.5263,"rightOff":0.7368},
+   "travel": 0
+  },
+  "shoot": {
+   "file": "Motion/shoot.fbx",
+   "seconds": 4,
+   "loop": false,
+   "usedByBrowser": false
+  },
+  "slash": {
+   "file": "Motion/slash.fbx",
+   "seconds": 1.5,
+   "loop": false,
+   "usedByBrowser": false
+  },
+  "walk_spear": {
+   "file": "Motion/walk_spear.fbx",
+   "seconds": 1.1,
+   "loop": true,
+   "usedByBrowser": false,
+   "travel": 0.001
+  },
+  "sprint_hard": {
+   "file": "Motion/sprint_hard.fbx",
+   "seconds": 0.4667,
+   "loop": true,
+   "usedByBrowser": false,
+   "travel": 0.0032
+  },
+  "idle_loose": {
+   "file": "Motion/idle_loose.fbx",
+   "seconds": 1.8667,
+   "loop": true,
+   "usedByBrowser": false,
+   "travel": 0
+  },
+  "idle_shift": {
+   "file": "Motion/idle_shift.fbx",
+   "seconds": 4.2667,
+   "loop": true,
+   "usedByBrowser": false,
+   "travel": 0
+  },
+  "stand2": {
+   "file": "Motion/stand2.fbx",
+   "seconds": 7.3667,
+   "loop": true,
+   "usedByBrowser": true,
+   "travel": 0
+  },
+  "stand": {
+   "file": "Motion/stand.fbx",
+   "seconds": 2,
+   "loop": true,
+   "usedByBrowser": true,
+   "travel": 0.0003
+  },
+  "stomp": {
+   "file": "Motion/stomp.fbx",
+   "seconds": 1.3667,
+   "loop": false,
+   "usedByBrowser": false
+  },
+  "stride": {
+   "file": "Motion/stride.fbx",
+   "seconds": 1,
+   "loop": true,
+   "usedByBrowser": true,
+   "gait": {"speed":1.5137,"heading":0.003,"leftOff":0.5333,"rightOn":0.5,"rightOff":1.0333},
+   "travel": 0
+  },
+  "walk_back_sword": {
+   "file": "Motion/walk_back_sword.fbx",
+   "seconds": 1.3333,
+   "loop": true,
+   "usedByBrowser": false,
+   "gait": {"speed":0.8526,"heading":3.122,"leftOff":0.675,"rightOn":0.5,"rightOff":1.025},
+   "travel": 0.8844
+  },
+  "talk": {
+   "file": "Motion/talk.fbx",
+   "seconds": 3.9667,
+   "loop": true,
+   "usedByBrowser": true,
+   "travel": 0
+  },
+  "talk2": {
+   "file": "Motion/talk2.fbx",
+   "seconds": 3.7333,
+   "loop": true,
+   "usedByBrowser": true,
+   "travel": 0.0001
+  },
+  "thrust": {
+   "file": "Motion/thrust.fbx",
+   "seconds": 3,
+   "loop": false,
+   "usedByBrowser": false
+  },
+  "walk": {
+   "file": "Motion/walk.fbx",
+   "seconds": 1.5,
+   "loop": true,
+   "usedByBrowser": true,
+   "gait": {"speed":0.6543,"heading":0.0055,"leftOff":0.6667,"rightOn":0.4,"rightOff":1.2},
+   "travel": 0.0006
+  },
+  "walkw": {
+   "file": "Motion/walkw.fbx",
+   "seconds": 0.9667,
+   "loop": true,
+   "usedByBrowser": true,
+   "gait": {"speed":1.5092,"heading":-0.0008,"leftOff":0.5517,"rightOn":0.5172,"rightOff":1.0345},
+   "travel": 0
+  },
+  "wander": {
+   "file": "Motion/wander.fbx",
+   "seconds": 23.8,
+   "loop": true,
+   "usedByBrowser": false,
+   "travel": 0
+  }
+ },
+ "hound": {
+  "walk": {
+   "file": "Motion/hound_walk.fbx",
+   "seconds": 0.9667,
+   "loop": true,
+   "speed": 1.109
+  },
+  "trot": {
+   "file": "Motion/hound_trot.fbx",
+   "seconds": 0.5667,
+   "loop": true,
+   "speed": 2.9647
+  },
+  "gallop": {
+   "file": "Motion/hound_gallop.fbx",
+   "seconds": 0.4,
+   "loop": true,
+   "speed": 6.75
+  },
+  "stalk": {
+   "file": "Motion/hound_stalk.fbx",
+   "seconds": 1.1333,
+   "loop": true,
+   "speed": 0.8894
+  },
+  "idle": {
+   "file": "Motion/hound_idle.fbx",
+   "seconds": 6,
+   "loop": true
+  },
+  "stare": {
+   "file": "Motion/hound_stare.fbx",
+   "seconds": 6,
+   "loop": true
+  },
+  "bite": {
+   "file": "Motion/hound_bite.fbx",
+   "seconds": 1.2,
+   "loop": false
+  },
+  "reel": {
+   "file": "Motion/hound_reel.fbx",
+   "seconds": 1.3333,
+   "loop": false
+  }
+ },
+ "styles": {
+  "hunter": {
+   "height": 1.82,
+   "gaits": [{"clip":"walk","at":0.62},{"clip":"stride","at":1.45},{"clip":"jog","at":3.1,"stride":0.82},{"clip":"sprint","at":5.5}],
+   "stand": ["stand","stand2"],
+   "girth": [0.112,0.098,0.12],
+   "tone": 1.75
+  },
+  "townsman": {
+   "height": 1.76,
+   "gaits": [{"clip":"walk","at":0.62},{"clip":"stride","at":1.45},{"clip":"jog","at":3.1,"stride":0.82},{"clip":"sprint","at":5.5}],
+   "stand": ["stand","stand2"],
+   "girth": [0.105,0.092,0.1],
+   "tone": 0.42
+  },
+  "townswoman": {
+   "height": 1.66,
+   "gaits": [{"clip":"walkw","at":1,"stride":0.86},{"clip":"walkw","at":1.7,"stride":0.95},{"clip":"jog","at":3.1,"stride":0.6},{"clip":"jog","at":5.5,"stride":0.68}],
+   "stand": ["stand"],
+   "girth": [0.1,0.09,0.15],
+   "hem": 0.8,
+   "tone": 0.55
+  },
+  "guard": {
+   "height": 1.84,
+   "gaits": [{"clip":"walk","at":0.62},{"clip":"stride","at":1.45},{"clip":"jog","at":3.1,"stride":0.82},{"clip":"sprint","at":5.5}],
+   "stand": ["stand","stand2"],
+   "girth": [0.112,0.1,0.112],
+   "tone": 0.8
+  },
+  "voice": {
+   "height": 2.35,
+   "gaits": [],
+   "stand": ["stand"],
+   "girth": [0.09,0.08,0.11],
+   "glide": true,
+   "tone": 0.75
+  },
+  "warden": {
+   "height": 5.6,
+   "gaits": [{"clip":"orc","at":0.5},{"clip":"orc","at":1}],
+   "stand": ["stand"],
+   "girth": [0.14,0.11,0.14],
+   "heavy": true,
+   "tone": 1.1
+  }
+ },
+ "once": {
+  "roll": {
+   "clip": "roll",
+   "from": 0.48,
+   "to": 1.53,
+   "len": 0.54,
+   "ease": 0.12,
+   "free": true,
+   "tail": true
+  },
+  "stagger": {
+   "clip": "hit",
+   "from": 0.05,
+   "to": 1.1,
+   "len": 0.62,
+   "ease": 0.1,
+   "tail": true
+  },
+  "down": {
+   "clip": "fall",
+   "from": 0.1,
+   "len": 1.6,
+   "hold": true,
+   "ease": 0.18,
+   "free": true
+  },
+  "dead": {
+   "clip": "fall",
+   "from": 0.1,
+   "len": 1.6,
+   "hold": true,
+   "ease": 0.18,
+   "free": true
+  },
+  "slam": {
+   "clip": "ready",
+   "len": 2.3,
+   "ease": 0.45
+  },
+  "rend": {
+   "clip": "lslash",
+   "from": 0,
+   "to": 1.05,
+   "len": 1.15,
+   "ease": 0.15
+  },
+  "reveal": {
+   "clip": "mummy",
+   "len": 4,
+   "ease": 0.5
+  },
+  "bared": {
+   "clip": "hit",
+   "from": 0,
+   "to": 0.5,
+   "len": 1.7,
+   "hold": true,
+   "ease": 0.12
+  },
+  "bow": {
+   "clip": "kneel",
+   "len": 2.6,
+   "hold": true,
+   "ease": 0.4
+  }
+ },
+ "grips": {
+  "sword": {
+   "carry": {"hand":[0.075,-0.262,0.03],"dir":[0.26,-0.62,0.74],"swing":0.075},
+   "ready": {"hand":[0.03,-0.2,0.15],"dir":[-0.12,0.42,0.9]},
+   "guard": {"hand":[0.015,-0.125,0.235],"dir":[-0.8,0.52,0.3]},
+   "stow": {"joint":"Hips","at":[-0.125,0.565,0.035],"dir":[-0.24,-0.78,-0.58],"flat":[-1,0,0],"reach":[-0.2,-0.24,0.13]},
+   "tip": 0.93,
+   "butt": 0.11
+  },
+  "knife": {
+   "carry": {"hand":[0.07,-0.255,0.04],"dir":[0.14,-0.4,0.9],"swing":0.085},
+   "ready": {"hand":[0.02,-0.17,0.17],"dir":[-0.16,0.3,0.94]},
+   "guard": {"hand":[-0.01,-0.08,0.2],"dir":[-0.8,0.52,0.25]},
+   "stow": {"joint":"Hips","at":[-0.115,0.56,0.05],"dir":[-0.1,-0.86,-0.5],"flat":[-1,0,0],"reach":[-0.19,-0.24,0.13]},
+   "tip": 0.4,
+   "butt": 0.07
+  },
+  "axe": {
+   "carry": {"hand":[0.08,-0.26,0.03],"dir":[0.24,-0.45,0.86],"swing":0.07},
+   "ready": {"hand":[0.04,-0.2,0.15],"dir":[-0.18,0.62,0.76]},
+   "guard": {"hand":[0.02,-0.125,0.225],"dir":[-0.86,0.46,0.2]},
+   "stow": {"joint":"Spine","at":[0.05,0.5,-0.105],"dir":[-0.36,0.93,0],"flat":[0,0,1],"reach":[-0.02,0.06,-0.09]},
+   "tip": 0.68,
+   "butt": 0.25
+  },
+  "spear": {
+   "carry": {"hand":[0.085,-0.262,0.03],"dir":[0.1,0.13,0.99],"swing":0.05},
+   "ready": {"hand":[0.05,-0.2,0.08],"dir":[-0.1,0.2,0.97]},
+   "guard": {"hand":[-0.07,-0.14,0.16],"dir":[-0.62,0.66,0.3]},
+   "tip": 1.5,
+   "butt": 0.85
+  },
+  "crossbow": {
+   "carry": {"hand":[0.03,-0.18,0.13],"dir":[-0.45,-0.34,0.85],"swing":0.012},
+   "ready": {"hand":[0.06,-0.15,0.16],"dir":[-0.3,-0.1,0.95]},
+   "guard": {"hand":[-0.03,-0.11,0.14],"dir":[-0.72,0.5,0.48]},
+   "stow": {"joint":"Spine","at":[0,0.52,-0.102],"dir":[-0.1,0.995,0],"flat":[0,0,-1],"reach":[-0.02,0.06,-0.09]},
+   "tip": 0.68,
+   "butt": 0.36,
+   "fore": 0.25
+  }
+ },
+ "staff": {
+  "hand": [
+   0.075,
+   -0.16,
+   0.15
+  ],
+  "dir": [
+   0.05,
+   1,
+   0.02
+  ]
+ },
+ "lantern": {
+  "hand": [
+   -0.078,
+   -0.175,
+   0.155
+  ]
+ },
+ "strikes": {
+  "sword": {
+   "light1": [[0.03,-0.18,0.15,-0.1,0.42,0.9,0,0,0],[0.15,0.05,0,0.5,0.66,-0.56,-0.08,0.42,0],[0.08,0.05,0.19,0.72,0.42,0.55,0.04,0.12,-0.01],[-0.04,-0.03,0.26,-0.05,0.06,1,0.14,-0.2,-0.03],[-0.13,-0.16,0.17,-0.86,-0.3,0.42,0.18,-0.46,-0.035]],
+   "light2": [[-0.1,-0.14,0.18,-0.7,0.05,0.6,0.08,-0.3,-0.01],[-0.13,-0.02,0.17,-0.86,0.42,-0.12,0,-0.5,0],[-0.09,-0.01,0.22,-0.76,0.24,0.6,0.05,-0.22,-0.01],[0.01,-0.03,0.27,0,0.04,1,0.12,0.05,-0.03],[0.17,-0.06,0.13,0.9,0.12,0.4,0.1,0.36,-0.03]],
+   "heavy": [[0.05,-0.12,0.17,0.05,0.6,0.8,0,0.05,0],[0.1,0.17,0.02,0.2,0.35,-0.9,-0.2,0.22,0.02],[0.05,0.18,0.15,0.1,0.92,0.36,0.05,-0.02,0],[-0.07,-0.06,0.27,-0.05,-0.2,0.97,0.3,-0.16,-0.05],[-0.09,-0.19,0.21,-0.16,-0.45,0.86,0.36,-0.2,-0.07]]
+  },
+  "axe": {
+   "light1": [[0.03,-0.18,0.15,-0.1,0.42,0.9,0,0,0],[0.15,0.05,0,0.5,0.66,-0.56,-0.08,0.42,0],[0.08,0.05,0.19,0.72,0.42,0.55,0.04,0.12,-0.01],[-0.04,-0.03,0.26,-0.05,0.06,1,0.14,-0.2,-0.03],[-0.13,-0.16,0.17,-0.86,-0.3,0.42,0.18,-0.46,-0.035]],
+   "light2": [[-0.1,-0.14,0.18,-0.7,0.05,0.6,0.08,-0.3,-0.01],[-0.13,-0.02,0.17,-0.86,0.42,-0.12,0,-0.5,0],[-0.09,-0.01,0.22,-0.76,0.24,0.6,0.05,-0.22,-0.01],[0.01,-0.03,0.27,0,0.04,1,0.12,0.05,-0.03],[0.17,-0.06,0.13,0.9,0.12,0.4,0.1,0.36,-0.03]],
+   "heavy": [[0.05,-0.12,0.17,0.05,0.6,0.8,0,0.05,0],[0.1,0.17,0.02,0.2,0.35,-0.9,-0.2,0.22,0.02],[0.05,0.18,0.15,0.1,0.92,0.36,0.05,-0.02,0],[-0.07,-0.06,0.27,-0.05,-0.2,0.97,0.3,-0.16,-0.05],[-0.09,-0.19,0.21,-0.16,-0.45,0.86,0.36,-0.2,-0.07]]
+  },
+  "knife": {
+   "light1": [[0.03,-0.18,0.15,-0.1,0.42,0.9,0,0,0],[0.15,0.05,0,0.5,0.66,-0.56,-0.08,0.42,0],[0.08,0.05,0.19,0.72,0.42,0.55,0.04,0.12,-0.01],[-0.04,-0.03,0.26,-0.05,0.06,1,0.14,-0.2,-0.03],[-0.13,-0.16,0.17,-0.86,-0.3,0.42,0.18,-0.46,-0.035]],
+   "light2": [[-0.1,-0.14,0.18,-0.7,0.05,0.6,0.08,-0.3,-0.01],[-0.13,-0.02,0.17,-0.86,0.42,-0.12,0,-0.5,0],[-0.09,-0.01,0.22,-0.76,0.24,0.6,0.05,-0.22,-0.01],[0.01,-0.03,0.27,0,0.04,1,0.12,0.05,-0.03],[0.17,-0.06,0.13,0.9,0.12,0.4,0.1,0.36,-0.03]],
+   "heavy": [[0.03,-0.18,0.15,-0.08,0.2,0.97,0,0,0],[0.1,-0.15,0,-0.08,0.05,1,-0.06,0.4,-0.01],[0.04,-0.1,0.15,-0.03,0.03,1,0.06,0.08,-0.02],[-0.04,-0.05,0.28,0,0.02,1,0.2,-0.32,-0.05],[-0.04,-0.08,0.25,0,-0.03,1,0.18,-0.26,-0.05]]
+  },
+  "spear": {
+   "light1": [[0.05,-0.19,0.08,-0.1,0.12,0.98,0,0,0],[0.09,-0.17,-0.05,-0.09,0.03,1,-0.05,0.25,-0.02],[0.06,-0.14,0.09,-0.05,0.02,1,0.05,0.05,-0.03],[0.01,-0.1,0.25,-0.01,0,1,0.16,-0.2,-0.05],[0.01,-0.12,0.22,-0.01,-0.03,1,0.14,-0.16,-0.05]],
+   "light2": [[0.05,-0.19,0.08,-0.1,0.12,0.98,0,0,0],[0.09,-0.17,-0.05,-0.09,0.03,1,-0.05,0.25,-0.02],[0.06,-0.14,0.09,-0.05,0.02,1,0.05,0.05,-0.03],[0.01,-0.1,0.25,-0.01,0,1,0.16,-0.2,-0.05],[0.01,-0.12,0.22,-0.01,-0.03,1,0.14,-0.16,-0.05]],
+   "heavy": [[0.05,-0.19,0.08,-0.1,0.12,0.98,0,0,0],[0.09,-0.17,-0.05,-0.09,0.03,1,-0.05,0.25,-0.02],[0.06,-0.14,0.09,-0.05,0.02,1,0.05,0.05,-0.03],[0.01,-0.1,0.25,-0.01,0,1,0.16,-0.2,-0.05],[0.01,-0.12,0.22,-0.01,-0.03,1,0.14,-0.16,-0.05]]
+  }
+ },
+ "heave": [
+  [
+   0,
+   -0.2,
+   0.12,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  [
+   -0.02,
+   0.3,
+   0.03,
+   0,
+   0,
+   0,
+   -0.34,
+   0,
+   0.02
+  ],
+  [
+   -0.03,
+   0.3,
+   0.2,
+   0,
+   0,
+   0,
+   -0.02,
+   0,
+   0
+  ],
+  [
+   -0.05,
+   -0.27,
+   0.24,
+   0,
+   0,
+   0,
+   0.72,
+   0,
+   -0.2
+  ],
+  [
+   -0.05,
+   -0.31,
+   0.2,
+   0,
+   0,
+   0,
+   0.78,
+   0,
+   -0.22
+  ]
+ ]
+}

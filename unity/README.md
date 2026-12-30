@@ -1,6 +1,6 @@
 # The Long Night in Unity
 
-A rebuild of the game for Windows PC in Unity 6 (6000.3 LTS or newer) with the High Definition Render Pipeline. The browser version in `apps/` and `packages/` stays playable and is the reference for how the game behaves.
+A rebuild of the game for Windows PC in Unity 6 (6000.3 LTS or newer) with the High Definition Render Pipeline. It is built around an RTX 3080 at 1440p and 60 frames a second or better. The browser version in `apps/` and `packages/` stays playable and is the reference for how the game behaves.
 
 ## Layout
 
@@ -46,3 +46,18 @@ Run the tests with .NET 8 or newer:
 | Movement through the real physics (Rapier) | 0.35 m after 8 s in open country, 0.8 m among walls, 0.1 m in height. Two exceptions: the bridge rail, where Rapier loses a third of its speed, and one fall down a cliff |
 | The whole road on foot | 2% in time |
 | Rays | 5 mm |
+
+## Making the art and world files
+
+`tools/unity/export.sh <folder of raw exports>` makes everything in `World` and `Art` again, in about 20 minutes. It needs Node, and Python with `pip install bpy numpy pillow ufbx`. `World/FORMAT.md` describes the files.
+
+| Script | Makes |
+|---|---|
+| `meshes.ts` | `Art/Meshes`: buildings, props, trees, plants, weapons and sculpted props |
+| `world.ts` | `World`: terrain, placements, trees, undergrowth, colliders, lights, places, people |
+| `motion.ts`, then `characters.py` | `Art/Characters`: people, the hound and their motion as FBX |
+| `textures.ts`, then `materials.ts` | `Art/Textures` and `Art/materials.json` |
+| `check.py` | Nothing. Reads every file back and fails when something is wrong |
+| `preview.py` | Pictures of the exported files, to be looked at after every change |
+
+The raw exports are not in the repository: `<name>.rig.glb`, `anim.<clip>.glb`, `hound.low.glb` and `props/<name>.low.glb`, as for `npm run import-models`. `world.ts` and `materials.ts` work without them. The exporters read private tables out of the source of the browser game, so that it needs no change. They stop with a message when such a table has moved.
