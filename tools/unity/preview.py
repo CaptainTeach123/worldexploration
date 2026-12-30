@@ -2,6 +2,7 @@
 Pictures of the exported files, drawn with Cycles from what World/FORMAT.md says, so that a person can look at them.
     python tools/unity/preview.py <folder> sheet <level> <mesh> [mesh ...]     prototypes side by side
     python tools/unity/preview.py <folder> view <name> x,y,z x,y,z [radius]    the world, from one point towards another, in Unity metres
+    python tools/unity/preview.py <folder> above <name> x,z [turn]             the game's view of a point, by moonlight in the wet. DAY=1 for daylight
     python tools/unity/preview.py <folder> people                             everybody at rest, from the front
     python tools/unity/preview.py <folder> clips <character> <clip> [clip ...] six moments of each clip
 Back faces are drawn in bright red. Needs `pip install bpy numpy pillow`.
@@ -93,6 +94,24 @@ def look(eye, at, lens=28):
     c = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); bpy.context.collection.objects.link(c); scene.camera = c; c.location = eye; c.rotation_euler = (at - eye).to_track_quat('-Z', 'Y').to_euler(); c.data.lens = lens; c.data.clip_end = 3000; return c
 
 
+def moonlight(name):
+    """Close to the night of the game: one cold key, little fill, and the lamps of World/lights.json."""
+    day = os.environ.get('DAY') == '1'; scene.render.engine = 'CYCLES'; c = scene.cycles; c.samples = SAMPLES; c.use_denoising = True; c.max_bounces = 3; c.diffuse_bounces = 1; c.transparent_max_bounces = 16; c.device = 'CPU'; c.sample_clamp_indirect = 3; scene.render.resolution_x = W; scene.render.resolution_y = H; scene.view_settings.view_transform = 'AgX'; scene.view_settings.look = 'AgX - Medium High Contrast'; scene.view_settings.exposure = float(os.environ.get('EV', 1.5))
+    w = bpy.data.worlds.new('W'); scene.world = w; w.use_nodes = True; b = w.node_tree.nodes['Background']; b.inputs[0].default_value = (0.55, 0.66, 0.85, 1) if day else (0.16, 0.24, 0.42, 1); b.inputs[1].default_value = 0.7 if day else 0.10
+    l = bpy.data.objects.new('Moon', bpy.data.lights.new('Moon', 'SUN')); l.data.energy = 2.2 if day else 1.5; l.data.color = (1, 0.93, 0.84) if day else (0.62, 0.76, 1.0); l.data.angle = 0.015; l.rotation_euler = to((float(os.environ.get('MX', -0.55)), -0.62, float(os.environ.get('MZ', 0.72)))).to_track_quat('-Z', 'Y').to_euler(); bpy.context.collection.objects.link(l)
+    # Rain has soaked everything: stones darken and shine.
+    for m in bpy.data.materials:
+        if not m.use_nodes: continue
+        for n in m.node_tree.nodes:
+            if n.type == 'BSDF_PRINCIPLED' and not day:
+                r = n.inputs['Roughness']
+                if r.is_linked: s = r.links[0].from_socket; q = m.node_tree.nodes.new('ShaderNodeMath'); q.operation = 'MULTIPLY'; q.inputs[1].default_value = 0.52; m.node_tree.links.new(s, q.inputs[0]); m.node_tree.links.new(q.outputs[0], r)
+                else: r.default_value *= 0.6
+                b = n.inputs['Base Color']
+                if b.is_linked: s = b.links[0].from_socket; q = m.node_tree.nodes.new('ShaderNodeVectorMath'); q.operation = 'MULTIPLY'; q.inputs[1].default_value = (0.42, 0.45, 0.5); m.node_tree.links.new(s, q.inputs[0]); m.node_tree.links.new(q.outputs[0], b)
+    scene.render.image_settings.file_format = 'JPEG'; scene.render.filepath = f'{OUT}/{name}.jpg'; bpy.ops.render.render(write_still=True); print('wrote', scene.render.filepath)
+
+
 def shoot(name, sky=0.8, sun=3.0, angle=(50, 0, 40)):
     scene.render.engine = 'CYCLES'; scene.cycles.samples = SAMPLES; scene.cycles.use_denoising = False; scene.cycles.max_bounces = 4; scene.cycles.transparent_max_bounces = 16; scene.cycles.device = 'CPU'; scene.render.resolution_x = W; scene.render.resolution_y = H; scene.view_settings.view_transform = 'Standard'
     w = bpy.data.worlds.new('W'); scene.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (0.62, 0.7, 0.85, 1); w.node_tree.nodes['Background'].inputs[1].default_value = sky
@@ -134,8 +153,14 @@ elif MODE == 'clips':
         for o in [o for o in bpy.data.objects if o not in old and o == src]: o.hide_render = True
         row += 1
     mid = (K - 1) * wide / 2; y = -(row - 1) * high / 2 + high * 0.42; look(Vector((mid, -max(K * wide, row * high * W / H) * 1.02, y + 0.4)), Vector((mid, 0, y)), 36); shoot(os.environ.get('NAME', f'clips_{who}'), 1.0, 2.5)
-elif MODE == 'view':
-    name, eye, at = ARGS[0], *[tuple(map(float, a.split(','))) for a in ARGS[1:3]]; R = float(ARGS[3]) if len(ARGS) > 3 else 160; near = lambda p: math.hypot(p[0] - eye[0], p[2] - eye[2])
+elif MODE in ('view', 'above'):
+    ABOVE = MODE == 'above'
+    if ABOVE:
+        fx, fz = map(float, ARGS[1].split(',')); turn = math.radians(float(ARGS[2]) if len(ARGS) > 2 else 0); tw = json.loads((BASE / 'World/world.json').read_text())['terrain']; tx, tz = int((fx - tw['origin'][0]) // tw['tile']), int((fz - tw['origin'][1]) // tw['tile'])
+        hh = np.frombuffer((BASE / 'World' / f'Terrain/height_{tx}_{tz:02}.bytes').read_bytes(), '<u2').reshape(tw['heightSamples'], -1)[int(fz - tw['origin'][1]) % tw['tile'], int(fx - tw['origin'][0]) % tw['tile']] / 65535 * tw['heightSpan'] + tw['heightBase']
+        name = ARGS[0]; at = (fx, hh + 1.0, fz); d, a = 16, math.radians(42); view = (fx + math.sin(turn) * d * math.cos(a), hh + 1.0 + d * math.sin(a), fz + math.cos(turn) * d * math.cos(a)); eye = (fx, hh, fz); R = float(os.environ.get('R', 34))
+    else: name, eye, at = ARGS[0], *[tuple(map(float, a.split(','))) for a in ARGS[1:3]]; R = float(ARGS[3]) if len(ARGS) > 3 else 160
+    near = lambda p: math.hypot(p[0] - eye[0], p[2] - eye[2])
     w = json.loads((BASE / 'World/world.json').read_text()); T = w['terrain']; ox, oz = T['origin']; S = T['tile']
     tile = lambda x, z: (int((x - ox) // S), int((z - oz) // S)); cache = {}
     def ground(x0, z0, n):
@@ -143,7 +168,7 @@ elif MODE == 'view':
         for j, z in enumerate(zs):
             for i, x in enumerate(xs):
                 k = tile(x, z)
-                if k not in cache: cache[k] = (np.frombuffer((BASE / 'World' / f'Terrain/height_{k[0]}_{k[1]:02}.raw').read_bytes(), '<u2').reshape(S + 1, S + 1), np.asarray(Image.open(BASE / 'World' / f'Terrain/ground_{k[0]}_{k[1]:02}.png')))
+                if k not in cache: cache[k] = (np.frombuffer((BASE / 'World' / f'Terrain/height_{k[0]}_{k[1]:02}.bytes').read_bytes(), '<u2').reshape(S + 1, S + 1), np.asarray(Image.open(BASE / 'World' / f'Terrain/ground_{k[0]}_{k[1]:02}.png')))
                 a, b = cache[k]; u, v = int(x - ox - k[0] * S), int(z - oz - k[1] * S); h[j, i] = a[v, u] / 65535 * T['heightSpan'] + T['heightBase']; g[j, i] = b[S - 1 - v, u] / 255
         X, Z = np.meshgrid(xs, zs); return X, Z, h, g
     n = int(min(R, 220)) * 2; X, Z, h, g = ground(int(eye[0]) - n // 2, int(eye[2]) - n // 2, n); idx = np.arange((n + 1) ** 2).reshape(n + 1, n + 1); a, b, c, d = (q.ravel() for q in (idx[:-1, :-1], idx[:-1, 1:], idx[1:, :-1], idx[1:, 1:]))
@@ -158,12 +183,33 @@ elif MODE == 'view':
     for p in json.loads((BASE / 'World/placements.json').read_text())['placements']:
         d = near(p['position']); big = CAT[p['mesh']]['size']; k = lod(p['mesh'], max(0, d - max(big) / 2))
         if k is not None and d < R + max(big) / 2: place(mesh(p['mesh'], k), p['position'], p['yaw'], (p['scale'],) * 3); count += 1
-    I = json.loads((BASE / 'World/instances.json').read_text()); tr = np.fromfile(BASE / 'World/trees.bin', dtype=[('p', '<f4', 3), ('yaw', '<f4'), ('s', '<f4'), ('h', '<f4'), ('mesh', '<u2'), ('tint', '<u2')])
+    I = json.loads((BASE / 'World/instances.json').read_text()); tr = np.fromfile(BASE / 'World/trees.bytes', dtype=[('p', '<f4', 3), ('yaw', '<f4'), ('s', '<f4'), ('h', '<f4'), ('mesh', '<u2'), ('tint', '<u2')])
     for q in tr[np.hypot(tr['p'][:, 0] - eye[0], tr['p'][:, 2] - eye[2]) < R]: n = I['trees']['meshes'][q['mesh']]; place(mesh(n, lod(n, near(q['p'])) or 0), q['p'], q['yaw'], (q['s'], q['h'], q['s'])); count += 1
-    k = '%d_%02d' % tile(eye[0], eye[2]); f = BASE / 'World' / f'Undergrowth/plants_{k}.bin'
+    k = '%d_%02d' % tile(eye[0], eye[2]); f = BASE / 'World' / f'Undergrowth/plants_{k}.bytes'
     if f.exists():
         d = zlib.decompress(f.read_bytes(), -15); n = len(d) // 14; u = np.frombuffer(d[:10 * n], '<u2').reshape(5, n).astype('f8'); sl = np.frombuffer(d[10 * n:12 * n], 'i1').reshape(2, n) / 100; ms = np.frombuffer(d[12 * n:13 * n], 'u1'); kx, kz = tile(eye[0], eye[2]); x = ox + (kx + u[0] / 65535) * S; z = oz + (kz + u[2] / 65535) * S; y = u[1] / 65535 * T['heightSpan'] + T['heightBase']
         for i in np.flatnonzero(np.hypot(x - eye[0], z - eye[2]) < 30): q = I['undergrowth']['meshes'][ms[i]]; k = lod(q, near((x[i], 0, z[i]))); k is not None and place(mesh(q, k), (x[i], y[i], z[i]), u[3, i] / 65535 * 360, (u[4, i] / 1000,) * 3, tilt=(-0, 0) if not sl[:, i].any() else tuple(sl[:, i])); count += 1
     for p in w['people']:
         if near(p['position']) < 40: person('guard' if p['look'] in (1, 5, 6) else 'townswoman' if p['look'] in (2, 9) or (p['look'] >= 20 and p['look'] % 5 in (1, 3)) else 'townsman', p['position'], p['yaw'])
+    if ABOVE:
+        # What the game cuts away: anything above the ground that stands in a cone between the camera and the player.
+        if os.environ.get('CUT', '1') == '1':
+            for m in [m for m in bpy.data.materials if m.use_nodes and m.name != 'ground']:
+                t = m.node_tree; o = next(n for n in t.nodes if n.type == 'OUTPUT_MATERIAL'); src = o.inputs[0].links[0].from_socket; g = t.nodes.new('ShaderNodeNewGeometry'); V, F = to(view), to(at); ax = (F - V); L2 = ax.dot(ax)
+                sub = t.nodes.new('ShaderNodeVectorMath'); sub.operation = 'SUBTRACT'; t.links.new(g.outputs['Position'], sub.inputs[0]); sub.inputs[1].default_value = V; dt = t.nodes.new('ShaderNodeVectorMath'); dt.operation = 'DOT_PRODUCT'; t.links.new(sub.outputs[0], dt.inputs[0]); dt.inputs[1].default_value = ax / L2
+                pr = t.nodes.new('ShaderNodeVectorMath'); pr.operation = 'SCALE'; pr.inputs[0].default_value = ax; t.links.new(dt.outputs['Value'], pr.inputs['Scale']); df = t.nodes.new('ShaderNodeVectorMath'); df.operation = 'DISTANCE'; t.links.new(sub.outputs[0], df.inputs[0]); t.links.new(pr.outputs[0], df.inputs[1])
+                def cmp(a, op, v): q = t.nodes.new('ShaderNodeMath'); q.operation = op; t.links.new(a, q.inputs[0]); q.inputs[1].default_value = v; return q.outputs[0]
+                sep = t.nodes.new('ShaderNodeSeparateXYZ'); t.links.new(g.outputs['Position'], sep.inputs[0]); lp = t.nodes.new('ShaderNodeLightPath'); acc = lp.outputs['Is Camera Ray']
+                for c in (cmp(df.outputs['Value'], 'LESS_THAN', 3.0), cmp(dt.outputs['Value'], 'LESS_THAN', 0.95), cmp(sep.outputs[2], 'GREATER_THAN', at[1] - 0.45)): q = t.nodes.new('ShaderNodeMath'); q.operation = 'MULTIPLY'; t.links.new(acc, q.inputs[0]); t.links.new(c, q.inputs[1]); acc = q.outputs[0]
+                mx = t.nodes.new('ShaderNodeMixShader'); t.links.new(acc, mx.inputs[0]); t.links.new(src, mx.inputs[1]); t.links.new(t.nodes.new('ShaderNodeBsdfTransparent').outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], o.inputs[0])
+        for l in json.loads((BASE / 'World/lights.json').read_text())['lights']:
+            if near(l['position']) > R: continue
+            p = bpy.data.objects.new('L', bpy.data.lights.new('L', 'POINT')); p.data.energy = l['intensity'] * 4 * math.pi * 0.42; p.data.color = l['color']; p.data.shadow_soft_size = 0.06; p.location = to(l['position']); bpy.context.collection.objects.link(p)
+        K = MATS.get('marks')
+        if K:
+            m = bpy.data.materials.new('mark'); m.use_nodes = True; t = m.node_tree; b = t.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = 0.4; q = t.nodes.new('ShaderNodeTexImage'); q.image = image(K['base']); t.links.new(q.outputs[0], b.inputs['Base Color']); t.links.new(q.outputs[1], b.inputs['Alpha']); n = K['across']
+            for i, k in enumerate(json.loads((BASE / 'World/marks.json').read_text())['marks']):
+                if near(k['position']) > R: continue
+                u, v = k['picture'] % n / n, 1 - (k['picture'] // n) / n; w, l = k['size'][0] / 2, k['size'][1] / 2; me = bpy.data.meshes.new('mark'); fill(me, np.array([(-w, -l, 0), (w, -l, 0), (w, l, 0), (-w, l, 0)]), np.array([(0, 1, 2), (0, 2, 3)]), np.array([(u, v - 1 / n), (u + 1 / n, v - 1 / n), (u + 1 / n, v), (u, v)])); me.materials.append(m); place(me, (k['position'][0], k['position'][1] + 0.03 + (i % 40) * 0.0004, k['position'][2]), k['yaw'])
+        c = look(to(view), to(at)); c.data.sensor_fit = 'VERTICAL'; c.data.angle = math.radians(26); print(count, 'objects'); moonlight(name); sys.exit()
     print(count, 'objects'); look(to(eye), to(at), float(os.environ.get('LENS', 24))); shoot(name, 0.9, 3)

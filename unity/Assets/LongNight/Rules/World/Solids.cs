@@ -62,6 +62,49 @@ namespace LongNight.Rules
                 case "stone": Block(1.7, 0.75, 1.7, 0.45); break;
                 case "log": Block(0.25, 1.4, 0.25, 0.28); break;
 
+                // The dressing. tools/unity/dressing/solids.ts holds the same numbers.
+                case "statue": Round(0.78, 1.5); break;
+                case "censer": Round(0.5, 1.2); break;
+                case "cage": Round(0.3, 1.4); break;
+                case "wheelpole": Round(0.32, 1.7); break;
+                case "cistern": Round(1.25, 0.6); break;
+                case "urn": Round(0.5, 0.95); break;
+                case "obelisk": Round(1.72, 1.2); break;
+                case "gibbet": Round(0.55, 2.1); break;
+                case "cairn": Round(1, 0.8); break;
+                case "lychlamp": Round(0.3, 1.4); break;
+                case "coffins": Block(0.5, 0.78, 0.5, 1.02); break;
+                case "bier": Block(0.45, 0.42, 0.45, 1.05); break;
+                case "notice": Block(1.1, 0.75, 1.1, 0.2); break;
+                case "vigil": shape.Box(0, 0.25, -0.05, 0.48, 0.25, 0.24); break;
+                case "kneeler": Block(0.2, 0.75, 0.2, 0.25); break;
+                case "terrace": Block(p.Sizes["h"] / 2, p.Sizes["w"] / 2 + 0.06, p.Sizes["h"] / 2, p.Sizes["d"] / 2 + 0.06); break;
+                case "bed": Block(0.2, p.Sizes["w"] / 2, 0.2, p.Sizes["d"] / 2); break;
+                case "rail": Block(0.8, p.Sizes["len"] / 2, 0.8, 0.15); break;
+                case "lowwall": Block(0.42, p.Sizes["len"] / 2, 0.42, 0.28); break;
+                case "chainrow": Block(0.45, p.Sizes["len"] / 2 + 0.15, 0.45, 0.17); break;
+                case "barricade": Block(0.65, p.Sizes["w"] / 2, 0.65, 0.6); break;
+                case "deadcart":
+                    shape.Box(0, 0.65, 0, 0.92, 0.65, 1.2);
+                    shape.Box(0, 0.4, 1.8, 0.62, 0.4, 0.65);
+                    break;
+                case "carriage":
+                    shape.Box(0, 1.2, -0.05, 0.92, 1.2, 1.6);
+                    shape.Box(0, 0.35, 2.4, 0.45, 0.35, 0.9);
+                    shape.Box(1.35, 0.3, -0.75, 0.6, 0.3, 0.6);
+                    break;
+                case "fallen":
+                    shape.Box(0, 0.5, -1.25, 0.75, 0.5, 0.75);
+                    shape.Box(0.35, 0.35, 0.75, 0.6, 0.35, 1.2);
+                    break;
+                case "yardgate":
+                    shape.Box(-(p.Sizes["w"] / 2 + 0.3), 1.2, 0, 0.32, 1.2, 0.32);
+                    shape.Box(p.Sizes["w"] / 2 + 0.3, 1.2, 0, 0.32, 1.2, 0.32);
+                    break;
+                case "crosses":
+                    for (int i = 0; i < p.Sizes["n"]; i++) shape.Box((i - (p.Sizes["n"] - 1) / 2) * 1.05, 0.5, 0, 0.2, 0.5, 0.35);
+                    break;
+
                 case "church": ChurchSolids.Add(p, into); break;
                 case "house": Block(5, p.Sizes["w"] / 2, 5, p.Sizes["d"] / 2); break;
                 case "forge": Forge(shape, p.Sizes["w"] / 2, p.Sizes["d"] / 2); break;

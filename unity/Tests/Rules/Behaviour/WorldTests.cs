@@ -18,7 +18,7 @@ namespace LongNight.Rules.Tests
         [Test]
         public void IsTheSameEveryTime()
         {
-            var other = new WorldMap();
+            WorldMap other = WorldMap.Bare();
             foreach ((double x, double z) in new[] { (10, -900), (200, -2100), (-150, -4000) }) Assert.That(other.Height(x, z), Is.EqualTo(Map.Height(x, z)));
             var chunk = new Chunk(1, -30);
             Assert.That(other.WildIn(chunk).Select(p => (p.Kind, p.X, p.Y, p.Z, p.Yaw, p.Scale, p.Seed)), Is.EqualTo(Map.WildIn(chunk).Select(p => (p.Kind, p.X, p.Y, p.Z, p.Yaw, p.Scale, p.Seed))));

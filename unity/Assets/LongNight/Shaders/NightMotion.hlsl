@@ -1,0 +1,19 @@
+#ifndef LONG_NIGHT_MOTION
+#define LONG_NIGHT_MOTION
+
+#include "NightCommon.hlsl"
+
+// Wind. Vertex alpha says how far a vertex may move: 0 at the root, 1 at the tip.
+void ApplyVertexModification(AttributesMesh input, float3 normalWS, inout float3 positionRWS, float3 timeParameters)
+{
+    if (_Sway <= 0) return;
+    float3 p = GetAbsolutePositionWS(positionRWS);
+    float t = timeParameters.x, wind = 0.25 + _LN_Weather.w;
+    float gust = SAMPLE_TEXTURE2D_LOD(_LN_Noise, s_linear_repeat_sampler, p.xz * 0.012 + float2(0.031, 0.017) * t, 0).r;
+    float slow = sin(t * 1.1 + p.x * 0.35 + p.z * 0.27), quick = sin(t * 5.3 + p.x * 2.1 + p.y * 3.7 + p.z * 1.7);
+    float reach = _Sway * input.color.a * wind;
+    positionRWS.xz += reach * (float2(0.8, 0.6) * (gust * 1.4 - 0.35 + 0.35 * slow) + 0.16 * quick * float2(0.6, -0.8));
+    positionRWS.y -= reach * 0.18 * gust;
+}
+
+#endif
