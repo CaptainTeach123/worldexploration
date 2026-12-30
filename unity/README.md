@@ -105,6 +105,7 @@ A server without a screen, for a world that stays open:
 | `dressing/` | What the plague left: kit, plan, decals, flowers, and `Rules/World/Dressing.Table.cs` |
 | `motion.ts`, then `characters.py` | `Art/Characters`: people, the hound and their motion as FBX |
 | `textures.ts`, then `materials.ts` | `Art/Textures` and `Art/materials.json` |
+| `../../unity/Tools/ClipAudit/audit.py` | Nothing. Measures clipping between all that is drawn and fails above its limits. Run it after every change to placements, meshes or solids |
 | `check.py` | Nothing. Reads every file back and fails when something is wrong |
 | `preview.py` | Pictures of the exported files, to be looked at after every change |
 

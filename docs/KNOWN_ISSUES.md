@@ -20,3 +20,6 @@
 - **The Warden stands visible by day** if you are close when dawn breaks. This is intended, but nothing explains it.
 - **Occlusion** muffles sound by line of sight only. It does not know about doorways.
 - `node:sqlite` prints an experimental warning on start.
+- **Unity: the cottage and the ruined chapel stand on a slope.** Their floor is up to 0.8 m and 1.3 m off the ground that people walk on, so feet go under the floor or the ground covers it. Foundations close the gap outside. The land under them must be levelled.
+- **Unity: roofs and beam ends of houses in a row reach into the neighbour** by up to 37 cm, along 64 party walls.
+- **Unity: the piers under the bridge have no solid.**
