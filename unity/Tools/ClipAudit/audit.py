@@ -42,7 +42,7 @@ def part_overlaps(k, n):
 def part_standing(k, n):
     out = []
     for i in s.items[k::n]:
-        if i.kind in standing.HUNG: continue
+        if i.kind in standing.HUNG or i.kind == 'footing': continue
         w = 0.3 if i.kind in ('church', 'wall', 'house', 'bridge') else 0.1; g = S.Region(s, *((i.lo + i.hi) / 2)[[0, 2]], float(np.hypot(*(i.hi - i.lo)[[0, 2]]) / 2 + 1), trees=False); r = standing.rests(s, i, g)
         if r is None: out.append(row('floating', 9, i.p, i)); continue
         p, gap, _ = r; j = int(gap.argmax()); sunk = s.ground.height(p[:, 0], p[:, 2]) - i.p[1]; q = int(sunk.argmax()); tall = i.hi[1] - i.p[1]
@@ -64,8 +64,10 @@ def part_twins(k, n):
         by = collections.defaultdict(float); where = {}
         for x, y, w, at in zip(m.mat[i[ok]], m.mat[j[ok]], a[ok], p[ok]):
             key = '/'.join(sorted((x, y))); by[key] += w; where.setdefault(key, []).append(at)
+        exact = collections.defaultdict(float); p, _, i, j, a = standing.twin(m, 0.12 if m.area.sum() > 3000 else 0.07, 0.0004)
+        for x, y, w in zip(m.mat[i], m.mat[j], a): exact['/'.join(sorted((x, y)))] += w
         for key, w in by.items():
-            if w > 0.05: u = users.get(name) or [S.Item(0, name, name, (0, 0, 0), 0, 1)]; out.append(row('twin', w, u[0].out(np.median(where[key], 0)[None])[0], u[0], materials=key, times=len(u)))
+            if w > 0.05: u = users.get(name) or [S.Item(0, name, name, (0, 0, 0), 0, 1)]; out.append(row('twin', w, u[0].out(np.median(where[key], 0)[None])[0], u[0], materials=key, exact=round(min(w, exact[key]), 2), times=len(u)))
     cand = [(a, b) for q, a in enumerate(s.items) for b in s.items[q + 1:] if S.overlap(a, b, -0.001)]
     for a, b in cand[k::n]:
         r = standing.between(a, b)
@@ -127,6 +129,7 @@ def numbers(rows):
     q['things floating by more than 5 cm'] = len(w('floating')); q['worst floating in metres'] = max([r['size'] for r in w('floating')] or [0])
     q['things sunk by more than 15 cm and a tenth of their height'] = len(w('sunk', lambda r: r['size'] > 0.15 and r['of'] > 0.1))
     q['visible flicker within meshes in square metres, all placements'] = round(sum(r['size'] * r['times'] for r in w('twin')), 1)
+    q['of that within half a millimetre'] = round(sum(r['exact'] * r['times'] for r in w('twin')), 1)
     q['pairs of things with a flickering face'] = len(w('coplanar')); q['things with a face in the ground'] = len(w('in the ground'))
     q['things that a body can stand in by more than 15 cm'] = len(w('stands in', lambda r: r['size'] > 0.15 and r['area'] > 0.05))
     q['things whose solid reaches more than 15 cm past them'] = len(w('invisible wall'))

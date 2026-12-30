@@ -1,6 +1,7 @@
 /**
  * Exports every distinct building, prop, tree, rock, plant, weapon and small object of the browser game as mesh files for Unity.
  *   TLN_SOURCE=<folder of raw exports> npx tsx tools/unity/meshes.ts
+ *   npx tsx tools/unity/meshes.ts buildings    makes only the buildings, the same way
  *   npx tsx tools/unity/meshes.ts dressing     makes only what tools/unity/dressing adds, and drops what it no longer uses
  * Sculpted props come from <source>/props/<name>.low.glb.
  * Writes unity/Assets/LongNight/Art/Meshes/<group>/<name>.lnm and Art/Meshes/catalog.json.
@@ -27,7 +28,7 @@ const { SURF } = borrow('apps/client/src/view/library.ts', 'const SURF', '/** Ev
 /** Tiled surfaces get UVs in metres. Cards of foliage, glass and flames keep 0..1 across the picture. */
 const METRES: Record<string, number> = { ...Object.fromEntries(Object.entries(SURF).map(([k, v]) => [k, v.tile])), stained: TILES.stained, pane: TILES.pane, marble: TILES.marble, grille: TILES.grille, soil: TILES.soil };
 
-const out = `${ART}Meshes/`, partly = process.argv[2] === 'dressing'; if (!partly) rmSync(out, { recursive: true, force: true });
+const out = `${ART}Meshes/`, partly = ['dressing', 'buildings'].includes(process.argv[2]), walls = process.argv[2] === 'buildings'; if (!partly) rmSync(out, { recursive: true, force: true });
 const catalog: Record<string, unknown>[] = []; let bytes = 0;
 const same = (a: Part[], b: Part[]): boolean => a.length === b.length && a.every((p, i) => p.mat === b[i].mat && p.index.length === b[i].index.length && p.attrs.position.a.length === b[i].attrs.position.a.length && Array.prototype.every.call(p.attrs.position.a, (v: number, k: number) => v === b[i].attrs.position.a[k]));
 /** Writes one prototype. Levels that repeat the one before are left out, and `fade` keeps the distance of each one that stays. */
@@ -37,20 +38,37 @@ function save(group: string, name: string, levels: Part[][], ends: number[], mar
   const file = `${group}/${name}.lnm`, w = writeMesh(out + file, name, lods, marks, METRES); bytes += w.bytes;
   catalog.push({ name, group, file, lods: w.lods.map((l, i) => ({ ...l, until: until[i] })), size: w.size, centre: w.centre, materials: w.materials, marks: marks.length ? marks.length : undefined, ...extra });
 }
-const parts = (b: MeshBuilder): Part[] => [...b.build()].map(([mat, g]) => ({ mat, attrs: Object.fromEntries(Object.entries(g.attributes).map(([k, a]) => [k, { a: a.array, n: a.itemSize }])), index: g.index!.array }));
+const read = (b: MeshBuilder): Part[] => [...b.build()].map(([mat, g]) => ({ mat, attrs: Object.fromEntries(Object.entries(g.attributes).map(([k, a]) => [k, { a: a.array, n: a.itemSize }])), index: g.index!.array }));
+/**
+ * Two things that the picture of the browser game hides and this one does not. The pavement in front of a house rises
+ * 18 cm above the ground of the rules, so feet and barrels sank into it: here it rises 5 cm. And relief that lies on a
+ * wall shared its plane with the wall here and there, which flickers: here it stands 3 mm clear.
+ */
+const RELIEF = new Set(['block', 'board']), LEVEL = 0.2;
+function mend(parts: Part[], p?: Placement): Part[] {
+  for (const q of parts) {
+    const v = q.attrs.position.a as Float32Array, n = q.attrs.normal.a, proud = RELIEF.has(q.mat);
+    for (let i = 0; i < v.length; i += 3) {
+      if (p?.kind === 'house' && v[i + 2] > p.p!.d / 2 + 0.12 && v[i + 1] > 0 && v[i + 1] < LEVEL) v[i + 1] *= 0.28;
+      if (proud) for (let k = 0; k < 3; k++) v[i + k] += n[i + k] * 0.003;
+    }
+  }
+  return parts;
+}
+const parts = (b: MeshBuilder, p?: Placement): Part[] => mend(read(b), p);
 const group = (g: THREE.Object3D): Part[] => { const o: Part[] = []; g.traverse((m) => { if (m instanceof THREE.Mesh) o.push({ mat: (m.material as THREE.Material).name, attrs: Object.fromEntries(Object.entries((m.geometry as THREE.BufferGeometry).attributes).map(([k, a]) => [k, { a: a.array as Float32Array, n: a.itemSize }])), index: (m.geometry as THREE.BufferGeometry).index!.array }); }); return o; };
 const proto = (kind: string, seed: number, detail: number): Part[] => produce({ id: 0, t: 'proto', kind, seed, detail, tiles: TILES } as GeoRequest).parts;
 
 // Buildings and props. Distances are those of the browser game on its highest setting.
 const { list } = scene(), BIG = ['house', 'church', 'forge', 'cottage', 'gatehouse', 'wall', 'tower', 'archway', 'bridge'];
-const DRESSING = 'statue coffins deadcart carriage vigil terrace urn crosses cairn fallen barricade wheelpole gibbet lychlamp lowwall rail yardgate bier kneeler bed cage censer cistern obelisk notice chainrow slabs gutter wheelway mend rosette court'.split(' ');
+const DRESSING = 'statue coffins deadcart carriage vigil terrace urn crosses cairn fallen barricade wheelpole gibbet lychlamp lowwall rail yardgate bier kneeler bed cage censer cistern obelisk notice chainrow slabs gutter wheelway mend rosette court footing'.split(' ');
 const old = partly ? (JSON.parse(readFileSync(`${out}catalog.json`, 'utf8')) as { meshes: { name: string; group: string; file: string }[] }).meshes : [];
 if (partly) {
-  for (const c of old) if (DRESSING.includes(c.name.replace(/_\d+$/, '')) || STREWN[c.name.replace(/_\d+$/, '')] || ((c.group === 'Props' || c.group === 'Buildings') && c.name !== 'portcullis' && !list.has(c.name))) rmSync(out + c.file, { force: true }); else catalog.push(c);
+  for (const c of old) if ((walls ? BIG : DRESSING).includes(c.name.replace(/_\d+$/, '')) || STREWN[c.name.replace(/_\d+$/, '')] || ((c.group === 'Props' || c.group === 'Buildings') && c.name !== 'portcullis' && !list.has(c.name))) rmSync(out + c.file, { force: true }); else catalog.push(c);
 }
 for (const [name, p] of list) {
-  if (partly && old.some((c) => c.name === name) && !DRESSING.includes(p.kind)) continue;
-  const made = ([2, 1, 0] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; build(b, p); return { parts: parts(b), marks: b.marks }; }), big = BIG.includes(p.kind);
+  if (partly && old.some((c) => c.name === name) && !(walls ? BIG : DRESSING).includes(p.kind)) continue;
+  const made = ([2, 1, 0] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; build(b, p); return { parts: parts(b, p), marks: b.marks }; }), big = BIG.includes(p.kind);
   save(big ? 'Buildings' : DRESSING.includes(p.kind) ? 'Dressing' : 'Props', name, made.map((m) => m.parts), big ? [78, 170, 750] : [40, 110, 260], made[0].marks, { kind: p.kind });
 }
 for (const [kind, d] of Object.entries(STREWN)) d.list.forEach((q, i) => {

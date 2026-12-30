@@ -95,6 +95,12 @@ function flags(b: MeshBuilder, r: Rng, w: number, d: number, size: [number, numb
 const WILD: [string, number][] = [['bloom', 0.5], ['ivy', 0.18], ['bramble', 0.12], ['reed', 0.14], ['fern', 0.06]];
 
 export const MOURNING: Record<string, Build> = {
+  /** Foundations under a building on a slope: walls that go down from the floor to wherever the ground is. `bays` adds the feet of buttresses. */
+  footing: (b, r, pl) => {
+    const { w, d, h, bays = 0, bay = 0 } = pl.p as Record<string, number>; b.grimeBase = 0; stone(b, 0.8);
+    b.mat('rubble', 0.9).box(0, -h, 0, w, h - 0.012, d); for (let i = 0; i <= bays && bays; i++) for (const s of [-1, 1]) b.mat('rubble', 0.85 + r() * 0.1).box(s * (w / 2 + 0.62), -h, d / 2 - i * bay - 0.55, 1.9, h - 0.012, 1.1);
+    b.grimeBase = null;
+  },
   rail: (b, r, pl) => { const L = pl.p!.len, n = Math.max(1, Math.round(L / 0.95)); b.grimeBase = 0; for (let i = 0; i < n; i++) block(b, r, 1).box(-L / 2 + ((i + 0.5) * L) / n, -0.1, 0, L / n - 0.012, 0.3 + r() * 0.02, 0.3, 0.045); b.uvShift = [0, 0]; b.grimeBase = null; b.push().move(0, 0.18, 0); pickets(b, r, -L / 2 + 0.05, L / 2 - 0.05, pl.p!.h ?? 1.45); b.pop(); },
   /** Two stone piers with a pair of iron leaves standing open. */
   yardgate: (b, r, pl) => { const W = pl.p!.w; for (const s of [-1, 1]) { b.push().move(s * (W / 2 + 0.3), 0, 0); b.grimeBase = 0; for (let k = 0; k < 5; k++) block(b, r, 1.05).box(0, k * 0.44 - 0.05, 0, 0.58, 0.432, 0.58, 0.03); block(b, r, 1.2).box(0, 2.12, 0, 0.78, 0.13, 0.78, 0.05, false); b.grimeBase = null; pinnacle(b, 0, 2.25, 0, 0.5, 1.5); b.pop(); b.push().move(s * (W / 2), 0.04, 0.05).rotY(s * (pl.p!.open ?? 1.15)); pickets(b, r, s > 0 ? -W / 2 + 0.05 : 0, s > 0 ? 0 : W / 2 - 0.05, 1.9); b.pop(); } b.uvShift = [0, 0]; },

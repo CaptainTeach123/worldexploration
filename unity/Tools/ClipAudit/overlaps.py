@@ -5,7 +5,8 @@ import scene as S
 
 STEP, DEEP = 0.05, 0.03
 # Built to be joined: masonry that runs into masonry of the same wall, and things that are fixed to a wall or grow out of a planter.
-JOINED = [{'tower', 'wall'}, {'wall'}, {'gatehouse', 'wall'}, {'m_gargoyle', 'church'}, {'m_gargoyle', 'gatehouse'}, {'m_gargoyle', 'house'}, {'dead', 'terrace'}, {'garland', 'house'}, {'garland', 'archway'}, {'banner', 'church'}, {'banner', 'gatehouse'}, {'banner', 'house'}, {'lamp', 'house'}]
+JOINED = [{'tower', 'wall'}, {'wall'}, {'gatehouse', 'wall'}, {'m_gargoyle', 'church'}, {'m_gargoyle', 'gatehouse'}, {'m_gargoyle', 'house'}, {'dead', 'terrace'}, {'garland', 'house'}, {'garland', 'archway'}, {'banner', 'church'}, {'banner', 'gatehouse'}, {'banner', 'house'}, {'lamp', 'house'}, {'archway', 'wall'}, {'footing', 'church'}, {'footing', 'cottage'}]
+PAVING = {'rosette', 'wheelway', 'slabs', 'court', 'gutter', 'mend', 'plaza'}
 
 
 def pair(a, b, which=None):
@@ -15,6 +16,8 @@ def pair(a, b, which=None):
     step = float(np.clip(float(np.prod(np.sort(hi - lo)[1:])) ** 0.5 / 60, STEP, 0.2)); p, n, _, w = a.points(step, lo - 0.1, hi + 0.1, which)
     if not len(p): return None
     d = S.inside(b, p); m = d > DEEP
+    # What stands on a floor or a pavement goes a little way into it. Between two kinds of paving the same thing shows.
+    if not (a.kind in PAVING and b.kind in PAVING): m &= p[:, 1] > max(a.p[1], b.p[1]) + 0.1
     if w[m].sum() < 0.004: return None
     # The seam: points still outside, next to points inside. That is what a player sees as clipping.
     out = np.flatnonzero(d == 0); seam = out[cKDTree(p[m]).query(p[out])[0] < step * 1.6] if len(out) else out

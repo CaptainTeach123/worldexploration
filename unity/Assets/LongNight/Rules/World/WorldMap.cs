@@ -17,10 +17,12 @@ namespace LongNight.Rules
         private readonly BoundedCache<Chunk, Placement[]> _wild = new BoundedCache<Chunk, Placement[]>(3000);
         private readonly BoundedCache<Chunk, Solid[]> _solids = new BoundedCache<Chunk, Solid[]>(2000);
         private readonly List<Placement> _settlements = new List<Placement>();
+        /// <summary>Whether solids follow the drawn shapes of the Unity version.</summary>
+        private readonly bool _isFitted;
         private readonly List<Landmark> _landmarks = new List<Landmark>();
 
         /// <summary>The world that is played: the bare world with the <see cref="Dressing"/> laid over it.</summary>
-        public WorldMap() : this(Dressing.Added, Dressing.Removed) { }
+        public WorldMap() : this(Dressing.Added, Dressing.Removed) { _isFitted = true; }
 
         /// <summary>The world of the browser game, which the recordings were made in.</summary>
         public static WorldMap Bare() => new WorldMap(null, null);
@@ -113,7 +115,7 @@ namespace LongNight.Rules
         {
             if (_solids.TryGet(chunk, out Solid[]? known)) return known;
             var list = new List<Solid>();
-            foreach (Placement p in SettledIn(chunk)) Solids.Add(p, list);
+            foreach (Placement p in SettledIn(chunk)) if (_isFitted) Fitted.Add(p, list); else Solids.Add(p, list);
             foreach (Placement p in WildIn(chunk)) Solids.Add(p, list);
             Solid[] made = list.ToArray();
             _solids.Add(chunk, made);

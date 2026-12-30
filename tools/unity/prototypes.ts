@@ -9,7 +9,7 @@ import { dress, type Dressing } from './dressing/plan';
  * not listed, such as houses, churches and garlands, are exported for every placement that differs.
  */
 export const INDIVIDUALS: Record<string, number> = { barrel: 6, crates: 6, sacks: 5, m_clutter: 6, planter: 8, bench: 3, lamp: 4, grave: 12, cross: 8, tomb: 2, woodpile: 5, well: 3, brazier: 2, log: 5, ruinwall: 8, wall: 4, tower: 4, fence: 3, banner: 1,
-  statue: 2, coffins: 2, deadcart: 2, vigil: 3, terrace: 1, urn: 2, crosses: 3, cairn: 3, fallen: 2, barricade: 3, wheelpole: 2, gibbet: 2, lychlamp: 3, lowwall: 3, rail: 2, bier: 3, kneeler: 2, bed: 2, cage: 3, shrine: 1, carriage: 1, censer: 1, cistern: 1, obelisk: 1, notice: 1, chainrow: 1, yardgate: 1, slabs: 2, gutter: 3, wheelway: 3, mend: 4, rosette: 1, court: 1 };
+  statue: 2, coffins: 2, deadcart: 2, vigil: 3, terrace: 1, urn: 2, crosses: 3, cairn: 3, fallen: 2, barricade: 3, wheelpole: 2, gibbet: 2, lychlamp: 3, lowwall: 3, rail: 2, bier: 3, kneeler: 2, bed: 2, cage: 3, shrine: 1, carriage: 1, censer: 1, cistern: 1, obelisk: 1, notice: 1, chainrow: 1, yardgate: 1, slabs: 2, gutter: 3, wheelway: 3, mend: 4, rosette: 1, court: 1, footing: 1 };
 /** Models that come from a sculpted source instead of a kit. See tools/unity/sculpts.py. */
 export const SCULPTED = ['m_fountain', 'm_gargoyle', 'm_knight', 'm_stallfood', 'm_stallcloth', 'm_horsecart'];
 export const TREES = ['oak', 'oldoak', 'pine', 'dead', 'sapling', 'rock'];

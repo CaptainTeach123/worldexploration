@@ -27,7 +27,7 @@ def rests(s, i, g):
     gap = p[:, 1] - np.maximum(0, f[:, 1]) * i.k[1] - floor; return p, gap, floor - i.p[1]
 
 
-def twin(m, step=0.1, gap=0.003, at=None):
+def twin(m, step=0.1, gap=0.003):
     """Within one mesh: area where two faces that look the same way lie within `gap` of one another, by pair of materials."""
     keep = m.hard & (m.n[:, 1] > -0.3); p, i, a = m.points(step, which=keep); n = m.n[i]; o = p + n * (gap + 2e-4); at = np.zeros(len(p)); left = np.arange(len(p)); hit = np.full(len(p), -1); c = m.body; ids = np.flatnonzero(m.hard)
     for _ in range(5):

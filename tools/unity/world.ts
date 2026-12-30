@@ -17,7 +17,8 @@ import { Obstacles } from '@tln/game/sim/obstacles';
 import { TREE_RADIUS } from '@tln/game/world/colliders';
 import { buildForage, openGround } from '@tln/game/world/forage';
 import { GATE, SPAWN, WALL_R } from '@tln/game/world/gravehaven';
-import { CHUNK, type Collider, type LightSpot, type Placement } from '@tln/game/world/types';
+import { churchDims } from '@tln/game/world/church';
+import { CHUNK, toWorld, type Collider, type LightSpot, type Placement } from '@tln/game/world/types';
 import { placementId } from '@tln/game/world/worldMap';
 import type { Library } from '../../apps/client/src/view/library';
 import type { GeometryPool } from '../../apps/client/src/view/geometry';
@@ -27,8 +28,8 @@ import { produce } from '../../apps/client/src/view/geometryWorker';
 import type { Quality } from '@nocturne/engine/renderer/quality';
 import { ART, borrow, json, pos, put, r, ROOT, WORLD, yaw } from './lib';
 import { STREWN } from './dressing/build';
-import { yard } from './dressing/plan';
-import { solidsFor } from './dressing/solids';
+import { under, yard } from './dressing/plan';
+import { fitted, solidsFor } from './dressing/solids';
 import { scene, TREES } from './prototypes';
 
 const TILE = 512, NX = 5, NZ = 13, X0 = -1280, Z0 = -5632;
@@ -81,10 +82,16 @@ const { FLICKER } = borrow('apps/client/src/view/worldView.ts', 'const FLICKER',
 const catalog = (JSON.parse(readFileSync(`${ART}Meshes/catalog.json`, 'utf8')) as { meshes: { name: string; kind: string; tints?: number[][] }[] }).meshes, known = new Set(catalog.map((c) => c.name));
 const collider = (c: Collider): Record<string, unknown> => (c.t === 'box' ? { type: 'box', centre: pos(c.x, c.y, c.z), size: [r(c.hx * 2), r(c.hy * 2), r(c.hz * 2)], yaw: yaw(c.yaw) } : { type: 'cylinder', centre: pos(c.x, c.y, c.z), radius: r(c.r), height: r(c.hh * 2) });
 const fixed = items, colliders: Record<string, unknown>[] = [];
+/**
+ * Heights that only the picture has. Loose things of the old game go down to the lowest ground under them. The gatehouse and the
+ * churches have a floor exactly at the height of the land, which flickers, so they stand 2 cm higher.
+ */
+const LOOSE = new Set(['wagon', 'ruinwall', 'shrine', 'log', 'stone', 'well', 'tent', 'crates', 'barrel', 'sacks', 'cross', 'grave', 'tomb', 'bench', 'woodpile', 'm_clutter']), FLOORED = new Set(['gatehouse', 'church', 'archway', 'bridge']);
+const seat = (p: Placement): number => (FLOORED.has(p.kind) ? p.y + 0.02 : LOOSE.has(p.kind) && Math.hypot(p.x, p.z) > 122 ? Math.min(p.y, under(p, (x, z) => map.height(x, z))[0] - 0.01) : p.y);
 const placements = fixed.map((p, i) => {
   const mesh = name.get(p)!; if (!known.has(mesh) && !mesh.startsWith('m_')) throw new Error(`No mesh for ${mesh}`);
-  for (const c of solidsFor(p)) colliders.push({ placement: i, ...collider(c) });
-  return { mesh, kind: p.kind, position: pos(p.x, p.y, p.z), yaw: yaw(p.yaw), scale: r(p.scale), id: placementId(p), seed: p.seed, label: p.tag, shape: p.p && Object.keys(p.p).length ? Object.fromEntries(Object.entries(p.p).map(([k, v]) => [k, r(v)])) : undefined };
+  for (const c of fitted(p, mesh)) colliders.push({ placement: i, ...collider(c) });
+  return { mesh, kind: p.kind, position: pos(p.x, seat(p), p.z), yaw: yaw(p.yaw), scale: r(p.scale), id: placementId(p), seed: p.seed, label: p.tag, shape: p.p && Object.keys(p.p).length ? Object.fromEntries(Object.entries(p.p).map(([k, v]) => [k, r(v)])) : undefined };
 });
 put(`${WORLD}placements.json`, `${json({ version: 1, placements }, 2)}\n`);
 put(`${WORLD}colliders.json`, `${json({ version: 1, colliders, gate: collider(map.gateCollider()), trees: { ...Object.fromEntries(Object.entries(TREE_RADIUS).filter(([, v]) => v > 0).map(([k, v]) => [k, { radius: v, centreY: 3, height: 7, heightScales: false }])), rock: { radius: 1.05, centreY: 0.8, height: 1.6, heightScales: true } } }, 2)}\n`);
@@ -118,10 +125,17 @@ for (let cz = Z0 / CHUNK; cz < (Z0 + NZ * TILE) / CHUNK; cz++) for (let cx = X0 
 const byTile = <T,>(l: T[], at: (t: T) => number): T[][] => { const o: T[][] = Array.from({ length: NX * NZ }, () => []); for (const t of l) o[at(t)].push(t); return o; };
 const meshes = [...new Set(Object.entries(VARIANTS).flatMap(([k, n]) => Array.from({ length: n }, (_, v) => `${k}_${v}`)))], tiles: { tile: string; first: number; count: number }[] = []; let first = 0;
 const T32 = 28, tb = Buffer.alloc(trees.length * T32); let o = 0;
+/** Radius at the foot, and how far a rock or trunk reaches below its own origin, both at scale 1. */
+const FOOT: Record<string, [r: number, deep: number, tall: number]> = { oak: [1.5, 0.43, 0.8], oldoak: [3, 0.43, 0.8], pine: [1, 0.39, 0.8], dead: [1.2, 0.43, 0.8], sapling: [0.15, 0.1, 0.4], rock: [0.5, 0.45, 0.8] };
+/** On steep ground the foot of a tree would hang in the air on one side, so it goes down, though never so far that it vanishes. */
+const root = (t: Placement): number => {
+  const f = FOOT[t.kind], R = f[0] * t.scale, tall = t.scale * (0.9 + ((t.seed >> 5) % 20) / 80); let low = Infinity;
+  for (let i = 0; i < 12; i++) low = Math.min(low, map.height(t.x + Math.sin(i * 0.5236) * R, t.z + Math.cos(i * 0.5236) * R)); return Math.min(t.y, Math.max(low + f[1] * tall - 0.02, t.y - f[2] * tall));
+};
 byTile(trees, (t) => tileOf(t.x, t.z)).forEach((l, k) => {
   tiles.push({ tile: tileName(k % NX, Math.floor(k / NX)), first, count: l.length }); first += l.length;
   for (const t of l) {
-    const tints = TURN[t.kind === 'oldoak' ? 'oak' : t.kind] ?? TURN.other, f = [-t.x, t.y, t.z, yaw(t.yaw), t.scale, t.scale * (0.9 + ((t.seed >> 5) % 20) / 80)];
+    const tints = TURN[t.kind === 'oldoak' ? 'oak' : t.kind] ?? TURN.other, f = [-t.x, root(t), t.z, yaw(t.yaw), t.scale, t.scale * (0.9 + ((t.seed >> 5) % 20) / 80)];
     f.forEach((v, i) => tb.writeFloatLE(v, o + i * 4)); tb.writeUInt16LE(meshes.indexOf(`${t.kind}_${t.seed % VARIANTS[t.kind]}`), o + 24); tb.writeUInt16LE((t.seed >> 9) % tints.length, o + 26); o += T32;
   }
 });
@@ -156,6 +170,13 @@ for (const t of trees) if (away(t.x, t.z) < LOW + 6) for (const g of flora.skirt
 }
 const WHITEST = [1, 1, 1], lean = (x: number, z: number): [number, number] => [-(map.height(x + 1, z) - map.height(x - 1, z)) / 2, -(map.height(x, z + 1) - map.height(x, z - 1)) / 2];
 for (const p of dressing.flat) { const d = STREWN[p.kind]; if (!d || !inWorld(p.x, p.z)) continue; const [nx, nz] = lean(p.x, p.z); plants.push({ key: `tuft_${p.kind}${d.pick(p)}`, x: p.x, y: p.y, z: p.z, yaw: p.yaw, s: p.scale, nx, nz, tint: WHITEST }); }
+// Nothing grows inside a wall, a coffin or a house, or under the deck of a bridge.
+const taken = new Map<number, Collider[]>(), cellOf = (x: number, z: number): number => Math.floor(x / 8) * 100003 + Math.floor(z / 8);
+for (const p of items) for (const c of [...fitted(p, name.get(p)!), ...(['church', 'cottage', 'forge', 'tent'].includes(p.kind) ? [floorOf(p)] : [])]) { const R = c.t === 'cyl' ? c.r : Math.hypot(c.hx, c.hz); for (let x = Math.floor((c.x - R) / 8); x <= Math.floor((c.x + R) / 8); x++) for (let z = Math.floor((c.z - R) / 8); z <= Math.floor((c.z + R) / 8); z++) { const k = x * 100003 + z, l = taken.get(k); if (l) l.push(c); else taken.set(k, [c]); } }
+/** The room inside a building, which no solid fills. */
+function floorOf(p: Placement): Collider { const q = p.p ?? {}, c = p.kind === 'church' ? churchDims(q) : null, hx = c ? c.half : p.kind === 'tent' ? 1.1 : q.w / 2, hz = c ? (c.bays * c.bay + 8) / 2 : p.kind === 'tent' ? 1.4 : q.d / 2, [x, z] = toWorld(p.x, p.z, p.yaw, 0, c ? -hz : 0); return { t: 'box', x, y: p.y + 1, z, hx, hy: 1, hz, yaw: p.yaw }; }
+const covered = (p: Plant): boolean => (taken.get(cellOf(p.x, p.z)) ?? []).some((c) => { if (p.y > c.y + (c.t === 'cyl' ? c.hh : c.hy) || (c.t === 'box' && c.hy < 0.2)) return false; const dx = p.x - c.x, dz = p.z - c.z; if (c.t === 'cyl') return dx * dx + dz * dz < (c.r + 0.04) ** 2; const s = Math.sin(c.yaw), k = Math.cos(c.yaw); return Math.abs(dx * k - dz * s) < c.hx + 0.04 && Math.abs(dx * s + dz * k) < c.hz + 0.04; });
+{ const before = plants.length, keep = plants.filter((p) => !covered(p)); plants.length = 0; for (const p of keep) plants.push(p); console.log(`${before - keep.length} plants left out inside things`); }
 const small = [...new Set(catalog.filter((c) => (c as unknown as { group: string }).group === 'Undergrowth').map((c) => c.name))], greens: { tile: string; count: number }[] = []; let gb = 0;
 rmSync(WORLD + 'Undergrowth', { recursive: true, force: true });
 byTile(plants, (p) => tileOf(p.x, p.z)).forEach((l, k) => {

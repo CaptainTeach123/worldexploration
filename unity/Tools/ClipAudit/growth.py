@@ -9,7 +9,7 @@ ROAD, REACH = 2.6, 30
 
 def base_ring(m):
     """The lowest point of the foot of a trunk or rock in each of sixteen directions."""
-    p = m.tri[m.hard].reshape(-1, 3); p = p[p[:, 1] < p[:, 1].min() + 0.6]; a = np.floor(np.arctan2(p[:, 2], p[:, 0]) / (2 * np.pi) * 16).astype(int) % 16; return np.array([p[a == k][p[a == k][:, 1].argmin()] for k in range(16) if (a == k).any()])
+    p = m.tri[m.hard].reshape(-1, 3); p = p[p[:, 1] < p[:, 1].min() + (0.2 if 'sapling' in m.name else 0.6)]; a = np.floor(np.arctan2(p[:, 2], p[:, 0]) / (2 * np.pi) * 16).astype(int) % 16; return np.array([p[a == k][p[a == k][:, 1].argmin()] for k in range(16) if (a == k).any()])
 
 
 def trees(s):

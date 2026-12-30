@@ -1,4 +1,5 @@
 import { npcDefs } from '@tln/game/settlements/npcs';
+import { churchDims } from '@tln/game/world/church';
 import { buildForage } from '@tln/game/world/forage';
 import { toWorld, type Collider, type LightSpot, type Placement } from '@tln/game/world/types';
 import { placementId, WorldMap } from '@tln/game/world/worldMap';
@@ -31,6 +32,55 @@ const gone = (p: Placement): boolean => {
   if (p.kind === 'house' && Math.abs(p.x - 28.8) < 0.3 && p.z < -36) return true;
   return !['house', 'lamp', 'garland'].includes(p.kind) && Math.abs(p.z + 42.7) < 0.35 && Math.abs(p.x) > 16;
 };
+
+/**
+ * Taken away once everything has its place, so that it moves nothing else: two houses that stood in the town wall with what
+ * leaned on them, and one of each two loose things that stood in one another.
+ */
+const LATE: [kind: string, x: number, z: number][] = [['house', -41.5, 105.1], ['house', 41.3, 105.5], ['woodpile', -45.2, 99.3], ['m_clutter', 4.7, -43.5], ['crates', 4.7, -42], ['m_clutter', 46.5, 0.3], ['crates', 74.2, 0.3], ['m_clutter', 40.8, -6.3], ['m_clutter', -4.7, -84.3], ['bench', 10.2, 99.3], ['bench', 4.7, -92.7], ['bench', -64.3, 0.3], ['barrel', -48.5, 0.3], ['grave', 48, 60.1]];
+/** Ground that a thing covers where that is more than its solids: x0, x1, z0, z1. */
+const COVERS: Record<string, [number, number, number, number]> = { crosses: [-0.45, 0.45, -0.4, 1.9], deadcart: [-1, 1, -1.2, 2.45], fallen: [-1.4, 1.2, -1.9, 2.2], lychlamp: [-0.35, 0.35, -0.35, 0.35], barricade: [-1.4, 1.4, -0.6, 0.65], coffins: [-0.8, 0.8, -1.1, 1.2], tent: [-1.3, 1.3, -1.5, 1.5], wagon: [-2, 2, -2, 3], statue: [-0.8, 0.8, -0.8, 0.8] };
+const TURNED = new Set(['coffins', 'deadcart', 'fallen', 'barricade']);
+/** Lowest and highest ground under a thing. */
+export function under(p: Placement, ground: (x: number, z: number) => number): [number, number] {
+  const k = p.scale, n = p.p?.n ?? 1, c = COVERS[p.kind], wide = p.kind === 'crosses' ? (n - 1) * 0.525 : 0, at: [number, number][] = [];
+  const sweep = (x: number, z: number, yaw: number, a: number, b: number, e: number, f: number): void => { const u = Math.max(2, Math.ceil((b - a) / 0.35)), v = Math.max(2, Math.ceil((f - e) / 0.35)); for (let i = 0; i <= u; i++) for (let j = 0; j <= v; j++) at.push(toWorld(x, z, yaw, a + ((b - a) * i) / u, e + ((f - e) * j) / v)); };
+  if (c) sweep(p.x, p.z, p.yaw, (c[0] - wide) * k, (c[1] + wide) * k, c[2] * k, c[3] * k); else for (const s of solidsFor(p)) if (s.t === 'cyl') sweep(s.x, s.z, 0, -s.r, s.r, -s.r, s.r); else sweep(s.x, s.z, s.yaw, -s.hx, s.hx, -s.hz, s.hz);
+  const y = at.map(([x, z]) => ground(x, z)); return at.length ? [Math.min(...y), Math.max(...y)] : [p.y, p.y];
+}
+
+/**
+ * Seats everything on ground that slopes: no corner may hang in the air, so a thing goes down to the lowest ground under it.
+ * A row of graves is laid one by one, and what would vanish into the hill is left out.
+ */
+function settle(d: Dressing, base: WorldMap): Dressing {
+  const height = (x: number, z: number): number => base.height(x, z), most: Record<string, number> = { crosses: 0.55, coffins: 0.36, bed: 0.2, lowwall: 0.42, barricade: 0.42, deadcart: 0.42, fallen: 0.42, rail: 0.36, chainrow: 0.3, kneeler: 0.2, vigil: 0.2, bier: 0.3 };
+  const spots = d.solid.map((p) => ({ x: p.x, z: p.z, r: Math.max(0.3, ...solidsFor(p).map((c) => Math.hypot(c.x - p.x, c.z - p.z) + (c.t === 'cyl' ? c.r : Math.hypot(c.hx, c.hz)))) }));
+  const late = base.settlements.filter((p) => LATE.some(([k, x, z]) => p.kind === k && Math.hypot(p.x - x, p.z - z) < 0.6)); if (late.length !== LATE.length) throw new Error(`Expected ${LATE.length} things to take away, found ${late.length}`);
+  const solid = d.solid.flatMap((p) => {
+    if (p.kind !== 'crosses' || p.p!.n < 2 || Math.hypot(p.x, p.z) < 118) return [p];
+    const [a, b] = under(p, height); if (b - a < 0.1) return [p];
+    return Array.from({ length: p.p!.n }, (_, i): Placement => { const [x, z] = toWorld(p.x, p.z, p.yaw, (i - (p.p!.n - 1) / 2) * 1.05 * p.scale, 0); return { ...p, x, z, seed: (p.seed + i * 7919) % 1e9, p: { n: 1 } }; });
+  }).flatMap((p) => {
+    if (p.kind === 'dead') { const t = d.solid.find((q) => q.kind === 'terrace' && q.x === p.x && q.z === p.z); return [t && Math.hypot(p.x, p.z) > 118 ? { ...p, y: p.y - (t.y - under(t, height)[0]) } : p]; }
+    if (Math.hypot(p.x, p.z) < 118) return [p];
+    // Long things lie along the slope and not down it, where there is room to turn them.
+    let [a, b] = under(p, height), yaw = p.yaw; const max = (most[p.kind] ?? 0.5) * p.scale;
+    if (TURNED.has(p.kind) && b - a > max * 0.6) for (const t of [15, -15, 30, -30, 45, -45, 60, -60, 75, -75, 90]) {
+      const q = { ...p, yaw: p.yaw + (t * Math.PI) / 180 }, [e, f] = under(q, height), c = COVERS[p.kind];
+      const clear = [c[0], 0, c[1]].every((lx) => [c[2], 0, c[3]].every((lz) => { const [x, z] = toWorld(p.x, p.z, q.yaw, lx * p.scale, lz * p.scale); return (base.terrain.road.nearest(x, z)?.d ?? 99) > 2.8 && !spots.some((o) => (o.x !== p.x || o.z !== p.z) && Math.hypot(o.x - x, o.z - z) < o.r + 0.15); }));
+      if (clear && f - e < b - a - 0.03) { [a, b, yaw] = [e, f, q.yaw]; if (b - a < max * 0.6) break; }
+    }
+    return b - a > max ? [] : [{ ...p, yaw, y: Math.min(p.y, a - 0.01) }];
+  });
+  const flat = d.flat.map((p) => (p.kind === 'court' && Math.hypot(p.x, p.z) > 118 ? { ...p, y: p.y - 0.1 } : p)), seed = 1;
+  // Two buildings of the old game stand on a slope with nothing under their lower side.
+  for (const h of base.settlements) {
+    if (h.kind === 'cottage') flat.push({ kind: 'footing', x: h.x, y: h.y, z: h.z, yaw: h.yaw, scale: 1, seed, p: { w: h.p!.w + 0.5, d: h.p!.d + 0.5, h: 1.6 } });
+    if (h.kind === 'church' && h.p?.ruin) { const c = churchDims(h.p), long = c.bays * c.bay + 1, [x, z] = toWorld(h.x, h.z, h.yaw, 0, -8 - long / 2 + 0.55); flat.push({ kind: 'footing', x, y: h.y, z, yaw: h.yaw, scale: 1, seed, p: { w: c.half * 2 + c.wall + 0.1, d: long + 0.1, h: 1.8, bays: c.bays, bay: c.bay } }); }
+  }
+  return { ...d, removed: [...d.removed, ...late.map(placementId)], solid, flat };
+}
 
 export function dress(): Dressing {
   const bare = new WorldMap(), removed = [...new Set(bare.settlements.filter(gone).map(placementId))], base = new WorldMap({ version: 1, placements: [], removed }), t = base.terrain;
@@ -106,7 +156,7 @@ export function dress(): Dressing {
   put('carriage', -3.1, -70.2, 0.05); mark('drag', -0.6, -72.4, 1.4, 4.6, 0.8); mark('pool', 0.4, -70.7, 2.3); mark('spatter', -0.2, -73.2, 2.6); mark('claws', 1.5, -71.2, 1.5); mark('papers', -0.7, -75.6, 2.6); mark('damp', 2, -73.6, 4.2);
   statue(3.0, -73.8, -HP, 0); vigil(2.6, -75.5, -HP); put('rail', 3.3, -69.7, HP, { len: 3.4 }); mark('moss', 2.6, -70.6, 3); mark('leaves', 3.1, -75.4, 2.4);
   put('cistern', 3.15, -53.2); mark('water', 0.9, -52.2, 3.2); mark('moss', 2.4, -51.4, 3.4); for (const [z, a, k] of [[-56.6, 0, 1], [-52.4, 0.7, 1], [-49.6, 2.2, 1.1]] as const) put('cage', -3.1, z, a, undefined, k); statue(-2.95, -45.4, HP, 1); vigil(-2.5, -43.8, HP); put('chainrow', -3, -47.4, HP, { len: 2 });
-  put('deadcart', 3.1, -43, Math.PI + 0.1, { n: 3 }); mark('drag', 1, -39.8, 1.5, 6.6, 0.3); mark('strawwet', 2.6, -43, 3.4); lay('slabs', 0, -37.6, 0, { n: 3 }); statue(3.05, -31.4, -HP, 2); statue(-3.05, -30.4, HP, 4); mark('petals', 0, -34, 3.4); lay('rosette', 0, -48, 0, { r: 1.5 });
+  put('deadcart', 3.1, -43, Math.PI + 0.1, { n: 3 }); mark('drag', 1, -39.8, 1.5, 6.6, 0.3); mark('strawwet', 2.6, -43, 3.4); lay('slabs', 0, -37.6, 0, { n: 3 }); statue(3.05, -31.4, -HP, 2); statue(-3.05, -30.4, HP, 4); mark('petals', 0, -34, 3.4); lay('rosette', 0, -48, 0, { r: 1.5 }, 1, 0.02);
 
   // --- The square ----------------------------------------------------------------------------------------------------
   // The fountain stands in a ring of mourners. Chains join them in pairs and leave the four ways open.
@@ -147,7 +197,7 @@ export function dress(): Dressing {
   put('fallen', 43.9, -73.9, 0.6); put('yardgate', 40, -47, 0, { w: 2.8 }); put('yardgate', -40, -47, 0, { w: 2.8 }); for (const c of [40, -40]) for (const s of [-1, 1]) for (let i = 0; i < 3; i++) put('rail', c + s * (4.8 + i * 5.7), -47, 0, { len: 5.4 });
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = -27 - i * 8.6, z = -90 + j * 10.8; if (!yard(x, z, 3)) continue; if ((i + j) % 3 === 2) { put('lowwall', x, z, HP * (j % 2), { len: 5.6 }); put('dead', x + 2.4, z + 2, q() * 6, undefined, range(q, 0.75, 1)); } else grove(x, z, 0, 6, 3, 0.5 + 0.15 * Math.floor(q() * 3), (i * 3 + j) % 4 === 0 ? 0.7 : 0); flowers(x, z + 3, 2.2, 8); }
   put('cistern', -40, -73.6); statue(-31.4, -84.4, 0.6, 1); statue(-48.6, -63, 2.4, 4);
-  put('cistern', -38, 54); for (const [x, z, a] of [[-46.2, 54, HP], [-29.8, 54, HP], [-38, 62.2, 0], [-38, 45.8, 0]] as const) grove(x, z, a, 6, 2.4, 0.66, 0); for (const [x, z] of [[-45.6, 61.6], [-30.4, 61.6], [-45.6, 46.4], [-30.4, 46.4]] as const) put('dead', x, z, q() * 6, undefined, 0.85); lay('court', -38, 54, 0, { w: 11, d: 11 }); statue(-38, 73, Math.PI, 2, 1.2); put('obelisk', -38, 36.4); put('fallen', -28, 68, 0.7); for (let i = 0; i < 5; i++) put('rail', -51.8 + i * 6.4, 31, 0, { len: 5.4 }); flowers(-38, 54, 12, 60);
+  put('cistern', -38, 54); for (const [x, z, a] of [[-46.2, 54, HP], [-29.8, 54, HP], [-38, 62.2, 0], [-38, 44.8, 0]] as const) grove(x, z, a, 6, 2.4, 0.66, 0); for (const [x, z] of [[-45.6, 61.6], [-30.4, 61.6], [-45.6, 46.4], [-30.4, 46.4]] as const) put('dead', x, z, q() * 6, undefined, 0.85); lay('court', -38, 54, 0, { w: 11, d: 11 }); statue(-38, 73, Math.PI, 2, 1.2); put('obelisk', -38, 36.4); put('fallen', -28, 68, 0.7); for (let i = 0; i < 5; i++) put('rail', -51.8 + i * 6.4, 31, 0, { len: 5.4 }); flowers(-38, 54, 12, 60);
   dirt(26, () => { const s = q() < 0.5 ? -1 : 1; return [s * range(q, 24, 56), q() < 0.5 ? range(q, 34, 76) : range(q, -96, -50)]; }, ['leaves', 'fewleaves', 'moss', 'damp', 'water'], 2, 4);
 
   // --- The road: warnings, graves and offerings on the verges, and years of wear between them ------------------------------
@@ -187,5 +237,5 @@ export function dress(): Dressing {
   grove(ax - 13.6, az + 30.6, 0, 6, 3, 0.65, 0.7); put('lowwall', ax + 12.6, az + 36, 0, { len: 5.6 }); put('cage', ax - 9.4, az + 20.6); put('coffins', ax - 15.8, az + 11.6, 0.4, { n: 3 }); put('coffins', ax - 13.6, az + 8.8, 1.8, { n: 2 }); put('bier', ax + 9.4, az + 9.6, 0.2); put('censer', ax + 4.6, az + 17.4); put('fallen', ax + 13, az + 24.4, -0.8);
   for (const [x, z, a] of [[-4.4, 12.4, 0], [7.6, 12.4, 0], [14.8, 21.8, -0.4]] as const) vigil(ax + x, az + z, a);
   for (const [n, x, z, w, l, a] of [['drag', 0.6, 19, 1.5, 8, 0.1], ['pool', 1.4, 24.4, 2, 2, 0], ['petals', 0, 31, 3, 3, 0], ['wax', -4.4, 13, 1.2, 1.2, 0], ['water', -2.6, 26, 3, 3, 1], ['damp', 3, 27, 4, 4, 0], ['papers', 2.6, 13.6, 2.4, 2.4, 1]] as const) mark(n, ax + x, az + z, w, l, a);
-  return { removed, solid, flat, marks, lights, refused };
+  return settle({ removed, solid, flat, marks, lights, refused }, base);
 }

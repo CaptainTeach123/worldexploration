@@ -1,4 +1,5 @@
 import { collidersFor } from '@tln/game/world/colliders';
+import { readFileSync } from 'node:fs';
 import { toWorld, type Collider, type Placement } from '@tln/game/world/types';
 
 /** Solids of the dressing. Rules/World/Solids.cs repeats these numbers, and DressingTests.cs compares the two. */
@@ -10,7 +11,7 @@ const BOXES: Record<string, Box[]> = {
 };
 const ROUND: Record<string, [r: number, half: number]> = { statue: [0.78, 1.5], censer: [0.5, 1.2], cage: [0.3, 1.4], wheelpole: [0.32, 1.7], cistern: [1.25, 0.6], urn: [0.5, 0.95], obelisk: [1.72, 1.2], gibbet: [0.55, 2.1], cairn: [1, 0.8], lychlamp: [0.3, 1.4] };
 /** Kinds that can be walked over. They matter to the picture only, so the rules never hear of them. */
-export const FLAT = new Set(['slabs', 'gutter', 'wheelway', 'court', 'mend', 'roots', 'kerb', 'rosette', 'flowers']);
+export const FLAT = new Set(['slabs', 'gutter', 'wheelway', 'court', 'mend', 'roots', 'kerb', 'rosette', 'flowers', 'footing']);
 
 export function solidsFor(pl: Placement): Collider[] {
   if (FLAT.has(pl.kind)) return [];
@@ -20,7 +21,7 @@ export function solidsFor(pl: Placement): Collider[] {
   if (BOXES[pl.kind]) return BOXES[pl.kind].map(at);
   switch (pl.kind) {
     case 'terrace': return [at([0, p.h / 2, 0, p.w / 2 + 0.06, p.h / 2, p.d / 2 + 0.06])];
-    case 'bed': return [at([0, 0.2, 0, p.w / 2, 0.2, p.d / 2])];
+    case 'bed': return [at([0, 0.15, 0, p.w / 2, 0.15, p.d / 2])];
     case 'rail': return [at([0, 0.8, 0, p.len / 2, 0.8, 0.15])];
     case 'lowwall': return [at([0, 0.42, 0, p.len / 2, 0.42, 0.28])];
     case 'chainrow': return [at([0, 0.45, 0, p.len / 2 + 0.15, 0.45, 0.17])];
@@ -30,4 +31,16 @@ export function solidsFor(pl: Placement): Collider[] {
     case 'crosses': return Array.from({ length: p.n }, (_, i) => at([(i - (p.n - 1) / 2) * 1.05, 0.5, 0, 0.2, 0.5, 0.35]));
     default: return collidersFor(pl);
   }
+}
+
+/**
+ * Solids that follow the mesh, made by unity/Tools/ClipAudit/fit.py for each mesh whose own solid is wrong. In Unity space, so x
+ * turns round. `more` is added to the usual solids instead of taking their place.
+ */
+type Fit = ['box', x: number, z: number, hx: number, hz: number, top: number] | ['cyl', x: number, z: number, r: number, top: number];
+export const FITTED = JSON.parse(readFileSync(new URL('./fitted.json', import.meta.url), 'utf8')) as Record<string, { more?: boolean; list: Fit[] }>;
+export function fitted(pl: Placement, mesh: string): Collider[] {
+  const f = FITTED[mesh]; if (!f || FLAT.has(pl.kind)) return solidsFor(pl);
+  const k = pl.scale, own = f.list.map((s): Collider => { const [wx, wz] = toWorld(pl.x, pl.z, pl.yaw, -s[1] * k, s[2] * k); return s[0] === 'box' ? { t: 'box', x: wx, y: pl.y + (s[5] / 2) * k, z: wz, hx: s[3] * k, hy: (s[5] / 2) * k, hz: s[4] * k, yaw: pl.yaw } : { t: 'cyl', x: wx, y: pl.y + (s[4] / 2) * k, z: wz, r: s[3] * k, hh: (s[4] / 2) * k }; });
+  return f.more ? [...solidsFor(pl), ...own] : own;
 }
