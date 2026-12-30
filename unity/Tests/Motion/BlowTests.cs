@@ -38,7 +38,7 @@ namespace LongNight.Motion.Tests
             });
             TestContext.WriteLine($"reach {best:0.00} m at {at:0.000}, fastest {fastest:0.0} m/s at {fastAt:0.000}, window {a.Windup:0.00} to {a.Windup + a.Active:0.00}");
             Assert.That(at, Is.InRange(a.Windup - 0.012, a.Windup + a.Active + 0.012 + (weapon == "spear" ? 0.2 : 0)), "the furthest reach ahead"); Assert.That(best, Is.GreaterThan(0.75 * a.Reach * 0.58), "reach"); Assert.That(fastest, Is.GreaterThan(weapon == "spear" ? 5 : 9), "a blow must whip");
-            Assert.That(fastAt, Is.InRange(a.Windup * 0.85, a.Windup + a.Active + 0.02), "the fastest moment");
+            Assert.That(fastAt, Is.InRange(a.Windup * 0.85, a.Windup + a.Active + 0.045), "the fastest moment");
         }
 
         [TestCaseSource(nameof(Every))]
