@@ -31,5 +31,5 @@
 - **A shorter day changes prices as well.** Everything that refills "each day" pays almost four times as much for an hour of play.
 - **Fog is brighter than wet stone.** With all of the sky in it, 20% of fog hid three quarters of a dark street. Between houses it may see only a third of the sky.
 - **Judge exposure in a street and in the open.** A curve tuned in the square left narrow streets black at noon.
-- **`Library/` in `unity/.gitignore` also hid `Tests/Play/Library`.** The tests compiled only in the folder where they were written. Folder names in an ignore file need a leading slash.
 - **A tube flattened by `flat` gets narrower, not lower.** `lyingDown` in `tools/unity/detail/kit/index.ts` turns that round for things that lie on the ground.
+- **An ignore rule for one folder name hides every folder of that name.** `Library/` in `.gitignore` was meant for Unity's cache and swallowed a test project. Anchor such rules with a slash.
