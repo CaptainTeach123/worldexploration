@@ -176,6 +176,35 @@ namespace LongNight.Play.Tests
             Assert.That(t.Worst, Is.LessThan(0.3)); Assert.That(t.Usual, Is.LessThan(0.05));
         }
 
+        /// <summary>The ring marks nobody whom the claws could only reach through a wall.</summary>
+        [Test]
+        public void TheRingPromisesNobodyBehindAThinWall()
+        {
+            var map = new WorldMap(); var open = new PlainPhysics(map); RoadPoint p = map.Terrain.Road.At(1240); var at = new DrawnPose(p.X, open.GroundHeight(p.X, p.Z), p.Z, 0);
+            Remote Stands(int id, double ahead) { Remote r = Foe(id, p.X, p.Z + ahead); return r; }
+            var all = new Dictionary<int, Remote> { [1] = Stands(1, 6), [2] = Stands(2, 9) }; double skin = 6 - FiendNature.Of(FiendKind.Ribling).Radius;
+            Assert.That(Hooks.Meets(all, at, 0, open)?.Id, Is.EqualTo(1));
+            foreach (double thick in new[] { 0.05, 0.1, 0.2, 0.4 }) Assert.That(Hooks.Meets(all, at, 0, new OneWall(open, p.Z + skin - 0.02 - thick, p.Z + skin - 0.02)), Is.Null, $"{thick} m");
+            Assert.That(Hooks.Meets(all, at, 0, new OneWall(open, p.Z + 7, p.Z + 7.1))?.Id, Is.EqualTo(1), "a wall behind it hinders nothing");
+        }
+
+        /// <summary>Real ground with a wall from east to west across it.</summary>
+        private sealed class OneWall : IPhysics
+        {
+            private readonly IPhysics _real; private readonly double _from, _to;
+            public OneWall(IPhysics real, double from, double to) { _real = real; _from = from; _to = to; }
+            public double Raycast(double x, double y, double z, double dx, double dy, double dz, double max)
+            {
+                double real = _real.Raycast(x, y, z, dx, dy, dz, max); if (z > _from && z < _to) return 0; if (Math.Abs(dz) < 1e-9) return real;
+                double meets = ((dz > 0 ? _from : _to) - z) / dz; return meets >= 0 ? Math.Min(real, meets) : real;
+            }
+            public bool MoveCapsule(ref double x, ref double y, ref double z, double dx, double dy, double dz) => _real.MoveCapsule(ref x, ref y, ref z, dx, dy, dz);
+            public double GroundHeight(double x, double z) => _real.GroundHeight(x, z);
+            public bool IsBlocked(double x, double z, double radius) => _real.IsBlocked(x, z, radius);
+            public void Focus(IReadOnlyList<GroundPoint> players, int budget) => _real.Focus(players, budget);
+            public void SetGate(bool open) => _real.SetGate(open);
+        }
+
         /// <summary>The window opens on the server. A press that comes in time there is a riposte there, and here.</summary>
         [TestCase(0), TestCase(3)]
         public void ARiposteBeginsAtOnceWhenTheWindowIsKnown(int delay)

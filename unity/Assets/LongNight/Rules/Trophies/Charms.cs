@@ -105,7 +105,7 @@ namespace LongNight.Rules
             double mends = Has(p, TrophyId.SaintVeteran);
             if (mends > 0 && p.SpellReadyAt <= Now)
             {
-                p.SpellReadyAt = Now + mends;
+                p.SpellReadyAt = p.Charm.ReadyAt[(int)TrophyId.SaintVeteran] = Now + mends;
                 return StandAgain(p, 30, "The chain takes the blow, and flies to pieces. You are still standing.");
             }
             double price = Has(p, TrophyId.HoundMerchant);
@@ -417,6 +417,13 @@ namespace LongNight.Rules
             return s;
         }
 
+        /// <summary>The Empty Sleeve is not called on, so what it waits is its effect: the time until the chain is mended.</summary>
+        private static double LongestWait(TrophyId id, int degree)
+        {
+            Trophy t = Trophies.Get(id);
+            return id != TrophyId.SaintVeteran ? t.Wait : degree > 1 ? t.Second : degree == 1 ? t.First : 0;
+        }
+
         /// <summary>Damaged saves are put right: nobody wears what they do not own, or a trophy of another calling.</summary>
         public CharmState Load(CharmSave s, CallingId calling)
         {
@@ -425,7 +432,7 @@ namespace LongNight.Rules
             var worn = new List<TrophyId>();
             foreach (TrophyId id in s.Worn) if (c.DegreeOf(id) > 0 && !worn.Contains(id) && worn.Count < Trophies.MostWorn) worn.Add(id);
             c.Worn = worn.ToArray();
-            foreach (KeyValuePair<TrophyId, double> w in s.Waits) c.ReadyAt[(int)w.Key] = Now + Math.Min(w.Value, Trophies.Get(w.Key).Wait);
+            foreach (KeyValuePair<TrophyId, double> w in s.Waits) c.ReadyAt[(int)w.Key] = Now + Math.Min(w.Value, LongestWait(w.Key, c.DegreeOf(w.Key)));
             return c;
         }
     }

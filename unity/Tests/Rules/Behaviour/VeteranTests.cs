@@ -393,6 +393,31 @@ namespace LongNight.Rules.Tests
             Assert.That(b.Z, Is.LessThan(from + 5)); Assert.That((b.Action, b.HookHolds), Is.EqualTo((ActionId.Move, 0)));
         }
 
+        /// <summary>The claws reach a hand further than the hook. That hand must not go through a thin wall, before somebody or beside the way.</summary>
+        [Test]
+        public void ItBitesNobodyThroughAThinWall([Values(0.05, 0.1, 0.2, 0.3, 0.5)] double thick, [Values] bool beside)
+        {
+            void Try(Func<Scene, IFoe> put, string what)
+            {
+                foreach (bool walled in new[] { true, false })
+                {
+                    Scene t = Road(); IFoe f = put(t); Body b = t.P.Body; double from = b.Z, health = f.Health, aside = f.Radius + 0.02;
+                    if (beside)
+                    {
+                        // It stands behind a wall along which he shoots, near enough for the claws only when the wall is thin.
+                        double x = f.X - aside - thick - 0.02; t.A.Dev("tp", x, b.Z); t.Tick(); from = b.Z; if (aside + thick + 0.02 >= f.Radius + Hooking.Width - 0.01) return;
+                        if (walled) t.Ground.Wall = (f.X - aside - thick, b.Z + 1, f.X - aside, f.Z + 3);
+                    }
+                    else if (walled) t.Ground.Wall = (b.X - 4, f.Z - aside - thick, b.X + 4, f.Z - aside);
+                    bool caught = t.Catches(); t.Run(0.6);
+                    Assert.That(caught, Is.EqualTo(!walled), $"{what}, wall {walled}"); if (!walled) continue;
+                    Assert.That((f.Health, b.HookHolds), Is.EqualTo((health, 0)), what); Assert.That(b.Z, Is.EqualTo(from).Within(0.3), what); if (f is Fiend d) Assert.That(d.Animation, Is.Not.EqualTo("thrown"), what);
+                }
+            }
+            foreach (FiendKind kind in new[] { FiendKind.Ribling, FiendKind.Murmur, FiendKind.Reeve }) Try(t => t.Put(kind, (0, 7))[0], kind.ToString());
+            foreach (CreatureKind kind in Beasts) Try(t => Wake(t, kind, 9), kind.ToString());
+        }
+
         [Test]
         public void NobodyIsPulledIntoTheWater()
         {
@@ -662,6 +687,23 @@ namespace LongNight.Rules.Tests
             Assert.That(t.P.IsUp); Assert.That(t.P.Health, Is.EqualTo(30)); Assert.That(t.P.SpellReadyAt - t.S.Now, Is.EqualTo(90).Within(0.1));
             t.Run(3); b.Freeze(); t.P.Charm.SparedUntil = 0; t.P.Health = 3; t.S.Hit(b, t.P, Moves.Get("hound_snap"));
             Assert.That(t.P.IsUp, Is.False, "the chain is in pieces already");
+        }
+
+        /// <summary>Whoever closes the game and comes back finds the chain as it was, and is not spared twice.</summary>
+        [Test]
+        public void AWreckedChainIsNotMendedByLeaving([Values(1, 2)] int degree)
+        {
+            var kept = new MemoryPersistence(); double full = degree > 1 ? 45 : 90;
+            GameServer s = World.Server(persistence: kept, hunts: false); Bot a = Bot.Join(s, "V", null, CallingId.Veteran);
+            for (int i = 0; i < degree; i++) { a.Dev("trophy saint"); s.Run(0.1); }
+            ServerPlayer p = s.Player(a); p.Health = 3;
+            s.Run(0.1); a.Dev("summon hound", 0, 2.4); s.Run(0.05); Beast b = s.BeastOf(CreatureKind.Hound); b.Freeze(); s.Hit(b, p, Moves.Get("hound_snap"));
+            Assert.That(p.IsUp); Assert.That(p.SpellReadyAt - s.Now, Is.EqualTo(full).Within(0.2));
+            p.SpellReadyAt = p.Charm.ReadyAt[(int)TrophyId.SaintVeteran] = s.Now + 40; s.SaveAll();
+            GameServer t = World.Server(persistence: kept, hunts: false); Bot c = Bot.Join(t, "V", a.Token); ServerPlayer q = t.Player(c);
+            Assert.That(q.Charm.Wears(TrophyId.SaintVeteran)); Assert.That(q.SpellReadyAt - t.Now, Is.EqualTo(40).Within(0.5));
+            c.Dev("summon hound", 0, 2.4); t.Run(0.05); b = t.BeastOf(CreatureKind.Hound); b.Freeze(); q.Health = 3; t.Hit(b, q, Moves.Get("hound_snap"));
+            Assert.That(q.IsUp, Is.False, "the chain is still in pieces");
         }
 
         [Test]

@@ -55,9 +55,11 @@ namespace LongNight.Session
                 Remote r = pair.Value;
                 if (!Targets.IsFoe(r.State.Kind) || !Throng.IsSolid(r.State)) continue;
                 double dx = r.Pose.X - at.X, dz = r.Pose.Z - at.Z, along = dx * s + dz * c, aside = dx * c - dz * s;
-                double wide = (FiendNature.KindOf(r.State.Kind) is FiendKind kind ? FiendNature.Of(kind).Radius : Species.Of(Targets.CreatureOf(r.State.Kind)).Radius) + Hooking.Width;
-                if (along <= 0 || Math.Abs(aside) >= wide || along - wide >= nearest) continue;
-                nearest = Math.Max(0, along - wide); first = r;
+                double radius = FiendNature.KindOf(r.State.Kind) is FiendKind kind ? FiendNature.Of(kind).Radius : Species.Of(Targets.CreatureOf(r.State.Kind)).Radius, wide = radius + Hooking.Width;
+                if (along <= 0 || Math.Abs(aside) >= wide) continue;
+                double meets = Math.Max(0, along - Math.Sqrt(wide * wide - aside * aside));
+                if (meets >= nearest || !Grapple.IsOpen(physics, at.X + s * meets, at.Y + 1.2, at.Z + c * meets, r.Pose.X, r.Pose.Z, radius)) continue;
+                nearest = meets; first = r;
             }
             return first != null && physics.Raycast(at.X, at.Y + 1.2, at.Z, s, 0, c, nearest) >= nearest - 1e-6 ? first : null;
         }

@@ -63,6 +63,7 @@ namespace LongNight.Rules
                 if (along <= 0 || Math.Abs(aside) >= wide) continue;
                 double meets = Math.Max(0, along - Math.Sqrt(wide * wide - aside * aside));
                 if (meets > step || meets >= nearest || Math.Abs(physics.GroundHeight(f.X, f.Z) + Arm - b.HookY) > 1.5) continue;
+                if (!IsOpen(physics, b.HookX + s * meets, b.HookY, b.HookZ + c * meets, f.X, f.Z, f.Radius)) continue;
                 nearest = meets; caught = f.Id;
             }
             double up = GameMath.Clamp(physics.GroundHeight(b.HookX + s * step, b.HookZ + c * step) + Arm - b.HookY, -Climbs, Climbs), length = Math.Sqrt(step * step + up * up);
@@ -70,6 +71,16 @@ namespace LongNight.Rules
             if (caught != 0 && nearest <= step * free + 1e-9) { b.HookX += s * nearest; b.HookZ += c * nearest; b.HookOut += nearest; b.HookHolds = caught; return; }
             b.HookX += s * step * free; b.HookY += up * free; b.HookZ += c * step * free; b.HookOut += step * free;
             if (free < 1 || b.HookOut >= Hooking.Reach - 1e-6) LetGo(b);
+        }
+
+        /// <summary>
+        /// The claws take hold a hand before they touch. So a body behind a thin wall can be near enough, and the way from the
+        /// hook to its skin has to be open too.
+        /// </summary>
+        public static bool IsOpen(IPhysics physics, double x, double y, double z, double toX, double toZ, double radius)
+        {
+            double dx = toX - x, dz = toZ - z, d = StableMath.Hypot(dx, dz), left = d - radius;
+            return left <= 1e-6 || physics.Raycast(x, y, z, dx / d, 0, dz / d, left) >= left - 1e-6;
         }
 
         /// <summary>Only a great beast concerns the body. It is too heavy to come, so he goes.</summary>
