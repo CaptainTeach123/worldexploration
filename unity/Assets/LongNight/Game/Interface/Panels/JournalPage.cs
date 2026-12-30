@@ -11,7 +11,7 @@ namespace LongNight.Interface
     public sealed class PageContext
     {
         public Func<SnapshotMessage?> Snapshot = () => null;
-        public Func<Journal> Journal = () => new Journal();
+        public Func<IReadOnlyList<Lesson>> Lessons = Array.Empty<Lesson>;
         /// <summary>Sends a wish to the server.</summary>
         public Action<ClientMessage> Ask = _ => { };
         /// <summary>Whether a lit fire is close enough to cook on.</summary>
@@ -76,7 +76,7 @@ namespace LongNight.Interface
         private string KeyOf(SnapshotMessage s)
         {
             SelfState self = s.Self;
-            string key = s_tab + "/" + (int)Math.Ceiling(self.Health) + "/" + (int)Math.Ceiling(self.Food) + "/" + (int)Math.Ceiling(self.Sated / 60.0) + "/" + self.Body.Weapon + "/" + s.Quest.Stage + "/" + _context.Journal().Lessons.Count + "/";
+            string key = s_tab + "/" + (int)Math.Ceiling(self.Health) + "/" + (int)Math.Ceiling(self.Food) + "/" + (int)Math.Ceiling(self.Sated / 60.0) + "/" + self.Body.Weapon + "/" + s.Quest.Stage + "/" + _context.Lessons().Count + "/";
             foreach (KeyValuePair<ItemId, int> i in self.Pack) key += i.Value + ",";
             foreach (OwnedTrophy t in self.Trophies) key += "t" + (int)t.Id + t.Degree;
             foreach (TrophyId t in self.Worn) key += "w" + (int)t;
@@ -139,7 +139,7 @@ namespace LongNight.Interface
         private void Accounts()
         {
             Body.Add(Ui.Text("Accounts are written down as they were told. Not all who told them were right.", "epithet"));
-            IReadOnlyList<Lesson> known = _context.Journal().Lessons;
+            IReadOnlyList<Lesson> known = _context.Lessons();
             VisualElement left = Ui.Box("column"), right = Ui.Box("column");
             int at = 0;
             foreach (LoreEntry e in Lore.Entries)

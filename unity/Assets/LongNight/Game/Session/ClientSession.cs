@@ -21,7 +21,6 @@ namespace LongNight.Session
         private const double Dt = Simulation.Step;
         /// <summary>Corrections beyond this are shown at once, such as when somebody is carried elsewhere.</summary>
         private const double Teleport = 3;
-        private const double PingEvery = 2;
 
         private readonly IServerLink _link;
         private readonly IPhysics _physics;
@@ -31,7 +30,7 @@ namespace LongNight.Session
         private readonly List<GroundPoint> _focus = new List<GroundPoint> { default };
         private Prediction? _prediction;
         private Body _before = new Body();
-        private double _offX, _offY, _offZ, _accumulated, _now, _nextPing, _drawnYaw;
+        private double _offX, _offY, _offZ, _accumulated, _now, _drawnYaw;
         private long _sequence;
         private bool _gateOpen = true, _toldEnded;
 
@@ -46,17 +45,20 @@ namespace LongNight.Session
         public event Action<string>? Joined;
         public event Action<string>? Refused;
         public event Action<string>? Closed;
-        /// <summary>A message that this class does not handle itself.</summary>
-        public event Action<ServerMessage>? Other;
+        /// <summary>The character is gone for good. <see cref="Join"/> may be called again without a token.</summary>
+        public event Action<DeathReport>? Died;
+        /// <summary>The company is in a fight, so a newcomer has to wait. A welcome follows by itself.</summary>
+        public event Action<string>? Waiting;
         public event Action<Remote>? Left;
 
         public WorldMap Map { get; }
         public IPhysics Physics => _physics;
         public int Id { get; private set; }
         public DayCycle Cycle { get; private set; } = DayCycle.Default;
-        public Journal Journal { get; private set; } = new Journal();
+        /// <summary>Folklore learned so far, in the order in which it was learned.</summary>
+        public List<Lesson> Lessons { get; } = new List<Lesson>();
         public SnapshotMessage? Snapshot { get; private set; }
-        public IReadOnlyDictionary<int, Remote> Remotes => _remotes;
+        public Dictionary<int, Remote> Remotes => _remotes;
         /// <summary>The predicted body. Null until the first snapshot.</summary>
         public Body? Body => _prediction?.Body;
         public Prediction? Prediction => _prediction;
@@ -64,16 +66,18 @@ namespace LongNight.Session
         public DrawnPose View { get; private set; }
         /// <summary>Server time of what is drawn, in milliseconds.</summary>
         public double DrawnTime { get; private set; }
-        /// <summary>Round trip in milliseconds.</summary>
-        public double Ping { get; private set; }
+        /// <summary>Round trip in milliseconds. Zero in the same process.</summary>
+        public double Ping => _link is NetClient net ? net.RoundTrip * 1000 : 0;
+        /// <summary>True from the end of a character until the next one is welcomed.</summary>
+        public bool IsDead { get; private set; }
 
         public void Join(string name, string? token, CallingId? calling)
         {
-            _sequence = 0; _prediction = null; Snapshot = null; _toldEnded = false;
+            _sequence = 0; _prediction = null; _toldEnded = false;
             _link.Send(new JoinMessage(Protocol.Version, name, token, calling));
         }
 
-        public void Send(ClientMessage message) { if (_link.Ended == null) _link.Send(message); }
+        public void Send(ClientMessage message) { if (_link.IsOpen) _link.Send(message); }
 
         /// <param name="now">Local time in seconds. It must never run backwards.</param>
         /// <param name="dt">Seconds since the last call, limited by the caller after a long stop.</param>
@@ -82,9 +86,8 @@ namespace LongNight.Session
             double real = Math.Min(1, now - _now);
             _now = now;
             while (_link.TryReceive(out ServerMessage message)) Receive(message);
-            if (_link.Ended != null && !_toldEnded) { _toldEnded = true; Closed?.Invoke(_link.Ended); }
-            if (_prediction == null) return;
-            if (now > _nextPing) { _nextPing = now + PingEvery; Send(new PingMessage(now)); }
+            if (!_link.IsOpen && !_toldEnded) { _toldEnded = true; Closed?.Invoke(_link.Problem ?? "The connection has ended."); }
+            if (_prediction == null) { if (IsDead) DrawOthers(real); return; }
 
             _accumulated = Math.Min(_accumulated + dt, Dt * 5);
             while (_accumulated >= Dt) { _accumulated -= Dt; Step(); }
@@ -92,6 +95,12 @@ namespace LongNight.Session
             _physics.Focus(_focus, 1);
             DrawSelf(dt);
             DrawOthers(real);
+        }
+
+        private void Clear()
+        {
+            foreach (KeyValuePair<int, Remote> r in _remotes) Left?.Invoke(r.Value);
+            _remotes.Clear();
         }
 
         private void Step()
@@ -114,19 +123,19 @@ namespace LongNight.Session
             {
                 case SnapshotMessage m: Take(m); break;
                 case EventsMessage m: for (int i = 0; i < m.Events.Count; i++) Tell(m.Events[i]); break;
-                case PongMessage m: Ping = Ping <= 0 ? (_now - m.Clock) * 1000 : GameMath.Lerp(Ping, (_now - m.Clock) * 1000, 0.2); break;
                 case WelcomeMessage m:
-                    Id = m.Id; Cycle = m.Cycle; Journal = m.Journal; _sequence = 0; _prediction = null; _remotes.Clear();
+                    Id = m.Id; Cycle = m.Cycle; Lessons.Clear(); Lessons.AddRange(m.Journal.Lessons); _sequence = 0; _prediction = null; IsDead = false; Clear();
                     Joined?.Invoke(m.Token);
                     break;
                 case RefusedMessage m: Refused?.Invoke(m.Reason); break;
-                default: Other?.Invoke(message); break;
+                case WaitMessage m: Waiting?.Invoke(m.Reason); break;
+                case DeadMessage m: _prediction = null; IsDead = true; Died?.Invoke(m.Report); break;
             }
         }
 
         private void Tell(GameEvent e)
         {
-            if (e is LoreEvent lore && lore.To == Id) Journal.Learn(lore.Lesson);
+            if (e is LoreEvent lore && lore.To == Id) Lessons.Add(lore.Lesson);
             Happened?.Invoke(e);
         }
 

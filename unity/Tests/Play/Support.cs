@@ -30,7 +30,8 @@ namespace LongNight.Play.Tests
 
         public SlowLink(GameServer server, int delayTicks) { _server = server; _delay = delayTicks; _connection = server.Connect(this); }
 
-        public string? Ended { get; private set; }
+        public bool IsOpen { get; private set; } = true;
+        public string? Problem => null;
         public void Send(ClientMessage message) => _out.Enqueue((_server.TickCount + _delay, message));
 
         public bool TryReceive(out ServerMessage message)
@@ -42,7 +43,7 @@ namespace LongNight.Play.Tests
         }
 
         void IClientLink.Send(ServerMessage message) => _in.Enqueue((_server.TickCount + _delay, message));
-        public void Close() { Ended = "closed"; _connection.Closed(); }
+        public void Close() { IsOpen = false; _connection.Closed(); }
         public void Dispose() => Close();
 
         public void Tick()
