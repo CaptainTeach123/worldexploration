@@ -73,10 +73,10 @@ namespace LongNight.Motion
         private static void Dig()
         {
             Blow b = New(Pastime.Dig, 3.4f).Stance(-0.09f, 0.10f, 0, 0.10f, -0.09f, 0.5f);
-            b.At(0).Hips(0, -0.02f, 0).Hip(0.06f, 0.2f).Chest(0.22f, 0.25f).Head(0.35f, 0).Right(0.10f, 0.66f, 0.14f).Aim(-0.05f, -0.76f, 0.64f).Both(0.46f).Elbows(0.5f, 0.2f);
-            b.At(0.12f).Still().Hips(0, 0, -0.02f).Chest(0.14f, 0.3f).Right(0.11f, 0.74f, 0.13f).Aim(-0.05f, -0.80f, 0.60f);
-            b.At(0.20f).Still().Hips(0, -0.065f, 0.03f).Hip(0.18f, 0.1f).Chest(0.52f, 0.10f).Head(0.55f, 0).Right(0.07f, 0.52f, 0.20f).Aim(-0.05f, -0.86f, 0.50f);
-            b.At(0.34f).Still().Hips(0, -0.085f, 0.035f).Chest(0.58f, 0.10f).Right(0.07f, 0.45f, 0.19f).Aim(-0.05f, -0.78f, 0.62f);
+            b.At(0).Hips(0, -0.02f, 0).Hip(0.06f, 0.2f).Chest(0.22f, 0.25f).Head(0.35f, 0).Right(0.15f, 0.64f, 0.22f).Aim(-0.10f, -0.80f, 0.58f).Both(0.46f).Elbows(0.5f, 0.2f);
+            b.At(0.12f).Still().Hips(0, 0, -0.02f).Chest(0.14f, 0.3f).Right(0.16f, 0.69f, 0.22f).Aim(-0.10f, -0.83f, 0.54f);
+            b.At(0.20f).Still().Hips(0, -0.065f, 0.03f).Hip(0.18f, 0.1f).Chest(0.52f, 0.10f).Head(0.55f, 0).Right(0.13f, 0.51f, 0.26f).Aim(-0.10f, -0.88f, 0.44f);
+            b.At(0.34f).Still().Hips(0, -0.085f, 0.035f).Chest(0.58f, 0.10f).Right(0.13f, 0.44f, 0.25f).Aim(-0.10f, -0.80f, 0.58f);
             b.At(0.48f).Hips(0, -0.09f, 0.01f).Hip(0.16f, 0.1f).Chest(0.48f, 0.0f).Right(0.17f, 0.46f, 0.10f).Aim(-0.20f, -0.22f, 0.95f);
             b.At(0.60f).Hips(-0.01f, -0.035f, 0).Hip(0.06f, -0.2f).Chest(0.24f, -0.55f, 0.05f).Head(0.25f, -0.4f).Right(0.06f, 0.58f, 0.23f).Aim(-0.80f, 0.05f, 0.60f);
             b.At(0.66f).Still().Chest(0.18f, -0.85f, 0.06f).Head(0.2f, -0.7f).Right(0.0f, 0.66f, 0.26f).Aim(-0.97f, 0.18f, 0.16f); b.Again(1, 0);
@@ -85,9 +85,9 @@ namespace LongNight.Motion
         {
             // On the toes, eyes on the wick, and a small stir at the top until it takes.
             Blow b = New(Pastime.Light, 1.7f);
-            b.At(0).Hips(0, 0, 0).Chest(0.02f, 0.05f).Head(-0.15f, 0).Right(0.09f, 0.72f, 0.16f).Aim(0, 0.99f, 0.10f).Both(-0.40f).Elbows(0.3f, 0.1f);
-            b.At(0.34f).Hips(0, 0.012f, 0.010f).Hip(-0.04f, 0).Chest(-0.14f, 0.06f).Head(-0.55f, 0).Right(0.08f, 0.93f, 0.18f).Aim(-0.02f, 0.97f, 0.22f).Elbows(0.7f, 0.2f);
-            b.At(0.50f).Right(0.09f, 0.945f, 0.18f).Aim(-0.05f, 0.97f, 0.22f); b.At(0.62f).Right(0.075f, 0.95f, 0.18f).Aim(0.02f, 0.97f, 0.23f); b.At(0.74f).Still().Right(0.08f, 0.94f, 0.18f).Aim(-0.02f, 0.97f, 0.22f); b.Again(1, 0);
+            b.At(0).Hips(0, 0, 0).Chest(0.02f, 0.05f).Head(-0.15f, 0).Right(0.09f, 0.72f, 0.215f).Aim(0, 0.99f, 0.10f).Both(-0.40f).Elbows(0.3f, 0.1f);
+            b.At(0.34f).Hips(0, 0.012f, 0.010f).Hip(-0.04f, 0).Chest(-0.14f, 0.06f).Head(-0.55f, 0).Right(0.08f, 0.93f, 0.215f).Aim(-0.02f, 0.97f, 0.22f).Elbows(0.7f, 0.2f);
+            b.At(0.50f).Right(0.09f, 0.945f, 0.215f).Aim(-0.05f, 0.97f, 0.22f); b.At(0.62f).Right(0.075f, 0.95f, 0.215f).Aim(0.02f, 0.97f, 0.23f); b.At(0.74f).Still().Right(0.08f, 0.94f, 0.215f).Aim(-0.02f, 0.97f, 0.22f); b.Again(1, 0);
             Blow d = New(Pastime.Douse, 1.1f); d.Keys.AddRange(b.Keys);
         }
         private static void Well()

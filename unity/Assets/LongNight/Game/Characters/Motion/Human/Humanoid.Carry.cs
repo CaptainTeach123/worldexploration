@@ -54,7 +54,7 @@ namespace LongNight.Motion
                 case Load.Right: Hand(true, _s.P[_ra] + new Vector3(-0.005f, -0.155f + 0.004f * beat, 0.150f + 0.010f * beat) * _tall, 0.15f, free); break;
                 case Load.Left: Hand(false, _s.P[_la] + new Vector3(0.045f, -0.125f - 0.004f * beat, 0.150f) * _tall, 0.15f, free); break;
                 case Load.Arms: case Load.Shoulder:
-                    _onShoulder = Turn.Damp(_onShoulder, _load == Load.Shoulder && !busy ? 1 : 0, 6, dt); Vector3 mid = Before(); Quaternion chest = Upper(); float half = (_load == Load.Arms ? 0.225f : 0.175f) / Scale, front = free * (1 - _onShoulder);
+                    _onShoulder = Turn.Damp(_onShoulder, _load == Load.Shoulder && !busy ? 1 : 0, 6, dt); Vector3 mid = Before(); Quaternion chest = Upper(); float half = (_load == Load.Arms ? 0.250f : 0.175f) / Scale, front = free * (1 - _onShoulder);
                     if (front > 0.01f) { Hand(true, mid + Vector3.Transform(new Vector3(half, -0.05f, 0.02f), chest), 0.2f, front); Hand(false, mid + Vector3.Transform(new Vector3(-half, -0.05f, 0.02f), chest), 0.2f, front); }
                     if (_onShoulder > 0.01f) Hand(true, OnShoulder() + new Vector3(0.03f, 0.125f, 0.15f) / Scale, 0.75f, _onShoulder); break;
                 case Load.Cart:

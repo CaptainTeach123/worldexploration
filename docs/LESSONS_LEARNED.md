@@ -44,3 +44,5 @@
 - **Look at a hat.** A chain with a stiff spring and a generous limit let the hats of all callings flap by 60 degrees in every blow, for one or two frames. No test asked about hats.
 - **A shared cache in a static dictionary fails when tests run side by side.** Fill it before use, or lock it.
 - **A tube flattened by `flat` gets narrower, not lower.** `lyingDown` in `tools/unity/detail/kit/index.ts` turns that round for things that lie on the ground.
+- **Measure under Mono, not only .NET.** The operators of `Vector3` and `Quaternion` in `System.Numerics` were about ten times slower there. Write the innermost loops in single numbers.
+- **Moving a weapon on the back can switch on a rule meant for the hip.** The axe hung lower, the rule that keeps blades off the legs began to act on it, and tilted it into the body. The audit found this. The picture that was looked at, a person standing still, did not show it.

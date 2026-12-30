@@ -133,7 +133,7 @@ namespace LongNight.Motion
                     at = Vector3.Lerp(rest, at, hold); if (g.StowJoint != "Hips") at += new Vector3(1.15f, 0.25f, 0) * (hold * (1 - hold) * _tall); // Round the shoulder, not through the head.
                     turn = Turn.Blend(lies, turn, g.StowJoint == "Hips" ? hold : hold * hold);
                 }
-                if (!f.Plain && !limp && _style.Holds == null && (hold > 0.02f || g.StowJoint != "Hips")) turn = Avoid(at, turn, g, hold, dt, ref _clearAxis, ref _fresh);
+                if (!f.Plain && !limp && _style.Holds == null && (hold > 0.02f && g.StowJoint == "Hips" || hold > 0.5f || g.StowJoint == null)) turn = Avoid(at, turn, g, hold, dt, ref _clearAxis, ref _fresh);
                 if (limp && act != "drag" && (_drawn >= 0.5f || _dropped)) Drop(f, g, ref at, ref turn, dt); else { Weapon = new Held { Place = Level(at, ref turn, g), Turn = turn, Shown = true }; }
                 bool grips = _grips > 0.02f && _light < 0.5f && !limp && !rolls && _drawn > 0.6f; _shownBoth = Turn.Damp(_shownBoth, grips ? _grips : 0, 16, dt);
                 if (_shownBoth > 0.02f) { _shownAlong = _shownBoth < 0.05f ? _along : Turn.Damp(_shownAlong, _along, strikes ? 40 : 14, dt); LeftOn(at, turn, _shownAlong, _shownBoth, g.Stock); }

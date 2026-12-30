@@ -33,3 +33,5 @@
 - **Open doors cannot be entered.** Eighteen houses show a room behind an open door, and the whole house is still one solid. Nothing tells the player so.
 - **Shutters and doors do not move yet.** The server says which are open, and `NightWorld.HouseTold` passes it on. So far it only changes the light in the windows, since the shutters are part of the mesh of each house.
 - **Rooms behind panes are guessed.** The shader places floors by the usual storey height, so in grand houses a floor can lie up to 0.7 m too low.
+- **People still clip.** The audit in `unity/Tools/ClipAudit/People` fails: 242 findings above its limits. Weapons and lanterns are inside a body far more rarely than before, but a weapon can still pass through a trunk or head for a few frames when one act breaks off another. Forearms sink into coats, and the spear carrier's left upper arm into the chest.
+- **The new motion has only been seen in still pictures** from our own renderer, never moving and never in Unity. The cost on the main thread is an estimate.

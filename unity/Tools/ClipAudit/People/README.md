@@ -33,6 +33,24 @@ What the numbers mean:
 - `by design` in `limits.json` names beasts that grow out of the ground or sink into it.
 - `feet above the ground` is only a hint: rolls, jumps and falls are in it.
 
-**Limits are the aim and not the present state.** RESULTS
+**Limits are the aim and not the present state.** The audit fails today, before and after the last round of work.
+
+| 36 runs of the quick set that exist for both states, falls and rolls left out | Before | After |
+|---|---|---|
+| Findings above the limits, all | 184 | 200 |
+| of these weapons and lanterns | 50 | 54 |
+| Weapons and lanterns: shares of frames deeper than 2 cm, added up over all findings | 2.92 | 0.83 |
+| The same for arms, legs and head | 6.86 | 6.18 |
+| The same for cloth | 13.09 | 12.62 |
+| The same for anything in the ground | 8.02 | 8.44 |
+| Sword or crossbow put away, in the soldier's coat | 10.2 cm, 31.4% | 9.7 cm, 7.8% |
+| Axe put away, in the farmer's trunk | 14.4 cm, 54.6% | 14.1 cm, 2.1% |
+| Lantern in the soldier's coat | 12.8 cm, 55.0% | 7.1 cm, 2.9% |
+| Weapon in the soldier's trunk | 8.2 cm, 0.1% | 3.8 cm, 0.4% |
+| Spear in the merchant's trunk | 11.1 cm, 1.0% | 12.4 cm, 0.5% |
+
+With falls and rolls it is 233 before and 242 after. So clipping has become much rarer for weapons and lanterns, and not less deep everywhere. A weapon still passes through a trunk or head for a few frames, mostly in `cuts`, when one act breaks off another. Forearms in coats, the spear carrier's left upper arm (12.8 cm), hems and feet in the ground when somebody gathers, and a crate or barrel against the arms are the largest open points. The runs with a prop have nothing to be compared with.
+
+These runs were made while the work went on, so a few of them are some small changes older than the code.
 
 Not covered: the smith's hammer, scabbards and straps, the second bucket and the wheels of the cart, wind, and anything that only Unity does, such as its own skinning or culling.
