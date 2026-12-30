@@ -145,6 +145,7 @@ namespace LongNight.Interface
         private readonly List<(ChartView.Mark Mark, Goal Goal)> _fixed = new List<(ChartView.Mark, Goal)>();
         private readonly List<(ChartView.Mark Mark, Goal Goal)> _places = new List<(ChartView.Mark, Goal)>();
         private readonly List<(ChartView.Mark Mark, Label Name)> _mates = new List<(ChartView.Mark, Label)>();
+        private readonly List<(ChartView.Mark Mark, Label Name, ChartDepth.Title Title)> _depths = new List<(ChartView.Mark, Label, ChartDepth.Title)>();
         private ChartView.Mark? _goal;
         private Label? _goalName;
         private Goal? _goalShown;
@@ -157,8 +158,9 @@ namespace LongNight.Interface
             foreach ((ChartView.Mark m, _) in _fixed) _chart.Remove(m);
             foreach ((ChartView.Mark m, _) in _places) _chart.Remove(m);
             foreach ((ChartView.Mark m, _) in _mates) _chart.Remove(m);
+            foreach ((ChartView.Mark m, _, _) in _depths) _chart.Remove(m);
             if (_goal != null) _chart.Remove(_goal);
-            _fixed.Clear(); _places.Clear(); _mates.Clear(); _goal = null; _goalShown = null; _knownShown = -1;
+            _fixed.Clear(); _places.Clear(); _mates.Clear(); _depths.Clear(); _goal = null; _goalShown = null; _knownShown = -1;
         }
 
         private static VisualElement Sign(string icon, float size, string name)
@@ -170,6 +172,14 @@ namespace LongNight.Interface
 
         private void Begin(ChartContext c)
         {
+            if (_isPage)
+            {
+                foreach (ChartDepth.Title t in ChartDepth.Titles())
+                {
+                    Label name = Ui.Text(t.Text, "chart-depth fell");
+                    _depths.Add((_chart.Put(Ui.Box("chart-place", name), false), name, t));
+                }
+            }
             Goals goals = c.Guide.Goals;
             foreach (Goal g in goals.Houses) Fix(g, ChartSigns.PlaceOf(g));
             Fix(goals.WayOut, new GroundPoint(Gravehaven.GateX, Gravehaven.GateZ + 1));
@@ -207,6 +217,24 @@ namespace LongNight.Interface
             if (_goal != null && !_goal.IsHidden && _goalName != null) Try(_goal, _goalName, -52, false);
             for (int i = _fixed.Count - 1; i >= 0; i--) Try(_fixed[i].Mark, _fixed[i].Mark.Root.Q<Label>(), 15, true);
             foreach ((ChartView.Mark m, _) in _places) Try(m, m.Root.Q<Label>(), 15, true);
+            foreach ((ChartView.Mark m, Label name, ChartDepth.Title t) in _depths) Along(m, name, t);
+
+            // Whatever has a place on the ground goes first. These can be read further along as well.
+            void Along(ChartView.Mark m, Label name, ChartDepth.Title t)
+            {
+                Vector2 size = name.MeasureTextSize(name.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined);
+                if (float.IsNaN(size.x) || size.x < 1) { _namesChanged = true; return; }
+                bool fits = false;
+                for (int i = 0; i < ChartDepth.Tries && !fits; i++)
+                {
+                    GroundPoint at = ChartDepth.PlaceOf(t, i, lens.Scale, lens.Turn, out double degrees);
+                    lens.ToPoints(at.X, at.Z, out float right, out float down);
+                    if (!(fits = _names.TryPutAslant(right, down, size.x, size.y, degrees))) continue;
+                    m.X = at.X; m.Z = at.Z;
+                    name.style.rotate = new Rotate(Angle.Degrees((float)degrees));
+                }
+                name.style.visibility = fits ? StyleKeyword.Null : Visibility.Hidden;
+            }
 
             void Try(ChartView.Mark m, Label? name, float top, bool mayHide)
             {

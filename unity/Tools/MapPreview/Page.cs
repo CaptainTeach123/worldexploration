@@ -117,6 +117,7 @@ namespace LongNight.MapPreview
         private void Chart(ChartLens lens, double width, double height, Route route, bool isRound)
         {
             _b.Append($"<div class='chart {(isRound ? "chart-round" : "")}' style='background-image:url({(isRound ? "round" : "sheet")}.png)'><div class=chart-window>");
+            if (!isRound) _b.Append($"<img src='{DrawDepth(lens, (int)width, (int)height)}' style='position:absolute;left:0;top:0;width:{(int)width}px;height:{(int)height}px'>");
             // The turner measures from the north-west corner of the world, as in the game.
             lens.ToPoints(Discovery.West, Discovery.North, out float right, out float down);
             double w = width, h = height;
@@ -147,6 +148,20 @@ namespace LongNight.MapPreview
             foreach (Goal g in _goals.Houses.Reverse()) Sign(lens, w, h, ChartSigns.PlaceOf(g), g.Sign, isRound ? 25 : 36, isRound ? "" : ChartSigns.NameOf(g), isRound);
             foreach (Goal g in _goals.Places)
                 if (_known.Knows(g.At.X, g.At.Z) && !IsAt(g)) Sign(lens, w, h, g.At, g.Sign, g.Sign == "fire" ? isRound ? 18 : 24 : isRound ? 26 : 38, isRound || g.Sign == "fire" ? "" : g.Name, isRound);
+            if (!isRound) foreach (ChartDepth.Title t in ChartDepth.Titles())
+            {
+                float x = 0, y = 0;
+                double degrees = 0;
+                bool fits = false;
+                for (int i = 0; i < ChartDepth.Tries && !fits; i++)
+                {
+                    GroundPoint at = ChartDepth.PlaceOf(t, i, lens.Scale, lens.Turn, out degrees);
+                    lens.ToPoints(at.X, at.Z, out x, out y);
+                    fits = names.TryPutAslant(x, y, t.Text.Length * 14, 30, degrees);
+                }
+                if (!fits || Math.Abs(x) > w / 2 - 46 || Math.Abs(y) > h / 2 - 46) continue;
+                _b.Append($"<div class='chart-sign chart-place' style='transform:translate({N(w / 2 + x)}px,{N(h / 2 + y)}px)'><div class='chart-depth fell' style='display:block;line-height:34px;transform:rotate({N(degrees)}deg)'>{t.Text}</div></div>");
+            }
             if (Goal != null)
             {
                 Cling(lens, w, h, Goal.At.X, Goal.At.Z, isRound, out double x, out double y);
@@ -183,6 +198,41 @@ namespace LongNight.MapPreview
                 if (isRound ? Math.Sqrt(x * x + y * y) > w / 2 - 24 : Math.Abs(x) > w / 2 - 46 || Math.Abs(y) > h / 2 - 46) return;
                 _b.Append($"<div class='chart-sign chart-place' style='transform:translate({N(w / 2 + x)}px,{N(h / 2 + y)}px)'>{Svg(icon, size, "rgb(38,25,17)")}{(fits ? $"<div class='chart-name fell'>{name.Replace("\n", "<br>")}</div>" : "")}</div>");
             }
+        }
+
+        private static int _depths;
+
+        /// <summary>The triangles of the dark, filled in point by point as a graphics card would.</summary>
+        private string DrawDepth(ChartLens lens, int width, int height)
+        {
+            var corners = new List<ChartDepth.Corner>();
+            var order = new List<ushort>();
+            ChartDepth.Lay(lens.Scale, corners, order);
+            var strength = new float[width * height];
+            var at = new (float X, float Y)[corners.Count];
+            for (int i = 0; i < at.Length; i++) { lens.ToPoints(corners[i].X, corners[i].Z, out float x, out float y); at[i] = (x + width / 2f, y + height / 2f); }
+            for (int t = 0; t < order.Count; t += 3)
+            {
+                (float X, float Y) a = at[order[t]], b = at[order[t + 1]], c = at[order[t + 2]];
+                float area = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+                if (area <= 0) continue;
+                int x0 = (int)Math.Max(0, Math.Ceiling(Math.Min(a.X, Math.Min(b.X, c.X)) - 0.5)), x1 = (int)Math.Min(width - 1, Math.Floor(Math.Max(a.X, Math.Max(b.X, c.X)) - 0.5));
+                int y0 = (int)Math.Max(0, Math.Ceiling(Math.Min(a.Y, Math.Min(b.Y, c.Y)) - 0.5)), y1 = (int)Math.Min(height - 1, Math.Floor(Math.Max(a.Y, Math.Max(b.Y, c.Y)) - 0.5));
+                for (int j = y0; j <= y1; j++)
+                    for (int i = x0; i <= x1; i++)
+                    {
+                        // A little beside the middle, so that no point lies on the edge between two triangles.
+                        float x = i + 0.507f, y = j + 0.511f, u = ((b.X - x) * (c.Y - y) - (b.Y - y) * (c.X - x)) / area, v = ((c.X - x) * (a.Y - y) - (c.Y - y) * (a.X - x)) / area, s = 1 - u - v;
+                        if (u < 0 || v < 0 || s < 0) continue;
+                        float k = corners[order[t]].Strength * u + corners[order[t + 1]].Strength * v + corners[order[t + 2]].Strength * s;
+                        strength[j * width + i] = k + strength[j * width + i] * (1 - k);
+                    }
+            }
+            var bytes = new byte[width * height * 4];
+            for (int i = 0; i < strength.Length; i++) { bytes[i * 4] = 38; bytes[i * 4 + 1] = 25; bytes[i * 4 + 2] = 17; bytes[i * 4 + 3] = (byte)(Math.Min(1, strength[i]) * 255 + 0.5f); }
+            string file = $"depth_{_depths++}.png";
+            Program.Write(Path.Combine(_folder, file), bytes, width, height);
+            return file;
         }
 
         private bool IsAt(Goal place) => Goal != null && Goal.At.DistanceTo(place.At) < 4;

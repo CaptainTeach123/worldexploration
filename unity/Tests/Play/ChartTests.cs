@@ -228,6 +228,74 @@ namespace LongNight.Play.Tests
             Assert.That(ChartSigns.NameOf(new Goals(Map).Houses.Last()), Is.EqualTo("Cathedral of the\nLamp Unfailing"));
         }
 
+        // --- The dark ---
+
+        /// <summary>Adds up the ink of all triangles over a place.</summary>
+        private static double InkAt(List<ChartDepth.Corner> c, List<ushort> order, double x, double z)
+        {
+            double rest = 1;
+            for (int t = 0; t < order.Count; t += 3)
+            {
+                ChartDepth.Corner a = c[order[t]], b = c[order[t + 1]], d = c[order[t + 2]];
+                double area = (b.X - a.X) * (d.Z - a.Z) - (b.Z - a.Z) * (d.X - a.X), u = ((b.X - x) * (d.Z - z) - (b.Z - z) * (d.X - x)) / area, v = ((d.X - x) * (a.Z - z) - (d.Z - z) * (a.X - x)) / area;
+                if (u < 0 || v < 0 || u + v > 1) continue;
+                rest *= 1 - (a.Strength * u + b.Strength * v + d.Strength * (1 - u - v));
+            }
+            return 1 - rest;
+        }
+
+        [Test]
+        public void TheDarkLiesWhereTheRulesSay()
+        {
+            var corners = new List<ChartDepth.Corner>();
+            var order = new List<ushort>();
+            ChartDepth.Lay(1.3, corners, order);
+            Assert.That(corners.Count, Is.LessThan(65536));
+            for (int t = 0; t < order.Count; t += 3)
+            {
+                // Unity leaves out whatever lies the other way round.
+                ChartDepth.Corner a = corners[order[t]], b = corners[order[t + 1]], c = corners[order[t + 2]];
+                Assert.That((b.X - a.X) * (c.Z - a.Z) - (b.Z - a.Z) * (c.X - a.X), Is.GreaterThan(-1e-6));
+            }
+            var random = new Random(5);
+            int looked = 0;
+            for (int i = 0; i < 900; i++)
+            {
+                double x = random.NextDouble() * 1600 - 800, z = random.NextDouble() * 5600 - 5200, far = Depth.Metres(x, z);
+                // Not on a line, nor where two tones meet.
+                if (far < 20 && far > 0 || Depth.Borders.Any(b => Math.Abs(b.Out - far) < 20)) continue;
+                looked++;
+                Assert.That(InkAt(corners, order, x, z), Is.EqualTo(ChartDepth.Tones[Depth.StepAt(x, z)]).Within(1e-3), $"{x:0} {z:0}");
+            }
+            Assert.That(looked, Is.GreaterThan(600));
+            Assert.That(ChartDepth.Tones, Is.Ordered.And.Property("Length").EqualTo(5));
+        }
+
+        [Test]
+        public void EachNameOfTheDarkStandsInItsOwnStep()
+        {
+            Assert.That(ChartDepth.Titles().Count(), Is.EqualTo(8));
+            foreach (ChartDepth.Title t in ChartDepth.Titles())
+                foreach (double scale in new[] { 0.17, 0.32, 0.75, 1.9, 4, 9 })
+                    foreach (double turn in new[] { 0.0, 135, -135, 90, 180 })
+                        for (int i = 0; i < ChartDepth.Tries; i++)
+                        {
+                            GroundPoint at = ChartDepth.PlaceOf(t, i, scale, turn, out double degrees);
+                            Assert.That(Depth.StepAt(at.X, at.Z), Is.EqualTo(t.Step), $"{t.Text} at {scale}");
+                            Assert.That(degrees, Is.InRange(-90, 90), "Nobody reads standing on their head.");
+                        }
+        }
+
+        [Test]
+        public void SlantingNamesTakeOnlyTheRoomTheyNeed()
+        {
+            var names = new ChartNames();
+            Assert.That(names.TryPutAslant(0, 0, 200, 25, 45), Is.True);
+            Assert.That(names.TryPutAslant(60, -60, 60, 25, 45), Is.True, "Beside the slope there is room.");
+            Assert.That(names.TryPutAslant(50, 50, 60, 25, 0), Is.False);
+            Assert.That(names.TryPut(-50, -62, 80, 25), Is.False);
+        }
+
         // --- Words and signs ---
 
         [Test]

@@ -167,6 +167,7 @@ ScrollView > .unity-scroll-view__content-and-vertical-scroll-container > .unity-
 .chart-sign { position: absolute; left: 0; top: 0; width: 0; height: 0; align-items: center; }
 .chart-place { justify-content: center; }
 .chart-name { position: absolute; top: 15px; width: 340px; left: -170px; -unity-text-align: upper-center; font-size: 23px; white-space: normal; }
+.chart-depth { position: absolute; left: -200px; top: -17px; width: 400px; height: 34px; -unity-text-align: middle-center; font-size: 25px; letter-spacing: 3px; color: rgba(60, 38, 24, 0.86); }
 .chart-goal-sign { position: absolute; left: -20px; top: -20px; width: 40px; height: 40px; }
 .chart-goal-name { top: -52px; color: rgb(140, 30, 18); font-size: 27px; }
 .chart-goal-name-low { top: 22px; }

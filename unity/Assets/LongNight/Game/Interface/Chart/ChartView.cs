@@ -28,6 +28,8 @@ namespace LongNight.Interface
             internal float Right = float.NaN, Down;
         }
 
+        /// <summary>Only on the page. The small map shows too little land for it.</summary>
+        private readonly VisualElement? _depth;
         private readonly VisualElement _window, _turner, _ground, _way, _frame, _signs;
         private readonly List<Mark> _marks = new List<Mark>();
         private readonly Arrow _arrow = new Arrow();
@@ -46,6 +48,7 @@ namespace LongNight.Interface
             this.With(isRound ? "chart chart-round" : "chart");
             _window = Ui.Box("chart-window");
             _turner = Layer(_window); _turner.usageHints = UsageHints.DynamicTransform;
+            if (!isRound) { _depth = Layer(_turner); _depth.generateVisualContent += DrawDepth; }
             _ground = Layer(_turner); _ground.generateVisualContent += DrawGround;
             _way = Layer(_turner); _way.generateVisualContent += DrawWay;
             _signs = Ui.Box("chart-window");
@@ -98,6 +101,8 @@ namespace LongNight.Interface
                 _turner.style.translate = new Translate(_width / 2 + right, _height / 2 + down);
                 if (turned) { _turner.style.rotate = new Rotate(Angle.Degrees((float)lens.Turn)); _turner.style.scale = new Scale(new Vector2((float)lens.Scale, (float)lens.Scale)); }
             }
+            // Its lines keep their width, so they are laid anew when the sheet has grown or shrunk by a tenth.
+            if (_depth != null && Math.Abs(Math.Log(lens.Scale / _depthScale)) > 0.1) { _depthScale = lens.Scale; _depth.MarkDirtyRepaint(); }
             ShowArt();
             ShowWay();
             for (int i = 0; i < _marks.Count; i++) Place(_marks[i], false);
@@ -180,6 +185,26 @@ namespace LongNight.Interface
             Corners[3] = new Vertex { position = new Vector3(x0, y1, Vertex.nearZ), uv = new Vector2(from, to), tint = tint };
             MeshWriteData mesh = context.Allocate(4, 6, picture);
             mesh.SetAllVertices(Corners); mesh.SetAllIndices(Order);
+        }
+
+        // --- The dark ---
+
+        private double _depthScale = 1;
+        private static readonly List<ChartDepth.Corner> DepthCorners = new List<ChartDepth.Corner>();
+        private static readonly List<ushort> DepthOrder = new List<ushort>();
+
+        private void DrawDepth(MeshGenerationContext context)
+        {
+            bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
+            ChartDepth.Lay(_depthScale, DepthCorners, DepthOrder);
+            MeshWriteData mesh = context.Allocate(DepthCorners.Count, DepthOrder.Count);
+            Color tint = Ink;
+            foreach (ChartDepth.Corner c in DepthCorners)
+            {
+                tint.a = linear ? InkCanvas.Linearly(c.Strength, Ink.g) : c.Strength;
+                mesh.SetNextVertex(new Vertex { position = new Vector3((float)(c.X - Discovery.West), (float)(c.Z - Discovery.North), Vertex.nearZ), tint = tint });
+            }
+            foreach (ushort i in DepthOrder) mesh.SetNextIndex(i);
         }
 
         // --- The way ---
