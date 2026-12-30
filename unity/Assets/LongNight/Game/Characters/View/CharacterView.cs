@@ -68,7 +68,7 @@ namespace LongNight.Characters
             var f = new ActorFrame
             {
                 Place = s.position.ToMotion() / _scale, Yaw = Turn.Wrap(s.yaw * Mathf.Deg2Rad), Velocity = s.velocity.ToMotion() / _scale, Act = s.act ?? "", ActTime = s.actTime, Weapon = string.IsNullOrEmpty(s.weapon) ? _always.Length > 0 && s.prop == null ? _always : null : s.weapon, Prop = s.prop,
-                Lantern = s.lantern, Alert = s.alert, Talking = s.talking, Crouching = s.crouching, Health = s.health, LookAt = s.lookAt.ToMotion() / _scale, HasLookAt = s.lookAt != Vector3.zero,
+                Lantern = s.lantern, Alert = s.alert, Talking = s.talking, Crouching = s.crouching, Health = s.health, LookAt = s.lookAt.ToMotion() / _scale, HasLookAt = s.lookAt != Vector3.zero, HookOut = s.hookOut, HookTaut = s.hookTaut, Press = s.press,
             };
             // How much is worked out depends on how large somebody is on the screen, and not on where the player stands.
             Transform? eye = _factory.Eye; float far = eye != null ? (eye.position - s.position).sqrMagnitude : 0; f.Far = far > FarAway * FarAway; f.Plain = _townsfolk && far > PlainFrom * PlainFrom;

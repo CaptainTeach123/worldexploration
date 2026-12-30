@@ -97,14 +97,14 @@ namespace LongNight.Motion
         /// <summary>Lays the act over the walking body. Returns a name that changes whenever the motion does.</summary>
         private MotionKey Perform(in ActorFrame f, string act, float walk, float dt)
         {
-            Blow = null; _grips = 0; float stance = 0; _raiseLeft = _raiseRight = 0;
+            Blow = null; _grips = 0; float stance = 0; _raiseLeft = _raiseRight = 0; _leftStays = _rightStays = false;
             if (_hop >= 0) { _hop += dt / 0.72f; if (_hop >= 1) _hop = -1; }
             if (_style.Beast != null && !(_style.Falls && _single != null)) return Beast(f, act, walk, dt, ref stance);
 
             if (Arsenal.IsBlow(f.Weapon, act))
             {
                 Track t = Arsenal.Of(f.Weapon!, act, _count); Blow = t; _after = t; _afterTime = f.ActTime; _single = null; _reel.Strength = 0; Play(t, f.ActTime, 1, f.Lantern);
-                stance = 1; Footing(t, f.ActTime); _stance = Turn.Damp(_stance, stance, 30, dt); _ease = _key.Name == act ? 0.1f : t.Blow.Ease; return new MotionKey(act, _count, Way(walk));
+                stance = 1; Footing(t, f.ActTime); _stance = Turn.Damp(_stance, t.Runs(f.ActTime) ? 0 : stance, 30, dt); _ease = _key.Name == act ? 0.1f : t.Blow.Ease; return new MotionKey(act, _count, Way(walk));
             }
             // The body finishes a blow that the server has already ended, unless it has something else to do.
             if (_after != null && act == "move" && _afterTime < _after.Length + 0.42f && _speed < 2.2f) { _afterTime += dt; Track t = _after; float fade = 1 - Turn.Smooth(t.Length + 0.04f, t.Length + 0.42f, _afterTime); Ready(f, walk); Vector2 l = _leftFoot, r = _rightFoot; float lt = _leftFootTurn, rt = _rightFootTurn; Play(t, _afterTime, fade, f.Lantern); if (fade > 0.5f) Footing(t, t.Length); else { _leftFoot = l; _rightFoot = r; _leftFootTurn = lt; _rightFootTurn = rt; } _stance = Turn.Damp(_stance, 1 - walk, 20, dt); _ease = 0.2f; return new MotionKey("after", _count); }
@@ -150,7 +150,7 @@ namespace LongNight.Motion
         private void Play(Track t, float time, float k, bool lantern)
         {
             Overlap(t, time); if (_style.Beast != null) Strange(_style.Beast, time - t.Hit); Tremble(t, time);
-            float hips = k * (1 - _legsBusy * 0.7f), swing = 0.02f; _edge = Swing(t, time, swing);
+            float hips = k * (1 - _legsBusy * Turn.Mix(0.7f, 0.2f, _runs)), swing = 0.02f; _edge = Swing(t, time, swing);
             Strike(_v, k, hips, k, true);
             _raiseLeft = _v[Key.RaiseAt] * k; _raiseRight = _v[Key.RaiseAt + 1] * k;
         }
@@ -181,7 +181,8 @@ namespace LongNight.Motion
             _v[Key.RightAt] += Turn.Sin(_clock * 47) * a; _v[Key.RightAt + 1] += Turn.Sin(_clock * 53 + 1) * a; _v[Key.LeftAt] += Turn.Sin(_clock * 49 + 2) * a; _v[Key.LeftAt + 1] += Turn.Sin(_clock * 43 + 3) * a; _v[Key.ChestTurn] += Turn.Sin(_clock * 45) * a * 2.2f; _v[Key.HeadTurn + 2] += Turn.Sin(_clock * 51) * a * 4;
         }
 
-        private void Footing(Track t, float time) { Vector3 l = t.Foot(time, true), r = t.Foot(time, false); _leftFoot = new Vector2(l.X, l.Y); _rightFoot = new Vector2(r.X, r.Y); _leftFootTurn = l.Z; _rightFootTurn = r.Z; }
+        private void Footing(Track t, float time) { Vector3 l = t.Foot(time, true), r = t.Foot(time, false); _leftFoot = new Vector2(l.X, l.Y); _rightFoot = new Vector2(r.X, r.Y); _leftFootTurn = l.Z; _rightFootTurn = r.Z; _leftStays = t.Stays(time, true); _rightStays = t.Stays(time, false); }
+        private bool _leftStays, _rightStays;
 
         /// <summary>A leap away from the danger: off both feet, folded round the blow that misses, and down into a deep crouch.</summary>
         private void Spring()

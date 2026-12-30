@@ -50,7 +50,7 @@ namespace LongNight.Motion
         {
             Grip g = Arsenal.GripOf(f.Weapon) ?? Arsenal.GripOf("sword")!; float still = 1 - walk, k = _armed, low = _low01, run = Turn.Smooth(1.9f, 3.6f, _speed);
             Stance st = Stances.TryGetValue(g.Name, out Stance found) ? found : Stances["sword"]; float breath = Turn.Sin(_clock * 1.9f + _seed * 6), sway = Turn.Sin(_clock * 0.95f + _seed * 9);
-            _leftFoot = st.Left; _rightFoot = st.Right; _leftFootTurn = -0.05f; _rightFootTurn = st.RightTurn;
+            _leftFoot = st.Left; _rightFoot = st.Right; _leftFootTurn = st.LeftTurn; _rightFootTurn = st.RightTurn;
             // Weight low and between the feet, a slow circling of the point, and breath in the shoulders.
             float ks = k * still * (1 - low); Array.Clear(_v, 0, _v.Length); _v[Key.HipsAt] = sway * 0.007f; _v[Key.HipsAt + 1] = -st.Sink + breath * 0.0025f; _v[Key.HipTurn + 1] = st.Turn * 0.6f; _v[Key.ChestTurn] = st.Bend + breath * 0.012f; _v[Key.ChestTurn + 1] = st.Turn + sway * 0.05f;
             Strike(_v, ks * 0.75f, ks, 0, false);
@@ -63,7 +63,7 @@ namespace LongNight.Motion
             Vector3 hold = Vector3.Lerp(carry, ready, still); if (low > 0.01f) { hold = Vector3.Lerp(hold, shoulder + new Vector3(0.095f, -0.150f + breath * 0.003f, 0.150f) * _tall + beat * (0.02f * _tall), low); aim = Turn.Unit(Vector3.Lerp(aim, new Vector3(g.Stock ? -0.25f : 0.16f, g.TwoHanded ? 0.10f : 0.02f, 1), low), aim); }
             Wield(hold, aim, 0.25f, k);
             if (g.TwoHanded) { _grips = g.Stock ? 1 : Turn.Smooth(0.1f, 0.6f, still) * (1 - low); _along = g.Fore; _leftElbow = 0.15f; } // One hand carries a spear on the road.
-            else if (still > 0.01f && _light < 1) Hand(false, _s.P[_la] + new Vector3(-0.085f, -0.135f + breath * 0.004f, 0.165f + sway * 0.006f) * _tall, 0.35f, ks * 0.85f * (1 - _light)); // Held away from the body, for balance and to be in the way.
+            else if (still > 0.01f && _light < 1) Hand(false, _s.P[_la] + (g.Name == "rapier" ? new Vector3(-0.12f, -0.02f + breath * 0.004f, 0.06f) : new Vector3(-0.085f, -0.135f + breath * 0.004f, 0.165f + sway * 0.006f)) * _tall, 0.35f, ks * 0.85f * (1 - _light)); // Held away from the body, for balance and to be in the way.
         }
 
         /// <summary>A long weapon that nobody expects to need: a staff while standing, and leaning ahead on the road.</summary>
@@ -75,7 +75,8 @@ namespace LongNight.Motion
 
         private void Guard(in ActorFrame f, float walk)
         {
-            Grip g = Arsenal.GripOf(f.Weapon) ?? Arsenal.GripOf("sword")!; Stance st = Stances.TryGetValue(g.Name, out Stance found) ? found : Stances["sword"]; float k = Math.Max(_guard, 0.3f), still = 1 - walk, breath = Turn.Sin(_clock * 2.4f);
+            Grip g = Arsenal.GripOf(f.Weapon) ?? Arsenal.GripOf("sword")!; if (g.Name == "rapier") { Parry(f, walk); return; }
+            Stance st = Stances.TryGetValue(g.Name, out Stance found) ? found : Stances["sword"]; float k = Math.Max(_guard, 0.3f), still = 1 - walk, breath = Turn.Sin(_clock * 2.4f);
             _leftFoot = st.Left + new Vector2(-0.030f, 0.085f); _rightFoot = st.Right + new Vector2(0.035f, -0.095f - 0.06f * _brunt); _leftFootTurn = 0; _rightFootTurn = st.RightTurn;
             Array.Clear(_v, 0, _v.Length); float give = _brunt, fresh = Turn.Smooth(0.30f, 0.08f, f.ActTime); _v[Key.HipsAt + 1] = -0.125f - 0.045f * give - 0.02f * fresh; _v[Key.HipsAt + 2] = -0.015f - 0.075f * give + 0.05f * fresh; _v[Key.HipTurn + 1] = 0.3f; _v[Key.ChestTurn] = 0.27f + breath * 0.01f - 0.16f * give + 0.08f * fresh; _v[Key.ChestTurn + 1] = 0.16f - 0.25f * fresh + 0.15f * give; _v[Key.HeadTurn] = 0.05f; Strike(_v, k, k * still, 0, false);
             // The first moments are the parry: the weapon is thrown out to meet the blow, and then drawn in behind which the body waits.
@@ -83,15 +84,15 @@ namespace LongNight.Motion
             Vector3 hand = g.GuardHand + new Vector3(-0.02f * meet, 0.030f + 0.035f * meet + breath * 0.003f + 0.015f * beat, 0.045f + 0.060f * meet - 0.085f * beat), aim = Turn.Unit(g.GuardAim + new Vector3(0.10f * meet, 0.28f * meet + 0.22f * beat, 0.16f * meet - 0.3f * beat), Vector3.UnitY);
             Wield(shoulder + hand * _tall, aim, 0.55f, k);
             // The other hand takes its share of the weight: on the haft, or flat against the blade. A knife leaves it free.
-            if (g.TwoHanded || g.Name != "knife" && g.Name != "rapier" && _light < 0.3f) { _grips = 1; _along = g.Name == "axe" ? 0.38f : g.Name == "sword" ? 0.52f : g.Stock ? 0.4f : 0.5f; _leftElbow = 0.5f; }
+            if (g.TwoHanded || g.Name != "knife" && _light < 0.3f) { _grips = 1; _along = g.Name == "axe" ? 0.38f : g.Name == "sword" ? 0.52f : g.Stock ? 0.4f : 0.5f; _leftElbow = 0.5f; }
             else Hand(false, _s.P[_la] + new Vector3(0.02f, -0.10f, 0.17f) * _tall, 0.3f, k * (1 - _light));
         }
 
-        private readonly struct Stance { public readonly Vector2 Left, Right; public readonly float RightTurn, Sink, Bend, Turn; public Stance(float lx, float lz, float rx, float rz, float rightTurn, float sink, float bend, float turn) { Left = new Vector2(lx, lz); Right = new Vector2(rx, rz); RightTurn = rightTurn; Sink = sink; Bend = bend; Turn = turn; } }
+        private readonly struct Stance { public readonly Vector2 Left, Right; public readonly float RightTurn, Sink, Bend, Turn, LeftTurn; public Stance(float lx, float lz, float rx, float rz, float rightTurn, float sink, float bend, float turn, float leftTurn = -0.05f) { LeftTurn = leftTurn; Left = new Vector2(lx, lz); Right = new Vector2(rx, rz); RightTurn = rightTurn; Sink = sink; Bend = bend; Turn = turn; } }
         private static readonly Dictionary<string, Stance> Stances = new Dictionary<string, Stance>
         {
             ["sword"] = new Stance(-0.075f, 0.09f, 0.085f, -0.09f, 0.55f, 0.030f, 0.06f, 0.28f), ["knife"] = new Stance(-0.08f, 0.08f, 0.09f, -0.07f, 0.45f, 0.052f, 0.15f, 0.22f), ["axe"] = new Stance(-0.09f, 0.08f, 0.10f, -0.09f, 0.6f, 0.040f, 0.10f, 0.35f),
-            ["rapier"] = new Stance(-0.06f, -0.13f, 0.05f, 0.12f, 0.05f, 0.050f, 0.05f, -0.45f),
+            ["rapier"] = new Stance(RapierBlows.BackX, RapierBlows.BackZ, RapierBlows.FrontX, RapierBlows.FrontZ, 0, 0.055f, 0.04f, RapierBlows.Side, RapierBlows.BackTurn),
             ["spear"] = new Stance(-0.09f, 0.13f, 0.11f, -0.13f, 0.95f, 0.055f, 0.08f, 0.95f), ["crossbow"] = new Stance(-0.08f, 0.09f, 0.10f, -0.09f, 0.75f, 0.022f, 0.06f, 0.5f),
         };
 
@@ -105,7 +106,7 @@ namespace LongNight.Motion
 
             _swings = Turn.Damp(_swings, strikes ? 1 : 0, 16, dt); if (strikes) _freeHand = Turn.Damp(_freeHand == Vector3.Zero ? at0 : _freeHand, _v[Key.LeftHold] > 0.5f ? at0 : Three(_v, Key.LeftAt) * _tall, 22, dt);
             // The lamp hangs from a bent arm, clear of the knee, and swings with its own weight.
-            _light = Turn.Damp(_light, f.Lantern && !limp && !rolls && _set < 0.3f && !(_style.HasHook && IsHooking(act)) ? 1 : 0, 9, dt);
+            _light = Turn.Damp(_light, f.Lantern && !limp && !rolls && _set < 0.3f && !_style.HasHook ? 1 : 0, 9, dt);
             if (_light > 0.01f)
             {
                 float beat = Turn.Cos(_phase * Turn.Tau) * walk; Vector3 hang = LanternName == "bucket" ? new Vector3(-0.080f, -0.285f, 0.020f) : LanternName == "basket" ? new Vector3(-0.115f, -0.180f, 0.120f) : new Vector3(-0.055f, -0.15f, 0.165f), at = _s.P[_la] + (hang + new Vector3(0, 0.09f * _swings + 0.006f * beat, -0.012f * beat)) * _tall;
@@ -121,8 +122,9 @@ namespace LongNight.Motion
             Carry(f, act, walk, dt);
             if (!f.Far && !f.Plain && !limp && !rolls) Clear(strikes, walk, dt);
             // In a roll the lamp is held out to the side, along the axis that the body goes round.
-            _out = rolls && f.Lantern ? Turn.Smooth(0, 0.08f, _singleTime) * (1 - Turn.Smooth(0.44f, 0.56f, _singleTime)) : 0; if (_out > 0) Hand(false, _s.P[_la] + new Vector3(-0.30f, 0, 0) * _tall, 0.2f, _out);
+            _out = rolls && f.Lantern ? Turn.Smooth(0, 0.08f, _singleTime) * (1 - Turn.Smooth(0.44f, 0.56f, _singleTime)) : 0; if (_out > 0 && !_style.HasHook) Hand(false, _s.P[_la] + new Vector3(-0.30f, 0, 0) * _tall, 0.2f, _out);
 
+            Harness(dt); Wind();
             if (g != null)
             {
                 // Through a roll the weapon lies along the axis of the roll, which stays level while the body goes round it.
@@ -331,17 +333,17 @@ namespace LongNight.Motion
         private void Lamp(in ActorFrame f, float dt, bool limp)
         {
             _lightShown = _light; Lantern.Shown = f.Lantern; if (!f.Lantern) { _lampBorn = false; _lampAim = Vector3.Zero; return; }
-            Vector3 ring = _s.At(_lh, _palm); Quaternion face = Turn.Yaw(f.Yaw); Vector3 world = f.Place + Vector3.Transform(ring, face);
+            Vector3 ring = _style.HasHook ? BeltRing() : _s.At(_lh, _palm); Quaternion face = Turn.Yaw(f.Yaw); Vector3 world = f.Place + Vector3.Transform(ring, face);
             if (!_lampBorn) { _lampBorn = true; _lampAt = world; _lampSpeed = Vector3.Zero; }
             // The hand in the world, so that stopping and turning move the lamp as well as each step.
             Vector3 speed = Turn.Limit((world - _lampAt) / dt, 12), push = Turn.Limit((speed - _lampSpeed) / Math.Max(dt, 0.004f), 26); _lampSpeed = Vector3.Lerp(_lampSpeed, speed, Turn.Pull(40, dt)); _lampAt = world; push = Vector3.Transform(push, Quaternion.Conjugate(face));
             int n = Math.Max(1, (int)Math.Ceiling(dt / 0.012f)); float q = dt / n; var pull = new Vector2(push.X, push.Z);
             for (int i = 0; i < n; i++) { _swingSpeed += (-_swing * 27 - _swingSpeed * 1.9f - pull * 0.95f) * q; _swing += _swingSpeed * q; float l = _swing.Length(); if (l > 0.75f) { _swing *= 0.75f / l; _swingSpeed *= 0.6f; } }
-            Quaternion turn = Turn.Vector(new Vector3(-_swing.Y, 0, _swing.X)); Vector3 hang = Vector3.Transform(-Vector3.UnitY, turn), aim = Vector3.Lerp(hang, -Vector3.UnitX, _out), aside = Turn.Unit(new Vector3(ring.X - _s.P[_hips].X, 0, ring.Z - _s.P[_hips].Z), -Vector3.UnitX);
+            Quaternion turn = Turn.Vector(new Vector3(-_swing.Y, 0, _swing.X)); Vector3 hang = Vector3.Transform(-Vector3.UnitY, turn), aim = Vector3.Lerp(hang, _style.HasHook ? Vector3.UnitX : -Vector3.UnitX, _out), aside = Turn.Unit(new Vector3(ring.X - _s.P[_hips].X, 0, ring.Z - _s.P[_hips].Z), -Vector3.UnitX);
             // It leans away from whatever it would swing into, and lies down on the ground when the hand is low.
             if (_out < 0.5f && !f.Far) for (int pass = 0; pass < 2; pass++) for (int i = 1; i <= 2; i++)
             {
-                float along = i * 0.17f; Vector3 p = ring + aim * along, clear = limp ? Vector3.Zero : Coat(p, -1, 1, _lampWide * 0.8f); foreach (int part in LampSolids) clear += _body.Parts[part].Push(p + clear, _lampWide, aside); if (!limp) clear += OffCoat(p + clear, _lampWide * 0.75f); aim = Turn.Unit(aim + clear / along, aim);
+                float along = i * 0.17f; Vector3 p = ring + aim * along, clear = limp ? Vector3.Zero : Coat(p, _style.HasHook ? 1 : -1, 1, _lampWide * 0.8f); foreach (int part in LampSolids) clear += _body.Parts[part].Push(p + clear, _lampWide, aside); if (!limp) clear += OffCoat(p + clear, _lampWide * 0.75f); aim = Turn.Unit(aim + clear / along, aim);
             }
             float room = Math.Max(0, ring.Y - 0.03f), reach = _lampLong + 0.02f, sink = -aim.Y * reach;
             if (sink > room)

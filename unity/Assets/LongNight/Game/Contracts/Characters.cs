@@ -26,6 +26,10 @@ namespace LongNight.Contracts
         public Vector3 lookAt;
         /// <summary>The hook of a Veteran is not on his arm, but at the other end of its chain.</summary>
         public bool hookOut;
+        /// <summary>And something hangs on it, against which he has to hold.</summary>
+        public bool hookTaut;
+        /// <summary>How much of a crowd he walks into, 0 to 1.</summary>
+        public float press;
     }
 
     public interface ICharacterView

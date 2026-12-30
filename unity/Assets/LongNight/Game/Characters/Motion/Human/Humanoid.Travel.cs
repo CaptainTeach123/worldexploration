@@ -21,7 +21,8 @@ namespace LongNight.Motion
         {
             float speed = own.Length(), v = _speed, big = (float)Math.Sqrt(_h / 0.98f); bool guard = act == "block", crouch = (f.Crouching || act == "crouch") && !guard;
             bool strikes = Arsenal.IsBlow(f.Weapon, act), busy = _single is { Free: true } || _hop >= 0 || strikes; // The drive of a blow is a step, and never a run.
-            bool goes = v > (_walking ? 0.16f : 0.26f) && !_style.Glide && !busy && !(speed < 1.1f && _slowing < -4);
+            bool runs = strikes && Arsenal.Of(f.Weapon!, act, _count).Runs(f.ActTime), fences = Fences(f, act, own, crouch, strikes); if (fences) busy = true; _runs = Turn.Damp(_runs, runs ? 1 : 0, runs ? 24 : 12, dt);
+            bool goes = runs && v > 1 || v > (_walking ? 0.16f : 0.26f) && !_style.Glide && !busy && !(speed < 1.1f && _slowing < -4);
             float w = 0; _leftOn = _rightOn = true; float heading = 0, stride = 1;
             if (v <= 0.02f) { _aside = _back = false; _mode = ""; }
 
@@ -52,7 +53,7 @@ namespace LongNight.Motion
                     Vector3 ahead = new Vector3(own.X, 0, own.Y);
                     _phase = _feet.Trailing(ahead) == _feet.Left ? (ga.RightOn + ga.RightOff) / 2 - 0.09f : Math.Max(0, ga.LeftOff / 2 - 0.09f);
                 }
-                _phase = Turn.Repeat(_phase + Math.Min(0.45f, Turn.Length(_move.X, _move.Z) / Math.Max(0.05f, length) * (1 - 0.8f * _air)));
+                _phase = Turn.Repeat(_phase + Math.Min(0.45f, Turn.Length(_move.X, _move.Z) / Math.Max(0.05f, length) * (1 - 0.8f * _air) * Hurry));
                 ca.Sample(_phase * ca.Seconds, _a); if (k > 0.001f) { cb.Sample(_phase * cb.Seconds, _b); _a.Blend(_b, k); }
                 float lo = Turn.Mix(ga.LeftOff, gb.LeftOff, k), rn = Turn.Mix(ga.RightOn, gb.RightOn, k), ro = Turn.Mix(ga.RightOff, gb.RightOff, k);
                 _leftOn = _phase < lo; _rightOn = (_phase >= rn && _phase < ro) || _phase + 1 < ro;
@@ -88,9 +89,11 @@ namespace LongNight.Motion
                 Quaternion chest = _s.R[_chest], mid = _s.R[_mid]; _s.Rotate(_hips, Turn.Yaw(_hipsTurned));
                 _s.Orient(_low, Turn.Blend(_s.R[_low], Turn.Yaw(-_hipsTurned * 0.35f) * _s.R[_low], 1)); _s.Orient(_mid, Turn.Blend(_s.R[_mid], mid, 0.8f)); _s.Orient(_chest, chest);
             }
-            _legsBusy = Turn.Damp(_legsBusy, strikes ? 0 : Turn.Smooth(0.7f, 1.9f, v), strikes ? 24 : 12, dt);
+            _legsBusy = Turn.Damp(_legsBusy, runs ? 0.8f : strikes || fences ? 0 : Turn.Smooth(0.7f, 1.9f, v), strikes ? 24 : 12, dt);
             return w;
         }
+        /// <summary>How much the legs run under a blow. See <see cref="Blow.RunsFrom"/>.</summary>
+        private float _runs, _sinks;
         private float _lastWay; private string _mode = "";
         private string _still = "stand";
 
@@ -116,7 +119,7 @@ namespace LongNight.Motion
         /// <summary>Feet on the ground, or the body on it when it rolls or lies.</summary>
         private void Stand(in ActorFrame f, IGround? ground, Vector2 own, float walk, float dt)
         {
-            bool lies = _single is { Free: true }, free = lies || _hop is > 0.05f and < 0.56f || _air > 0.5f;
+            bool lies = _single is { Free: true }, free = lies || _hop is > 0.05f and < 0.56f || _air > 0.5f || _style.HasHook && f.Act == "haul" && f.ActTime > 0.05f, runs = Blow != null && Blow.Runs(f.ActTime);
             _rising = Turn.Clamp(_rising + (lies ? 9 : -dt / 1.3f)); if (_rising > 0 && !lies && !_style.Glide) OffTheFloor(); // On the way up nothing goes through the floor either.
             _sure = Turn.Clamp(_sure + (lies ? -dt / 0.1f : dt / 0.18f)); bool strikes = Blow != null && _style.Beast == null;
             if (!_style.Glide && !f.Far && (_sure > 0 || !lies))
@@ -125,11 +128,11 @@ namespace LongNight.Motion
                 float stance = _stance * (1 - _legsBusy * (strikes ? 0.35f : 1)), across = _aside ? Math.Abs(Turn.Sin(_heading)) * 0.7f : 0;
                 var frame = new FootFrame
                 {
-                    Dt = dt, Place = f.Place, Velocity = f.Velocity, Yaw = f.Yaw, Moving = _walking && !(strikes && _legsBusy < 0.6f) && !(strikes && stance > 0.5f), LeftOn = _leftOn, RightOn = _rightOn, Stride = _stride, Heading = _heading - _hipsTurned,
+                    Dt = dt, Place = f.Place, Velocity = f.Velocity, Yaw = f.Yaw, Moving = _walking && (runs || !(strikes && _legsBusy < 0.6f) && !(strikes && stance > 0.5f)), LeftOn = _leftOn, RightOn = _rightOn, Stride = _stride, Heading = _heading - _hipsTurned,
                     StepTime = (strikes ? 0.17f : _guard > 0.5f || _armed > 0.5f ? 0.24f : 0.32f) * (float)Math.Sqrt(_h / 0.98f), Stray = strikes ? 0.13f : _armed > 0.5f ? 0.12f : 0.10f, Hem = Math.Max(_style.Hem, across), Drag = strikes ? 0.6f : 0, Free = free,
-                    LeftStance = _leftFoot, RightStance = _rightFoot, LeftTurn = _leftFootTurn, RightTurn = _rightFootTurn, Stance = stance, LeftRaise = _raiseLeft, RightRaise = _raiseRight, Ground = free ? null : ground,
+                    LeftStance = _leftFoot, RightStance = _rightFoot, LeftTurn = _leftFootTurn, RightTurn = _rightFootTurn, Stance = stance, LeftRaise = _raiseLeft, RightRaise = _raiseRight, Ground = free ? null : ground, LeftStays = _leftStays, RightStays = _rightStays, Lead = _lead, Ahead = _fences ? 0.11f : 0,
                 };
-                _feet.Sink = _style.Beast != null ? 0.42f : strikes ? 0.3f : _armed > 0.5f || _guard > 0.5f ? 0.34f : 0.2f; _feet.Plan(frame); _feet.Put(dt, _sure);
+                float sink = _style.Beast != null ? 0.42f : strikes && f.Weapon == "rapier" ? 0.17f : strikes ? 0.3f : _armed > 0.5f || _guard > 0.5f ? 0.34f : 0.2f; _feet.Sink = _sinks = _sinks == 0 ? sink : Turn.Damp(_sinks, sink, 22, dt); _feet.Plan(frame); _feet.Put(dt, _sure);
             }
             else _feet.Forget();
             if (_style.Glide) { Hover(f, dt); return; }

@@ -30,6 +30,8 @@ namespace LongNight.Motion
 
         /// <summary>Has a launcher with a hook in the place of the left forearm. See <see cref="Humanoid.HookArm"/>.</summary>
         public bool HasHook;
+        /// <summary>Is stiff in the left leg. See <see cref="Humanoid"/>.OneArm.</summary>
+        public bool Limps;
 
         /// <summary>Goes down as people do, with their own movements, although it otherwise moves as a beast.</summary>
         public bool Falls;
@@ -39,6 +41,9 @@ namespace LongNight.Motion
         private static readonly Pace[] Woman = { new Pace("walkw", 1f, 0.86f), new Pace("walkw", 1.7f, 0.95f), new Pace("jog", 3.1f, 0.6f), new Pace("jog", 5.5f, 0.68f) };
         private static readonly Pace[] Cook = { new Pace("walk", 0.62f, 0.9f), new Pace("stride", 1.5f, 0.92f), new Pace("jog", 3.1f, 0.72f), new Pace("sprint", 5.5f, 0.85f) };
 
+        /// <summary>A heavy old soldier: long at a walk, short at a run.</summary>
+        private static readonly Pace[] Sergeant = { new Pace("walk", 0.62f, 0.95f), new Pace("stride", 1.45f, 0.95f), new Pace("jog", 3.1f, 0.76f), new Pace("sprint", 5.5f, 0.9f) };
+
         /// <summary>A heavy woman in a long skirt: short steps, and a bustle where others would sprint.</summary>
         private static readonly Pace[] Scholar = { new Pace("walk", 0.62f, 0.84f), new Pace("walkw", 1.45f, 0.84f), new Pace("jog", 3.1f, 0.58f), new Pace("jog", 5.5f, 0.66f) };
 
@@ -47,7 +52,7 @@ namespace LongNight.Motion
             ["soldier"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" }, Hem = 0.25f }, ["merchant"] = new Style { Paces = Man, Stands = new[] { "stand2", "stand" }, Hem = 0.2f },
             ["farmer"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" }, Hem = 0.25f }, ["cook"] = new Style { Paces = Cook, Stands = new[] { "stand", "stand2" }, Hem = 0.4f },
             ["professor"] = new Style { Paces = Scholar, Stands = new[] { "stand", "stand2" }, Hem = 0.75f },
-            ["veteran"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" }, Hem = 0.15f, HasHook = true },
+            ["veteran"] = new Style { Paces = Sergeant, Stands = new[] { "stand", "stand2" }, Hem = 0.15f, HasHook = true, Limps = true },
             ["hunter"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" }, Hem = 0.15f }, ["guard"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" } },
             ["townsman"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" } }, ["townswoman"] = new Style { Paces = Woman, Hem = 0.8f },
             ["voice"] = new Style { Glide = true, Beast = "voice" }, ["marrow"] = new Style { Glide = true, Beast = "marrow", Weight = 1.4f },

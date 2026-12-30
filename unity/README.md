@@ -448,6 +448,7 @@ Nothing here uses the Animator of Unity. A motion system in plain C# works out e
 |---|---|
 | `Game/Characters/Motion` | The motion system. No `UnityEngine`. Start with `Human/Humanoid.cs` and `Beasts/Hound.cs` |
 | `Game/Characters/Motion/Acts` and `Beasts` | Every blow and every warning, written as key poses |
+| `Human/Humanoid.Fence.cs`, `.OneArm.cs`, `.Hook.cs` | Fencing on guard, a body with a launcher for a left forearm, and what it does with the hook |
 | `Game/Characters/View` | `CharacterFactory`, `CharacterView`, weapons in the hand |
 | `Editor/Characters` | Import rules, materials, weapons, prefabs, and the gallery |
 
@@ -455,6 +456,9 @@ Nothing here uses the Animator of Unity. A motion system in plain C# works out e
 
 - **The server's act and time are the truth.** A new act shows at once. Only the gap to the old motion is eased, in place and in speed.
 - **Blows** are key poses in the order warning, landing, recovery. `Blow.Weight` puts the hips behind them: back, then ahead and down. The end is held, a little past its last pose first, and the way home falls into the time after the blow. Hips lead, the head and an empty hand come last (`Overlap`). Their lengths come from `Weapons` and `Moves` in the rules, so a changed number there moves the animation with it. Lengths are shares of body height.
+- **A rapier is fenced with** (`Acts/RapierBlows.cs`), by whoever holds one. The hand never goes back before a thrust: the arm is stretched, then the front foot goes out, and the back foot stays (`Blow.Stay`) and is only drawn along when its leg is straight. A hand that is to be straight is written further away than the arm reaches. In a fleche the legs run under the blow (`Blow.RunsFrom`). On guard below 2 m/s there is no walk: the feet step in the stance, and the one that is nearer to where he goes sets out first (`FootFrame.Lead`). A parry goes to one side and then to the other. `FencingTests` measures what a master would look at: elbow, knees, lean, what moves first.
+- **One arm** (`Style.HasHook`): over everything that is written for two hands, `OneArm` puts the launcher where its weight lets it be: hanging, tucked in on the run, at the hip in a fight, across the knee when he kneels. What others carry in two hands or in the left one goes into the right hand or on the right shoulder. The lamp hangs at the belt. The bone of the left forearm is turned so that the drum lies on top or outside. It takes for granted that the drum looks ahead when the model stands at rest.
+- **The hook** needs two things that no act tells: `HookOut` and `HookTaut` of a frame. While it is out he stands behind it, against a taut chain he sits down into it, and when it is home he turns the crank with the fist that holds the blade, until anything else happens. `Press` says how much of a crowd he walks into (`Session/Scene/Jostle.cs`), and he goes in with the left shoulder ahead.
 - **Falls** depend on the side and the strength of the blow (`Human/Falls.cs`), and so does the way up. A stagger is a layer over whatever else the body does (`Reel`). `Hurt` may come shortly before the act or shortly after it.
 - **The town** is drawn as the rules send it. `Works` in `Human/Burdens.cs` holds a movement for every `Pastime`, and `Burdens` says how each `TownProp` is carried. Their meshes, and the leather in which weapons hang, come from `tools/unity/gear.py`. Children (looks 60 to 65) are grown models at 62 to 75%, with larger heads.
 - **Feet** are held where they land, and follow the ground of `IWorldView.Surface`.
@@ -474,7 +478,7 @@ Nothing here uses the Animator of Unity. A motion system in plain C# works out e
 
 Mono here is 6.8 from Ubuntu, a near relative of the one in Unity. Its operators on `Vector3` and `Quaternion` are slow, so the innermost loops (`Solver.Solve`, `Cloth`, `Turn.Blend`) are written out in single numbers. Shared among eight threads, and with about 1,500 bones to set, the main thread should need 0.8 to 1.2 ms for the last row. **That is an estimate. Nothing has been measured in Unity.**
 
-Tests, with the real skeletons and clips: feet that carry weight stand still, blows land while the server counts them, no blade passes through its owner, nothing jumps, every act and prop of the rules is drawn, and no garbage is made.
+Tests, with the real skeletons and clips: feet that carry weight stand still, blows land while the server counts them, no blade passes through its owner, nothing jumps, a fencer fences, one arm does the work of two, every act and prop of the rules is drawn, and no garbage is made.
 
     dotnet test unity/Tests/Motion
 

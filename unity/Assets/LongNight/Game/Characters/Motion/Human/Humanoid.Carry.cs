@@ -29,7 +29,8 @@ namespace LongNight.Motion
         private void TakeUp(ref ActorFrame f)
         {
             _load = _style.Beast == null ? Burdens.Of(f.Prop) : Load.None; if (f.Prop != _propBefore) { _propBefore = f.Prop; _axleBorn = false; }
-            if (_load == Load.Staff && f.Weapon == null) f.Weapon = f.Prop; bool hangs = _load == Load.Hung || _load == Load.Pair; if (hangs) f.Lantern = true;
+            bool hangs = _load == Load.Hung || _load == Load.Pair; if (_style.HasHook && f.Prop != LongNight.Rules.TownProp.WatchLight) { _load = InOneHand(_load); hangs = false; }
+            if (_load == Load.Staff && f.Weapon == null) f.Weapon = f.Prop; if (hangs) f.Lantern = true;
             LanternName = hangs ? Burdens.MeshOf(f.Prop!, false) : "lantern"; Vector2 size = Burdens.HangOf(LanternName) / Scale; _lampWide = size.X; _lampLong = size.Y;
         }
 
@@ -115,7 +116,7 @@ namespace LongNight.Motion
         /// <summary>The scabbard at the hip, or the loops on the back. A weapon that is put away lies in it.</summary>
         private (Vector3, Quaternion) Leather(Grip g, bool limp, float dt)
         {
-            (Vector3 at, Quaternion turn) = Stowed(g); if (limp) at = Level(at, ref turn, g); else if (g.StowJoint == "Hips") turn = Avoid(at, turn, g, 0, dt, ref _clearSheath, ref _freshSheath);
+            (Vector3 at, Quaternion turn) = Stowed(g); if (limp) at = Level(at, ref turn, g); else if (g.StowJoint == "Hips") turn = Avoid(at, turn, g, 0, dt, ref _clearSheath, ref _freshSheath); if (!limp && g.StowJoint == "Hips") at = Level(at, ref turn, g); // In a squat it swings up behind, and does not stand in the earth.
             SheathName = g.Name switch { "sword" => "scabbard", "rapier" => "rapier_sheath", "knife" => "knife_sheath", "axe" => "axe_loop", "crossbow" => "bow_loop", _ => "" }; Sheath = new Held { Shown = SheathName.Length > 0, Place = at, Turn = turn };
             if (g.StowJoint != "Hips") { Quaternion chest = Upper(); Strap = new Held { Shown = true, Turn = chest, Place = _s.P[_chest] - Vector3.Transform(_rig.Joints[_chest].Position, chest) }; }
             return (at, turn);

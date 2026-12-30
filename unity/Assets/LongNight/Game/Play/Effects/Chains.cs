@@ -80,8 +80,8 @@ namespace LongNight.Play
                 if (c.Value.Returns <= 0 || c.Value.Seen != Time.frameCount) _over.Add(c.Key);
             }
             foreach (int id in _over) { End(_chains[id]); _chains.Remove(id); }
-            _stage.HooksOut.Clear();
-            foreach (KeyValuePair<int, Chain> c in _chains) _stage.HooksOut.Add(c.Key);
+            _stage.HooksOut.Clear(); _stage.HooksTaut.Clear();
+            foreach (KeyValuePair<int, Chain> c in _chains) { _stage.HooksOut.Add(c.Key); if (c.Value.Holds != 0) _stage.HooksTaut.Add(c.Key); }
 
             void Show(int id, Actor of, bool isOut, Vector3 at, Vector3 way, int holds, bool isOwn, float time)
             {
@@ -196,7 +196,7 @@ namespace LongNight.Play
         public void Clear()
         {
             foreach (KeyValuePair<int, Chain> c in _chains) End(c.Value);
-            _chains.Clear(); _stage.HooksOut.Clear();
+            _chains.Clear(); _stage.HooksOut.Clear(); _stage.HooksTaut.Clear();
         }
     }
 }

@@ -16,7 +16,8 @@ namespace LongNight.Play
         public string? prop;
         public double actTime;
         public WeaponId? weapon;
-        public bool lantern, crouching, talking, alert, hookOut;
+        public bool lantern, crouching, talking, alert, hookOut, hookTaut;
+        public float press;
     }
 
     /// <summary>Somebody on the stage: a player, a townsperson or a beast.</summary>
@@ -73,7 +74,7 @@ namespace LongNight.Play
             var state = new CharacterState
             {
                 position = Position, yaw = f.yaw, velocity = f.velocity, act = f.act, actTime = (float)shown, weapon = f.weapon?.Name() ?? "", prop = f.prop,
-                lantern = f.lantern, alert = f.alert, talking = f.talking, crouching = f.crouching, health = f.health, shadow = f.shadow, lookAt = f.lookAt, hookOut = f.hookOut,
+                lantern = f.lantern, alert = f.alert, talking = f.talking, crouching = f.crouching, health = f.health, shadow = f.shadow, lookAt = f.lookAt, hookOut = f.hookOut, hookTaut = f.hookTaut, press = f.press,
             };
             _view.Show(state, (float)bodyTime);
             StepLamp(f, dt);

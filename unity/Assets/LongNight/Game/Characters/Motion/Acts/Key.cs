@@ -54,7 +54,10 @@ namespace LongNight.Motion
     public readonly struct Footwork
     {
         public readonly float Time; public readonly bool Left; public readonly Vector2 To; public readonly float Turn;
-        public Footwork(float time, bool left, Vector2 to, float turn) { Time = time; Left = left; To = to; Turn = turn; }
+        /// <summary>The foot stays where it stands, however far the body goes.</summary>
+        public readonly bool Stays;
+        public Footwork(float time, bool left) { Time = time; Left = left; To = default; Turn = 0; Stays = true; }
+        public Footwork(float time, bool left, Vector2 to, float turn) { Time = time; Left = left; To = to; Turn = turn; Stays = false; }
     }
 
     /// <summary>
@@ -79,6 +82,10 @@ namespace LongNight.Motion
         /// <summary>Goes back to an earlier key.</summary>
         public Key Again(float time, int key) { var k = new Key(Keys[key], time); Keys.Add(k); return k; }
         public Blow Foot(float time, bool left, float x, float z, float turn = 0) { Steps.Add(new Footwork(time, left, new Vector2(x, z), turn)); return this; }
+        /// <summary>From now on the foot holds its place in the world, until it is sent somewhere again.</summary>
+        public Blow Stay(float time, bool left) { Steps.Add(new Footwork(time, left)); return this; }
+        /// <summary>Between these moments the legs run under the blow, as in a fleche.</summary>
+        public float RunsFrom = 9, RunsTo = 9;
         /// <summary>Until when the last pose is held.</summary>
         public float Lasts = 2.72f;
         /// <summary>
@@ -103,7 +110,7 @@ namespace LongNight.Motion
                 foreach (int c in new[] { Key.HipsAt, Key.RightAt, Key.LeftAt }) { k.V[c] += by.X; k.V[c + 1] += by.Y; k.V[c + 2] += by.Z; }
                 k.V[Key.HipTurn + 1] *= wide; k.V[Key.ChestTurn + 1] *= wide;
             }
-            for (int i = 0; i < Steps.Count; i++) { Footwork f = Steps[i]; if (f.Time < 0.25f) continue; float z = f.To.Y > 0.1f ? f.To.Y + drive * 1.15f : f.To.Y < 0 ? f.To.Y - drive * 0.3f : f.To.Y; Steps[i] = new Footwork(f.Time, f.Left, new Vector2(f.To.X * (1 + drive * 1.2f), z), f.Turn); }
+            for (int i = 0; i < Steps.Count; i++) { Footwork f = Steps[i]; if (f.Time < 0.25f || f.Stays) continue; float z = f.To.Y > 0.1f ? f.To.Y + drive * 1.15f : f.To.Y < 0 ? f.To.Y - drive * 0.3f : f.To.Y; Steps[i] = new Footwork(f.Time, f.Left, new Vector2(f.To.X * (1 + drive * 1.2f), z), f.Turn); }
             return this;
         }
 
@@ -171,8 +178,15 @@ namespace LongNight.Motion
         public Vector3 Foot(float t, bool left)
         {
             Vector3 at = Vector3.Zero;
-            foreach (Footwork s in Blow.Steps) if (s.Left == left && (s.Time <= 0 || t >= Seconds(s.Time))) at = new Vector3(s.To.X, s.To.Y, s.Turn);
+            foreach (Footwork s in Blow.Steps) if (s.Left == left && !s.Stays && (s.Time <= 0 || t >= Seconds(s.Time))) at = new Vector3(s.To.X, s.To.Y, s.Turn);
             return at;
         }
+
+        public bool Stays(float t, bool left)
+        {
+            bool stays = false; foreach (Footwork s in Blow.Steps) if (s.Left == left && (s.Time <= 0 || t >= Seconds(s.Time))) stays = s.Stays;
+            return stays;
+        }
+        public bool Runs(float t) => Blow.RunsFrom < 9 && t >= Seconds(Blow.RunsFrom) && t < Seconds(Blow.RunsTo);
     }
 }

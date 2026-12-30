@@ -197,6 +197,15 @@ namespace LongNight.Play.Tests
             new Remote(id) { Pose = new DrawnPose(x, 0, z, 0), VelocityX = vx, State = new EntityState { Id = id, Kind = kind, X = x, Z = z, Health = 1, Animation = act } };
 
         [Test]
+        public void HeShouldersOnlyWhatStandsInHisWay()
+        {
+            float Press(double vz, params Remote[] all) => Jostle.On(all.ToDictionary(r => r.Id), 0, 0, 0, vz);
+            Remote small = Foe(90, 0, 0.9, 0, EntityKind.Ribling);
+            Assert.That(Press(5.7, small), Is.GreaterThan(0.5f)); Assert.That(Press(0, small), Is.Zero, "he stands"); Assert.That(Press(-5.7, small), Is.Zero, "it is behind him"); Assert.That(Press(5.7, Foe(91, 0, 2.5, 0, EntityKind.Ribling)), Is.Zero, "too far");
+            Assert.That(Press(5.7, Foe(92, 0, 0.9, 0, EntityKind.Reeve)), Is.Zero, "nobody shoulders a leader"); Assert.That(Press(5.7, small, Foe(93, 0.5, 0.8, 0, EntityKind.Murmur), Foe(94, -0.5, 0.8, 0, EntityKind.Murmur)), Is.EqualTo(1f));
+        }
+
+        [Test]
         public void ItGoesWhereHeAimsAndAheadOfWhoeverIsPlainlyMeant()
         {
             double Aim(double aim, GroundPoint? pointer, bool helps, params Remote[] all) => Hooks.Aim(all.ToDictionary(r => r.Id), new DrawnPose(0, 0, 0, 0), aim, pointer, helps);

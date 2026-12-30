@@ -88,6 +88,7 @@ namespace LongNight.Motion
             Temper(f, act, dt);
             float walk = Travel(f, act, own, dt);
             MotionKey key = Perform(f, act, walk, dt);
+            Limp(walk); OneArm(f, act, walk, dt);
             Lean(velocity, before, own, dt);
             Look(f, own, dt);
 
@@ -101,7 +102,7 @@ namespace LongNight.Motion
             Stand(f, ground, own, walk, dt);
             _body.Update();
             Hold(f, act, walk, dt); foreach (Hinge h in _hinges) h.Calm(_s, dt);
-            Harness();
+            Harness(0);
             Turnabout(f, act, dt);
             if (!f.Far) { _body.Update(); Cloth.Simple = f.Plain; Cloth.Update(f.Place, Turn.Yaw(Facing), dt, _air < 0.5f ? ground : null); } else for (int j = _s.Core; j < _s.P.Length; j++) _s.Follow(j);
             bool limp = Single.IsFall(act); float claws = _style.Beast != null ? 0.12f : 0.3f; if (_style.Beast != null && Blow != null && f.ActTime < Blow.Warn) claws = 0;

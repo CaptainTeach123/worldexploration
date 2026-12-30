@@ -56,6 +56,8 @@ A stout botanist with a wide hat, who sent her best pupil with the caravan. She 
 
 An old sergeant of the Wardens who taught the captain, and lost his left hand at the toll bridge. He bears the most and pushes the hardest, and is no better soldier: the soldier has the guard, the longer parry, the bow, the harder blow and more breath. The numbers are in `Fencing` and `Hooking` in `Rules/Config/Tuning.cs`, and in `Callings.cs`.
 
+He moves upright and heavily, with a slight limp: the left knee is stiff. He fences side on, right foot ahead, in steps in which one foot never passes the other. The launcher hangs with its weight, waits at the hip in a fight, and goes first when he runs into a crowd. His lamp hangs at his belt, because he has no hand for it.
+
 | What | How it works |
 |---|---|
 | Body | 130 health and a tenth less harm in every blow. 95 breath. Weighs half as much again as others: 1.5 standing, 3 behind his guard, 2.4 at a run or in a dodge. His shoulder, his dodge and his heavy thrust throw small ones half as far again. A leader still moves him, and he goes round a great beast. His touch harms nobody |
