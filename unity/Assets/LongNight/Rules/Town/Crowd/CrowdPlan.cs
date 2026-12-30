@@ -59,6 +59,8 @@ namespace LongNight.Rules
         public double Lag = double.NaN;
         /// <summary>On this way they go with their leader as one body.</summary>
         public bool IsTogether;
+        /// <summary>Like that of the member, but only for this errand. Not a number when it is the usual one.</summary>
+        public double Hardiness = double.NaN;
 
         /// <summary>When the last of a party has come to stand, with a little time to turn round.</summary>
         public double Arrives(double behind) => Start + (Way.Length + (double.IsNaN(Lag) ? behind : Lag)) / Speed + 1.2;
@@ -74,7 +76,7 @@ namespace LongNight.Rules
         public double Right, Behind;
         /// <summary>Goes with somebody else as one body, as those do who carry a thing together. The number of the member who leads, or -1.</summary>
         public int Leader = -1;
-        public bool IsChild, IsOld;
+        public bool IsChild, IsOld, IsMan;
         /// <summary>Belongs to a procession. Everybody else gives way.</summary>
         public bool IsSolemn;
         public CrowdLeg[] Legs = Array.Empty<CrowdLeg>();

@@ -46,6 +46,40 @@ def heads():
     brim = [(0.185, 0.205, 0.222, -0.030), (0.330, 0.350, 0.205, -0.030), (0.335, 0.355, 0.213, -0.030), (0.180, 0.200, 0.240, -0.030)]; shell(t, 'cloth', brim, (0.16, 0.16, 0.18), 22); crown = [(0.176, 0.196, 0.225, -0.030), (0.168, 0.188, 0.300, -0.030), (0.140, 0.158, 0.330, -0.030), (0.004, 0.004, 0.336, -0.030)]; shell(t, 'cloth', crown, (0.17, 0.17, 0.19), 20); t.save('beak')
 
 
+def women():
+    """What women of the crowd wear over the white cloth that belongs to their body, so that not all of them have the same head. For the body "townswoman"."""
+    # The face looks out between the third row and the seventh, 54 degrees to either side.
+    def wrapped(name, rows, colour, first, last, sides=20):
+        t = Thing(); shell(t, 'cloth', rows, colour, sides, 0.03, cut=lambda i, k: first <= i < last and min(k, sides - 1 - k) < 3); rim = []
+        for s in (-1, 1): rim.append([(s * math.sin(3 * TAU / sides) * w * 1.01, y, z + math.cos(3 * TAU / sides) * d * 1.01) for w, d, y, z in rows[first:last + 1]])
+        top = [(math.sin(a) * rows[last][0] * 1.01, rows[last][2], rows[last][3] + math.cos(a) * rows[last][1] * 1.01) for a in np.linspace(-3 * TAU / sides, 3 * TAU / sides, 7)]
+        t.tube('cloth', rim[0] + top[1:-1] + rim[1][::-1], 0.0075, 6, colour=tuple(c * 0.8 for c in colour)); return t
+    # A black shawl drawn over the head and round the shoulders.
+    rows = [(0.215, 0.160, -0.110, -0.042), (0.188, 0.152, -0.055, -0.045), (0.142, 0.142, 0.000, -0.030), (0.120, 0.132, 0.050, -0.006), (0.120, 0.130, 0.110, 0.000), (0.116, 0.126, 0.160, -0.002), (0.106, 0.116, 0.205, -0.006), (0.080, 0.090, 0.247, -0.010), (0.042, 0.048, 0.270, -0.014), (0.003, 0.003, 0.276, -0.016)]
+    wrapped('shawl', rows, (0.24, 0.23, 0.27), 2, 6).save('shawl')
+    # A kerchief the colour of rust, knotted at the nape.
+    rows = [(0.112, 0.120, 0.020, -0.018), (0.117, 0.128, 0.060, -0.008), (0.119, 0.129, 0.110, -0.002), (0.115, 0.125, 0.160, -0.004), (0.104, 0.114, 0.205, -0.007), (0.078, 0.088, 0.244, -0.010), (0.040, 0.046, 0.264, -0.013), (0.003, 0.003, 0.270, -0.014)]
+    t = wrapped('kerchief', rows, (0.95, 0.42, 0.24), 0, 4); t.ball('cloth', (0, 0.030, -0.142), (0.026, 0.020, 0.018), (0.85, 0.38, 0.22), 6, 9)
+    for s in (-1, 1): t.tube('cloth', [(0, 0.028, -0.148), (s * 0.030, -0.010, -0.172), (s * 0.044, -0.070, -0.186)], [0.010, 0.024, 0.006], 6, flat=0.35, colour=(0.90, 0.40, 0.23))
+    t.save('kerchief')
+    # A hat of straw for those who work in the sun, when there is one. Its brim has been wet too often to be level.
+    t = Thing(); sides = 24
+    for lower in (0.0, 0.006): t.add('straw', *brim(sides, lower))
+    crown = [(0.108, 0.118, 0.166, -0.004), (0.104, 0.114, 0.215, -0.004), (0.092, 0.102, 0.262, -0.004), (0.060, 0.068, 0.284, -0.004), (0.003, 0.003, 0.290, -0.004)]
+    for i in range(len(crown) - 1): shell(t, 'straw', crown[i:i + 2], ((1.75, 1.7, 1.5), (1.45, 1.4, 1.25))[i % 2], 20)
+    t.tube('leather', [(math.sin(a) * 0.110, 0.180, -0.004 + math.cos(a) * 0.120) for a in np.linspace(0, TAU, 21)], 0.0075, 6, across=(0, 1, 0), caps=False, colour=(0.8, 0.7, 0.7)); t.save('straw_hat')
+
+
+def brim(sides, lower):
+    P, N, U, F = [], [], [], []; rings = [(0.100, 0.000), (0.160, -0.006), (0.215, -0.020), (0.245, -0.034)]
+    for r, (radius, y) in enumerate(rings):
+        for k in range(sides + 1): a = k * TAU / sides; wave = 0.012 * math.sin(2 * a + 0.7) * r / 3; P.append((math.sin(a) * radius, 0.176 + y + wave - lower, -0.004 + math.cos(a) * radius * 1.04)); N.append(unit(V(math.sin(a) * 0.2, 1 if lower == 0 else -1, math.cos(a) * 0.2))); U.append((k / sides * 6, r))
+    w = sides + 1
+    for r in range(len(rings) - 1):
+        for k in range(sides): a = r * w + k; F += [(a, a + 1, a + w), (a + 1, a + w + 1, a + w)]
+    return P, N, U, F, (1.65, 1.6, 1.4)
+
+
 def hands():
     t = Thing(); t.turned('timber', [(0.022, -0.030), (0.052, -0.016), (0.072, 0.018), (0.075, 0.028), (0.068, 0.026), (0.048, -0.004), (0.004, -0.014)], 14, (1.5, 1.4, 1.2)); t.disc('timber', -0.030, 0.022, -1)
     for x, z in ((0.012, 0.01), (-0.018, 0.016), (0.0, -0.02)): t.turned('iron', [(0.013, -0.012), (0.013, -0.008), (0.001, -0.008)], 9, (2.2, 1.9, 1.3), (x, 0, z))
@@ -108,4 +142,4 @@ def coffins():
     t.save('coffin')
 
 
-if __name__ == '__main__': heads(); hands(); coffins()
+if __name__ == '__main__': heads(); women(); hands(); coffins()

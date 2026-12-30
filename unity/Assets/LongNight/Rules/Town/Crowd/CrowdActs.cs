@@ -13,7 +13,7 @@ namespace LongNight.Rules
         private string? LoadOf(Party p)
         {
             CrowdMember m = p.Members[0];
-            if (p.Kind == Kind.Alone) { if (m.IsOld) return TownProp.Cane; double r = _random.Next(); return r < (m.Look >= 94 ? 0.45 : 0.12) ? TownProp.Basket : null; }
+            if (p.Kind == Kind.Alone) { if (m.IsOld) return TownProp.Cane; double r = _random.Next(); return r < (m.IsMan ? 0.12 : 0.45) ? TownProp.Basket : null; }
             return p.Kind == Kind.Mother ? _random.Next() < 0.5 ? TownProp.Basket : TownProp.Infant : p.Kind == Kind.Friends && _random.Next() < 0.35 ? TownProp.Basket : null;
         }
 
@@ -88,7 +88,7 @@ namespace LongNight.Rules
                     if (roll < 0.30) { _sweeps = true; return new[] { A(Pastime.Sweep, 60) }; }
                     if (roll < 0.50) return new[] { A(Pastime.Scrub, 60) };
                     if (roll < 0.68 && dawn) return new[] { A(Pastime.Slops, 4.5), A(Pastime.Peer, 6), A(Pastime.Stretch, 30) };
-                    return m.Look >= 94 ? new[] { A(Pastime.CallOut, 6), A(Pastime.Wait, 9), A(Pastime.CallOut, 6), A(Pastime.Peer, 30) } : new[] { A(Pastime.Peer, 6), A(own, Of(own)), A(Pastime.Look, 8.5), A(Pastime.Peer, 30) };
+                    return !m.IsMan ? new[] { A(Pastime.CallOut, 6), A(Pastime.Wait, 9), A(Pastime.CallOut, 6), A(Pastime.Peer, 30) } : new[] { A(Pastime.Peer, 6), A(own, Of(own)), A(Pastime.Look, 8.5), A(Pastime.Peer, 30) };
                 default: return new[] { A(Pastime.Stand, 30) };
             }
         }
@@ -131,7 +131,7 @@ namespace LongNight.Rules
                 if (s.Kind != SpotKind.Beggar) continue;
                 double from = Sec(38 + i * 13), to = Sec(322 + i * 9);
                 int door = DoorNear(s.At.X, s.At.Z, from), back = DoorNear(s.At.X, s.At.Z, to);
-                Party p = Found(Kind.Alone, 0.74, (i == 1 ? 82 : 106 + i, 0.3, 0)); p.FreeAt = 1e9; i++;
+                Party p = Found(Kind.Alone, 0.74, (i == 1 ? 82 : SomeAged, 0.3, 0)); p.FreeAt = 1e9; i++;
                 if (door < 0 || back < 0 || Way(default, s.At, door) is not CrowdWay w || Way(s.At, default, -1, back) is not CrowdWay home) continue;
                 Go(p, from, w, 0.74, _ => (s.At, s.Yaw, new[] { A(Pastime.Beg, 1e6) }, null, TownProp.Bowl));
                 Go(p, to, home, 0.8, null);

@@ -22,8 +22,10 @@ namespace LongNight.Motion
         public string? Sign; public float SignTime;
         public Carriage Carriage;
         public bool HasLookAt;
-        /// <summary>Too small on the screen for a sleeve to be seen in a coat: elbows, hands and weapons are no longer kept clear of the clothes, and cloth is worked out more simply.</summary>
+        /// <summary>Cloth is worked out more simply.</summary>
         public bool Plain;
+        /// <summary>Too small on the screen for a sleeve to be seen in a coat: elbows, hands and weapons are no longer kept clear of the clothes.</summary>
+        public bool Loose;
         /// <summary>In the distance feet, hands and cloth are left out.</summary>
         public bool Far;
     }

@@ -54,7 +54,7 @@ namespace LongNight.Rules
     public sealed partial class Crowd
     {
         /// <summary>At most so many are drawn at once.</summary>
-        public const int Most = 28;
+        public const int Most = 60;
         /// <summary>The camera never sees as far as <see cref="Unseen"/>. Whoever is beyond <see cref="Gone"/> is forgotten.</summary>
         internal const double Unseen = 28, Outer = 36, Gone = 40;
         private const double Fixed = 1.0 / 30;
@@ -110,6 +110,16 @@ namespace LongNight.Rules
             public double CX, CZ;
             /// <summary>How far apart they walk, from 0.5 in a door to 1.</summary>
             public double Spread = 1;
+            /// <summary>Which way they step out of the line of somebody fast, and how long they keep to that.</summary>
+            public int DodgeSide = 1;
+            public double DodgeUntil;
+            /// <summary>Where they were when they last got on, and since when they have not.</summary>
+            public double StuckX, StuckZ, StuckAt;
+            /// <summary>Nothing holds them up any more. For the few who would otherwise stand before a door for ever.</summary>
+            public bool IsGhost;
+            /// <summary>Lets go of whatever they carry together, and lowers it until this moment.</summary>
+            public bool IsFree;
+            public double LowersUntil;
         }
 
         // --- What is drawn ---
@@ -139,6 +149,14 @@ namespace LongNight.Rules
             if (_plan == null || _plan.Coffin < 0) return false;
             Agent a = _agents[_plan.Coffin];
             double low = GameMath.SmoothStep(0.5, 2.4, _t - _plan.SetDown), t = GameMath.Clamp(_owed / Fixed);
+            if (_isBroken)
+            {
+                // It lies where they let it down, and never comes to the grave.
+                if (!_wasLeft || _plan.Day != _now.Day) return false;
+                x = _left.X; z = _left.Z; yaw = _leftYaw;
+                y = _solids.GroundHeight(x, z) + GameMath.Lerp(Bier.Shoulder, 0.02, GameMath.SmoothStep(0, Lowering, _clock + _owed - _leftAt));
+                return true;
+            }
             if (_t < _plan.SetDown)
             {
                 if (!a.IsShown || a.Leg != 0) return false;
@@ -163,9 +181,12 @@ namespace LongNight.Rules
         {
             _now = facts;
             if (!Prepare()) return;
-            bool jumped = _isFresh || GameMath.Distance(facts.X, facts.Z, _lastX, _lastZ) > 25 || Math.Abs(facts.Seconds - _lastSeconds) > 4;
+            double since = facts.Seconds - _lastSeconds;
+            // When a night ends while somebody looks on, the first of the morning come out of their doors like everybody after them.
+            bool isMorning = since < 0 && since + facts.Cycle.Length < 4, jumped = (_isFresh && !isMorning) || GameMath.Distance(facts.X, facts.Z, _lastX, _lastZ) > 25 || (Math.Abs(since) > 4 && !isMorning);
+            _isFresh = false;
             _lastX = facts.X; _lastZ = facts.Z; _lastSeconds = facts.Seconds;
-            if (jumped) { Clear(); _seconds = facts.Seconds; _t = TownDay.Moving(_seconds, facts.Cycle); Admit(true); _isFresh = false; _owed = 0; }
+            if (jumped) { Clear(); _seconds = facts.Seconds; _t = TownDay.Moving(_seconds, facts.Cycle); Admit(true); _owed = 0; }
             _owed = Math.Min(_owed + dt, 0.2);
             Ahead();
             for (; _owed >= Fixed; _owed -= Fixed) { _seconds = facts.Seconds - _owed + Fixed; Tick(); }
@@ -207,6 +228,7 @@ namespace LongNight.Rules
             _agents = new Agent[_plan.Members.Length];
             for (int i = 0; i < _agents.Length; i++) _agents[i] = new Agent { M = _plan.Members[i], Side = i % 2 == 0 ? 1 : -1 };
             foreach (Agent a in _agents) if (a.M.Leader >= 0) a.Leader = _agents[a.M.Leader];
+            _isBroken = _wasLeft = false;
             return true;
         }
 
@@ -217,6 +239,8 @@ namespace LongNight.Rules
             _tick++; _clock += Fixed;
             _t = TownDay.Moving(_seconds, _now.Cycle);
             if (_now.Hush > 0.55) { _isAfraid = true; _calmAt = _clock + 14; } else if (_isAfraid && _now.Hush < 0.3 && _clock > _calmAt) _isAfraid = false;
+            _isLate = _seconds >= TownDay.Empty.In(_now.Cycle) - 5;
+            BreakUp();
             if (_tick % 5 == 0) Admit(false);
             foreach (Agent a in _shown) { a.WasX = a.X; a.WasY = a.Y; a.WasZ = a.Z; a.WasYaw = a.Yaw; }
             if (_plan!.Coffin >= 0) _coffinWas = new GroundPoint(_agents[_plan.Coffin].CX, _agents[_plan.Coffin].CZ);
@@ -226,7 +250,7 @@ namespace LongNight.Rules
                 Agent a = _shown[i];
                 if (IsLed(a)) continue;
                 // Nobody carries half of a thing alone.
-                if (a.Leader != null && a.M.Legs[a.Leg].IsTogether && !a.Leader.IsShown) a.IsShown = false; else StepOne(a);
+                if (a.Leader != null && IsTogether(a, a.M.Legs[a.Leg]) && !a.Leader.IsShown) a.IsShown = false; else StepOne(a);
             }
             for (int i = 0; i < _shown.Count; i++) if (IsLed(_shown[i])) FollowLeader(_shown[i]);
             Doors.Clear();
@@ -244,28 +268,31 @@ namespace LongNight.Rules
 
         // --- Who is there ---
 
-        private bool ComesOut(CrowdMember m)
+        private bool ComesOut(CrowdMember m, int leg)
         {
-            switch (_now.Weather) { case Weather.Rain: return m.Hardiness < 0.6; case Weather.Storm: return m.Hardiness < 0.1; default: return true; }
+            double hardiness = m.Legs[leg].Hardiness;
+            if (double.IsNaN(hardiness)) hardiness = m.Hardiness;
+            switch (_now.Weather) { case Weather.Rain: return hardiness < 0.6; case Weather.Storm: return hardiness < 0.1; default: return true; }
         }
 
         private void Admit(bool isBeginning)
         {
             // The way out of sight for those who are far away and those whom nobody sees any more.
             for (int i = _shown.Count - 1; i >= 0; i--) { Agent a = _shown[i]; double d = GameMath.Distance(a.X, a.Z, _now.X, _now.Z); if (d > Gone || (d > Unseen && !IsLed(a) && a.M.IsHidden(_t) && a.M.IsHidden(_t - 3))) { a.IsShown = false; a.BackAt = _clock + 1; _shown.RemoveAt(i); } }
-            if (_isAfraid) return;
+            if (_isAfraid || _isLate) return;
+            PutRight();
             if (isBeginning) { AdmitNearest(); return; }
             foreach (Agent a in _agents)
             {
-                if (a.IsShown || _clock < a.BackAt || IsLed(a) || !ComesOut(a.M)) continue;
+                if (a.IsShown || _clock < a.BackAt || a.IsFree || IsLed(a)) continue;
                 CrowdMember m = a.M;
                 int leg = m.LegAt(_t);
-                if (leg < 0) continue;
+                if (leg < 0 || !ComesOut(m, leg)) continue;
                 CrowdLeg l = m.Legs[leg];
                 double s = m.Along(l, _t);
                 int size = 1; foreach (Agent o in _agents) if (o.Leader == a) size++;
                 bool isFull = _shown.Count + size > Most + (m.IsSolemn ? 8 : 0);
-                if (l.Way.From >= 0 && s >= 0 && s < Math.Min(26, l.Way.Length - 6))
+                if (l.Way.From >= 0 && s >= 0 && s < Math.Min(LateOut, l.Way.Length - 6))
                 {
                     GroundPoint hall = l.Way.Points[0], step = l.Way.Points[1];
                     double d = GameMath.Distance(step.X, step.Z, _now.X, _now.Z);
@@ -277,7 +304,7 @@ namespace LongNight.Rules
                 if (m.IsHidden(_t)) continue;
                 GroundPoint at = PlaceOf(a, l, s, out double yaw);
                 double far = GameMath.Distance(at.X, at.Z, _now.X, _now.Z);
-                if (far < Unseen + 0.5 || far > Outer || (isFull && !MakeRoom(far)) || IsStoodOn(at, 0.75)) continue;
+                if (far < Unseen + 0.5 || far > Outer || (isFull && !MakeRoom(far)) || !TryStand(ref at, 0.75)) continue;
                 Place(a, leg, Math.Max(0, s), at, yaw);
             }
         }
@@ -288,7 +315,7 @@ namespace LongNight.Rules
             _order.Clear();
             foreach (Agent a in _agents)
             {
-                if (IsLed(a) || a.M.IsHidden(_t) || !ComesOut(a.M)) continue;
+                if (a.IsFree || IsLed(a) || a.M.IsHidden(_t) || !ComesOut(a.M, a.M.LegAt(_t))) continue;
                 int leg = a.M.LegAt(_t);
                 GroundPoint p = PlaceOf(a, a.M.Legs[leg], a.M.Along(a.M.Legs[leg], _t), out _);
                 double d = GameMath.Distance(p.X, p.Z, _now.X, _now.Z);
@@ -303,7 +330,7 @@ namespace LongNight.Rules
                 double s = a.M.Along(l, _t);
                 GroundPoint p = PlaceOf(a, l, s, out double yaw);
                 // In a doorway or in one another they would be seen to be put there.
-                if ((l.Way.From >= 0 && s < 4) || (l.Way.To >= 0 && s > l.Way.Length - 4.5) || IsStoodOn(p, 0.7)) continue;
+                if ((l.Way.From >= 0 && s < 4) || (l.Way.To >= 0 && s > l.Way.Length - 4.5) || !TryStand(ref p, 0.7)) continue;
                 Place(a, leg, Math.Max(0, s), p, yaw);
             }
         }
@@ -329,7 +356,7 @@ namespace LongNight.Rules
 
         private void Place(Agent a, int leg, double s, GroundPoint at, double yaw)
         {
-            a.IsShown = true; a.Leg = leg; a.S = s; a.X = a.WasX = a.CX = at.X; a.Z = a.WasZ = a.CZ = at.Z; a.Y = a.WasY = _solids.GroundHeight(at.X, at.Z); a.Yaw = a.WasYaw = yaw; a.TurnSpeed = a.AsideX = a.AsideZ = a.Bend = a.Held = 0; a.HasArrived = false; a.Flight = null; a.IsDetour = false; a.WaitsUntil = 0; a.MarkAt = _clock; a.MarkX = at.X; a.MarkZ = at.Z;
+            a.IsShown = true; a.Leg = leg; a.S = s; a.X = a.WasX = a.CX = at.X; a.Z = a.WasZ = a.CZ = at.Z; a.Y = a.WasY = _solids.GroundHeight(at.X, at.Z); a.Yaw = a.WasYaw = yaw; a.TurnSpeed = a.AsideX = a.AsideZ = a.Bend = a.Held = 0; a.HasArrived = false; a.Flight = null; a.IsDetour = false; a.WaitsUntil = 0; a.MarkAt = a.StuckAt = _clock; a.MarkX = a.StuckX = at.X; a.MarkZ = a.StuckZ = at.Z; a.IsGhost = false;
             CrowdLeg l = a.M.Legs[leg];
             double along = a.M.Along(l, _t);
             a.HasArrived = along >= l.Way.Length - 0.3 && l.Way.To < 0; a.Speed = a.HasArrived || along <= 0 ? 0 : l.Speed; a.VelocityX = StableMath.Sin(yaw) * a.Speed; a.VelocityZ = StableMath.Cos(yaw) * a.Speed;
@@ -338,6 +365,15 @@ namespace LongNight.Rules
             a.Spread = Squeeze(a);
             foreach (Agent o in _agents) if (o.Leader == a && !o.IsShown) { o.IsShown = true; o.Leg = leg; o.Flight = null; o.Speed = 0; o.HasArrived = a.HasArrived; o.Act = "move"; o.ActBegan = _clock; Dress(o, o.M.Legs[leg]); FollowLeader(o); o.WasX = o.X; o.WasY = o.Y; o.WasZ = o.Z; o.WasYaw = o.Yaw; _shown.Add(o); }
             Offset(a); a.WasX = a.X; a.WasZ = a.Z;
+        }
+
+        /// <summary>A free place there or a step beside it. Whoever is left out for want of room would be missing for one player and not for the other.</summary>
+        private bool TryStand(ref GroundPoint p, double room)
+        {
+            if (!IsStoodOn(p, room)) return true;
+            if (!_grid.TryNearest(p.X, p.Z, out GroundPoint free, 2, 1, (x, z) => IsStoodOn(new GroundPoint(x, z), room))) return false;
+            p = free;
+            return true;
         }
 
         private bool IsStoodOn(GroundPoint p, double room)
@@ -349,7 +385,7 @@ namespace LongNight.Rules
 
         // --- Two or four as one body ---
 
-        private bool IsLed(Agent a) => a.Leader != null && (a.IsShown ? a.Leader.IsShown && a.M.Legs[Math.Min(a.Leader.Leg, a.M.Legs.Length - 1)].IsTogether : IsLedOn(a.M, a.M.LegAt(_t)));
+        private bool IsLed(Agent a) => a.Leader != null && !a.IsFree && (a.IsShown ? a.Leader.IsShown && a.M.Legs[Math.Min(a.Leader.Leg, a.M.Legs.Length - 1)].IsTogether : IsLedOn(a.M, a.M.LegAt(_t)));
         private static bool IsLedOn(CrowdMember m, int leg) => leg >= 0 && m.Legs[leg].IsTogether;
 
         /// <summary>From the middle of the body to the place of one of them.</summary>
@@ -393,7 +429,7 @@ namespace LongNight.Rules
             if (!lead.IsShown) a.IsShown = false;
         }
 
-        private void Turn(Agent a, int leg) { a.Leg = leg; a.Flight = null; a.IsDetour = false; a.MarkAt = _clock; a.S = 0; a.HasArrived = false; a.Held = 0; a.CX = a.X; a.CZ = a.Z; Dress(a, a.M.Legs[leg]); }
-        private static void Dress(Agent a, CrowdLeg l) => a.Prop = (a.HasArrived ? l.PropThere : l.Prop) ?? (a.M.IsOld ? TownProp.Cane : null);
+        private void Turn(Agent a, int leg) { a.Leg = leg; a.IsGhost = false; a.Flight = null; a.IsDetour = false; a.MarkAt = _clock; a.S = 0; a.HasArrived = false; a.Held = 0; a.CX = a.X; a.CZ = a.Z; Dress(a, a.M.Legs[leg]); }
+        private static void Dress(Agent a, CrowdLeg l) => a.Prop = a.IsFree ? null : (a.HasArrived ? l.PropThere : l.Prop) ?? (a.M.IsOld ? TownProp.Cane : null);
     }
 }

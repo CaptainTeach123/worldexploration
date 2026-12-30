@@ -66,7 +66,7 @@ namespace LongNight.Motion
             [62] = new Cast("farmer", 0x7d5a28, 0x5f5a50, 0.64f, 1, 1, 1.22f), // Pim
             [63] = new Cast("townswoman", 0x3d5570, 0x8a5a50, 0.695f, 1, 1, 1.22f), // Mette
             [65] = new Cast("farmer", 0x8a7a5a, 0x3a4658, 0.745f, 1, 1, 1.22f), // Little Aldous
-            // The crowd without names, 80 to 119. Everybody of these wears the dyes a little differently: see Of.
+            // The crowd without names, 80 to 133. Everybody of these wears the dyes a little differently: see Of.
             [80] = new Cast("townsman", 0x6a4a30, 0x33302c, 0.99f, 1f, 1f),
             [81] = new Cast("farmer", 0x4f5646, 0x6a6252, 0.93f, 1.04f, 1.06f),
             [82] = new Cast("merchant", 0x4a3a2e, 0x2c2a30, 0.94f, 0.97f, 0.96f),
@@ -84,11 +84,11 @@ namespace LongNight.Motion
             [94] = new Cast("townswoman", 0x4a3a4c, 0x9a907a, 0.97f, 1f, 1f),
             [95] = new Cast("townswoman", 0x5a4030, 0x7d7a6c, 1.02f, 0.97f, 1.08f),
             [96] = new Cast("townswoman", 0x34463e, 0xa8987c, 0.94f, 1.03f, 0.96f),
-            [97] = new Cast("townswoman", 0x64362e, 0x8a7a64, 1.0f, 1f, 1.04f),
+            [97] = new Cast("townswoman", 0x64362e, 0x8a7a64, 1.0f, 1f, 1.04f, 1, "kerchief"),
             [98] = new Cast("townswoman", 0x3a3e52, 0x6e6858, 1.04f, 0.97f, 1f),
             [99] = new Cast("townswoman", 0x6c5a38, 0x9c9486, 0.96f, 1.03f, 1.08f),
-            [100] = new Cast("townswoman", 0x232226, 0x5c5852, 0.97f, 1f, 0.96f),
-            [101] = new Cast("townswoman", 0x4e4a3a, 0x8a5a44, 1.02f, 0.97f, 1.04f),
+            [100] = new Cast("townswoman", 0x232226, 0x5c5852, 0.97f, 1f, 0.96f, 1, "shawl"),
+            [101] = new Cast("townswoman", 0x4e4a3a, 0x8a5a44, 1.02f, 0.97f, 1.04f, 1, "straw_hat"),
             [102] = new Cast("townswoman", 0x2f3f44, 0xb0a48c, 0.94f, 1.03f, 1f),
             [103] = new Cast("townswoman", 0x583848, 0x7a6e5a, 1.0f, 1f, 1.08f),
             [104] = new Cast("townswoman", 0x46382c, 0x66705e, 1.04f, 0.97f, 0.96f),
@@ -107,6 +107,20 @@ namespace LongNight.Motion
             [117] = new Cast("townswoman", 0x40564e, 0xa0907a, 0.72f, 1, 1, 1.2f),
             [118] = new Cast("hunter", 0x8a8680, 0x7a766e, 1, 1, 1, 1, "capirote"), // the penitents
             [119] = new Cast("hunter", 0x141416, 0x18171a, 1.05f, 1, 1, 1, "beak"), // the physician
+            [120] = new Cast("soldier", 0x3e3a30, 0x4a3a30, 0.97f, 0.96f, 1),
+            [121] = new Cast("merchant", 0x4a3428, 0x3a3a34, 0.99f, 1.03f, 1.04f),
+            [122] = new Cast("townswoman", 0x3c3440, 0x5c5650, 0.98f, 1f, 1f, 1, "shawl"),
+            [123] = new Cast("townswoman", 0x5e4a34, 0x9a8c72, 1.01f, 1.03f, 1.06f, 1, "kerchief"),
+            [124] = new Cast("townswoman", 0x465046, 0xa89a7e, 0.95f, 1f, 1.04f, 1, "straw_hat"),
+            [125] = new Cast("townswoman", 0x2b2a30, 0x4e4a46, 1.03f, 0.97f, 1.04f, 1, "shawl"),
+            [126] = new Cast("townswoman", 0x3a4654, 0x8e8672, 0.97f, 0.98f, 0.98f, 1, "kerchief"),
+            [127] = new Cast("townswoman", 0x6a4634, 0x8a8674, 1.0f, 1.03f, 1f, 1, "straw_hat"),
+            [128] = new Cast("soldier", 0x46382e, 0x36383a, 1.02f, 1.04f, 1.02f),
+            [129] = new Cast("cook", 0x4c3c34, 0x3a4038, 0.95f, 0.96f, 1.02f),
+            [130] = new Cast("townswoman", 0x2a282b, 0x55504a, 0.88f, 0.96f, 1.08f, 1, "shawl"), // two more of the old
+            [131] = new Cast("merchant", 0x4a4238, 0x3a3432, 0.88f, 0.93f, 1.02f, 1.03f),
+            [132] = new Cast("townsman", 0x5c5038, 0x3e3a36, 0.65f, 1, 1, 1.2f), // and of the children
+            [133] = new Cast("townswoman", 0x4a5066, 0x94886e, 0.66f, 1, 1, 1.22f),
         };
         private static readonly Cast[] InOrder = All.OrderBy(c => c.Key).Select(c => c.Value).ToArray();
         /// <summary>The watch wears one uniform in many washings.</summary>
@@ -115,7 +129,7 @@ namespace LongNight.Motion
         public static IReadOnlyDictionary<int, Cast> Known => All;
 
         /// <summary>Somebody of the crowd, whom nobody can speak to.</summary>
-        public static bool IsNameless(int look) => look >= 80 && look < 120;
+        public static bool IsNameless(int look) => look >= 80 && look < 134;
 
         /// <summary>The same clothes in another washing, and another height: five of each, so that two who share a look are no twins.</summary>
         private static Cast Washed(in Cast c, int seed)

@@ -13,6 +13,11 @@ namespace LongNight.Play
     {
         /// <summary>Most are given a body long before anybody can see them.</summary>
         private const int MadeInOneFrame = 1;
+        /// <summary>
+        /// Whoever is further than this from the player has no body: even with the camera as far away as it goes, the corner of the picture is
+        /// 21 m from the player, or 23 when the view leads. The rules move them all the same.
+        /// </summary>
+        private const float Near = 25.5f, Leaves = 27;
         /// <summary>Numbers of the crowd, apart from those that the server gives.</summary>
         private const int First = 1 << 20;
 
@@ -36,6 +41,8 @@ namespace LongNight.Play
             for (int i = 0; crowd != null && i < crowd.Count; i++)
             {
                 Passer p = crowd.Shown(i);
+                Vector3 at = Space.Point(p.X, p.Y, p.Z), off = at - _stage.Ear; off.y = 0;
+                if (off.sqrMagnitude > (_people.ContainsKey(p.Id) ? Leaves * Leaves : Near * Near)) continue;
                 if (!_people.TryGetValue(p.Id, out Shown? s))
                 {
                     // At the very beginning all of them at once, behind the curtain. Later one in a frame, or a street that fills would hitch.
@@ -44,7 +51,7 @@ namespace LongNight.Play
                     _people[p.Id] = s = new Shown { Actor = new Actor(_factory.Create("npc", p.Look.ToString(), First + p.Id), EntityKind.Npc, _stage.Root, null, false) };
                 }
                 s.Frame = _frame;
-                Vector3 at = Space.Point(p.X, p.Y, p.Z), ahead = at + Vector3.up * 1.5f + Space.Heading(p.Yaw) * 5;
+                Vector3 ahead = at + Vector3.up * 1.5f + Space.Heading(p.Yaw) * 5;
                 string act = p.Act == "move" ? "" : p.Act;
                 s.Actor.Show(new ActorFrame
                 {

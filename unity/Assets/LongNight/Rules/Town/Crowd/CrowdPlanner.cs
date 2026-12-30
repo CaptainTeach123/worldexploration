@@ -9,16 +9,16 @@ namespace LongNight.Rules
     /// The same day, seed and map give the same plan on every machine, so nothing of it is ever sent. It takes some tenths of a second
     /// and is meant for a thread of its own, with a map of its own.
     /// <para>
-    /// Errands are given out along the clock. Whenever fewer are out than the hour wants, somebody is sent to that quarter of the town
-    /// which misses them most, out of a door that is near to it.
+    /// Errands are given out along the clock, by what a player would see: whenever a picture from <see cref="CrowdViews"/> shows fewer than
+    /// the hour wants, somebody is sent there, out of a door that is near to it.
     /// </para>
     /// </summary>
     internal sealed partial class CrowdPlanner
     {
-        /// <summary>How many are out of doors at some seconds of the usual day.</summary>
-        private static readonly (double At, double Many)[] Wanted = { (0, 14), (12, 28), (45, 66), (90, 80), (150, 86), (200, 100), (235, 100), (300, 78), (335, 42), (360, 17), (395, 4), (415, 0) };
-        /// <summary>Shares of the quarters, in the order of <see cref="Quarter"/>.</summary>
-        private static readonly double[] Usual = { 0.28, 0.32, 0.18, 0.18, 0.04 }, OnMarketDays = { 0.23, 0.46, 0.135, 0.135, 0.04 };
+        /// <summary>How many should be in one picture at some seconds of the usual day, together with those who have a name.</summary>
+        private static readonly (double At, double Many)[] Wanted = { (0, 2.5), (12, 3.5), (40, 6), (60, 6.6), (150, 6.6), (200, 6.8), (235, 6.8), (310, 6.4), (332, 4), (350, 2.5), (375, 0.9), (395, 0.3), (415, 0) };
+        /// <summary>Of these, so many come out in the rain.</summary>
+        private const double InRain = 0.62;
         private const int Bin = 5, Bins = 84;
 
         private readonly WorldMap _map;
@@ -27,7 +27,17 @@ namespace LongNight.Rules
         /// <summary>When each door is in use, by those with a name and by the crowd itself.</summary>
         private readonly Dictionary<int, List<(double From, double To)>> _doors = new Dictionary<int, List<(double, double)>>();
         private readonly List<GroundPoint> _path = new List<GroundPoint>(), _line = new List<GroundPoint>();
-        private readonly double[,] _out = new double[5, Bins];
+        /// <summary>How many are in each picture in every five seconds, and how many of them would come in the rain as well.</summary>
+        private readonly double[,] _out = new double[CrowdViews.All.Count, Bins], _hardy = new double[CrowdViews.All.Count, Bins];
+        private bool _isMarket;
+        /// <summary>Who is where in every five seconds, so that two of one look are not sent to the same corner.</summary>
+        private readonly List<(int Look, GroundPoint At)>[] _looks = new List<(int, GroundPoint)>[Bins];
+        /// <summary>
+        /// How many without a name are in the square in every five seconds. Most of those with a name are there as well, so nobody is added
+        /// beyond <see cref="Full"/> unless a corner is nearly empty.
+        /// </summary>
+        private readonly double[] _inSquare = new double[Bins];
+        private const double Full = 17;
 
         private DayCycle _cycle;
         private Rng _random = new Rng(1);
@@ -60,14 +70,15 @@ namespace LongNight.Rules
             public readonly List<List<CrowdLeg>> Legs = new List<List<CrowdLeg>>();
             /// <summary>The door behind which they are, and from when on they may come out again.</summary>
             public int Door;
-            public double FreeAt, Speed = 1.1;
+            public double FreeAt = -60, Speed = 1.1;
         }
 
         public CrowdPlan Make(int day, uint seed, DayCycle cycle)
         {
             CrowdPlan plan = Begin(day, seed, cycle);
             TownAffair affair = TownDay.AffairOf(day);
-            Physician(); Beg(); Gather(affair == TownAffair.Market ? 1.25 : 1); Mass(); Errands(affair);
+            _isMarket = affair == TownAffair.Market;
+            Named(day); Physician(); Beg(); Gather(_isMarket ? 1.6 : 1.5); Mass(); Errands();
             return Finish(plan);
         }
 
@@ -84,7 +95,7 @@ namespace LongNight.Rules
         private CrowdPlan Begin(int day, uint seed, DayCycle cycle)
         {
             _cycle = cycle; _random = new Rng(unchecked(seed * 2654435761u + (uint)day * 40503u + 77u));
-            _members.Clear(); _parties.Clear(); Array.Clear(_out, 0, _out.Length); foreach (CrowdSpot s in _spots.All) s.Clear();
+            _members.Clear(); _parties.Clear(); Array.Clear(_out, 0, _out.Length); Array.Clear(_hardy, 0, _hardy.Length); Array.Clear(_inSquare, 0, Bins); for (int i = 0; i < Bins; i++) (_looks[i] ??= new List<(int, GroundPoint)>()).Clear(); _worn.Clear(); Array.Clear(_asked, 0, 5); foreach (CrowdSpot s in _spots.All) s.Clear();
             Residents();
             var plan = new CrowdPlan { Day = day };
             TownAffair affair = TownDay.AffairOf(day);
@@ -109,8 +120,26 @@ namespace LongNight.Rules
             return m;
         }
 
-        private int Man() => 80 + _random.Index(14);
-        private int Woman() => 94 + _random.Index(12);
+        /// <summary>Stand for "some man" and so on until <see cref="Found"/> gives them a look.</summary>
+        private const int SomeMan = -1, SomeWoman = -2, SomeChild = -3, SomeAged = -4;
+        private readonly int[] _asked = new int[5];
+        private readonly HashSet<(int, int)> _worn = new HashSet<(int, int)>();
+        private static int Man() => SomeMan;
+        private static int Woman() => SomeWoman;
+
+        /// <summary>
+        /// One after another through all looks, so that there are as many of each as of every other. Every fifth number wears a look in the
+        /// same washing, so a pair of both is given out only once as long as there are others.
+        /// </summary>
+        private int LookFor(int wish)
+        {
+            if (wish >= 0) return wish;
+            int[] all = wish == SomeMan ? Men : wish == SomeWoman ? Women : wish == SomeChild ? Children : Aged;
+            int n = _asked[-wish]++, washing = _members.Count % 5;
+            for (int i = 0; i < all.Length; i++) { int look = all[(n * 5 + i) % all.Length]; if (_worn.Add((look, washing))) return look; }
+            return all[n * 5 % all.Length];
+        }
+        private static readonly int[] Men = { 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 120, 121, 128, 129 }, Aged = { 106, 107, 108, 109, 130, 131 }, Children = { 112, 113, 114, 115, 116, 117, 132, 133 }, Women = { 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 122, 123, 124, 125, 126, 127 };
 
         private Party Found(Kind kind, double speed, params (int Look, double Right, double Behind)[] all)
         {
@@ -118,8 +147,9 @@ namespace LongNight.Rules
             double hardiness = _random.Next();
             for (int i = 0; i < all.Length; i++)
             {
-                CrowdMember m = p.Members[i] = Add(all[i].Look, _parties.Count);
-                m.Right = all[i].Right; m.Behind = all[i].Behind; m.Hardiness = hardiness; m.IsChild = all[i].Look >= 112 && all[i].Look < 118; m.IsOld = all[i].Look >= 106 && all[i].Look < 110;
+                int look = LookFor(all[i].Look);
+                CrowdMember m = p.Members[i] = Add(look, _parties.Count);
+                m.Right = all[i].Right; m.Behind = all[i].Behind; m.Hardiness = hardiness; m.IsMan = look < 94 || Array.IndexOf(Men, look) >= 0; m.IsChild = Array.IndexOf(Children, look) >= 0; m.IsOld = Array.IndexOf(Aged, look) >= 0;
                 p.Legs.Add(new List<CrowdLeg>());
             }
             _parties.Add(p);
@@ -129,17 +159,17 @@ namespace LongNight.Rules
         private void Gather(double many)
         {
             int N(int n) => (int)Math.Round(n * many);
-            for (int i = 0; i < N(46); i++) Found(Kind.Alone, i % 17 == 5 ? 2.15 : _random.Range(0.98, 1.36), (i % 2 == 0 ? Man() : Woman(), _random.Range(0.05, 0.55), 0));
-            for (int i = 0; i < 7; i++) Found(Kind.Alone, _random.Range(0.70, 0.82), (106 + i % 4, _random.Range(0.2, 0.6), 0));
-            for (int i = 0; i < N(14); i++) Found(Kind.Friends, _random.Range(0.98, 1.18), (i % 3 == 0 ? Man() : Woman(), -0.42, 0), (i % 3 == 1 ? Woman() : Man(), 0.42, _random.Range(0, 0.35)));
-            for (int i = 0; i < 4; i++) Found(Kind.OldMen, 0.76, (106 + i % 2, 0, 0), (Man(), -0.75, 0.55), (108 + i % 2, 0.78, 0.7));
-            for (int i = 0; i < N(9); i++) Found(Kind.Mother, _random.Range(0.95, 1.05), (Woman(), -0.35, 0), (112 + i % 6, 0.45, _random.Range(-0.1, 0.4)));
+            for (int i = 0; i < N(58); i++) Found(Kind.Alone, i % 17 == 5 ? 2.15 : _random.Range(0.98, 1.36), (i % 2 == 0 ? Man() : Woman(), _random.Range(0.05, 0.55), 0));
+            for (int i = 0; i < 7; i++) Found(Kind.Alone, _random.Range(0.70, 0.82), (SomeAged, _random.Range(0.2, 0.6), 0));
+            for (int i = 0; i < N(20); i++) Found(Kind.Friends, _random.Range(0.98, 1.18), (i % 3 == 0 ? Man() : Woman(), -0.42, 0), (i % 3 == 1 ? Woman() : Man(), 0.42, _random.Range(0, 0.35)));
+            for (int i = 0; i < 4; i++) Found(Kind.OldMen, 0.76, (SomeAged, 0, 0), (Man(), -0.75, 0.55), (SomeAged, 0.78, 0.7));
+            for (int i = 0; i < N(11); i++) Found(Kind.Mother, _random.Range(0.95, 1.05), (Woman(), -0.35, 0), (SomeChild, 0.45, _random.Range(-0.1, 0.4)));
             for (int i = 0; i < N(4); i++)
             {
                 Party p = Found(Kind.Hamper, 0.94, (i % 2 == 0 ? Woman() : Man(), -0.62, 0), (Woman(), 0.62, 0)); p.Members[1].Leader = p.Members[0].Id; p.Members[0].Body = 0.62;
             }
             Found(Kind.Nuns, 0.92, (110, -0.4, 0), (111, 0.42, 0.25));
-            for (int i = 0; i < 2; i++) Found(Kind.Family, 0.88, (Man(), -0.5, 0), (Woman(), 0.45, 0.3), (112 + i * 3, 0.0, 1.35), (113 + i * 3, 0.85, 1.6));
+            for (int i = 0; i < 2; i++) Found(Kind.Family, 0.88, (Man(), -0.5, 0), (Woman(), 0.45, 0.3), (SomeChild, 0.0, 1.35), (SomeChild, 0.85, 1.6));
         }
 
         // --- Doors and ways ---
@@ -260,134 +290,246 @@ namespace LongNight.Rules
             return latest;
         }
 
-        private void Note(CrowdWay way, double start, double speed, double until, int many)
+        private void Note(CrowdWay way, double start, double speed, double until, int many, bool isHardy = true, Party? who = null)
         {
-            for (double t = start; t < until; t += Bin)
+            for (double t = Math.Max(0, start); t < until; t += Bin)
             {
+                double s = (t - start) * speed;
+                if ((way.From >= 0 && s < 2.4) || (way.To >= 0 && s > way.Length - 2.4)) continue;
+                GroundPoint at = way.At(Math.Min(way.Length, s), out _);
+                NoteAt(at, t, many, isHardy);
                 int b = (int)(t / Bin);
-                if (b < 0 || b >= Bins) continue;
-                GroundPoint at = way.At(Math.Min(way.Length, (t - start) * speed), out _);
-                _out[(int)CrowdSpots.QuarterOf(at.X, at.Z), b] += many;
+                if (b >= Bins) return;
+                if (at.DistanceTo(3, -4) < 24) _inSquare[b] += many;
+                if (who != null) foreach (CrowdMember m in who.Members) _looks[b].Add((m.Look, at));
+            }
+        }
+
+        private void NoteAt(GroundPoint at, double t, double many, bool isHardy)
+        {
+            int b = (int)(t / Bin);
+            if (b < 0 || b >= Bins) return;
+            for (int v = 0; v < CrowdViews.All.Count; v++)
+            {
+                if (!CrowdViews.Sees(CrowdViews.All[v], at.X, at.Z)) continue;
+                _out[v, b] += many;
+                if (isHardy) _hardy[v, b] += many;
+            }
+        }
+
+        /// <summary>Those with a name are in the picture too. Nobody knows here how long each stop takes them, so they count for a part at each.</summary>
+        private void Named(int day)
+        {
+            foreach (Timetable main in _town.Timetables)
+            {
+                Timetable t = main.For(day, Weather.Overcast), wet = main.For(day, Weather.Rain);
+                if (t.Duties.Count == 0 || wet.Duties.Count == 0) continue;
+                for (double at = 2; at < Bins * Bin; at += Bin)
+                {
+                    Duty d = t.Duties[t.At(at, _cycle)], w = wet.Duties[wet.At(at, _cycle)];
+                    foreach (Stop s in d.Stops) NoteAt(s.At, at, 0.75 / d.Stops.Count, false);
+                    foreach (Stop s in w.Stops) { int b = (int)(at / Bin); for (int v = 0; v < CrowdViews.All.Count; v++) if (CrowdViews.Sees(CrowdViews.All[v], s.At.X, s.At.Z)) _hardy[v, b] += 0.75 / w.Stops.Count; }
+                }
             }
         }
 
         // --- Errands ---
 
-        private void Errands(TownAffair affair)
+        /// <summary>
+        /// Goes through the day by the moments at which somebody is to arrive. A picture that will be too empty then gets a party that leaves its
+        /// door just early enough.
+        /// </summary>
+        private void Errands()
         {
-            double[] shares = affair == TownAffair.Market ? OnMarketDays : Usual;
-            double more = affair == TownAffair.Market ? 1.25 : 1;
-            // Some are on their way already when the day begins.
-            for (double usual = -20; usual < 372; usual += 2.5)
+            for (double usual = 0; usual < 380; usual += 2.5)
             {
-                double t = usual < 0 ? usual : Sec(usual), ahead = Math.Max(0, t + 14);
-                int bin = Math.Min(Bins - 1, (int)(ahead / Bin));
-                for (int tries = 0; tries < 6; tries++)
+                double t = Sec(usual);
+                _tried.Clear();
+                for (int tries = 0; tries < 40; tries++)
                 {
-                    double all = 0, worst = 0;
-                    int where = 0;
-                    for (int q = 0; q < 5; q++) { double miss = shares[q] * Want(ahead) * more - _out[q, bin]; all += miss; if (miss > worst) { worst = miss; where = q; } }
-                    if (all < 0.8 || worst <= 0.4) break;
-                    if (!Send((Quarter)where, t)) break;
+                    int where = Emptiest(t);
+                    if (where < 0) break;
+                    if (!Send(where, t)) _tried.Add(where);
                 }
             }
         }
+        private readonly HashSet<int> _tried = new HashSet<int>();
 
-        private static readonly (double X, double Z)[] Middles = { (0, -70), (0, -2), (66, -3), (-66, -3), (0, 70) };
-
-        private bool Send(Quarter where, double t)
+        /// <summary>How many are missing from a picture in the time after a moment.</summary>
+        private double Missing(int view, double t, double[,] seen, double share)
         {
-            // Whoever is behind the nearest door goes. Whoever has not been out today may be behind any door.
-            (double mx, double mz) = Middles[(int)where];
-            if (where == Quarter.Main) mz = _random.Range(-108, -32); else if (where == Quarter.East || where == Quarter.West) mx = Math.Sign(mx) * _random.Range(42, 94);
-            Party? best = null;
-            double least = double.PositiveInfinity;
-            foreach (Party p in _parties)
+            CrowdView v = CrowdViews.All[view];
+            double miss = 0, worst = 0; int n = 0;
+            for (double at = Math.Max(0, t); at < t + 24; at += Bin)
             {
-                if (p.FreeAt > t || p.Members[0].IsSolemn) continue;
-                double l = p.Door < 0 ? 26 : _town.Houses[p.Door].Step.DistanceTo(mx, mz);
-                l *= _random.Range(0.6, 1.7);
-                if (l < least) { least = l; best = p; }
+                int b = Math.Min(Bins - 1, (int)(at / Bin));
+                double want = Want(at) * v.Share * share * (_isMarket && v.Quarter == Quarter.Square ? 1.2 : 1);
+                if (v.Quarter == Quarter.Square && share == 1 && _inSquare[b] > (_isMarket ? Full + 4 : Full)) want = Math.Min(want, 3.6);
+                double lacks = want - seen[view, b];
+                miss += lacks; worst = Math.Max(worst, lacks - want * 0.4); n++;
             }
-            if (best == null) return false;
-            if (best.Door < 0) { best.Door = DoorNear(mx, mz, t); if (best.Door < 0) return false; }
-            for (int tries = 0; tries < 5; tries++) if (TryErrand(best, where, t)) return true;
-            best.FreeAt = t + 12;
-            return true;
+            // A moment with hardly anybody weighs as much as a long time with a few too few.
+            return miss / n + worst * 0.6;
+        }
+
+        private int Emptiest(double t)
+        {
+            int where = -1; double worst = 0;
+            for (int v = 0; v < CrowdViews.All.Count; v++)
+            {
+                if (_tried.Contains(v)) continue;
+                double miss = Missing(v, t, _out, 1);
+                if (miss <= 0.6) continue;
+                miss /= 0.3 + CrowdViews.All[v].Share;
+                if (miss > worst) { worst = miss; where = v; }
+            }
+            return where;
+        }
+
+        /// <summary>The picture that they go to next, one that is not far and has too few people in it. Or -1, and they go home.</summary>
+        private int Next(GroundPoint from, double t, double speed)
+        {
+            int best = -1; double most = 0;
+            for (int v = 0; v < CrowdViews.All.Count; v++)
+            {
+                double d = from.DistanceTo(CrowdViews.All[v].X, CrowdViews.All[v].Z), score = (Missing(v, t + d / speed, _out, 1) - 0.3) / (1 + d / 14) * _random.Range(0.6, 1.4);
+                if (score > most) { most = score; best = v; }
+            }
+            return best;
+        }
+
+        /// <summary>For so long they have to be indoors before they may come out of another house. Behind the houses all yards are joined.</summary>
+        private const double ThroughYards = 40;
+
+        private readonly HashSet<Party> _refused = new HashSet<Party>();
+
+        private bool Send(int view, double t)
+        {
+            double mx = CrowdViews.All[view].X, mz = CrowdViews.All[view].Z;
+            int near = DoorNear(mx, mz, t - 15);
+            if (near < 0) return false;
+            double way = _town.Houses[near].Step.DistanceTo(mx, mz);
+            _refused.Clear();
+            for (int parties = 0; parties < 4; parties++)
+            {
+                Party? best = null;
+                double least = double.PositiveInfinity;
+                foreach (Party p in _parties)
+                {
+                    if (p.FreeAt > t - 8 || p.Members[0].IsSolemn || _refused.Contains(p)) continue;
+                    double l = p.Door < 0 || p.FreeAt < t - ThroughYards ? way : _town.Houses[p.Door].Step.DistanceTo(mx, mz);
+                    if (l > Math.Max(30, way) || p.FreeAt > t - 3 - l * 1.1 / p.Speed) continue;
+                    // Those who have been in for long come first.
+                    l = (8 + l) / (20 + Math.Min(120, t - p.FreeAt)) * _random.Range(0.5, 1.8);
+                    if (HasTwin(p, new GroundPoint(mx, mz), t, t + 25)) l *= 3;
+                    if (l < least) { least = l; best = p; }
+                }
+                if (best == null) return false;
+                int door = best.Door;
+                if (door < 0 || best.FreeAt < t - ThroughYards) best.Door = parties == 0 ? near : DoorNear(mx, mz, t - 15);
+                if (best.Door < 0) { best.Door = door; return false; }
+                for (int tries = 0; tries < 2; tries++) if (TryErrand(best, view, t, parties < 2 ? 4 : parties < 3 ? 16 : 999)) return true;
+                best.Door = door; _refused.Add(best);
+            }
+            return false;
         }
 
         /// <summary>Out of the door, to one place after another, and in by a door again before the streets have to be empty.</summary>
-        private bool TryErrand(Party p, Quarter where, double t)
+        /// <param name="t">When they are to be at the first place.</param>
+        /// <param name="patience">For so many seconds they may be near somebody who looks the same.</param>
+        private bool TryErrand(Party p, int where, double t, double patience)
         {
-            double usual = Math.Max(0, t), late = Sec(414);
-            if (!IsOpen(_town.Houses[p.Door], t)) { int other = DoorNear(_town.Houses[p.Door].Step.X, _town.Houses[p.Door].Step.Z, t, p.Door); if (other < 0) return false; p.Door = other; }
-            int door = p.Door, out0 = p.Door;
-            bool isBrief = p.Kind == Kind.Alone && !p.Members[0].IsOld && _random.Next() < (usual < Sec(50) ? 0.45 : usual > Sec(322) ? 0.55 : 0.10);
-            var ways = new List<(double Start, CrowdWay Way, double Speed, CrowdSpot? Spot, double Until)>();
-            double now = t, speed = p.Speed;
+            double late = Sec(414);
+            int door = p.Door;
             GroundPoint at = _town.Houses[door].Step;
-            if (isBrief)
+            bool isBrief = p.Kind == Kind.Alone && !p.Members[0].IsOld && CrowdViews.Sees(CrowdViews.All[where], at.X, at.Z) && _random.Next() < (t < Sec(50) ? 0.5 : 0.3);
+            // Enough of those in every picture come out in the rain. They keep to doorways and awnings.
+            bool isHardy = Missing(where, t, _hardy, InRain) > 0.3;
+            var ways = new List<(double Start, CrowdWay Way, double Speed, CrowdSpot Spot, double Until)>();
+            double now = double.NaN, leaves = double.NaN, speed = p.Speed;
+            int stops = isBrief ? 1 : t > Sec(300) ? 1 : 1 + _random.Index(3), view = where;
+            if (p.Kind == Kind.Hamper)
             {
-                CrowdSpot? own = null;
-                foreach (CrowdSpot s in _spots.All) if (s.Kind == SpotKind.Doorstep && s.Door == door) own = s;
-                if (own == null || Way(at, own.At, door) is not CrowdWay w) return false;
-                double there = now + w.Length / speed + 1.2, stays = _random.Range(9, 30);
-                if (!own.IsFree(there - 4, there + stays)) return false;
-                ways.Add((now, w, speed, own, there + stays)); at = own.At; now = there + stays;
+                stops = 0; now = leaves = t - 9;
+                if (now < p.FreeAt) return false;
             }
-            else
+            for (int i = 0; i < stops; i++)
             {
-                int stops = p.Kind == Kind.Hamper ? 0 : usual > Sec(300) ? 1 : 1 + _random.Index(3);
-                Quarter q = where;
-                for (int i = 0; i < stops; i++)
-                {
-                    CrowdSpot? s = Choose(p, q, at, now, speed, out double stays);
-                    if (s == null) { if (i == 0) return false; break; }
-                    if (Way(at, s.At, i == 0 ? out0 : -1) is not CrowdWay w) return false;
-                    double there = now + w.Length / speed + 1.2;
-                    if (there + stays + 30 > late || !s.IsFree(there - 3, there + stays + 2)) { if (i == 0) return false; break; }
-                    ways.Add((now, w, speed, s, there + stays)); at = s.At; now = there + stays;
-                    if (_random.Next() < 0.35) q = Near(q);
-                }
+                CrowdSpot? s = null; double stays = _random.Range(14, 40);
+                if (isBrief) { foreach (CrowdSpot o in _spots.All) if (o.Kind == SpotKind.Doorstep && o.Door == door) s = o; }
+                else s = Choose(p, view, at, i == 0 ? t - 14 : now, speed, isHardy, out stays);
+                if (s == null || Way(at, s.At, i == 0 ? door : -1) is not CrowdWay w) { if (i == 0) return false; break; }
+                double takes = w.Length / speed + 1.2, there = i == 0 ? t : now + takes;
+                if (i == 0 && t - takes < Math.Max(p.FreeAt, -30)) return false;
+                if (there + stays + 30 > late || !s.IsFree(there - 3, there + stays + 2)) { if (i == 0) return false; break; }
+                if (i == 0) leaves = now = t - takes;
+                ways.Add((now, w, speed, s, there + stays)); at = s.At; now = there + stays;
+                if ((view = Next(at, now, speed)) < 0) break;
             }
+            if (!IsOpen(_town.Houses[door], leaves)) return false;
             // Home, or to whoever lives here.
-            int into = isBrief ? door : p.Kind == Kind.Hamper ? DoorIn(where, now, door) : DoorNear(at.X, at.Z, now, isBrief ? -1 : _random.Next() < 0.5 ? -1 : door);
+            int into = isBrief ? door : p.Kind == Kind.Hamper ? DoorIn(where, now, door) : DoorNear(at.X, at.Z, now, _random.Next() < 0.5 ? -1 : door);
             if (into < 0) return false;
             double hurry = now > Sec(326) ? speed * 1.28 : speed;
-            if (Way(at, default, ways.Count == 0 ? out0 : -1, into) is not CrowdWay back) return false;
+            if (Way(at, default, ways.Count == 0 ? door : -1, into) is not CrowdWay back) return false;
             if (p.Kind == Kind.Hamper && !IsWide(back = Widened(back, 1), 0.92)) return false;
             double ends = now + back.Length / hurry;
             if (ends > late || !IsOpen(_town.Houses[into], ends)) return false;
 
-            UseDoor(door, t - 5, t + 5 + p.Members.Length * 1.5); UseDoor(into, ends - 5, ends + 5 + p.Members.Length * 1.5);
+            double twins = MeetsTwins(p, back, now, hurry, ends);
+            foreach ((double start, CrowdWay way, double pace, CrowdSpot _, double until) in ways) twins += MeetsTwins(p, way, start, pace, until);
+            if (twins > patience) return false;
+
+            UseDoor(door, leaves - 5, leaves + 5 + p.Members.Length * 1.5); UseDoor(into, ends - 5, ends + 5 + p.Members.Length * 1.5);
             string? load = LoadOf(p);
-            double before = double.NegativeInfinity;
-            foreach ((double start, CrowdWay way, double pace, CrowdSpot? spot, double until) in ways)
+            double hardiness = isHardy ? _random.Next() * 0.6 : 0.6 + _random.Next() * 0.4;
+            int first = p.Legs[0].Count;
+            foreach ((double start, CrowdWay way, double pace, CrowdSpot spot, double until) in ways)
             {
-                spot!.Take(before = way.Length / pace + start - 2, until + 3);
+                spot.Take(way.Length / pace + start - 2, until + 3);
                 Do(p, start, way, pace, spot, until, load);
-                Note(way, start, pace, until, p.Members.Length);
+                Note(way, start, pace, until, p.Members.Length, isHardy, p);
             }
             Go(p, now, back, hurry, i => { GroundPoint end = back.At(back.Length, out double yaw); return (end, yaw, Array.Empty<CrowdAct>(), PropOf(p, i, load), null); });
-            Note(back, now, hurry, ends, p.Members.Length);
-            p.Door = into; p.FreeAt = ends + 6 + _random.Range(0, 30) + MostBehind(p);
+            Note(back, now, hurry, ends, p.Members.Length, isHardy, p);
+            foreach (List<CrowdLeg> legs in p.Legs) for (int i = first; i < legs.Count; i++) legs[i].Hardiness = hardiness;
+            p.Door = into; p.FreeAt = ends + 6 + _random.Range(0, 20) + MostBehind(p);
             return true;
         }
 
         private static double MostBehind(Party p) { double m = 0; foreach (CrowdMember a in p.Members) m = Math.Max(m, a.Behind); return m; }
 
-        private Quarter Near(Quarter q) => q == Quarter.Square ? (Quarter)_random.Index(4) : q == Quarter.Lanes ? Quarter.Lanes : Quarter.Square;
+        private int DoorIn(int view, double t, int not) => DoorNear(CrowdViews.All[view].X + _random.Range(-9, 9), CrowdViews.All[view].Z + _random.Range(-9, 9), t, not);
 
-        private int DoorIn(Quarter q, double t, int not)
+        private bool Twins(Party p, GroundPoint at, int bin)
         {
-            (double x, double z) = Middles[(int)q];
-            if (q == Quarter.Main) z = _random.Range(-108, -32); else if (q == Quarter.East || q == Quarter.West) x = Math.Sign(x) * _random.Range(42, 94);
-            return DoorNear(x, z, t, not);
+            foreach ((int look, GroundPoint o) in _looks[bin])
+            {
+                if (Math.Abs(o.X - at.X) > 13 || Math.Abs(o.Z - at.Z) > 13) continue;
+                foreach (CrowdMember m in p.Members) if (m.Look == look) return true;
+            }
+            return false;
         }
 
-        /// <summary>Somewhere in this quarter that suits them and is free when they come. Near is better than far.</summary>
-        private CrowdSpot? Choose(Party p, Quarter q, GroundPoint from, double now, double speed, out double stays)
+        /// <summary>For so many seconds of this walk and the stop after it somebody who looks the same is near.</summary>
+        private double MeetsTwins(Party p, CrowdWay way, double start, double speed, double until)
         {
+            double n = 0;
+            for (double t = Math.Max(0, start); t < until && t < Bins * Bin; t += Bin) if (Twins(p, way.At(Math.Min(way.Length, (t - start) * speed), out _), (int)(t / Bin))) n += Bin;
+            return n;
+        }
+
+        /// <summary>Somebody who looks the same is near there at the time.</summary>
+        private bool HasTwin(Party p, GroundPoint at, double from, double to)
+        {
+            for (int b = Math.Max(0, (int)(from / Bin)); b < Bins && b * Bin < to; b++) if (Twins(p, at, b)) return true;
+            return false;
+        }
+
+        /// <summary>Somewhere in this picture that suits them and is free when they come. Near is better than far.</summary>
+        private CrowdSpot? Choose(Party p, int view, GroundPoint from, double now, double speed, bool isHardy, out double stays)
+        {
+            CrowdView v = CrowdViews.All[view];
             CrowdSpot? best = null;
             double most = 0; stays = 0;
             foreach (CrowdSpot s in _spots.All)
@@ -396,8 +538,9 @@ namespace LongNight.Rules
                 if (likes <= 0) continue;
                 double d = s.At.DistanceTo(from.X, from.Z);
                 if (d < 3) continue;
-                double score = likes * _random.Next() / (1 + d / 45) * (s.Quarter == q ? 1 : 0.12) * (s.Quarter == Quarter.Square && s.At.DistanceTo(0, -4) < 17 ? 2.2 : 1), there = now + d * 1.15 / speed;
+                double score = likes * _random.Next() / (1 + d / 45) * (CrowdViews.Sees(v, s.At.X, s.At.Z) ? 1 : s.Quarter == v.Quarter ? 0.05 : 0.004) * (isHardy && s.IsSheltered ? 2.5 : 1), there = now + d * 1.15 / speed;
                 if (score <= most || !s.IsFree(there - 8, there + 30)) continue;
+                if (HasTwin(p, s.At, there, there + 30)) { score *= 0.08; if (score <= most) continue; }
                 most = score; best = s;
             }
             if (best != null) stays = Stay(best.Kind);
@@ -406,7 +549,7 @@ namespace LongNight.Rules
 
         private double Likes(Party p, SpotKind k, double now)
         {
-            bool isMan = p.Members[0].Look < 94, isOld = p.Members[0].IsOld, dawn = now < Sec(55), late = now > Sec(300);
+            bool isMan = p.Members[0].IsMan, isOld = p.Members[0].IsOld, dawn = now < Sec(55), late = now > Sec(300);
             switch (p.Kind)
             {
                 case Kind.Alone:
@@ -438,12 +581,12 @@ namespace LongNight.Rules
         {
             switch (k)
             {
-                case SpotKind.Lean: return _random.Range(20, 42);
-                case SpotKind.Bench: return _random.Range(28, 55);
-                case SpotKind.Talk: return _random.Range(20, 36);
-                case SpotKind.Chop: case SpotKind.Carpenter: case SpotKind.Window: return _random.Range(26, 48);
-                case SpotKind.Shrine: return _random.Range(14, 26);
-                default: return _random.Range(12, 24);
+                case SpotKind.Lean: return _random.Range(26, 55);
+                case SpotKind.Bench: return _random.Range(35, 80);
+                case SpotKind.Talk: return _random.Range(28, 58);
+                case SpotKind.Chop: case SpotKind.Carpenter: case SpotKind.Window: return _random.Range(34, 70);
+                case SpotKind.Shrine: return _random.Range(18, 34);
+                default: return _random.Range(16, 32);
             }
         }
     }

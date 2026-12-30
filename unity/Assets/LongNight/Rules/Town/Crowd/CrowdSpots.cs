@@ -18,6 +18,8 @@ namespace LongNight.Rules
         public Quarter Quarter;
         /// <summary>The door that a doorstep belongs to, or -1.</summary>
         public int Door = -1;
+        /// <summary>Under an arch, an awning, the eaves or a roof. This is where people stand in the rain.</summary>
+        public bool IsSheltered;
         /// <summary>How many have room here.</summary>
         public int Most = 1;
         private readonly List<(double From, double To)> _taken = new List<(double, double)>();
@@ -65,6 +67,7 @@ namespace LongNight.Rules
         private CrowdSpot Give(SpotKind kind, GroundPoint at, double yaw, int most = 1)
         {
             var s = new CrowdSpot { Kind = kind, At = at, Yaw = GameMath.WrapAngle(yaw), Quarter = QuarterOf(at.X, at.Z), Most = most };
+            s.IsSheltered = kind == SpotKind.Lean || kind == SpotKind.Window || kind == SpotKind.Doorstep || kind == SpotKind.Stall || kind == SpotKind.Pew || (Math.Abs(at.X) < 5.4 && at.Z > -68 && at.Z < -56) || (Math.Abs(at.X) < 6 && at.Z > 14 && at.Z < 24);
             _given.Add(at); All.Add(s);
             return s;
         }
@@ -144,10 +147,10 @@ namespace LongNight.Rules
         private void Talk()
         {
             void Knot(double x, double z, double yaw) => TryGive(SpotKind.Talk, x, z, yaw, 2, 3.2, out _, 3, 3);
-            for (int i = 0; i < 11; i++) Knot(i % 2 == 0 ? 3.0 : -3.0, -110 + i * 7.6, i * 1.3);
-            for (int i = 0; i < 7; i++) foreach (int side in new[] { -1, 1 }) Knot(side * (43 + i * 7.6), i % 2 == 0 ? -1.6 : -4.4, i * 0.9 + side);
+            for (int i = 0; i < 15; i++) Knot(i % 2 == 0 ? 3.0 : -3.0, -110 + i * 5.4, i * 1.3);
+            for (int i = 0; i < 11; i++) foreach (int side in new[] { -1, 1 }) Knot(side * (39 + i * 5.2), i % 2 == 0 ? -1.4 : -4.6, i * 0.9 + side);
             for (int i = 0; i < 16; i++) { double a = i * GameMath.Tau / 16 + 0.25, r = i % 2 == 0 ? 8.4 : 13.5; Knot(StableMath.Sin(a) * r, StableMath.Cos(a) * r - 2, a); }
-            for (int i = 0; i < 6; i++) Knot(-34 + i * 13, 95, i * 1.1);
+            for (int i = 0; i < 12; i++) Knot(-36 + i * 6.5, i % 2 == 0 ? 96 : 92, i * 1.1);
             for (int i = 0; i < 4; i++) foreach (int side in new[] { -1, 1 }) Knot(side * 55.5, 36 + i * 13, i * 1.7);
             for (int i = 0; i < 4; i++) foreach (int side in new[] { -1, 1 }) Knot(side * (34 + i * 7), -30, i * 0.8);
         }

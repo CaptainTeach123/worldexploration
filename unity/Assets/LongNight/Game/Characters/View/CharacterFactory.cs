@@ -92,7 +92,23 @@ namespace LongNight.Characters
         internal int Layer => _library.layer;
         private Camera? _camera; private int _cameraFrame = -1;
         /// <summary>The camera, looked up once in a frame for everybody.</summary>
-        internal Transform? Eye { get { if (_cameraFrame != Time.frameCount) { _cameraFrame = Time.frameCount; _camera = Camera.main; } return _camera != null ? _camera.transform : null; } }
+        internal Transform? Eye
+        {
+            get
+            {
+                if (_cameraFrame == Time.frameCount) return _camera != null ? _camera.transform : null;
+                _cameraFrame = Time.frameCount; _camera = Camera.main; if (_camera == null) return null;
+                // Where the middle of the picture meets the ground on which the player stands, as far as anybody can tell from here.
+                Transform t = _camera.transform; Vector3 ahead = t.forward; float away = ahead.y < -0.1f ? Mathf.Min(40, t.position.y - _floor > 0 ? (t.position.y - _floor) / -ahead.y : 18) : 18;
+                Middle = t.position + ahead * away; Reach = Mathf.Max(14, away * 0.75f + 1); return t;
+            }
+        }
+        /// <summary>The middle of the picture on the ground, and how far from it a shadow can still fall into the picture.</summary>
+        internal Vector3 Middle { get; private set; }
+        internal float Reach { get; private set; }
+        private float _floor;
+        /// <summary>The height of the ground, told by whoever stands on it.</summary>
+        internal void StandsAt(float height) => _floor = height;
         /// <summary>Says a thing once.</summary>
         internal void Tell(string what) { if (_told.Add(what)) Debug.LogError("[Long Night] " + what); }
     }
