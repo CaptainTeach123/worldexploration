@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using LongNight.Rules;
 
 namespace LongNight.Session
 {
@@ -46,6 +47,8 @@ namespace LongNight.Session
             if (t == typeof(float)) return new Simple("float", (v, w) => w.Number((float)v), (ref WireReader r) => (float)r.Number());
             if (t == typeof(string)) return new TextShape();
             if (t.IsEnum) return new EnumShape(t);
+            // Moves come from a table that both ends have, so their name is enough.
+            if (t == typeof(Move)) return new Simple("move", (v, w) => w.Text(((Move)v).Id), (ref WireReader r) => Moves.TryGet(r.Text(), out Move m) ? m : throw new InvalidDataException("Unknown move."));
             Type? inner = Nullable.GetUnderlyingType(t);
             if (inner != null) return new OptionalShape(Of(inner));
             if (t.IsArray) return new ListShape(t.GetElementType()!, false);
