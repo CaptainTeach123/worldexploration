@@ -325,10 +325,10 @@ namespace LongNight.Sound
             _room.diffusion = (float)_echo.Diffusion; _room.density = (float)_echo.Density;
         }
 
-        /// <summary>Says once that a recording is missing, and never again.</summary>
         /// <summary>Whether anybody has made a recording for this.</summary>
         public bool Has(string cue) => _library.Takes(cue).Length > 0;
 
+        /// <summary>Says once that a recording is missing, and never again.</summary>
         private void Missing(string cue)
         {
             if (_silent || !_reported.Add(cue)) return;

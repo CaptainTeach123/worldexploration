@@ -27,10 +27,12 @@ namespace LongNight.Rules
                     // Out of the dark, high up and far away, unless they were here already.
                     if (!isBeginning) { double from = GameMath.Heading(q.X - _now.X, q.Z - _now.Z); b.X = _now.X + StableMath.Sin(from) * (Hidden + 8 + r); b.Z = _now.Z + StableMath.Cos(from) * (Hidden + 8 + r); }
                     break;
+                case AnimalKind.Cat: b.X = q.X; b.Z = q.Z; break;
                 default: if (_physics.IsBlocked(b.X, b.Z, 0.35)) { b.X = q.X; b.Z = q.Z; } break;
             }
             b.HomeX = b.GoalX = b.X; b.HomeZ = b.GoalZ = b.Z;
             b.Y = b.HomeY = _physics.GroundHeight(b.X, b.Z);
+            if (q.Kind == AnimalKind.Cat) Perch(ref b);
             if (q.Kind == AnimalKind.Bat) { b.HomeX = q.X; b.HomeZ = q.Z; b.Y += 9; }
             if (q.Kind == AnimalKind.Moth) b.Y += 3.6;
             if (q.Kind == AnimalKind.Moth) StepMoth(ref b);
@@ -62,6 +64,10 @@ namespace LongNight.Rules
                 case AnimalKind.Moth: StepMoth(ref b); break;
                 case AnimalKind.Frog: StepFrog(ref b); break;
                 case AnimalKind.Bat: StepBat(ref b); break;
+                case AnimalKind.Pigeon: StepPigeon(ref b); break;
+                case AnimalKind.Dog: StepDog(ref b); break;
+                case AnimalKind.Cat: StepCat(ref b); break;
+                case AnimalKind.Hen: StepHen(ref b); break;
             }
             // Gone, once nobody can see it go.
             if (b.IsLeaving && GameMath.Distance(b.X, b.Z, _now.X, _now.Z) > Hidden + 6) b.Size = 0;

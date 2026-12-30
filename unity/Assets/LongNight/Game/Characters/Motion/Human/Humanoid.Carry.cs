@@ -79,7 +79,7 @@ namespace LongNight.Motion
         private void Bring(in ActorFrame f, bool limp)
         {
             Prop.Shown = Other.Shown = false; Quaternion face = Upper(); Vector3 right = _s.At(_rh, _palm), left = _s.At(_lh, _palm);
-            if (_going < 0.5f && f.Weapon == null && _style.Beast == null && Burdens.ToolOf(_pastime) is string tool) { PropName = tool; Prop = new Held { Shown = true, Place = right, Turn = tool == "maul" ? Turn.Vector(new Vector3(Turn.Mix(1.45f, -0.95f, Turn.Smooth(0.45f, 1, right.Y / _tall)), 0, 0)) : Quaternion.Normalize(_s.R[_rh] * Along) }; return; }
+            if (_going < 0.5f && f.Weapon == null && _style.Beast == null && Burdens.ToolOf(_pastime) is string tool) { PropName = tool; Prop = new Held { Shown = true, Place = right, Turn = tool == "maul" ? Turn.Vector(new Vector3(Turn.Mix(1.45f, -0.95f, Turn.Smooth(0.45f, 1, right.Y / _tall)), 0, 0)) : tool == "saw" ? Turn.Vector(new Vector3(1.95f, 0, 0)) : Quaternion.Normalize(_s.R[_rh] * Along) }; return; }
             if (_load == Load.None || limp) return; string mesh = Burdens.MeshOf(f.Prop!, _busy > 0.4f);
             switch (_load)
             {

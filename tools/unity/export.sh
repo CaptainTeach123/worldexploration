@@ -21,6 +21,7 @@ npx tsx tools/unity/detail/day.ts
 npx tsx tools/unity/motion.ts
 "$PY" tools/unity/characters.py
 "$PY" tools/unity/gear.py
+"$PY" tools/unity/life/gear.py
 npx tsx tools/unity/textures.ts
 npx tsx tools/unity/dressing/decals.ts
 npx tsx tools/unity/detail/walls.ts

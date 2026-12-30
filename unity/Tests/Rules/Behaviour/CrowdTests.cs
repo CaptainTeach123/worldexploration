@@ -140,7 +140,8 @@ namespace LongNight.Rules.Tests
             Assert.That(both.Length, Is.GreaterThan(7));
             double[] apart = both.Select(i => GameMath.Distance(mine[i].X, mine[i].Z, theirs[i].X, theirs[i].Z)).OrderBy(d => d).ToArray();
             TestContext.WriteLine($"{both.Length} in both, half of them within {apart[apart.Length / 2]:F1} m, the furthest {apart.Last():F1} m");
-            Assert.That(apart[apart.Length / 2], Is.LessThan(3));
+            // Whoever is held up by one of them is behind for the other, and catches up.
+            Assert.That(apart[apart.Length / 2], Is.LessThan(4)); Assert.That(apart[apart.Length / 3], Is.LessThan(1.5));
             Assert.That(both.All(i => mine[i].Look == theirs[i].Look));
         }
 

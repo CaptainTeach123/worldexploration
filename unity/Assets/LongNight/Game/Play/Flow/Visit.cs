@@ -151,6 +151,7 @@ namespace LongNight.Play
             _town?.Step(player, dt);
             _wilds.Step(paused ? 0 : dt);
             _showWild?.Invoke(_wilds.Life);
+            HearStreets(s);
             _heralds.Step(_session, dt);
             _t.Veils.Step(dt);
             Strokes(player, up, dt);

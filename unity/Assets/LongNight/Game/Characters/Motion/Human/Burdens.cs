@@ -58,7 +58,7 @@ namespace LongNight.Motion
         public static bool IsLifting(string name) => name == Pastime.Load || name == Pastime.Unpack || name == Pastime.Pack || name == "pour_cask";
         /// <summary>Whether both hands leave whatever hung from them.</summary>
         public static bool SetsDown(string act) => act == Pastime.Draw || act == Pastime.Pour || act == Pastime.Load || act == Pastime.Unpack || act == Pastime.Pack || act == Pastime.Shutter || act == Pastime.Knock
-            || act == Pastime.Converse || act == Pastime.Answer || act == Pastime.Haggle || act == Pastime.Bargain || act == Pastime.Give || act == Pastime.Take || act == Pastime.Argue || act == Pastime.Greet || act == Pastime.Kneel || act == Pastime.Sit || act == Pastime.CountCoins;
+            || act == Pastime.Converse || act == Pastime.Answer || act == Pastime.Haggle || act == Pastime.Bargain || act == Pastime.Give || act == Pastime.Take || act == Pastime.Argue || act == Pastime.Greet || act == Pastime.Kneel || act == Pastime.Sit || act == Pastime.CountCoins || act == Pastime.Saw || act == Pastime.Nail || act == Pastime.Chop || act == Pastime.BoardUp || act == Pastime.Scrub || act == Pastime.Eat;
 
         private static Blow New(string name, float seconds) { var b = new Blow(name) { Settle = 0 }; Later.Add((b, seconds)); return b; }
         private static readonly List<(Blow, float)> Later = new List<(Blow, float)>();

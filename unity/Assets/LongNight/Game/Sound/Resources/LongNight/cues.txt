@@ -50,6 +50,15 @@ amb_church | beds | 1 | 0 | 0 | 0 | 1 | 60 | loop
 amb_rain | beds | 0.9 | 0 | 0 | 0 | 1 | 60 | loop
 thunder | place | 1 | 900 | 0.06 | 0.15 | 2 | 60 | 
 shot_city | place | 0.8 | 70 | 0.05 | 0.2 | 2 | 170 | 
+# The street. None of these has a recording yet, and nothing is said about it: they are only asked for when there is one.
+street_murmur | place | 0.8 | 14 | 0.05 | 0.15 | 3 | 175 | 
+street_cough | place | 0.8 | 26 | 0.05 | 0.15 | 2 | 175 | 
+street_laugh | place | 0.8 | 22 | 0.05 | 0.15 | 2 | 175 | 
+street_call | place | 0.8 | 60 | 0.05 | 0.15 | 2 | 175 | 
+street_dog | place | 0.8 | 90 | 0.05 | 0.15 | 2 | 175 | 
+street_cat | place | 0.8 | 40 | 0.05 | 0.15 | 2 | 175 | 
+street_pigeons | place | 0.8 | 40 | 0.05 | 0.15 | 2 | 175 | 
+street_cart | place | 0.8 | 30 | 0.05 | 0.15 | 2 | 175 | loop
 shot_forest | place | 0.8 | 70 | 0.05 | 0.2 | 2 | 170 | 
 hound_cry | beasts | 1 | 260 | 0.02 | 0.05 | 2 | 10 | 
 hound_warn | beasts | 1 | 80 | 0 | 0.03 | 3 | 5 | 

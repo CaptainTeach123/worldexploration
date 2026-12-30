@@ -1,7 +1,7 @@
 #nullable enable
 namespace LongNight.Rules
 {
-    public enum AnimalKind { Crow, Rat, Deer, Moth, Frog, Bat }
+    public enum AnimalKind { Crow, Rat, Deer, Moth, Frog, Bat, Pigeon, Dog, Cat, Hen }
 
     public enum AnimalAct
     {
@@ -30,6 +30,9 @@ namespace LongNight.Rules
         internal int Group;
         internal double HomeX, HomeZ, HomeY, GoalX, GoalZ, Timer, Phase;
         internal bool IsLeaving;
+        /// <summary>For a dog: the seconds for which it still follows the player, and whether it has done so already.</summary>
+        internal double Follows;
+        internal bool HasFollowed;
     }
 
     /// <summary>A sound that an animal made just now.</summary>

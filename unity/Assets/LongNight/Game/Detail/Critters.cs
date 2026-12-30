@@ -14,9 +14,9 @@ namespace LongNight.Detail
     /// </summary>
     public sealed class Critters
     {
-        private enum Limb { CrowSitting, CrowFlying, Wing, Rat, RatTail, Deer, DeerHead, DeerLeg, Frog }
+        private enum Limb { CrowSitting, CrowFlying, Wing, Rat, RatTail, Deer, DeerHead, DeerLeg, Frog, PigeonSitting, PigeonFlying, PigeonWing, Hen, DogBody, DogHead, DogLeg, DogTail, CatSitting, CatRunning, CatLeg }
 
-        private const int Limbs = 9, PartsOfOne = 6;
+        private const int Limbs = 20, PartsOfOne = 8;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct Part { public Matrix4x4 objectToWorld, prevObjectToWorld; }
@@ -41,7 +41,7 @@ namespace LongNight.Detail
         public Critters(CritterLook look)
         {
             _material = look.material;
-            Mesh?[] meshes = { look.crowSitting, look.crowFlying, look.crowWing, look.rat, look.ratTail, look.deer, look.deerHead, look.deerLeg, look.frog };
+            Mesh?[] meshes = { look.crowSitting, look.crowFlying, look.crowWing, look.rat, look.ratTail, look.deer, look.deerHead, look.deerLeg, look.frog, look.pigeonSitting, look.pigeonFlying, look.pigeonWing, look.hen, look.dogBody, look.dogHead, look.dogLeg, look.dogTail, look.catSitting, look.catRunning, look.catLeg };
             for (int i = 0; i < Limbs; i++) _batches[i] = new Batch { Mesh = meshes[i] };
         }
 
@@ -94,6 +94,22 @@ namespace LongNight.Detail
                     float peck = a.Act == AnimalAct.Feed ? Mathf.Max(0, Mathf.Sin(t * 5.2f + own)) * 46 : a.Act == AnimalAct.Alert ? -9 : 0, hop = a.Act == AnimalAct.Hop || a.Act == AnimalAct.Walk ? Mathf.Abs(Mathf.Sin(gait * 9)) * 0.045f : 0;
                     Add(Limb.CrowSitting, Matrix4x4.TRS(at + Vector3.up * hop, Quaternion.Euler(peck, yaw + (a.Act == AnimalAct.Rest ? glance : 0), 0), Vector3.one * size));
                     break;
+                case AnimalKind.Pigeon:
+                    if (a.Act == AnimalAct.Fly) { Bird(at, yaw, size, t * Mathf.Lerp(48, 30, Mathf.Clamp01(t / 1.5f)) + own, 58, Limb.PigeonFlying, Limb.PigeonWing, 0.026f); break; }
+                    // The head goes with every step, so the whole bird rocks a little.
+                    float pick = a.Act == AnimalAct.Feed ? Mathf.Max(0, Mathf.Sin(t * 7.5f + own)) * 48 : a.Act == AnimalAct.Walk ? Mathf.Sin(gait * 38) * 5 : 0;
+                    Add(Limb.PigeonSitting, Matrix4x4.TRS(at, Quaternion.Euler(pick, yaw + (a.Act == AnimalAct.Rest ? glance : 0), 0), Vector3.one * size));
+                    break;
+                case AnimalKind.Hen:
+                    float scratch = a.Act == AnimalAct.Feed ? Mathf.Max(0, Mathf.Sin(t * 5.8f + own)) * 44 : a.Act == AnimalAct.Run ? -8 + Mathf.Sin(gait * 20) * 7 : a.Act == AnimalAct.Walk ? Mathf.Sin(gait * 17) * 4 : 0;
+                    Add(Limb.Hen, Matrix4x4.TRS(at + Vector3.up * (a.Act == AnimalAct.Run ? Mathf.Abs(Mathf.Sin(gait * 10)) * 0.03f : 0), Quaternion.Euler(scratch, yaw + (a.Act == AnimalAct.Rest ? glance : 0), a.Act == AnimalAct.Run ? Mathf.Sin(gait * 10) * 6 : 0), Vector3.one * size));
+                    break;
+                case AnimalKind.Dog: Dog(a, at, yaw, size * 0.94f, gait, t, own); break;
+                case AnimalKind.Cat:
+                    if (a.Act != AnimalAct.Run) { float wash = a.Act == AnimalAct.Feed ? 9 + Mathf.Sin(t * 6 + own) * 4 : 0; Add(Limb.CatSitting, Matrix4x4.TRS(at, Quaternion.Euler(wash, yaw + (a.Act == AnimalAct.Rest ? glance * 0.35f : 0), 0), Vector3.one * size)); break; }
+                    Matrix4x4 cat = Matrix4x4.TRS(at + Vector3.up * Mathf.Abs(Mathf.Sin(gait * 5)) * 0.05f, Quaternion.Euler(Mathf.Sin(gait * 10) * 8, yaw, 0), Vector3.one * size);
+                    Add(Limb.CatRunning, cat); Add(Limb.CatLeg, cat * Joint(0, 0.165f, 0.14f, Mathf.Sin(gait * 10) * 48)); Add(Limb.CatLeg, cat * Joint(0, 0.165f, -0.15f, Mathf.Sin(gait * 10 + 2.4f) * 48));
+                    break;
                 case AnimalKind.Bat: Bird(at, yaw, size * 0.42f, t * 41 + own, 62); break;
                 case AnimalKind.Rat:
                     float run = Mathf.Clamp01((float)a.Speed * 0.6f);
@@ -110,11 +126,30 @@ namespace LongNight.Detail
             }
         }
 
-        private void Bird(Vector3 at, float yaw, float size, float beat, float reach)
+        private void Bird(Vector3 at, float yaw, float size, float beat, float reach, Limb trunk = Limb.CrowFlying, Limb wing = Limb.Wing, float shoulder = 0.035f)
         {
             Matrix4x4 body = Matrix4x4.TRS(at + Vector3.up * (Mathf.Sin(beat + 0.6f) * -0.02f), Quaternion.Euler(-10, yaw, 0), Vector3.one * size);
-            Add(Limb.CrowFlying, body);
-            for (int s = -1; s <= 1; s += 2) Add(Limb.Wing, body * Matrix4x4.TRS(new Vector3(s * 0.035f, 0.045f, 0.02f), Quaternion.Euler(0, 0, s * (Mathf.Sin(beat) * reach + 8)), new Vector3(s, 1, 1)));
+            Add(trunk, body);
+            for (int s = -1; s <= 1; s += 2) Add(wing, body * Matrix4x4.TRS(new Vector3(s * shoulder, shoulder * 1.2f, 0.02f), Quaternion.Euler(0, 0, s * (Mathf.Sin(beat) * reach + 8)), new Vector3(s, 1, 1)));
+        }
+
+        /// <summary>It trots with opposite legs together. At rest it sits when there is something to wait for, and at the curfew it howls.</summary>
+        private void Dog(in Animal a, Vector3 at, float yaw, float size, float gait, float t, float own)
+        {
+            bool runs = a.Act == AnimalAct.Run, howls = a.Act == AnimalAct.Alert, sits = howls || (a.Act == AnimalAct.Rest && t > 1.2f);
+            float moving = Mathf.Clamp01((float)a.Speed * 1.2f), phase = gait / (runs ? 1.35f : 0.78f) * Mathf.PI * 2, swing = moving * (runs ? 38 : 26), rise = runs ? Mathf.Abs(Mathf.Sin(phase * 0.5f)) * 0.07f : Mathf.Abs(Mathf.Sin(phase)) * 0.012f * moving, sit = sits ? Mathf.SmoothStep(0, 1, Mathf.Clamp01((t - (howls ? 0 : 1.2f)) * 1.6f)) : 0;
+            // Sitting is a turn about the forefeet: the back slopes, and the hind legs fold under it.
+            Matrix4x4 body = Matrix4x4.TRS(at + Vector3.up * (rise - 0.115f * sit), Quaternion.Euler(-34 * sit + (runs ? Mathf.Sin(phase) * 4 : 0), yaw, 0), Vector3.one * size) * Matrix4x4.Translate(new Vector3(0, 0, 0.10f * sit));
+            Add(Limb.DogBody, body);
+            float howl = howls ? Mathf.SmoothStep(0, 1, Mathf.Clamp01(Mathf.Sin(t * 0.9f + own) * 2.2f)) : 0, head = a.Act == AnimalAct.Feed ? 62 + Mathf.Sin(t * 5 + own) * 5 : 34 * sit - 58 * howl + (runs ? 14 : 0), look = a.Act == AnimalAct.Rest ? Mathf.Sin(Mathf.Floor(t * 0.9f + own) * 5.3f) * 32 : a.Act == AnimalAct.Feed ? Mathf.Sin(t * 1.7f + own) * 16 : 0;
+            Add(Limb.DogHead, body * Joint(0, 0.60f, 0.30f, head, look));
+            for (int i = 0; i < 4; i++)
+            {
+                bool front = i < 2;
+                float side = i % 2 == 0 ? -1 : 1, beat = runs ? phase + (front ? 0 : 2.4f) + side * 0.3f : phase + (front == side > 0 ? 0 : Mathf.PI), rest = front ? 34 * sit : -46 * sit;
+                Add(Limb.DogLeg, body * Joint(side * 0.078f, front ? 0.375f + 0.02f * sit : 0.375f + 0.09f * sit, front ? 0.25f : -0.28f + 0.06f * sit, Mathf.Sin(beat) * swing + rest));
+            }
+            Add(Limb.DogTail, body * Joint(0, 0.56f, -0.40f, runs ? -46 : 10 * sit, Mathf.Sin(t * (a.Act == AnimalAct.Walk ? 5 : 2.4f) + own) * (a.Act == AnimalAct.Rest || a.Act == AnimalAct.Walk ? 16 : 5)));
         }
 
         private void Deer(in Animal a, Vector3 at, float yaw, float size, float gait, float t, float own)
@@ -140,6 +175,7 @@ namespace LongNight.Detail
     public sealed class CritterLook
     {
         public Mesh crowSitting = null!, crowFlying = null!, crowWing = null!, rat = null!, ratTail = null!, deer = null!, deerHead = null!, deerLeg = null!, frog = null!;
+        public Mesh pigeonSitting = null!, pigeonFlying = null!, pigeonWing = null!, hen = null!, dogBody = null!, dogHead = null!, dogLeg = null!, dogTail = null!, catSitting = null!, catRunning = null!, catLeg = null!;
         public Material material = null!;
     }
 }
