@@ -4,7 +4,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { dot, float, materialColor, materialMetalness, materialRoughness, mix, normalView, positionView, positionViewDirection, smoothstep, texture, uv, vec3 } from 'three/tsl';
 import type { Assets } from '@nocturne/engine/assets/assets';
 import { MotionLibrary, type MotionFile } from '@nocturne/engine/animation/motion';
-import { env, noiseTexture } from '@nocturne/engine/renderer/env';
+import { env, features, noiseTexture } from '@nocturne/engine/renderer/env';
 import { MeshBuilder } from '@nocturne/engine/renderer/meshBuilder';
 import type { WeaponId } from '@tln/shared/protocol';
 import { lanternHead } from '../kit/house';
@@ -65,6 +65,8 @@ export class Cast {
         const mat = o.material as THREE.MeshStandardMaterial; mat.metalness = m === 'guard' ? 0.45 : 0.08; mat.roughness = Math.max(0.8, mat.roughness); mat.side = THREE.FrontSide;
         if (m !== 'hound') mat.color.setScalar(STYLES[m].tone);
         if (m === 'hound') { mat.metalness = 0; mat.roughness = 0.9; mat.color.setScalar(0.5); }
+        // Sheen costs a second lobe for every light, which phones cannot spare.
+        if (!features.detail) { this.track(mat); return; }
         const living = livingMaterial(mat, m === 'hound' ? 'hide' : m === 'warden' ? 'bark' : 'cloth'); o.material = living; this.track(living);
       });
       this.models.set(m, g.scene);

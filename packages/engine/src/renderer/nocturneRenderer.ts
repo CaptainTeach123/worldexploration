@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { atan, Break, cross, dFdx, dFdy, dot, exp, float, Fn, getScreenPosition, getViewPosition, If, interleavedGradientNoise, Loop, max, min, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenSize, screenUV, smoothstep, step, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { atan, Break, cross, dFdx, dFdy, dot, exp, float, Fn, getScreenPosition, getViewPosition, If, interleavedGradientNoise, Loop, max, min, mix, mrt, output, pass, rand, renderOutput, rtt, screenCoordinate, screenSize, screenUV, smoothstep, step, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
@@ -48,10 +48,11 @@ export class NocturneRenderer {
     const toned: N = renderOutput(c, THREE.AgXToneMapping, THREE.SRGBColorSpace);
     const graded: N = Fn(() => {
       const v: N = toned.toVar(), g: N = dot(v.rgb, vec3(0.3, 0.59, 0.11)).toVar();
-      // Restrained grade: contrast curve, gentler at night so that shapes stay readable, cool shadows and warm highlights.
-      let r: N = mix(vec3(g), v.rgb, 1.12);
-      r = mix(r, r.mul(r).mul(float(3).sub(r.mul(2))), mix(0.54, 0.47, env.night as N));
-      r = r.mul(mix(vec3(0.95, 0.99, 1.05), vec3(1.015, 1.0, 0.975), smoothstep(0.08, 0.6, g)));
+      // Gritty grade: silver left in the print. Greens, blues and ochres drain, while firelight and blood keep their colour.
+      const hot: N = smoothstep(0.16, 0.5, v.r.sub(v.b)).mul(smoothstep(0.25, 0.7, v.r)).toVar();
+      let r: N = mix(vec3(g), v.rgb, mix(float(0.74), float(1.08), hot));
+      r = mix(r, r.mul(r).mul(float(3).sub(r.mul(2))), mix(0.72, 0.5, env.night as N));
+      r = r.mul(mix(vec3(0.94, 0.985, 1.035), vec3(1.0, 0.99, 0.955), smoothstep(0.08, 0.6, g)));
       return vec4(r.clamp(0, 1), 1);
     })();
     const clean: N = q.smaa ? smaa(graded) : fxaa(graded), smooth: N = q.smaa ? (clean as { getTextureNode(): N }).getTextureNode() : rtt(clean, null, null, { depthBuffer: false });
@@ -64,12 +65,12 @@ export class NocturneRenderer {
         r.assign(a.add(b).add(c).add(d).mul(w).add(r).div(w.mul(4).add(1)).clamp(lo.mul(0.9), hi.mul(1.1)));
       }
       const d: N = screenUV.sub(0.5).length();
-      r.mulAssign(float(1).sub(smoothstep(0.4, 0.95, d).mul(0.42)));
+      r.mulAssign(float(1).sub(smoothstep(0.4, 0.95, d).mul(0.55)));
       r.assign(mix(r, vec3(g.mul(0.55)), (this.fx.grey as N).mul(0.8)));
       r.assign(mix(r, vec3(0.16, 0.012, 0.008), (this.fx.hurt as N).mul(smoothstep(0.25, 0.75, d))));
-      // Faint grain, strongest in the middle tones, which also hides the bands that slow gradients leave in dark skies and fog.
-      const at: N = screenCoordinate.xy.add((env.time as N).mul(60).floor().mod(64).mul(5.588)), grain: N = interleavedGradientNoise(at).add(interleavedGradientNoise(at.yx.mul(1.7).add(31.4))).sub(1);
-      return vec4(r.mul(float(1).sub(this.fx.fade as N)).add(grain.mul(smoothstep(0, 0.3, g).mul(smoothstep(1, 0.5, g)).mul(1.8).add(1.3).div(255))), 1);
+      // Film grain, strongest in the middle tones, which also hides the bands that slow gradients leave in dark skies and fog.
+      const at: N = screenCoordinate.xy.add((env.time as N).mul(60).floor().mod(64).mul(5.588)), grain: N = rand(at.div(977)).add(rand(at.yx.div(613).add(0.37))).sub(1);
+      return vec4(r.mul(float(1).sub(this.fx.fade as N)).add(grain.mul(smoothstep(0, 0.3, g).mul(smoothstep(1, 0.5, g)).mul(6).add(2).div(255))), 1);
     })();
     const pipe = new THREE.RenderPipeline(this.three);
     pipe.outputColorTransform = false;
