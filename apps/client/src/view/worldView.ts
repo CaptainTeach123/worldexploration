@@ -71,8 +71,16 @@ export class WorldView {
       const list = this.map.settlements.filter((p) => p.kind === kind); if (!list.length) return;
       const g = await this.lib.assets.model(`models/${kind}.glb`), src: THREE.Mesh[] = []; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (o instanceof THREE.Mesh) src.push(o); });
       const box = new THREE.Box3().setFromObject(g.scene), k = d.height / (box.max.y - box.min.y), fit = new THREE.Matrix4().makeRotationY(d.yaw).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2)), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-      for (const s of src) { const im = new THREE.InstancedMesh(s.geometry, age(s.material as THREE.MeshStandardMaterial, d.tone, d.colour ?? 1), list.length); im.castShadow = im.receiveShadow = true; im.name = kind; list.forEach((p, i) => im.setMatrixAt(i, m.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw), new THREE.Vector3(p.scale, p.scale, p.scale)).multiply(fit).multiply(s.matrixWorld))); im.computeBoundingSphere(); this.root.add(im); }
+      for (const s of src) { const im = new THREE.InstancedMesh(s.geometry, age(s.material as THREE.MeshStandardMaterial, d.tone, d.colour ?? 1), list.length); im.castShadow = im.receiveShadow = true; im.name = kind; const at = list.map((p) => ({ x: p.x, z: p.z, m: m.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw), new THREE.Vector3(p.scale, p.scale, p.scale)).multiply(fit).multiply(s.matrixWorld).clone() })); at.forEach((a, i) => im.setMatrixAt(i, a.m)); im.computeBoundingSphere(); this.sculpted.push({ im, at, far: d.height * 46 }); this.root.add(im); }
     }));
+  }
+  private readonly sculpted: { im: THREE.InstancedMesh; far: number; at: { x: number; z: number; m: THREE.Matrix4 }[] }[] = [];
+  private readonly sculptedFor = new THREE.Vector3(1e9, 0, 0);
+  /** Instances cannot be culled one by one, so only those near enough to matter are drawn at all. The bounding sphere still covers every one. */
+  private cullSculptures(c: THREE.Vector3): void {
+    if (!this.sculpted.length || Math.hypot(c.x - this.sculptedFor.x, c.z - this.sculptedFor.z) < 10) return;
+    this.sculptedFor.copy(c);
+    for (const { im, at, far } of this.sculpted) { let n = 0; for (const a of at) if (Math.hypot(a.x - c.x, a.z - c.z) < far) im.setMatrixAt(n++, a.m); im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; }
   }
   private emit(): void { const c = this.focus; this.smoke.set([...this.chimneys.values()].flat().sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))); }
   private drop(key: string): void { if (this.chimneys.delete(key)) this.emit(); const g = this.groups.get(key); if (!g) return; this.root.remove(g); g.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); this.groups.delete(key); }
@@ -118,7 +126,7 @@ export class WorldView {
     const budget = o.budget ?? 6;
     this.backlog = this.geo.pending > 24 ? this.backlog : this.terrain.update([c], budget) + this.statics.update([c], budget);
     if (this.geo.pending < 12) { let n = 0; for (const [key, e] of this.terrain.loaded) { const w = this.want(e.cx, e.cz); if (w !== this.lod.get(key)) { this.loadTerrain(e.cx, e.cz, key, w); if (++n >= 4) break; } } for (const [key, f] of this.fine) { const c = this.statics.loaded.get(key); if (c && f !== this.wantFine(c.cx, c.cz, f)) { this.loadStatics(c.cx, c.cz, key); if (++n >= 6) break; } } }
-    this.flora.update(c);
+    this.flora.update(c); this.cullSculptures(c);
     for (const { l, s } of this.lamps) s.on = l.kind === 'candle' || l.kind === 'forge' || l.kind === 'torch' || o.lampsLit;
     this.flames.begin();
     for (const t of this.torches) if ((t.x - c.x) ** 2 + (t.z - c.z) ** 2 < 180 ** 2) this.flames.put(t.x, t.y, t.z, t.s);

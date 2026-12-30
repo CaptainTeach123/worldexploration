@@ -20,6 +20,8 @@ export const TILES: Record<string, number> = { ...Object.fromEntries(Object.entr
 
 // Modelled masonry and joinery: unbroken stone and oak, because the joints are real geometry. `block` and `board` are the same again for relief that lies on a wall and casts no shadow of its own.
 SURF.dressed = { tex: 'dressed', tile: 1.7, moss: 0.22, porous: 0.75, normal: 1.1 }; SURF.block = SURF.dressed; SURF.hewn = { tex: 'hewn', tile: 1.1, moss: 0.12, porous: 0.6 }; SURF.board = SURF.hewn;
+// Roofs shed water: moss keeps to patches, or every slope turns olive.
+SURF.slate.moss = 0.2;
 Object.assign(TILES, { dressed: 1.7, block: 1.7, hewn: 1.1, board: 1.1 });
 
 /** Every material in the game, built once and shared. */

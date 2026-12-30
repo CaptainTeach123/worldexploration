@@ -8,7 +8,7 @@ type Rand = () => number;
 const WASH: Tone[] = [[1.12, 1.07, 0.98], [1.06, 0.93, 0.68], [0.98, 0.76, 0.62], [0.9, 0.92, 0.78], [0.84, 0.88, 0.9], [1.0, 0.86, 0.7], [1.18, 1.14, 1.05], [0.8, 0.75, 0.66]];
 /** Oil paint gone chalky on doors and shutters, or none at all. */
 const PAINT: Tone[] = [[0.62, 0.86, 0.82], [0.84, 0.56, 0.5], [1.2, 0.98, 0.7], [0.66, 0.82, 0.58], [0.62, 0.74, 0.92], [1.05, 1.02, 0.98], [0.62, 0.58, 0.54]];
-const ROOF: Tone[] = [[1, 1, 1], [1.5, 1.0, 0.82], [1.2, 1.06, 0.95], [0.92, 0.95, 1.02], [1.7, 1.05, 0.8]];
+const ROOF: Tone[] = [[0.86, 0.87, 0.9], [1.2, 0.86, 0.72], [1.0, 0.91, 0.82], [0.76, 0.8, 0.87], [1.32, 0.86, 0.68]];
 /** Weathered oak: silver, brown or tarred. */
 export const oak = (r: Rand, k = 1): Tone => { const q = (0.62 + r() * 0.34) * k, g = r() * 0.16; return [q, q * (0.96 + g * 0.2), q * (0.9 + g * 0.6)]; };
 export const wood = (b: MeshBuilder, t: Tone): MeshBuilder => b.mat(b.close ? 'hewn' : 'timber').tint(...t);
@@ -295,7 +295,10 @@ export function lanternHead(b: MeshBuilder, x: number, y: number, z: number, s: 
   iron(b, 0.62).box(x, y, z, 0.3 * s, 0.045 * s, 0.3 * s, 0.012 * s, false).lathe(x, z, [[0.24 * s, y + 0.44 * s], [0.15 * s, y + 0.52 * s], [0.07 * s, y + 0.62 * s], [0.075 * s, y + 0.66 * s], [0.03 * s, y + 0.7 * s], [0.02 * s, y + 0.76 * s]], 4, false, Math.PI / 4);
   for (const a of [-1, 1]) for (const c of [-1, 1]) b.box(x + a * 0.13 * s, y, z + c * 0.13 * s, 0.022 * s, 0.45 * s, 0.022 * s);
   if (b.close) for (let q = 0; q < 4; q++) { b.push().move(x, y, z).rotY((q * Math.PI) / 2).box(0, 0.2 * s, 0.13 * s, 0.26 * s, 0.012 * s, 0.01 * s).box(0, 0.42 * s, 0.13 * s, 0.28 * s, 0.03 * s, 0.03 * s).pop(); }
-  b.mat('flame').tint(0.55, 0.55, 0.55).lathe(x, z, [[0.1 * s, y + 0.08 * s], [0.115 * s, y + 0.2 * s], [0.09 * s, y + 0.38 * s]], 6);
+  // From afar the whole lamp glows. Close up it is a fat tallow candle with a flame.
+  if (!b.close) { b.mat('flame').tint(0.55, 0.55, 0.55).lathe(x, z, [[0.1 * s, y + 0.08 * s], [0.115 * s, y + 0.2 * s], [0.09 * s, y + 0.38 * s]], 6); return; }
+  b.mat('wax').lathe(x, z, [[0.075 * s, y + 0.045 * s], [0.06 * s, y + 0.06 * s], [0.05 * s, y + 0.15 * s], [0.03 * s, y + 0.16 * s], [0, y + 0.155 * s]], 8);
+  b.mat('flame').tint(0.9, 0.9, 0.9).lathe(x, z, [[0.01 * s, y + 0.16 * s], [0.028 * s, y + 0.19 * s], [0.035 * s, y + 0.22 * s], [0.027 * s, y + 0.27 * s], [0.011 * s, y + 0.33 * s], [0, y + 0.375 * s]], 9);
 }
 
 export function buildForge(b: MeshBuilder, pl: Placement): void {

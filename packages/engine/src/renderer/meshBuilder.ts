@@ -80,9 +80,10 @@ export class MeshBuilder {
   tri(a: V3, b: V3, c: V3): this { return this.poly([a, b, c]); }
   /** Flat convex polygon, counter-clockwise seen from the front. */
   poly(ps: V3[], uvs?: V2[]): this {
-    const [a, b, c] = ps, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    // Summed over every edge, so that two points that coincide do not lose the face. A face with no area at all is left out, because a zero normal turns into NaN on WebGPU.
+    let nx = 0, ny = 0, nz = 0;
+    for (let i = 0; i < ps.length; i++) { const p = ps[i], q = ps[(i + 1) % ps.length]; nx += (p[1] - q[1]) * (p[2] + q[2]); ny += (p[2] - q[2]) * (p[0] + q[0]); nz += (p[0] - q[0]) * (p[1] + q[1]); }
+    const l = Math.hypot(nx, ny, nz); if (l > 1e-9) { nx /= l; ny /= l; nz /= l; } else if (uvs) ny = 1; else return this;
     const n: V3 = [nx, ny, nz], ids = ps.map((p, i) => { const [u, v] = uvs ? uvs[i] : this.uvFor(p, n); return this.vert(p, n, u, v); });
     for (let i = 1; i < ids.length - 1; i++) this.b.i.push(ids[0], ids[i], ids[i + 1]);
     return this;

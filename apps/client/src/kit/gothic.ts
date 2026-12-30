@@ -37,25 +37,26 @@ const STONES: Tone[] = [[1, 0.98, 0.94], [1.1, 1.04, 0.92], [0.86, 0.89, 0.92], 
 /** Colour of one stone: mostly alike, with a few from another bed. */
 export function stoneTone(r: Rand, shade = 1, vary = 1): Tone { const t = STONES[Math.floor(r() * r() * STONES.length)], k = shade * (1 + (r() - 0.5) * 0.34 * vary) * (r() < 0.05 ? 0.72 : 1); return [1 + (t[0] - 1) * vary, 1 + (t[1] - 1) * vary, 1 + (t[2] - 1) * vary].map((v) => v * k) as Tone; }
 
-export interface Masonry { x0: number; x1: number; y0: number; y1: number; z: number; gaps?: Gap[]; course?: [number, number]; long?: [number, number]; rough?: boolean; shade?: number; tone?: Tone; joint?: number; proud?: number; /** Limits of the wall at a height, for gables. */ span?: (y: number) => [number, number]; /** Broken top edge: stones that would stand above it are gone. */ top?: (x: number) => number }
+export interface Masonry { x0: number; x1: number; y0: number; y1: number; z: number; gaps?: Gap[]; course?: [number, number]; long?: [number, number]; rough?: boolean; shade?: number; tone?: Tone; joint?: number; proud?: number; /** Limits of the wall at a height, for gables. */ span?: (y: number) => [number, number]; /** Broken top edge: stones that would stand above it are gone. */ top?: (x: number) => number; /** Strength of the colour difference between stones. */ vary?: number; /** Height of the local origin above the street. Courses then grow with height, where small stones would only shimmer and cost triangles. */ lift?: number }
 /** Real stones laid in courses over a bed of mortar. Each has its own size, face and colour, and stands a little proud of its joints. */
 export function masonry(b: MeshBuilder, r: Rand, o: Masonry): void {
   const [c0, c1] = o.course ?? (o.rough ? [0.15, 0.37] : [0.3, 0.42]), [l0, l1] = o.long ?? (o.rough ? [0.2, 0.74] : [0.45, 0.95]), g = (o.joint ?? (o.rough ? 0.006 : 0.007)), gaps = o.gaps ?? [], proud = o.proud ?? 1;
   if (!b.close) return;
   const lay = (x0: number, x1: number, y0: number, y1: number): void => {
     const w = x1 - x0, h = y1 - y0; if (w < 0.05 || h < 0.05 || (o.top && y1 - h * 0.3 > o.top((x0 + x1) / 2))) return;
-    const t = stoneTone(r, o.shade ?? 1), k = o.tone; b.mat('block').tint(t[0] * (k?.[0] ?? 1), t[1] * (k?.[1] ?? 1), t[2] * (k?.[2] ?? 1)); b.uvShift = [r() * 9, r() * 9];
+    const t = stoneTone(r, o.shade ?? 1, o.vary ?? 1), k = o.tone; b.mat('block').tint(t[0] * (k?.[0] ?? 1), t[1] * (k?.[1] ?? 1), t[2] * (k?.[2] ?? 1)); b.uvShift = [r() * 9, r() * 9];
     const out = o.z + (o.rough ? 0.008 + r() * 0.034 : r() < 0.06 ? 0.001 : 0.008 + r() * 0.013) * proud, m = Math.min(w, h);
     if (o.rough) {
-      const j = (): number => r() * m * 0.09, c = (): number => m * (0.1 + r() * 0.2), a = c(), d = c(), e = c(), f = c(), drop = Math.floor(r() * 4);
+      const j = (): number => r() * m * 0.06, c = (): number => m * (0.07 + r() * 0.17), a = c(), d = c(), e = c(), f = c(), drop = Math.floor(r() * 4);
       const ps: V2[] = [[x0 + g + a, y0 + g + j() * 0.6], [x1 - g - d, y0 + g + j() * 0.6], [x1 - g - j(), y0 + g + d * 0.8], [x1 - g - j(), y1 - g - e], [x1 - g - e, y1 - g - j() * 0.6], [x0 + g + f, y1 - g - j() * 0.6], [x0 + g + j(), y1 - g - f], [x0 + g + j(), y0 + g + a * 0.8]];
       // Two or three corners are knocked off, seldom all four.
       ps.splice([0, 2, 4, 6][drop], 1); if (r() < 0.6) ps.splice([2, 4, 0, 1][drop], 1);
-      b.prism(ps, o.z - 0.03, out, Math.min(0.034, m * 0.15), { joint: 0.42, round: 0.34 });
+      b.prism(ps, o.z - 0.03, out, Math.min(0.028, m * 0.12), { joint: 0.5, round: 0.34 });
     } else { const j = (): number => (r() - 0.5) * 0.008; b.prism([[x0 + g + j(), y0 + g + j()], [x1 - g + j(), y0 + g + j()], [x1 - g + j(), y1 - g + j()], [x0 + g + j(), y1 - g + j()]], o.z - 0.025, out, 0.02 + r() * 0.012, { joint: 0.45, round: 0.2 }); }
   };
   for (let y = o.y0; y < o.y1 - 0.04;) {
-    let h = range(r, c0, c1); if (y + h > o.y1 - c0 * 0.6) h = o.y1 - y;
+    const big = o.lift === undefined ? 1 : 1 + 0.8 * Math.min(1, Math.max(0, o.lift + y - 4) / 12);
+    let h = range(r, c0, c1) * big; if (y + h > o.y1 - c0 * 0.6) h = o.y1 - y;
     const top = y + h, [sx0, sx1] = o.span ? (() => { const a = o.span!(y + 0.02), c = o.span!(top - 0.02); return [Math.max(a[0], c[0]), Math.min(a[1], c[1])]; })() : [o.x0, o.x1];
     // Free stretches between the openings at this height.
     let free: [number, number][] = [[sx0, sx1]];
@@ -63,7 +64,7 @@ export function masonry(b: MeshBuilder, r: Rand, o: Masonry): void {
     for (const [p, s] of free) {
       let x = p + 0;
       while (x < s - 0.02) {
-        let w = range(r, l0, l1); if (x === p && r() < 0.5) w *= 0.55; if (s - x - w < l0 * 0.6) w = s - x;
+        let w = range(r, l0, l1) * big; if (x === p && r() < 0.5) w *= 0.55; if (s - x - w < l0 * 0.6) w = s - x;
         const e = x + w;
         // Rubble is packed: some places take two thin stones instead of one.
         if (o.rough && h > 0.27 && r() < 0.3) { const m = y + h * range(r, 0.38, 0.62); lay(x, e, y, m); lay(x, e, m, top); } else lay(x, e, y, top);
@@ -91,6 +92,15 @@ export function blocks(b: MeshBuilder, r: Rand, path: V2[], band: number, z0: nu
     b.mat('block').tint(...t); b.uvShift = [r() * 9, r() * 9];
     b.prism([...S.map((q): V2 => q.p).reverse(), ...S.map((q): V2 => [q.p[0] + q.d[0] * w, q.p[1] + q.d[1] * w])].reverse(), z0, z1 + (r() - 0.5) * 0.012, o.bevel ?? 0.018, { sides: !o.flat, joint: 0.45, round: 0.12 });
   }
+  b.uvShift = [0, 0];
+}
+/** Underside of an arch: one dressed stone after another through the thickness of the wall, with dark joints between. The path must run as `archPath` does. */
+export function soffit(b: MeshBuilder, r: Rand, path: V2[], z0: number, z1: number, len = 0.42, shade = 1): void {
+  if (!b.close) return;
+  const q = grow(path, -0.006), top = grow(path, -0.018); b.mat('block', 0.32).loft(q, z1, q, z0, 1, 1);
+  const cum = [0]; for (let i = 1; i < top.length; i++) cum.push(cum[i - 1] + Math.hypot(top[i][0] - top[i - 1][0], top[i][1] - top[i - 1][1]));
+  const L = cum[cum.length - 1], n = Math.max(2, Math.round(L / len)), at = (s: number): V2 => { let i = 1; while (i < cum.length - 1 && cum[i] < s) i++; const k = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1), a = top[i - 1], c = top[i]; return [a[0] + (c[0] - a[0]) * k, a[1] + (c[1] - a[1]) * k]; };
+  for (let i = 0; i < n; i++) { const s0 = (L * i) / n + 0.005, s1 = (L * (i + 1)) / n - 0.005, run = [s0, ...cum.filter((c) => c > s0 + 0.03 && c < s1 - 0.03), s1].map(at), m = z0 + (z1 - z0) * range(r, 0.35, 0.65); for (const [a, c] of [[z0, m - 0.005], [m + 0.005, z1]]) { b.uvShift = [r() * 9, r() * 9]; b.mat('block').tint(...stoneTone(r, shade, 0.65)).loft(run, c, run, a, 1, 1); } }
   b.uvShift = [0, 0];
 }
 /** Long-and-short work at a corner. Local X runs along the wall and the corner stands at (x, z). `s` is the side the wall ends on. */

@@ -1,18 +1,20 @@
 import type { MeshBuilder, V2 } from '@nocturne/engine/renderer/meshBuilder';
-import { makeRng, range } from '@tln/shared/math';
+import { makeRng, noise2, range } from '@tln/shared/math';
 import { churchDims } from '@tln/game/world/church';
 import type { Placement } from '@tln/game/world/types';
-import { archPath, blocks, buttress, circle, corbels, gapOf, gargoyle, grow, hood, iron, masonry, mourner, parapet, pinnacle, plinth, rect, reveal, shift, skyline, stoneTone, string, tracery, type Gap, type Masonry, type Tone } from './gothic';
+import { archPath, blocks, buttress, circle, corbels, gapOf, gargoyle, grow, hood, iron, masonry, mourner, parapet, pinnacle, plinth, rect, reveal, shift, skyline, soffit, stoneTone, string, tracery, type Gap, type Masonry, type Tone } from './gothic';
 import { oak, wood } from './house';
 
 /** Pale limestone of the great churches, warmer than the houses. */
-const LIME: Tone = [1.04, 1.02, 0.97], BIG: Partial<Masonry> = { course: [0.36, 0.5], long: [0.5, 1.15], tone: LIME, proud: 1.3 };
+const LIME: Tone = [1, 1.01, 0.99], BIG: Partial<Masonry> = { course: [0.36, 0.5], long: [0.5, 1.15], tone: LIME, proud: 1.3, vary: 0.65, lift: 0 };
 
 /** A complete Gothic church, front facing local +Z at the origin, that can be entered. Ruined variants lose their roof. */
 export function buildChurch(b: MeshBuilder, pl: Placement): void {
   const d = churchDims(pl.p ?? {}), r = makeRng(pl.seed), q = makeRng(pl.seed ^ 0x33a7), M = b.close ? 'dressed' : 'ashlar', skin = b.close ? 0.012 : 0, ruin = d.ruin > 0, { half, naveW, bay, bays, aisleH, naveH, wall: W } = d, z0 = -8, back = -d.len;
   const lit = ruin ? 0 : 1, big = d.aisleW > 2;
   b.grimeBase = 0;
+  // Rain has drawn long dark streaks down the walls, and soot has settled in broad patches.
+  b.stain = (x, y, z) => 0.7 + 0.3 * noise2((x + z) * 1.7 + 60, y * 0.16 + 60, 21) + 0.26 * noise2((x - z) * 0.21 + 60, y * 0.19 + 60, 22);
 
   // Floor.
   b.mat('flag', 0.85).quad([-half, 0.06, 0.2], [half, 0.06, 0.2], [half, 0.06, back], [-half, 0.06, back]);
@@ -49,6 +51,7 @@ export function buildChurch(b: MeshBuilder, pl: Placement): void {
         if (b.close) {
           // The nave side is what people see: real courses, voussoirs round the arcade and tracery in the clerestory.
           b.push().rotY(Math.PI); const low = arch(aw, ah, 0, 0.02), high = arch(cw, ch, 0, cy), g = [gapOf(low, 0.3), gapOf(high, 0.24)]; masonry(b, q, { x0: -bay / 2, x1: bay / 2, y0: 0, y1: aisleH + 0.42, z: 0.45, gaps: g, ...BIG, shade: 0.92, proud: 1 }); masonry(b, q, { x0: -bay / 2, x1: bay / 2, y0: aisleH + 2.92, y1: naveH - 2, z: 0.45, gaps: g, ...BIG, shade: 0.92, proud: 1 }); blocks(b, q, low, 0.34, 0.4, 0.5, { len: 0.4, bevel: 0.025, flat: true }); blocks(b, q, high, 0.26, 0.42, 0.49, { len: 0.36, flat: true }); tracery(b, 0, cy, cw, ch, 0.04, 3, -1); b.pop();
+          soffit(b, q, low, -0.43, 0.43, 0.42, 0.85); soffit(b, q, high, -0.43, 0.43, 0.42, 0.85);
           for (const e of [-1, 1]) b.mat('block', 0.95).tube(low.map((p) => [p[0] * 0.975, p[1], e * 0.36] as const), low.map(() => 0.07), 6);
         }
         hood(b, 0, 0, aw, ah, 0.45, 2, 0.14); b.push().rotY(Math.PI); hood(b, 0, 0, aw, ah, 0.45, 2, 0.14); b.pop();
@@ -61,9 +64,10 @@ export function buildChurch(b: MeshBuilder, pl: Placement): void {
       }
       for (let i = 0; i <= bays; i++) {
         const z = z0 - i * bay;
-        // Clustered pier.
-        b.mat(M, 0.9).lathe(x, z, [[0.95, 0.06], [0.95, 0.4], [0.74, 0.62], [0.56, 0.75], [0.56, aisleH - 2.7], [0.8, aisleH - 2.3], [0.86, aisleH - 2.1]], 8, false);
-        for (let q = 0; q < 4; q++) { const a = (q * Math.PI) / 2, px = x + Math.cos(a) * 0.6, pz = z + Math.sin(a) * 0.6, inner = Math.abs(px) < naveW / 2 - 0.3; b.lathe(px, pz, [[0.2, 0.06], [0.2, 0.7], [0.13, 0.8], [0.13, inner ? naveH - 5.6 : aisleH - 2.4], [0.24, inner ? naveH - 5.2 : aisleH - 2.1]], 7); }
+        // Clustered pier. It stops at a moulded capital where the arches spring, and only the shaft on the nave side runs on to the vault.
+        const sp = aisleH - 1.1 - 0.894 * (bay - 1.35);
+        b.mat(M, 0.9).lathe(x, z, [[0.95, 0.06], [0.95, 0.4], [0.74, 0.62], [0.56, 0.75], [0.56, sp - 0.5]], 8, false); b.lathe(x, z, [[0.6, sp - 0.52], [0.64, sp - 0.46], [0.6, sp - 0.4], [0.58, sp - 0.36], [0.78, sp - 0.08], [0.84, sp - 0.06], [0.84, sp + 0.06], [0.76, sp + 0.12], [0.3, sp + 0.13]], 12, false);
+        for (let q = 0; q < 4; q++) { const a = (q * Math.PI) / 2, px = x + Math.cos(a) * 0.6, pz = z + Math.sin(a) * 0.6, inner = Math.abs(px) < naveW / 2 - 0.3; b.lathe(px, pz, [[0.2, 0.06], [0.2, 0.7], [0.13, 0.8], [0.13, inner ? naveH - 5.6 : sp - 0.42], [0.24, inner ? naveH - 5.2 : sp - 0.1]], 7); }
         if (i > 0) {
           // Flying buttress to the clerestory.
           b.push().move(s * (half + 0.9), 0, z).rotY(s > 0 ? 0 : Math.PI);
@@ -141,7 +145,7 @@ export function buildChurch(b: MeshBuilder, pl: Placement): void {
   }
   if (d.towers === 2 && !ruin) for (const s of [-1, 1]) { b.push().move(s * (half + 1.1 - d.tw / 2), 0, -4.2); tower(b, d.tw, d.towerH, naveH, pl.seed + s); b.pop(); }
   if (d.towers === 0 && !ruin) { b.push().move(0, 0, 0); pinnacle(b, 0, gH + half * 1.3, -0.9, 0.8, 4); b.pop(); }
-  b.grimeBase = null;
+  b.grimeBase = null; b.stain = null;
 }
 
 const arch = (w: number, h: number, x: number, y: number): [number, number][] => shift(archPath(w, h, 1.05), x, y) as [number, number][];
@@ -170,15 +174,15 @@ function tower(b: MeshBuilder, w: number, h: number, naveH: number, seed: number
     for (let q = 0; q < 4; q++) {
       b.push().rotY((q * Math.PI) / 2).move(0, y, w / 2 - 0.5);
       const holes = belfry ? [arch(ww, wh, -w * 0.19, 1.8), arch(ww, wh, w * 0.19, 1.8)] : [arch(ww, wh, 0, 2)];
-      b.mat('ashlar').extrude(rect(-w / 2, 0, w / 2, H), holes, -0.5, b.close ? 0.488 : 0.5, { edges: false }); masonry(b, q0, { x0: -w / 2 + 0.7, x1: w / 2 - 0.7, y0: 0, y1: H, z: 0.5, gaps: holes.map((g) => gapOf(g, 0.16)), ...BIG, long: [0.45, 0.95] });
-      if (belfry) for (const x of [-w * 0.19, w * 0.19]) { wood(b, [0.42, 0.4, 0.38]); for (let k = 0; k < wh / 0.55 - 1; k++) { b.push().move(x, 2 + k * 0.55, 0).rotX(0.7).box(0, 0, 0, ww, 0.05, 0.6, 0, false).pop(); } b.mat(M); hood(b, x, 1.8, ww, wh, 0.5, 2, 0.14); } else { tracery(b, 0, 2, ww, wh, 0, 2, 0.5); b.mat(M); hood(b, 0, 2, ww, wh, 0.5, 2, 0.15); }
+      b.mat('ashlar').extrude(rect(-w / 2, 0, w / 2, H), holes, -0.5, b.close ? 0.488 : 0.5, { edges: false }); masonry(b, q0, { x0: -w / 2 + 0.7, x1: w / 2 - 0.7, y0: 0, y1: H, z: 0.5, gaps: holes.map((g) => gapOf(g, 0.16)), ...BIG, long: [0.45, 0.95], lift: y });
+      if (belfry) for (const x of [-w * 0.19, w * 0.19]) { /* The bell chamber is dark: without this the sky shows straight through both walls. */ b.mat('dark').quad([x - ww * 0.7, 1.6, -0.75], [x + ww * 0.7, 1.6, -0.75], [x + ww * 0.7, wh + 2.1, -0.75], [x - ww * 0.7, wh + 2.1, -0.75]); wood(b, [0.42, 0.4, 0.38]); for (let k = 0; k < wh / 0.55 - 1; k++) { b.push().move(x, 2 + k * 0.55, 0).rotX(0.7).box(0, 0, 0, ww, 0.05, 0.6, 0, false).pop(); } b.mat(M); hood(b, x, 1.8, ww, wh, 0.5, 2, 0.14); } else { tracery(b, 0, 2, ww, wh, 0, 2, 0.5); b.mat(M); hood(b, 0, 2, ww, wh, 0.5, 2, 0.15); }
       b.mat(M).box(0, H - 0.35, 0.6, w + 0.5, 0.4, 0.45, 0.1); if (b.close) { if (l === 2) corbels(b, -w / 2 + 0.8, w / 2 - 0.8, H - 0.36, 0.5, 0.6, 1.4); else string(b, -w / 2, w / 2, H * 0.62, 0.5, 1.2); if (!l) plinth(b, q0, -w / 2, w / 2, 0.5, 0.9, 0.14); }
       if (!belfry && l === 1) for (let k = 0; k < 5; k++) b.moulding(shift(archPath(0.9, 1.5, 1, 3), -w / 2 + (k + 0.5) * (w / 5), H - 2.2), -0.1, 0.5, 0.64);
       b.pop();
     }
   }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    if (b.close) { const n = Math.round(h / 0.6); for (let k = 0; k < n; k++) { const y = (k * h) / n, W = y < h * 0.55 ? 1.5 : 1.15, e = (q0() - 0.5) * 0.02; b.uvShift = [q0() * 9, q0() * 9]; const t = stoneTone(q0, 1); b.mat('dressed').tint(t[0] * LIME[0], t[1] * LIME[1], t[2] * LIME[2]).box(sx * w / 2, y, sz * w / 2, W + e, h / n - 0.01, W - e, 0.022); } b.uvShift = [0, 0]; b.mat('dressed', 1.04).box(sx * w / 2, h * 0.55 - 0.1, sz * w / 2, 1.62, 0.22, 1.62, 0.1, false).box(sx * w / 2, 0, sz * w / 2, 1.75, 0.95, 1.75, 0.1); } else b.mat('ashlar').box(sx * w / 2, 0, sz * w / 2, 1.5, h * 0.55, 1.5, 0.12).box(sx * w / 2, h * 0.55, sz * w / 2, 1.15, h * 0.45, 1.15, 0.1);
+    if (b.close) { const n = Math.round(h / 0.6); for (let k = 0; k < n; k++) { const y = (k * h) / n, W = y < h * 0.55 ? 1.5 : 1.15, e = (q0() - 0.5) * 0.02; b.uvShift = [q0() * 9, q0() * 9]; const t = stoneTone(q0, 1); b.mat('dressed').tint(t[0] * LIME[0], t[1] * LIME[1], t[2] * LIME[2]).box(sx * w / 2, y, sz * w / 2, W + e, h / n + 0.002, W - e, 0.022); } b.uvShift = [0, 0]; b.mat('dressed', 1.04).box(sx * w / 2, h * 0.55 - 0.1, sz * w / 2, 1.62, 0.22, 1.62, 0.1, false).box(sx * w / 2, 0, sz * w / 2, 1.75, 0.95, 1.75, 0.1); } else b.mat('ashlar').box(sx * w / 2, 0, sz * w / 2, 1.5, h * 0.55, 1.5, 0.12).box(sx * w / 2, h * 0.55, sz * w / 2, 1.15, h * 0.45, 1.15, 0.1);
     pinnacle(b, sx * w / 2, h, sz * w / 2, 1.05, 7.5);
   }
   for (let q = 0; q < 4; q++) { b.push().rotY((q * Math.PI) / 2); parapet(b, -w / 2 + 0.5, w / 2 - 0.5, h, w / 2, 1.2); b.pop(); }
