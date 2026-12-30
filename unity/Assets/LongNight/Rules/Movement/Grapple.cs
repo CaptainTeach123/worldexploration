@@ -28,9 +28,11 @@ namespace LongNight.Rules
         /// <summary>Whether the step has to be told of the foes further away.</summary>
         public static bool NeedsFoes(Body b) => b.HookOut > 0 || b.HookHolds != 0 || b.Action == ActionId.Hook;
 
-        /// <summary>The chain is slack and runs back on to its drum.</summary>
+        /// <summary>The chain is slack and runs back on to its drum. Whoever was hauled comes to a stand within half a pace, and not in the river.</summary>
         public static void LetGo(Body b)
         {
+            double speed = b.HookHolds == 0 || b.Action == ActionId.Dodge ? 0 : b.Speed;
+            if (speed > Moving.Travel) { b.VelocityX *= Moving.Travel / speed; b.VelocityZ *= Moving.Travel / speed; }
             b.HookOut = 0; b.HookHolds = 0;
             if (b.Action == ActionId.Haul) b.Begin(ActionId.Move);
         }
@@ -89,7 +91,8 @@ namespace LongNight.Rules
                 return;
             }
             b.Yaw = GameMath.DampAngle(b.Yaw, GameMath.Heading(dx, dz), 16, Dt);
-            if (b.ActionTime >= Hooking.HaulTime || (b.ActionTime > 0.15 && came < Held) || IsBarred(b, dx, dz, physics)) LetGo(b);
+            if (b.ActionTime >= Hooking.HaulTime || (b.ActionTime > 0.15 && came < Held)) LetGo(b);
+            else if (IsBarred(b, dx, dz, physics)) { b.VelocityX = b.VelocityZ = 0; LetGo(b); }
         }
 
         /// <summary>Never into the river, through anything solid or over an edge.</summary>

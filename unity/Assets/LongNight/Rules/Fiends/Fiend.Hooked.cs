@@ -21,7 +21,8 @@ namespace LongNight.Rules
             for (double left = metres; left > 1e-6; left -= 0.25)
             {
                 double step = Math.Min(left, 0.25), x = X + dx * step, z = Z + dz * step;
-                if (!CanStand(x, z)) return false;
+                // Whoever leans on a wall may step away from it, but nothing is dragged through one.
+                if (!CanStand(x, z) || World.Physics.IsBlocked(x, z, 0.05)) return false;
                 MoveTo(x, z);
             }
             return true;

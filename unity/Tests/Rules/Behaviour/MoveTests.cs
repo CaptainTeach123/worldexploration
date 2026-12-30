@@ -154,7 +154,7 @@ namespace LongNight.Rules.Tests
             foreach (CreatureKind k in Names.Creatures.All) { used.Add(Species.Of(k).Cry.Like); used.Add(Species.Of(k).HurtCry.Like); foreach (SoundCue c in Omens.Of(k).Sounds) used.Add(c.Like); }
             Assert.That(used, Is.SubsetOf(Sounds.Shared));
             Assert.That(Sounds.Own.Distinct().Count(), Is.EqualTo(Sounds.Own.Count));
-            Assert.That(Sounds.Own.Count, Is.EqualTo(Moves.All.Count * 2 + 5 * 2 + 5 * 3 + 5));
+            Assert.That(Sounds.Own.Count, Is.EqualTo(Moves.All.Count * 2 + 5 * 2 + 5 * 3 + 8));
         }
     }
 }
