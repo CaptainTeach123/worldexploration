@@ -17,7 +17,7 @@ namespace LongNight.Rules.Tests
         public void HasTheSolidsThatThePictureShows()
         {
             var made = new List<Solid>();
-            foreach (Placement p in Dressing.Added) Solids.Add(p, made);
+            foreach (Placement p in Map.Settlements) Fitted.Add(p, made);
             using JsonDocument file = JsonDocument.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(Here())!, "../Fixtures/dressing.json")));
             JsonElement[] drawn = file.RootElement.GetProperty("solids").EnumerateArray().ToArray();
             Assert.That(made, Has.Count.EqualTo(drawn.Length));

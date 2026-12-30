@@ -41,3 +41,5 @@
 - **Fog is brighter than wet stone.** With all of the sky in it, 20% of fog hid three quarters of a dark street. Between houses it may see only a third of the sky.
 - **Judge exposure in a street and in the open.** A curve tuned in the square left narrow streets black at noon.
 - **A tube flattened by `flat` gets narrower, not lower.** `lyingDown` in `tools/unity/detail/kit/index.ts` turns that round for things that lie on the ground.
+- **Test the picture against the picture.** Placing was checked with solids only, and one solid stood for every mesh of its kind. So nothing overlapped by the numbers, while 435 things could be walked into and 573 hung in the air on slopes. `unity/Tools/ClipAudit` measures the drawn surfaces instead.
+- **A pavement is a floor.** It was drawn 18 cm above the ground that the rules know, so every foot and barrel along a house front stood in stone.

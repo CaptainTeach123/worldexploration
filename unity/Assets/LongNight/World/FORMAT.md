@@ -118,7 +118,7 @@ UVs are in **metres** for materials with `uvInMetres`, so their tiling is `1 / t
 
 `placements.json`: for each object `mesh` (name in the catalogue), `kind`, `position`, `yaw`, uniform `scale`, `id` (as in the browser game), `seed`, and where they exist `label` (a sign) and `shape` (the numbers it was built from).
 
-`colliders.json`: `colliders`, each with `placement` (index into placements) and either `type` "box" with `centre`, full `size` and `yaw`, or `type` "cylinder", upright, with `centre`, `radius` and full `height`. These are the shapes that the server uses. Upper floors lean out over them. `gate` is the closed portcullis, which is only solid while it is down. `trees` gives a cylinder for each kind of tree: `radius` times the scale of the tree, and `centreY` above its position. `heightScales` says whether height and centre scale as well. Saplings have none.
+`colliders.json`: `colliders`, each with `placement` (index into placements) and either `type` "box" with `centre`, full `size` and `yaw`, or `type` "cylinder", upright, with `centre`, `radius` and full `height`. These are the shapes that the server uses. Most props have several, made to fit the mesh by `unity/Tools/ClipAudit/fit.py`. The height of a placement can be up to half a metre below that of its solids, where a thing was seated on a slope. Upper floors lean out over them. `gate` is the closed portcullis, which is only solid while it is down. `trees` gives a cylinder for each kind of tree: `radius` times the scale of the tree, and `centreY` above its position. `heightScales` says whether height and centre scale as well. Saplings have none.
 
 `instances.json` with `trees.bytes`: 28 bytes for each tree or rock, sorted by terrain tile. `tiles` gives `first` and `count`.
 

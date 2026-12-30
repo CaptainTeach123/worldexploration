@@ -137,6 +137,8 @@ namespace LongNight.World
             _key.useContactShadow.@override = true;
             _key.volumetricDimmer = 1.1f;
             _key.shadowDimmer = 1;
+            // Sun and moon also draw the shadows of plants, which stand on a rendering layer that lamps leave out.
+            _key.SetLightLayer(UnityEngine.Rendering.HighDefinition.RenderingLayerMask.LightLayerDefault, UnityEngine.Rendering.HighDefinition.RenderingLayerMask.LightLayerDefault | (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)PlantField.ShadeLayer);
             // Silver along the edges of cloaks and stones, from behind and without a shadow of its own.
             _rim = Directional("Rim");
             _rim.affectsVolumetric = false;

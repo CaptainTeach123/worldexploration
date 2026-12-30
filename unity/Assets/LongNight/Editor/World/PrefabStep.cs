@@ -17,7 +17,7 @@ namespace LongNight.Editor.World
         /// <summary>The lens of the game's camera, half its angle.</summary>
         private const float HalfLens = 13;
 
-        [BuildStep(120, "Prefabs of buildings, props and trees", Version = 2)]
+        [BuildStep(120, "Prefabs of buildings, props and trees", Version = 3)]
         public static IEnumerator Run()
         {
             Catalog catalog = JsonFile.Read<Catalog>(Paths.Catalog);
@@ -79,6 +79,8 @@ namespace LongNight.Editor.World
                         MeshRenderer r = o.AddComponent<MeshRenderer>();
                         r.sharedMaterials = names.Select(n => MaterialStep.Get(materials, n, tint) ?? throw new InvalidOperationException($"{mesh.name} needs the material {n}, which is not in {Paths.Materials}. Run Long Night > Build Everything again.")).ToArray();
                         r.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                        // What stands still is drawn once into the shadow maps of the lamps. The portcullis goes up and down.
+                        r.staticShadowCaster = mesh.kind != "portcullis";
                         r.lightProbeUsage = LightProbeUsage.Off;
                         r.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
                         r.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;

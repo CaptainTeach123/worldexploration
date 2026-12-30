@@ -23,7 +23,7 @@ namespace LongNight.Editor.World
     {
         private const float Block = 128;
 
-        [BuildStep(700, "Scene of the world", Version = 2)]
+        [BuildStep(700, "Scene of the world", Version = 3)]
         public static IEnumerator Run()
         {
             WorldFile world = JsonFile.Read<WorldFile>(Paths.World + "world.json");
@@ -59,7 +59,7 @@ namespace LongNight.Editor.World
                     var o = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
                     o.name = p.label ?? p.mesh;
                     o.transform.SetParent(Folder(at), false);
-                    o.transform.SetPositionAndRotation(at, Quaternion.Euler(0, p.yaw, 0));
+                    o.transform.SetPositionAndRotation(at, (p.lean == null ? Quaternion.identity : Quaternion.FromToRotation(Vector3.up, new Vector3(p.lean[0], 1, p.lean[1]))) * Quaternion.Euler(0, p.yaw, 0));
                     o.transform.localScale = Vector3.one * p.scale;
                     if (i % 40 == 0) yield return 0.6f * i / placements.Length;
                 }

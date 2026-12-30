@@ -33,7 +33,7 @@ What people left behind in the Unity version, place by place. Made by `tools/uni
 | Supper is kept warm | The only door on the street that stands open for a good reason. She sets a bowl for a son who went north with the caravan. | 4, -52 | shoes, offerings |
 | Gone in the night | Cradle, chair and table by the door, and nothing in the house behind but straw. They meant to come back for the cradle. | -3, -53 | abandoned household goods, something dropped |
 | The mason's last wall | He was closing the lower windows from outside. The mortar has set in the trough. | 4, -29 | mason's corner |
-| Bread at the usual hour | The baker still puts a tray out at dawn. By dusk it has gone, and he does not ask who took it. | -3, -35 | trade table |
+| Bread at the usual hour | The baker still puts a tray out at dawn. By dusk it has gone, and he does not ask who took it. | -4, -35 | trade table |
 
 ## The square
 
@@ -78,7 +78,7 @@ What people left behind in the Unity version, place by place. Made by `tools/uni
 | Scene | What it tells | Where | Made of |
 |---|---|---|---|
 | The quiet row | The sickness has not come here, and the people keep their doors shut and their steps scrubbed as if that were why. | 4, 98 | tools, shoes, baskets |
-| Firewood for a week | Split, stacked and counted. Chalk marks on the wall say how many nights it has to last. | -10, 99 | tools, barrow |
+| Firewood for a week | Split, stacked and counted. Chalk marks on the wall say how many nights it has to last. | -12, 99 | tools, barrow |
 | Hens, once | Feathers, a broken coop and one crow that ate well. | 21, 99 | dead vermin, baskets, rubble |
 
 ## West lane
@@ -106,8 +106,8 @@ What people left behind in the Unity version, place by place. Made by `tools/uni
 
 | Scene | What it tells | Where | Made of |
 |---|---|---|---|
-| Nobody wrote the names | Skulls that the last rain washed out, set upright by somebody who minded. | -48, -62 | bones, candles, offerings |
-| The gravediggers' fire | They burned the crosses first. There was no other dry wood. | -31, -58 | cold camp, tools |
+| Nobody wrote the names | Skulls that the last rain washed out, set upright by somebody who minded. | -47, -62 | bones, candles, offerings |
+| The gravediggers' fire | They burned the crosses first. There was no other dry wood. | -29, -57 | cold camp, tools |
 
 ## The physic garden
 
@@ -219,7 +219,7 @@ What people left behind in the Unity version, place by place. Made by `tools/uni
 
 Behind every door in the city lives one household: a trade, a family, mourners, the sick, people who fled, the poor, or the careful. What stands before the house, what is painted on it and how it is kept all follow from that. Streets, roofs and the road add the rest. In all:
 
-- **Placed:** 321 candles, 278 cobwebs, 250 offerings, 210 shoes, 202 bones, 199 something dropped, 164 nests, 101 dead vermin, 97 toys, 97 rubble, 76 abandoned household goods, 57 brackets, 42 tools, 34 drains, 29 baskets, 29 trade signs, 28 hanging lanterns, cages, herbs and hams, 26 hitching posts, 25 crutches and wax limbs, 23 rain pipes, 18 trade table, 16 barrow, 15 washing lines, 7 an interrupted meal, 5 cold camp, 4 notice boards, 2 mask and bag, 2 unfinished coffin, 2 hook and oil can, 2 mason's corner, 2 ring of salt, 2 ladders, 1 scaffold.
-- **On walls:** 287 run, 124 rise, 107 lichen, 49 splash, 44 crack, 41 moss, 26 bill, 21 lime, 19 tally, 13 cross, 13 hands, 3 wax.
-- **Moving by themselves:** 276 eddy, 170 moth, 94 drip, 81 fly, 58 smoke, 23 runnel, 11 candle.
+- **Placed:** 332 candles, 291 cobwebs, 243 offerings, 212 bones, 187 something dropped, 184 shoes, 128 nests, 116 toys, 98 rubble, 93 dead vermin, 64 brackets, 37 tools, 33 abandoned household goods, 33 trade signs, 32 baskets, 31 hanging lanterns, cages, herbs and hams, 26 drains, 23 hitching posts, 20 crutches and wax limbs, 19 trade table, 18 rain pipes, 11 barrow, 10 washing lines, 8 an interrupted meal, 5 notice boards, 2 mask and bag, 2 unfinished coffin, 2 hook and oil can, 2 mason's corner, 2 ring of salt, 2 ladders, 1 scaffold, 1 cold camp.
+- **On walls:** 272 run, 119 lichen, 112 rise, 49 moss, 47 splash, 39 crack, 27 lime, 24 tally, 15 bill, 9 cross, 9 hands, 4 wax.
+- **Moving by themselves:** 276 eddy, 179 moth, 102 drip, 75 fly, 57 smoke, 18 runnel, 11 candle.
 - **Rooms to look into:** 18 doors stand open, and every lit window shows a shallow room behind its glass.

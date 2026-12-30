@@ -1,5 +1,6 @@
 import type { Placement } from '@tln/game/world/types';
 import { placementId, WorldMap } from '@tln/game/world/worldMap';
+import { level } from './dressing/level';
 import { STREWN } from './dressing/build';
 import { detailed, type Detail } from './detail/plan';
 import { DETAIL_INDIVIDUALS } from './detail/solids';
@@ -20,7 +21,7 @@ export interface Scene { map: WorldMap; dressing: Detail; items: Placement[]; li
 
 /** Prototypes by name, and the name for each thing in the world. Names count through the world of the browser game first, so that dressing it changes none of them. */
 export function scene(): Scene {
-  const bare = new WorldMap(), dressing = detailed(), map = new WorldMap({ version: 1, placements: dressing.solid, removed: dressing.removed }), gone = new Set(dressing.removed);
+  const bare = new WorldMap(), dressing = detailed(), map = level(new WorldMap({ version: 1, placements: dressing.solid, removed: dressing.removed }), dressing.solid.length), gone = new Set(dressing.removed);
   const list = new Map<string, Placement>(), name = new Map<Placement, string>(), families = new Map<string, { made: string[]; seen: number }>(), count: Record<string, number> = {}, kept = bare.settlements.filter((p) => !gone.has(placementId(p)));
   // Both worlds are built by the same code in the same order, so what is left of the first is the start of the second.
   kept.forEach((p, i) => { if (map.settlements[i].kind !== p.kind || map.settlements[i].seed !== p.seed) throw new Error('The dressed world no longer begins with the bare one'); });

@@ -55,6 +55,8 @@ namespace LongNight.World
         public TileGrid grid;
         public TextAsset[] heights = Array.Empty<TextAsset>();
         public Texture2D[] ground = Array.Empty<Texture2D>();
+        /// <summary>How far the road is, for the tiles that it crosses.</summary>
+        public Texture2D?[] ways = Array.Empty<Texture2D?>();
         public TextAsset?[] plants = Array.Empty<TextAsset?>();
         public TextAsset trees = null!;
         public TreeRange[] treeRanges = Array.Empty<TreeRange>();

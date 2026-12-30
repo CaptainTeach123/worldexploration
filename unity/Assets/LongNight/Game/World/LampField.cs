@@ -9,6 +9,8 @@ namespace LongNight.World
     /// <summary>
     /// Lights lamps, candles and torches. There are more than two hundred in the world, but only those near the player
     /// get a real light, and only the nearest of them throw shadows. Both fade in and out by distance.
+    /// Lamps stand still, and so does the town. What they light of it is drawn into a cached shadow map once, when a lamp
+    /// comes near. In each frame HDRP copies that and adds only what moves: people, beasts and the portcullis.
     /// </summary>
     internal sealed class LampField
     {
@@ -47,6 +49,9 @@ namespace LongNight.World
                 light.SetShadowResolutionOverride(false);
                 light.SetShadowResolutionLevel(1);
                 light.slopeBias = 0.6f;
+                light.shadowUpdateMode = ShadowUpdateMode.OnDemand;
+                light.alwaysDrawDynamicShadows = true;
+                light.SetLightLayer(UnityEngine.Rendering.HighDefinition.RenderingLayerMask.LightLayerDefault, UnityEngine.Rendering.HighDefinition.RenderingLayerMask.LightLayerDefault);
                 o.SetActive(false);
                 _pool[i] = light;
                 _lights[i] = o.GetComponent<Light>();
@@ -111,6 +116,7 @@ namespace LongNight.World
 
         private void Release(int slot)
         {
+            if (_lights[slot].shadows != LightShadows.None) Darken(slot);
             _pool[slot].gameObject.SetActive(false);
             _holds[slot] = -1;
         }
@@ -135,12 +141,27 @@ namespace LongNight.World
             int most = NightQuality.LampsWithShadows;
             bool has = _lights[slot].shadows != LightShadows.None, wanted = rank < most - 2 || (has && rank < most);
             if (!has && !wanted) return;
-            if (!has) { _pool[slot].EnableShadows(true); _shade[slot] = 0; }
+            if (!has)
+            {
+                _pool[slot].EnableShadows(true);
+                // Takes a place in the cache and draws what stands still, one time.
+                _pool[slot].RequestShadowMapRendering();
+                _shade[slot] = 0;
+                _pool[slot].SetShadowDimmer(0, 0);
+            }
             float to = wanted ? 1 : 0, now = Mathf.MoveTowards(_shade[slot], to, Time.deltaTime * 2);
-            if (now <= 0 && !wanted) { _pool[slot].EnableShadows(false); return; }
+            if (now <= 0 && !wanted) { Darken(slot); return; }
             if (now == _shade[slot] && has) return;
             _shade[slot] = now;
             _pool[slot].SetShadowDimmer(now, now);
+        }
+
+        /// <summary>Gives the place in the cache back at once. Switching the shadow off alone would keep it.</summary>
+        private void Darken(int slot)
+        {
+            HDCachedShadowManager.instance.ForceEvictLight(_pool[slot]);
+            _pool[slot].EnableShadows(false);
+            _shade[slot] = 0;
         }
 
         /// <summary>Insertion sort. The order hardly changes between two frames, so this costs almost nothing.</summary>

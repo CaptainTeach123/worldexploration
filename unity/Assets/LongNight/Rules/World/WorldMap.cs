@@ -17,10 +17,12 @@ namespace LongNight.Rules
         private readonly BoundedCache<Chunk, Placement[]> _wild = new BoundedCache<Chunk, Placement[]>(3000);
         private readonly BoundedCache<Chunk, Solid[]> _solids = new BoundedCache<Chunk, Solid[]>(2000);
         private readonly List<Placement> _settlements = new List<Placement>();
+        /// <summary>Whether solids follow the drawn shapes of the Unity version.</summary>
+        private readonly bool _isFitted;
         private readonly List<Landmark> _landmarks = new List<Landmark>();
 
         /// <summary>The world that is played: the bare world with the <see cref="Dressing"/> laid over it.</summary>
-        public WorldMap() : this(Dressing.Added, Dressing.Removed)
+        public WorldMap() : this(Dressing.Added, Dressing.Removed, true)
         {
             // Whoever dallied on the first day is too far from the gate at dusk and has not come to the first trees.
             // Travellers have always left a little firewood at the last shrine, for exactly that hour.
@@ -35,14 +37,17 @@ namespace LongNight.Rules
 
         /// <param name="added">Objects added to the bare world.</param>
         /// <param name="removed">Ids of objects taken away from it. See <see cref="Placement.Id"/>.</param>
-        public WorldMap(IEnumerable<Placement>? added, IEnumerable<string>? removed)
+        public WorldMap(IEnumerable<Placement>? added, IEnumerable<string>? removed) : this(added, removed, false) { }
+
+        private WorldMap(IEnumerable<Placement>? added, IEnumerable<string>? removed, bool isFitted)
         {
+            _isFitted = isFitted;
             SitePlan city = Gravehaven.Build(LandTerrain.CityHeight), abbey = Abbey.Build(Terrain.Abbey, LandTerrain.AbbeyHeight);
             var wood = new Wychwood(Terrain);
 
             var gone = new HashSet<string>(removed ?? Array.Empty<string>());
             foreach (IEnumerable<Placement> list in new[] { city.Placements, abbey.Placements, wood.Plan.Placements, added ?? Nothing })
-                foreach (Placement p in list) if (gone.Count == 0 || !gone.Contains(p.Id)) _settlements.Add(p);
+                foreach (Placement p in list) if (gone.Count == 0 || !gone.Contains(p.Id)) _settlements.Add(isFitted && list != added ? Raised(p) : p);
             foreach (Placement p in _settlements)
             {
                 Chunk chunk = Chunk.At(p.X, p.Z);
@@ -53,6 +58,7 @@ namespace LongNight.Rules
             var lights = new List<LightSpot>(city.Lights);
             lights.AddRange(abbey.Lights);
             lights.AddRange(wood.Plan.Lights);
+            if (isFitted) for (int i = 0; i < lights.Count; i++) lights[i] = lights[i].Raised(Levelled.Shift(lights[i].X, lights[i].Z, Terrain));
             Lights = lights;
             _landmarks.Add(new Landmark("gravehaven", "Gravehaven", 0, 0, Gravehaven.WallRadius, 0));
             _landmarks.AddRange(wood.Landmarks);
@@ -60,6 +66,13 @@ namespace LongNight.Rules
             Territories = wood.Territories;
             Clues = wood.Clues;
             Gather = wood.Gather;
+        }
+
+        /// <summary>What stood on a slope that was levelled goes up or down with the ground.</summary>
+        private Placement Raised(Placement p)
+        {
+            double by = Levelled.Shift(p.X, p.Z, Terrain);
+            return by == 0 ? p : new Placement(p.Kind, p.X, p.Y + by, p.Z, p.Yaw, p.Scale, p.Seed, p.Sizes, p.Tag);
         }
 
         public LandTerrain Terrain { get; } = new LandTerrain();
@@ -72,7 +85,11 @@ namespace LongNight.Rules
         /// <summary>Wood and rowan that anyone can gather. See <see cref="Forage"/> for what only farmers see.</summary>
         public IReadOnlyList<GatherSpot> Gather { get; private set; }
 
-        public double Height(double x, double z) => Terrain.Height(x, z);
+        public double Height(double x, double z)
+        {
+            double land = Terrain.Height(x, z);
+            return _isFitted ? Levelled.Height(x, z, land) : land;
+        }
 
         public Region RegionAt(double x, double z)
         {
@@ -121,7 +138,7 @@ namespace LongNight.Rules
         {
             if (_solids.TryGet(chunk, out Solid[]? known)) return known;
             var list = new List<Solid>();
-            foreach (Placement p in SettledIn(chunk)) Solids.Add(p, list);
+            foreach (Placement p in SettledIn(chunk)) if (_isFitted) Fitted.Add(p, list); else Solids.Add(p, list);
             foreach (Placement p in WildIn(chunk)) Solids.Add(p, list);
             Solid[] made = list.ToArray();
             _solids.Add(chunk, made);

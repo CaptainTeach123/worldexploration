@@ -28,7 +28,8 @@ void NightCutaway(FragInputs input, PositionInputs posInput)
         float2 inside = _LN_RoofBox.xy - abs(float2(q.x * _LN_RoofBox.w - q.y * _LN_RoofBox.z, q.x * _LN_RoofBox.z + q.y * _LN_RoofBox.w));
         float lift = saturate(min(inside.x, inside.y) * 2 + 1) * saturate((p.y - _LN_Roof.y) * 1.4 + ragged) * _LN_Roof.w;
         clip(1 - max(cut, lift) - 0.001 - 0.998 * InterleavedGradientNoise(posInput.positionSS.xy, _FrameCount & 7));
-        if (away < radius * 1.15 && along < 1.02) shell = false;
+        // Behind a hole in the near wall lies the far one. Higher up its back would hang in the air as a black scrap.
+        if (away < radius * 1.15 && along < 1.02 && p.y < _LN_CutFocus.y + 0.35) shell = false;
     }
 #endif
     if (shell) clip(-1);
@@ -93,7 +94,7 @@ float NightSnow(float3 p)
 }
 
 /// Rain, standing water and snow, in this order. `height` is the relief of the material, 0 in the joints and 1 on top.
-void NightWeather(FragInputs input, float3 p, float height, float porous, float puddles, float wetHere, inout SurfaceData s, inout float3 normalTS)
+void NightWeather(FragInputs input, float3 p, float height, float porous, float puddles, float wetHere, float deeper, inout SurfaceData s, inout float3 normalTS)
 {
     float3 face = input.tangentToWorld[2];
     float up = saturate(face.y), wet = NightDrying(_LN_Weather.x + wetHere, height, up) * saturate(0.35 + up);
@@ -103,8 +104,8 @@ void NightWeather(FragInputs input, float3 p, float height, float porous, float 
 
     // Water gathers in the joints first, and then in shallow hollows that the noise describes.
     float2 hollow = NightNoise(p.xz * 0.045);
-    float level = (hollow.r * 0.75 + hollow.g * 0.35) * puddles * smoothstep(0.93, 0.99, up);
-    float depth = level + wet * 0.62 - 0.92;
+    float level = (hollow.r * 0.75 + hollow.g * 0.35) * puddles * smoothstep(0.93, 0.99, up) + deeper;
+    float depth = level + wet * 0.62 - lerp(0.92, 0.94, step(0.0001, deeper));
     float water = saturate((depth - (height - 0.5) * 0.3) * 7) * step(0.01, puddles);
     s.baseColor *= lerp(1, 0.42, water);
     s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.94, water);
@@ -125,6 +126,7 @@ void NightWeather(FragInputs input, float3 p, float height, float porous, float 
 #ifdef LN_GROUND
 
 TEXTURE2D(_GroundTile);
+TEXTURE2D(_GroundWay);
 TEXTURE2D(_LayerBase0); TEXTURE2D(_LayerBase1); TEXTURE2D(_LayerBase2); TEXTURE2D(_LayerBase3); TEXTURE2D(_LayerBase4);
 TEXTURE2D(_LayerNormal0); TEXTURE2D(_LayerNormal1); TEXTURE2D(_LayerNormal2); TEXTURE2D(_LayerNormal3); TEXTURE2D(_LayerNormal4);
 TEXTURE2D(_LayerMask0); TEXTURE2D(_LayerMask1); TEXTURE2D(_LayerMask2); TEXTURE2D(_LayerMask3); TEXTURE2D(_LayerMask4);
@@ -150,6 +152,12 @@ NightLayer NightRead(TEXTURE2D(base), TEXTURE2D(normal), TEXTURE2D(mask), float2
     o.mask = NIGHT_READ(mask, uv, dx, dy).rga;
     o.cover = 1;
     return o;
+}
+
+/// Metres from the middle of the road, with a sign for the side.
+float NightWay(float2 at)
+{
+    return (SAMPLE_TEXTURE2D_LOD(_GroundWay, s_linear_clamp_sampler, (at - _GroundRect.xy) / _GroundRect.z, 0).r - 0.5) * 16;
 }
 
 /// Lays one layer over what is there. The relief decides which of the two shows at the border.
@@ -194,11 +202,17 @@ void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, in
         NightLay(o, NightRead(_LayerBase4, _LayerNormal4, _LayerMask4, q * r, qx * r, qy * r), rock);
     }
 
-    // Large patches of dirt break up the repeat.
-    float patches = lerp(0.72, 1.16, saturate(broad.x * 0.8 + close.y * 0.4));
+    // Earth is never of one tone: dark where water stays, pale and drier on the humps between, over two to ten metres.
+    // tools/unity/detail/picture.py does the same sums.
+    float2 patch = NightNoise(at * 0.057 + float2(0.31, 0.77));
+    float damp = smoothstep(0.52, 0.68, patch.x * 0.7 + close.y * 0.3) * (1 - 0.65 * cobble) * (1 - rock);
+    float tone = 0.62 + 0.8 * smoothstep(0.38, 0.74, broad.x * 0.4 + close.x * 0.6);
+    // Two ruts, worn by a thousand years of carts, wander a little and give out here and there.
+    float side = NightWay(at), lane = abs(side + (close.x - 0.55) * 0.6);
+    float rut = smoothstep(0.30, 0.06, abs(lane - 0.80)) * mud * smoothstep(0.40, 0.58, patch.y) * (1 - cobble);
     float dull = o.mask.z;
-    NightGrade(float4(0.62, lerp(0.2, 0.5, max(cobble, rock)), lerp(0.62, 0.3, cobble), lerp(0.94, 0.84, cobble)), o.base, dull);
-    s.baseColor = o.base * patches * lerp(float3(1, 1, 1), float3(0.92, 0.98, 1.08), cobble);
+    NightGrade(float4(lerp(0.80, 0.62, cobble), lerp(0.34, 0.5, max(cobble, rock)), lerp(0.60, 0.3, cobble), lerp(0.90, 0.84, cobble)), o.base, dull);
+    s.baseColor = o.base * tone * (1 - 0.5 * max(damp, rut)) * lerp(float3(1.10, 1.0, 0.86), float3(0.92, 1.0, 1.05), max(cobble, smoothstep(0.42, 0.70, broad.y)));
     s.metallic = 0;
     s.perceptualSmoothness = dull;
     s.ambientOcclusion = o.mask.y * lerp(0.42, 1, w.a);
@@ -208,12 +222,21 @@ void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, in
 #else
     normalTS = float3(0, 0, 1);
 #endif
-    NightTilt(input, o.tilt * lerp(1.0, 1.5, cobble), normalTS);
+    float2 tilt = o.tilt * lerp(1.0, 1.5, cobble);
+#ifndef SHADER_STAGE_RAY_TRACING
+    UNITY_BRANCH if (rut > 0.01)
+    {
+        // The walls of the ruts lean towards their middle.
+        float2 across = float2(NightWay(at + float2(0.5, 0)), NightWay(at + float2(0, 0.5))) - side;
+        tilt += normalize(across + 1e-4) * (lane > 0.80 ? -1 : 1) * (side < 0 ? -1 : 1) * rut * (1 - rut) * 1.6;
+    }
+#endif
+    NightTilt(input, tilt, normalTS);
 
     // Moss creeps along the joints of old paving.
     float moss = cobble * saturate((broad.y + close.x * 0.5 - 0.72) * 4) * saturate(1.15 - relief * 1.1);
     s.baseColor = lerp(s.baseColor, float3(0.030, 0.042, 0.020), moss * 0.8);
-    NightWeather(input, p, relief, lerp(0.7, 1, cobble), lerp(0.62, 1, max(mud, cobble)), mud * 0.12 + cobble * 0.1, s, normalTS);
+    NightWeather(input, p, relief, lerp(0.7, 1, cobble), lerp(0.62, 1, max(mud, cobble)), mud * 0.12 + cobble * 0.1 + damp * 0.22, rut * 0.20 + damp * 0.07, s, normalTS);
 }
 
 void NightGlow(FragInputs input, float2 uv, SurfaceData s, inout BuiltinData b) { }
@@ -249,9 +272,11 @@ void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, in
 #if !defined(SHADER_STAGE_RAY_TRACING)
     if (_Hollow > 0.5 && !input.isFrontFace)
     {
-        s.baseColor = 0.003;
-        s.perceptualSmoothness = 0;
+        // The inside of a wall that was opened: the same stone in deep shade, and never a black hole.
+        s.baseColor *= 0.35;
+        s.perceptualSmoothness = 0.1;
         s.metallic = 0;
+        NightFlatten(0.7, normalTS);
         return;
     }
 #endif
@@ -268,7 +293,7 @@ void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, in
     // Streaks where water runs down walls.
     float run = saturate((NightNoise(float2((p.x + p.z) * 0.9, p.y * 0.05)).r - 0.52) * 4) * (1 - saturate(abs(n.y) * 2)) * _Porous;
     s.baseColor *= 1 - 0.28 * run;
-    NightWeather(input, p, s.ambientOcclusion, _Porous, _Puddles, run * 0.25, s, normalTS);
+    NightWeather(input, p, s.ambientOcclusion, _Porous, _Puddles, run * 0.25, 0, s, normalTS);
 }
 
 void NightGlow(FragInputs input, float2 uv, SurfaceData s, inout BuiltinData b)

@@ -1,5 +1,6 @@
 import { collidersFor } from '@tln/game/world/colliders';
 import { DETAIL_BOXES, DETAIL_ROUND, isDetail } from '../detail/solids';
+import { readFileSync } from 'node:fs';
 import { toWorld, type Collider, type Placement } from '@tln/game/world/types';
 
 /** Solids of the dressing. Rules/World/Solids.cs repeats these numbers, and DressingTests.cs compares the two. */
@@ -21,7 +22,7 @@ export function solidsFor(pl: Placement): Collider[] {
   const boxes: Box[] | undefined = BOXES[pl.kind] ?? DETAIL_BOXES[pl.kind]; if (boxes) return boxes.map(at); if (isDetail(pl.kind)) return [];
   switch (pl.kind) {
     case 'terrace': return [at([0, p.h / 2, 0, p.w / 2 + 0.06, p.h / 2, p.d / 2 + 0.06])];
-    case 'bed': return [at([0, 0.2, 0, p.w / 2, 0.2, p.d / 2])];
+    case 'bed': return [at([0, 0.15, 0, p.w / 2, 0.15, p.d / 2])];
     case 'rail': return [at([0, 0.8, 0, p.len / 2, 0.8, 0.15])];
     case 'lowwall': return [at([0, 0.42, 0, p.len / 2, 0.42, 0.28])];
     case 'chainrow': return [at([0, 0.45, 0, p.len / 2 + 0.15, 0.45, 0.17])];
@@ -31,4 +32,19 @@ export function solidsFor(pl: Placement): Collider[] {
     case 'crosses': return Array.from({ length: p.n }, (_, i) => at([(i - (p.n - 1) / 2) * 1.05, 0.5, 0, 0.2, 0.5, 0.35]));
     default: return collidersFor(pl);
   }
+}
+
+/**
+ * Solids that follow the mesh, made by unity/Tools/ClipAudit/fit.py for each mesh whose own solid is wrong. In Unity space, so x
+ * turns round. `more` is added to the usual solids instead of taking their place.
+ */
+type Fit = ['box', x: number, z: number, hx: number, hz: number, top: number] | ['cyl', x: number, z: number, r: number, top: number];
+export const FITTED = JSON.parse(readFileSync(new URL('./fitted.json', import.meta.url), 'utf8')) as Record<string, { more?: boolean; list: Fit[] }>;
+/** The piers of the bridge, below its deck: x, y, z and half sizes. Fitted.cs repeats them. */
+const PIERS: Box[] = [[0, -3.6, -21, 3.6, 3.4, 1.7], [0, -3.6, 21, 3.6, 3.4, 1.7], ...[-7, 7].flatMap((z): Box[] => [[0, -3.6, z, 3.6, 3.4, 1.8], [0, -3.6, z, 4.5, 3.4, 1.3]])];
+export function fitted(pl: Placement, mesh: string): Collider[] {
+  if (pl.kind === 'bridge') return [...solidsFor(pl), ...PIERS.map((b): Collider => { const [x, z] = toWorld(pl.x, pl.z, pl.yaw, b[0], b[2]); return { t: 'box', x, y: pl.y + b[1], z, hx: b[3], hy: b[4], hz: b[5], yaw: pl.yaw }; })];
+  const f = FITTED[mesh]; if (!f || FLAT.has(pl.kind)) return solidsFor(pl);
+  const k = pl.scale, own = f.list.map((s): Collider => { const [wx, wz] = toWorld(pl.x, pl.z, pl.yaw, -s[1] * k, s[2] * k); return s[0] === 'box' ? { t: 'box', x: wx, y: pl.y + (s[5] / 2) * k, z: wz, hx: s[3] * k, hy: (s[5] / 2) * k, hz: s[4] * k, yaw: pl.yaw } : { t: 'cyl', x: wx, y: pl.y + (s[4] / 2) * k, z: wz, r: s[3] * k, hh: (s[4] / 2) * k }; });
+  return f.more ? [...solidsFor(pl), ...own] : own;
 }

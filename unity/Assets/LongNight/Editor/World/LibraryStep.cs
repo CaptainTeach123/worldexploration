@@ -14,7 +14,7 @@ namespace LongNight.Editor.World
     /// <summary>Gathers everything that is brought to the player while he walks into one asset, Built/World.asset.</summary>
     public static class LibraryStep
     {
-        [BuildStep(130, "Library of the world", Version = 2)]
+        [BuildStep(130, "Library of the world", Version = 3)]
         public static void Run()
         {
             WorldFile world = JsonFile.Read<WorldFile>(Paths.World + "world.json");
@@ -31,6 +31,7 @@ namespace LongNight.Editor.World
 
             library.heights = new TextAsset[grid.Count];
             library.ground = new Texture2D[grid.Count];
+            library.ways = new Texture2D?[grid.Count];
             library.plants = new TextAsset?[grid.Count];
             var planted = new HashSet<string>(instances.undergrowth.tiles.Select(t => t.tile));
             for (int i = 0; i < grid.Count; i++)
@@ -38,6 +39,7 @@ namespace LongNight.Editor.World
                 string tile = $"{i % grid.columns}_{i / grid.columns:00}";
                 library.heights[i] = Need<TextAsset>($"{Paths.World}Terrain/height_{tile}.bytes");
                 library.ground[i] = Need<Texture2D>($"{Paths.World}Terrain/ground_{tile}.png");
+                if (world.road.tiles.Contains(tile)) library.ways[i] = Need<Texture2D>($"{Paths.World}Terrain/way_{tile}.png");
                 if (planted.Contains(tile)) library.plants[i] = Need<TextAsset>($"{Paths.World}{instances.undergrowth.files.Replace("{tile}", tile)}");
             }
             library.trees = Need<TextAsset>(Paths.World + instances.trees.file);

@@ -33,3 +33,6 @@
 - **Open doors cannot be entered.** Eighteen houses show a room behind an open door, and the whole house is still one solid. Nothing tells the player so.
 - **Shutters and doors do not move yet.** The server says which are open, and `NightWorld.HouseTold` passes it on. So far it only changes the light in the windows, since the shutters are part of the mesh of each house.
 - **Rooms behind panes are guessed.** The shader places floors by the usual storey height, so in grand houses a floor can lie up to 0.7 m too low.
+- **The cottage and the ruined chapel stand on a slope.** Their floor is up to 0.8 m and 1.3 m off the ground that people walk on, so feet go under the floor or the ground covers it. Foundations close the gap outside. The land under them must be levelled.
+- **Roofs and beam ends of houses in a row reach into the neighbour** by up to 37 cm, along 64 party walls.
+- **The piers under the bridge have no solid.**

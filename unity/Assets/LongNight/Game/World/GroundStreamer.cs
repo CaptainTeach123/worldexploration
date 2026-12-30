@@ -137,6 +137,8 @@ namespace LongNight.World
             o.AddComponent<MeshFilter>().sharedMesh = mesh;
             MeshRenderer renderer = o.AddComponent<MeshRenderer>();
             renderer.shadowCastingMode = ShadowCastingMode.On;
+            // Lamps keep what stands still in their shadow maps. See LampField.
+            renderer.staticShadowCaster = true;
             return new Piece { Object = o, Mesh = mesh, Renderer = renderer };
         }
 
@@ -147,6 +149,8 @@ namespace LongNight.World
             TileGrid g = _library.grid;
             m = new Material(_library.groundMaterial) { hideFlags = HideFlags.DontSave };
             m.SetTexture(ShaderIds.GroundTile, _library.ground[tile]);
+            // Without one the shader takes white, which means that no road is near.
+            if (_library.ways[tile] != null) m.SetTexture(ShaderIds.GroundWay, _library.ways[tile]);
             m.SetVector(ShaderIds.GroundRect, new Vector4(g.Left(tile), g.Near(tile), g.tile, 0));
             return _materials[tile] = m;
         }

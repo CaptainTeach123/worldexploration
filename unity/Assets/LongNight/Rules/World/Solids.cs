@@ -79,7 +79,7 @@ namespace LongNight.Rules
                 case "vigil": shape.Box(0, 0.25, -0.05, 0.48, 0.25, 0.24); break;
                 case "kneeler": Block(0.2, 0.75, 0.2, 0.25); break;
                 case "terrace": Block(p.Sizes["h"] / 2, p.Sizes["w"] / 2 + 0.06, p.Sizes["h"] / 2, p.Sizes["d"] / 2 + 0.06); break;
-                case "bed": Block(0.2, p.Sizes["w"] / 2, 0.2, p.Sizes["d"] / 2); break;
+                case "bed": Block(0.15, p.Sizes["w"] / 2, 0.15, p.Sizes["d"] / 2); break;
                 case "rail": Block(0.8, p.Sizes["len"] / 2, 0.8, 0.15); break;
                 case "lowwall": Block(0.42, p.Sizes["len"] / 2, 0.42, 0.28); break;
                 case "chainrow": Block(0.45, p.Sizes["len"] / 2 + 0.15, 0.45, 0.17); break;

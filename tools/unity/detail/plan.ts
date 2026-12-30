@@ -1,8 +1,8 @@
 import type { Collider, Placement } from '@tln/game/world/types';
-import { toWorld } from '@tln/game/world/types';
+import { CHUNK, toWorld } from '@tln/game/world/types';
 import { placementId } from '@tln/game/world/worldMap';
 import { makeRng, pick, range } from '@tln/shared/math';
-import { dress, type Dressing, type MarkName } from '../dressing/plan';
+import { dress, under, type Dressing, type MarkName } from '../dressing/plan';
 import { solidsFor } from '../dressing/solids';
 import { before, front } from './front';
 import { TRADES } from './kit/street';
@@ -23,7 +23,8 @@ export type WallMark = (typeof WALL_MARKS)[number];
 export interface Wall { i: number; x: number; y: number; z: number; yaw: number; w: number; h: number }
 /** Something that moves by itself. See ./life.ts. */
 export interface Living { kind: 'smoke' | 'drip' | 'moth' | 'eddy' | 'candle' | 'runnel' | 'fly' | 'steam'; x: number; y: number; z: number; yaw: number; size: number }
-export interface Detail extends Dressing { walls: Wall[]; living: Living[]; told: { story: Story; x: number; z: number; missing: string[] }[]; count: Record<string, number> }
+/** `lean` is the slope of the ground under each thing that lies on it, rising along x and z. What stands as a solid goes down to the lowest ground instead. */
+export interface Detail extends Dressing { lean: Map<Placement, [number, number]>; walls: Wall[]; living: Living[]; told: { story: Story; x: number; z: number; missing: string[] }[]; count: Record<string, number> }
 
 const TAU = Math.PI * 2, HP = Math.PI / 2;
 let made: Detail | null = null;
@@ -41,14 +42,29 @@ export function detailed(): Detail {
   const steps = base.settlements.filter((h) => h.kind === 'house').map((h) => before(h, front(h).x, 1.15)), onStep = (c: Collider): boolean => { const R = c.t === 'cyl' ? c.r : Math.hypot(c.hx, c.hz); return steps.some(([x, z]) => { if (Math.hypot(x - c.x, z - c.z) > R + 0.95) return false; if (c.t === 'cyl') return true; const s = Math.sin(c.yaw), k = Math.cos(c.yaw), dx = x - c.x, dz = z - c.z; return Math.abs(dx * k - dz * s) < c.hx + 0.85 && Math.abs(dx * s + dz * k) < c.hz + 0.85; }); };
   /** Slope over the footprint of a thing, in metres. Nothing is set down where one side would hang in the air. */
   const tilt = (x: number, z: number, r: number): number => { const h = [0, 1, 2, 3].map((i) => ground(x + Math.sin(i * HP) * r, z + Math.cos(i * HP) * r)); return Math.max(...h) - Math.min(...h); };
+  const lean: Detail['lean'] = new Map();
+  /** The pavement before a house lies 2 cm above the street. */
+  const fronts = base.settlements.filter((h) => h.kind === 'house'), paved = (x: number, z: number): number => (fronts.some((h) => { const dx = x - h.x, dz = z - h.z; if (Math.abs(dx) + Math.abs(dz) > 16) return false; const s = Math.sin(h.yaw), c = Math.cos(h.yaw), out = dx * s + dz * c - h.p!.d / 2; return Math.abs(dx * c - dz * s) < h.p!.w / 2 && out > 0 && out < 1.55; }) ? 0.02 : 0);
+  /** Lays a small thing on the ground: along its slope, and so low that no side of it hangs in the air. */
+  const rest = (p: Placement, r: number): Placement => {
+    const e = Math.max(0.45, r * 0.8), gx = (ground(p.x + e, p.z) - ground(p.x - e, p.z)) / (2 * e), gz = (ground(p.x, p.z + e) - ground(p.x, p.z - e)) / (2 * e), y = ground(p.x, p.z);
+    let low = 0; for (let i = 0; i < 8; i++) { const dx = Math.sin(i * 0.7854) * e, dz = Math.cos(i * 0.7854) * e; low = Math.min(low, ground(p.x + dx, p.z + dz) - y - gx * dx - gz * dz); }
+    if (Math.hypot(gx, gz) > 0.01) lean.set(p, [gx, gz]); p.y = y + low + paved(p.x, p.z) + 0.008; return p;
+  };
   const add = (p: Placement, into: Placement[]): void => { into.push(p); count[p.kind] = (count[p.kind] ?? 0) + 1; };
 
+  /** Low solid things that would vanish into a slope. */
+  const LOWLY = new Set(['chattel', 'coldcamp', 'barrow', 'mortar']);
+  const woods = new Map<string, Placement[]>();
+  /** Whether a trunk or a rock of the wild wood stands there. */
+  const grown = (x: number, z: number, r: number): boolean => { if (Math.hypot(x, z) < 170) return false; const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = `${cx + i},${cz + j}`; let l = woods.get(k); if (!l) woods.set(k, (l = base.scatter(cx + i, cz + j))); if (l.some((t) => t.kind !== 'sapling' && Math.hypot(t.x - x, t.z - z) < ({ oak: 0.95, oldoak: 2, pine: 0.5, dead: 0.55, rock: 1.05 }[t.kind] ?? 0.5) * t.scale + r)) return true; } return false; };
   /** Sets a thing on the ground where it has room. `need` 0 lets small things of one scene stand close together. */
   const put = (kind: string, x: number, z: number, yaw: number, p?: Record<string, number>, o: { scale?: number; near?: number; steep?: number } = {}): boolean => {
-    const k = DETAIL_KINDS[kind], R = k.room * (o.scale ?? 1), pl: Placement = { kind, x, y: ground(x, z), z, yaw, scale: o.scale ?? 1, seed: seed(), p }, own = solidsFor(pl);
+    const k = DETAIL_KINDS[kind], R = k.room * (o.scale ?? 1); if (grown(x, z, R * 0.6)) return false;
+    const pl: Placement = { kind, x, y: ground(x, z), z, yaw, scale: o.scale ?? 1, seed: seed(), p }, own = solidsFor(pl);
     if (tilt(x, z, Math.max(0.3, R * 0.8)) > (o.steep ?? 0.16) + R * 0.1 || crowded(x, z, R * (o.near ?? 1))) return false;
-    if (own.length) { if (!own.every((c) => free(c, 0.08) && !onStep(c))) return false; own.forEach(block); add(pl, d.solid); }
-    else { for (let i = 0; i < 9; i++) { const a = (i / 8) * TAU, e = i < 8 ? R * 0.85 : 0; if (hit(x + Math.sin(a) * e, z + Math.cos(a) * e, 0.05)) return false; } if (inWay(x, z, R * 0.6)) return false; add(pl, d.flat); }
+    if (own.length) { if (!own.every((c) => free(c, 0.08) && !onStep(c))) return false; const ring = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ground(x + Math.sin(i * 0.7854) * R * 0.9, z + Math.cos(i * 0.7854) * R * 0.9)), [a, b] = under(pl, ground), lo = Math.min(a, ...ring), hi = Math.max(b, ...ring); if (hi - lo > (LOWLY.has(kind) ? 0.14 : 0.3)) return false; if (hi - lo > 0.01) pl.y = Math.min(pl.y, lo - 0.02); own.forEach(block); add(pl, d.solid); }
+    else { for (let i = 0; i < 9; i++) { const a = (i / 8) * TAU, e = i < 8 ? R * 0.85 : 0; if (hit(x + Math.sin(a) * e, z + Math.cos(a) * e, 0.05)) return false; } if (inWay(x, z, R * 0.6)) return false; add(rest(pl, R), d.flat); }
     keepFree(x, z, R); return true;
   };
   /** Hangs a thing on a wall or in the air. */
@@ -56,6 +72,8 @@ export function detailed(): Detail {
   const wall = (n: WallMark, x: number, y: number, z: number, yaw: number, w: number, h: number): void => { walls.push({ i: WALL_MARKS.indexOf(n), x, y, z, yaw, w, h }); };
   const live = (kind: Living['kind'], x: number, y: number, z: number, yaw = 0, size = 1): void => { living.push({ kind, x, y, z, yaw, size }); };
   const glow = (x: number, z: number, h: number, k = 1): void => { d.lights.push({ x, y: ground(x, z) + h, z, r: 1, g: 0.55, b: 0.2, intensity: 5 * k, radius: 6, kind: 'candle' }); };
+
+  for (const p of d.flat) if (['slabs', 'court'].includes(p.kind) && Math.hypot(p.x, p.z) > 118) { rest(p, p.kind === 'court' ? 3.5 : 1.6); p.y += 0.02; }
 
   // --- Scenes ----------------------------------------------------------------------------------------------------------
   for (const s of STORIES) {
@@ -152,8 +170,8 @@ export function detailed(): Detail {
   for (const p of base.pois) if (p.id !== 'gravehaven' && p.id !== 'abbey') heap(p.x, p.z, 4, Math.min(16, p.radius), p.radius > 12 ? 7 : 4, CAMP, p.id === 'caravan' ? ['pool', 'drag', 'spatter', 'papers', 'straw', 'claws'] : ['straw', 'fewleaves', 'damp', 'moss', 'papers']);
 
   // Washing across the streets where two fronts face each other. It hangs above every head.
-  for (const a of houses) for (const c of houses) {
-    if (a.x >= c.x && a.z >= c.z) continue; const fa = Math.sin(a.yaw - c.yaw - Math.PI), dx = c.x - a.x, dz = c.z - a.z; if (Math.abs(fa) > 0.05 || Math.cos(a.yaw - c.yaw) > 0) continue;
+  for (const a of houses) for (const c of houses.slice(houses.indexOf(a) + 1)) {
+    const fa = Math.sin(a.yaw - c.yaw - Math.PI), dx = c.x - a.x, dz = c.z - a.z; if (Math.abs(fa) > 0.05 || Math.cos(a.yaw - c.yaw) > 0) continue;
     const s = Math.sin(a.yaw), k = Math.cos(a.yaw), along = dx * k - dz * s, apart = dx * s + dz * k - a.p!.d / 2 - c.p!.d / 2; if (apart < 4 || apart > 13 || Math.abs(along) > 1.4 || a.p!.floors < 2 || c.p!.floors < 2 || q() < 0.42) continue;
     const len = Math.round((apart - 0.9) * 2) / 2, [x, z] = toWorld(a.x, a.z, a.yaw, along / 2, a.p!.d / 2 + apart / 2); hang('washing', x, a.y + 6.0, z, a.yaw + HP, { len });
   }
@@ -178,5 +196,5 @@ export function detailed(): Detail {
     if (q() < 0.4) live('eddy', b.x, ground(b.x, b.z), b.z, turn);
     if (q() < 0.3) { const w = t.road.beside(s + 3, side * range(q, 4.4, 6)); if (!hit(w.x, w.z, 0.2)) hang('web', w.x, ground(w.x, w.z) + 0.22, w.z, turn, { v: 2, s: range(q, 0.5, 0.9) < 0.7 ? 0.6 : 0.85 }); }
   }
-  made = { ...d, walls, living, told, count }; return made;
+  made = { ...d, lean, walls, living, told, count }; return made;
 }
