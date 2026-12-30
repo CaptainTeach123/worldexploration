@@ -15,6 +15,8 @@ namespace LongNight.Balance
         public double Reserve = 30;
         /// <summary>Goes on striking although a blow is coming.</summary>
         public double Greed = 0.05;
+        /// <summary>Health below which they see to a wound. At 55 somebody with 100 leaves the first heavy blow alone, and the next may be the last.</summary>
+        public double DressesBelow = 55;
         /// <summary>Health below which they give up and try to get away. Zero never does.</summary>
         public double FleeBelow;
         /// <summary>They use up bandages until this many are left, and only then run.</summary>
@@ -24,6 +26,9 @@ namespace LongNight.Balance
         public static readonly Temper Careful = new Temper();
         /// <summary>The same player some evenings later.</summary>
         public static readonly Temper Practised = new Temper { FirstSlip = 0.08, Slip = 0.06, Greed = 0.02, Timing = 0.045 };
+        /// <summary>The same two, who see to a wound after the first heavy blow.</summary>
+        public static readonly Temper Mindful = new Temper { DressesBelow = 70 };
+        public static readonly Temper MindfulPractised = new Temper { FirstSlip = 0.08, Slip = 0.06, Greed = 0.02, Timing = 0.045, DressesBelow = 70 };
         public static readonly Temper Careless = new Temper { Reaction = 0.4, FirstSlip = 0.5, Slip = 0.4, Lore = false, Reserve = 8, Greed = 0.45, Timing = 0.1 };
         /// <summary>Somebody clumsy who has met one beast, has been told that running is allowed, and does so when it goes badly.</summary>
         public static readonly Temper Warned = new Temper { Reaction = 0.4, FirstSlip = 0.5, Slip = 0.4, Lore = false, Reserve = 8, Greed = 0.3, Timing = 0.1, FleeBelow = 60, KeepsBandages = 99 };

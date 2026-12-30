@@ -96,6 +96,8 @@ namespace LongNight.Rules
         public double AuraReadyAt { get; set; }
         /// <summary>What the shadow has taken from her since she became it.</summary>
         public double ShadowTook { get; set; }
+        /// <summary>It has taken all that she can spare. It harms nothing more, and she turns back as soon as she is able to.</summary>
+        public bool IsSpent { get; set; }
         /// <summary>Health that a spell and a herb will still give to this player.</summary>
         public double Soothing { get; set; }
         public double Herb { get; set; }

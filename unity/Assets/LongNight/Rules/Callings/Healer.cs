@@ -22,26 +22,56 @@ namespace LongNight.Rules
         /// <summary>Where a spell leaves her, and where it arrives, in metres above the feet.</summary>
         private const double Eyes = 1.4, Heart = 1.0;
 
+        private enum Bar { None, NoSpells, Shadow, TooSoon, Spent, Nobody, Fallen, Whole, TooFar, Hidden }
+
         /// <summary>What stops her from healing somebody, or null when nothing does.</summary>
         /// <param name="wait">Seconds until she can cast again.</param>
         /// <param name="q">Null when there is nobody of that name.</param>
         public static string? WhyNotCast(Body b, double mana, double wait, in Patient? q, IPhysics physics)
         {
-            if (b.Calling != CallingId.Professor) return "You know no spells.";
-            if (b.Aura == AuraKind.Shadow) return "The shadow heals nobody.";
-            if (wait > 0) return "Not so soon after the last.";
-            return mana < Healing.SpellCost ? "Your strength is spent. It returns when you walk into Gravehaven." : WhyNotReach(b, q, physics);
+            return Say(Find(b, mana, wait, q, physics), q);
         }
 
+        /// <summary>The same question without the words, for whoever asks it in every frame.</summary>
+        public static bool CanCast(Body b, double mana, double wait, in Patient? q, IPhysics physics) => Find(b, mana, wait, q, physics) == Bar.None;
+
         /// <summary>What stops a spell from reaching somebody or from doing them any good.</summary>
-        internal static string? WhyNotReach(Body b, in Patient? to, IPhysics physics)
+        internal static string? WhyNotReach(Body b, in Patient? q, IPhysics physics) => Say(FindOnTheWay(b, q, physics), q);
+
+        private static Bar Find(Body b, double mana, double wait, in Patient? q, IPhysics physics)
         {
-            if (!(to is Patient q)) return "There is nobody there.";
-            if (q.Health <= 0) return $"{q.Name} has fallen. No spell lifts them, only hands.";
-            if (q.Health >= 1) return q.IsHerself ? "You have no wound to close." : $"{q.Name} has no wound to close.";
-            if (q.IsHerself) return null;
-            if (GameMath.Distance(b.X, b.Z, q.X, q.Z) > Healing.SpellReach) return $"{q.Name} is too far away.";
-            return CanSee(b, q, physics) ? null : $"You cannot see {q.Name} from here.";
+            if (b.Calling != CallingId.Professor) return Bar.NoSpells;
+            if (b.Aura == AuraKind.Shadow) return Bar.Shadow;
+            if (wait > 0) return Bar.TooSoon;
+            return mana < Healing.SpellCost ? Bar.Spent : FindOnTheWay(b, q, physics);
+        }
+
+        private static Bar FindOnTheWay(Body b, in Patient? to, IPhysics physics)
+        {
+            if (!(to is Patient q)) return Bar.Nobody;
+            if (q.Health <= 0) return Bar.Fallen;
+            if (q.Health >= 1) return Bar.Whole;
+            if (q.IsHerself) return Bar.None;
+            if (GameMath.Distance(b.X, b.Z, q.X, q.Z) > Healing.SpellReach) return Bar.TooFar;
+            return CanSee(b, q, physics) ? Bar.None : Bar.Hidden;
+        }
+
+        private static string? Say(Bar bar, in Patient? to)
+        {
+            Patient q = to.GetValueOrDefault();
+            switch (bar)
+            {
+                case Bar.None: return null;
+                case Bar.NoSpells: return "You know no spells.";
+                case Bar.Shadow: return "The shadow heals nobody.";
+                case Bar.TooSoon: return "Not so soon after the last.";
+                case Bar.Spent: return "Your strength is spent. It returns when you walk into Gravehaven.";
+                case Bar.Fallen: return $"{q.Name} has fallen. No spell lifts them, only hands.";
+                case Bar.Whole: return q.IsHerself ? "You have no wound to close." : $"{q.Name} has no wound to close.";
+                case Bar.TooFar: return $"{q.Name} is too far away.";
+                case Bar.Hidden: return $"You cannot see {q.Name} from here.";
+                default: return "There is nobody there.";
+            }
         }
 
         private static bool CanSee(Body b, in Patient q, IPhysics physics)

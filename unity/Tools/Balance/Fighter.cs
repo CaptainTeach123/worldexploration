@@ -296,7 +296,7 @@ namespace LongNight.Balance
 
         private ItemId? Healing(in EntityState noticed, double d)
         {
-            if (_now!.Self.Health + _now.Self.Mending >= 55 || d < 3.5 || _now.Telegraphs.Count > 0) return null;
+            if (_now!.Self.Health + _now.Self.Mending >= _temper.DressesBelow || d < 3.5 || _now.Telegraphs.Count > 0) return null;
             foreach (ItemId i in new[] { ItemId.Broth, ItemId.Stew, ItemId.Bandage, ItemId.Yarrow, ItemId.Bread }) if (_now.Self.Pack[i] > 0) return i;
             return null;
         }

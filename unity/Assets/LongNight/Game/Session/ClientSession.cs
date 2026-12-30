@@ -141,6 +141,14 @@ namespace LongNight.Session
             return Healer.WhyNotCast(_prediction.Body, self.Mana, self.SpellWait - SinceSnapshot, PatientOf(target), _physics);
         }
 
+        /// <summary>Whether nothing stops it. This makes no words, so it may be asked in every frame.</summary>
+        public bool CanCast(int target)
+        {
+            if (_prediction == null || Snapshot == null) return false;
+            SelfState self = Snapshot.Self;
+            return Healer.CanCast(_prediction.Body, self.Mana, self.SpellWait - SinceSnapshot, PatientOf(target), _physics);
+        }
+
         /// <summary>What stops a Professor from changing her aura, or null when nothing does.</summary>
         public string? WhyNotTurn(AuraKind to)
         {

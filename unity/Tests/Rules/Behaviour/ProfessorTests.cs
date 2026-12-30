@@ -202,6 +202,59 @@ namespace LongNight.Rules.Tests
             Assert.That(t.P.Body.Aura, Is.EqualTo(AuraKind.Mending)); Assert.That(t.LastToast, Does.Contain("too little left"));
         }
 
+        /// <summary>A little healing is not a little more to pay with.</summary>
+        [TestCase(0.0), TestCase(Healing.HerbHeals)]
+        public void ItLetsGoOfHerAlthoughAnotherHealsHer(double herb)
+        {
+            Scene t = Together(2, CallingId.Professor);
+            t.BecomeTheShadow();
+            Beast b = Wake(t, 4);
+            // A herb gives more than the shadow takes, so it matters only once she is below twelve, after a blow.
+            t.P.Health = herb > 0 ? 11.9 : 12.1; t.P.Herb = herb; t.Run(0.2);
+            Assert.That(t.P.Body.Action, Is.EqualTo(ActionId.TurnLight));
+            double left = b.Health; t.Run(1.2);
+            Assert.That(b.Health, Is.EqualTo(left), "it harms nothing more");
+            t.Run(0.4);
+            Assert.That((t.P.Body.Aura, t.P.IsUp), Is.EqualTo((AuraKind.Mending, true)));
+            Assert.That(t.P.Health, Is.GreaterThan(Healing.ShadowLeaves));
+            // And it can be done again afterwards.
+            t.P.Health = 60; t.Run(Healing.TurnWait); t.BecomeTheShadow(); left = b.Health; t.Run(1);
+            Assert.That(b.Health, Is.LessThan(left)); Assert.That(t.P.Body.Aura, Is.EqualTo(AuraKind.Shadow));
+        }
+
+        [Test]
+        public void ItLetsGoByItselfFromFourteenBesideAnotherProfessor()
+        {
+            Scene t = Together(2, CallingId.Professor);
+            t.BecomeTheShadow(); t.P.Health = 14; t.Run(6);
+            Assert.That(t.P.Body.Aura, Is.EqualTo(AuraKind.Mending));
+        }
+
+        [Test]
+        public void ItLetsGoEvenWhenABlowBreaksTheTurningBack()
+        {
+            Scene t = Together(2, CallingId.Professor);
+            t.BecomeTheShadow();
+            Beast b = Wake(t, 4);
+            t.P.Health = 12.01; t.Run(0.3);
+            Assert.That(t.P.Body.Action, Is.EqualTo(ActionId.TurnLight));
+            t.P.Health = 70; t.P.Body.Begin(ActionId.Stagger);
+            double left = b.Health; t.Run(3);
+            Assert.That(b.Health, Is.EqualTo(left)); Assert.That(t.P.Body.Aura, Is.EqualTo(AuraKind.Mending));
+        }
+
+        [Test]
+        public void ABeastThatChangesItsMannerHardlyFeelsIt()
+        {
+            Scene t = Together();
+            t.BecomeTheShadow();
+            Beast b = Wake(t, 4);
+            b.States.Go(Fight.Turn); t.P.Health = 60;
+            double before = b.Health; t.Run(1);
+            Assert.That(b.States.Current, Is.EqualTo(Fight.Turn));
+            Assert.That(before - b.Health, Is.EqualTo(Healing.ShadowHarm * 0.2).Within(0.1));
+        }
+
         [Test]
         public void ItSlaysAndTurnsBeastsAsABladeDoes()
         {

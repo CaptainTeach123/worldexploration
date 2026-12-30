@@ -29,6 +29,8 @@ namespace LongNight.Interface
         /// <summary>Whom the spell of a Professor would go to, and null when it would go to herself.</summary>
         public string? patient;
         public int patientId;
+        /// <summary>That companion has a wound that a spell can close.</summary>
+        public bool canMendPatient;
         public float dt;
     }
 
@@ -309,11 +311,11 @@ namespace LongNight.Interface
             if (!has) return;
             _mana.Tone(self.Aura == AuraKind.Shadow ? Dark : Strength);
             _mana.Set((float)(self.Mana / self.MaxMana), 0, f.dt * 2);
-            int key = Words.CraftKey(self, f.patientId) * 2 + (f.gamepad ? 1 : 0);
+            int key = Words.CraftKey(self, f.patientId, f.canMendPatient) * 2 + (f.gamepad ? 1 : 0);
             // Keys may be changed at any time, so the words are made anew now and then.
             if (key == _craftShown && Time.frameCount % 60 != 0) return;
             _craftShown = key;
-            Words.Crafts(self, f.patient, _craft);
+            Words.Crafts(self, f.patient, f.canMendPatient, _craft);
             for (int i = 0; i < _craft.Length; i++)
             {
                 _craftKeys[i].Say(KeyName(_craft[i].Action)); _craftTexts[i].Say(_craft[i].Text);

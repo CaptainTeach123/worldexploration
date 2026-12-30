@@ -196,9 +196,9 @@ The recordings were made without beasts, and leave out clues, folklore, death an
 
 **The Professor** (`Server/GameServer.Professor.cs`, numbers in `Healing`). `CastMessage(id)` heals a player, her own id herself, `AuraMessage(kind)` changes her aura, and `UseMessage(ItemId.Yarrow)` shares a herb. Healing herbs are things of the kind `Gather` that only she is told of.
 
-- **Send the first two through `ClientSession.Send`.** It begins the act in the predicted body in the same frame, unless `Healer` says that the server will refuse it. `ClientSession.WhyNotCast` and `WhyNotTurn` give the reason in words, or null.
+- **Send the first two through `ClientSession.Send`.** It begins the act in the predicted body in the same frame, unless `Healer` says that the server will refuse it. `ClientSession.WhyNotCast` and `WhyNotTurn` give the reason in words, or null. `CanCast` makes no words and is the one to ask in every frame.
 - **Such a message keeps its place among the commands.** The server acts on it after the command that was sent before it, and `SelfState.Answered` counts those it has dealt with. So prediction runs them again at the right step and never has to be corrected. Any later act that no button asks for should go the same way: `PlayerStep.Begin`.
-- **On the screen** (`Visit.Craft.cs`, `Effects/Auras.cs`). Y, or a side button of the mouse, casts on the wounded companion whom she points at (`Targets.ToMend`), and on herself when it is nobody, with Alt held, or with U. I turns her into the shadow and back, and N shares a herb. On a gamepad these are LB with RB, LT, RT and the right stick pressed. Rings on the ground are painted once (`RingPicture`) and use the material of the marks, so nothing has to be built anew for them. Nobody has seen any of it in Unity yet.
+- **On the screen** (`Visit.Craft.cs`, `Effects/Auras.cs`). Y, or a side button of the mouse, casts on the companion whom she points at (`Targets.ToMend`), the wounded first, and on herself when it is nobody, with Alt held, or with U. I turns her into the shadow and back, and N shares a herb. On a gamepad these are LB with RB, LT, RT and the right stick pressed. Rings on the ground are painted once (`RingPicture`) and use the material of the marks, so nothing has to be built anew for them. Nobody has seen any of it in Unity yet.
 - **The shadow of herself.** `CharacterState.shadow` goes from 0 to 1 over the act `turn_shadow` and back over `turn_light` (`Shade`). What the body makes of it is up to the character view.
 - **Her sounds** are recipes in `LayerTable`, made of recordings that were there: `cast`, `spell`, `turn_shadow`, `turn_light`.
 - **Her lines are not recorded yet.** `story_professor` and the five `say_*_hail_professor` are silent, and `SoundTests` lists them.
@@ -238,7 +238,17 @@ The table above is that of the four callings of before. Since then, each calling
 | The same and a Professor | 74% | 3.9 |
 | The same and a Professor who could not heal | 45% | 6.2 |
 
-She wins least of all, and what she cannot do with a blade she makes up for by keeping others up. Her bot casts, shares herbs, and becomes the shadow only to finish a beast that has an eighth of its health left. It does best against the hound (63%), whose blows are small enough to mend, and almost never beats the Warden alone.
+She wins least of all, and what she cannot do with a blade she makes up for by keeping others up. Her bot casts, shares herbs, and becomes the shadow only to finish a beast that has an eighth of its health left. It almost never beats the Warden alone: none of 300 careful fights, and 13% of the practised ones.
+
+Against the hound alone this table seems to put her second of the five (careful 63%, merchant 58%, practised 89% against 74%). That comes from the bots and not from her. They see to a wound below 55 health. The hound's first pounce leaves her under that, so she reaches for linen at once, while a merchant with 65 left goes on and dies of the next blows with the linen still in the pack. `mindful` plays the same fights with bots who see to it below 70. Then she is last against every beast, in 300 fights for each number:
+
+| Careful / practised, `mindful` | Hound | Widow | Warden | Voice | Saint | All |
+|---|---|---|---|---|---|---|
+| Soldier | 89 / 99% | 58 / 91% | 73 / 98% | 83 / 87% | 77 / 95% | 76 / 94% |
+| Cook | 98 / 99% | 69 / 90% | 63 / 96% | 69 / 77% | 82 / 94% | 76 / 91% |
+| Merchant | 98 / 99% | 60 / 84% | 42 / 87% | 65 / 73% | 71 / 88% | 67 / 86% |
+| Farmer | 74 / 96% | 28 / 70% | 68 / 95% | 50 / 58% | 57 / 89% | 55 / 82% |
+| Professor | 68 / 94% | 24 / 66% | 0 / 8% | 24 / 37% | 14 / 53% | 26 / 52% |
 
 Of careful bots that ran once their bandages were used up, nearly all got away with their lives.
 

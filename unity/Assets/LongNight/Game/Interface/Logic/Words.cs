@@ -79,21 +79,25 @@ namespace LongNight.Interface
 
         /// <summary>What her spell, her aura and her herbs would do now, in that order.</summary>
         /// <param name="whom">The companion whom she points at, or null for herself.</param>
-        public static void Crafts(SelfState self, string? whom, Craft[] into)
+        /// <param name="canMend">Whether that companion has a wound that a spell can close.</param>
+        public static void Crafts(SelfState self, string? whom, bool canMend, Craft[] into)
         {
-            bool shadow = self.Aura == AuraKind.Shadow, whole = whom == null && self.Health >= self.MaxHealth;
+            bool shadow = self.Aura == AuraKind.Shadow, needed = whom == null ? self.Health < self.MaxHealth : canMend;
             into[0] = new Craft(PlayAction.Mend, shadow ? "The shadow heals nobody" : self.Mana < Healing.SpellCost ? "Spent, until Gravehaven" : self.SpellWait > 0 ? $"Mend, in {Whole(self.SpellWait)}" : whom != null ? $"Mend {whom}" : "Mend yourself",
-                !shadow && !whole && self.Mana >= Healing.SpellCost && self.SpellWait <= 0);
+                !shadow && needed && self.Mana >= Healing.SpellCost && self.SpellWait <= 0);
             string turn = shadow ? "Be yourself" : "Be the shadow";
             into[1] = new Craft(PlayAction.Shade, self.AuraWait > 0 ? $"{turn}, in {Whole(self.AuraWait)}" : turn, self.AuraWait <= 0 && (shadow || self.Health > Healing.ShadowLeaves));
             int herbs = self.Pack[ItemId.Yarrow];
             into[2] = new Craft(PlayAction.Herb, herbs > 0 ? $"Share yarrow, {herbs}" : "No yarrow", herbs > 0);
         }
 
+        /// <summary>Whether somebody is hurt and on their feet.</summary>
+        public static bool CanMend(in EntityState e) => e.Health > 0 && e.Health < 1;
+
         /// <summary>A number that changes whenever <see cref="Crafts"/> would say something else.</summary>
-        public static int CraftKey(SelfState self, int whom)
+        public static int CraftKey(SelfState self, int whom, bool canMend)
         {
-            int key = whom;
+            int key = whom * 2 + (canMend ? 1 : 0);
             void Add(int n) => key = unchecked(key * 397 + n);
             Add((int)(self.Mana / Healing.SpellCost)); Add(Whole(self.SpellWait)); Add(Whole(self.AuraWait)); Add(self.Pack[ItemId.Yarrow]);
             Add((self.Aura == AuraKind.Shadow ? 1 : 0) + (self.Health >= self.MaxHealth ? 2 : 0) + (self.Health > Healing.ShadowLeaves ? 4 : 0));

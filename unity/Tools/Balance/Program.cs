@@ -8,7 +8,7 @@ namespace LongNight.Balance
 {
     /// <summary>
     /// Tables of fights between bots and beasts.
-    ///   dotnet run -c Release -- [rounds] [names of beasts] [names of callings, for those who are alone] [alone] [two] [four] [careless] [practised] [escape] [first] [warned] [helped]
+    ///   dotnet run -c Release -- [rounds] [names of beasts] [names of callings, for those who are alone] [alone] [two] [four] [careless] [practised] [escape] [first] [warned] [helped] [mindful]
     /// Without names it plays all. Run it after any change to moves, beasts, weapons, callings or trophies.
     /// </summary>
     internal static class Program
@@ -19,7 +19,7 @@ namespace LongNight.Balance
             if (rounds == 0) rounds = 60;
             List<CreatureKind> beasts = Names.Creatures.All.Where(k => args.Contains(k.Name())).ToList();
             if (beasts.Count == 0) beasts = Names.Creatures.All.ToList();
-            string[] sets = { "alone", "two", "four", "careless", "practised", "escape", "first", "warned", "helped" };
+            string[] sets = { "alone", "two", "four", "careless", "practised", "escape", "first", "warned", "helped", "mindful" };
             bool Wants(string set) => args.Contains(set) || !args.Intersect(sets).Any();
 
             CallingId[][] single = Names.Callings.All.Where(c => args.Contains(c.Name()) || !args.Intersect(Names.Callings.All.Select(n => n.Name())).Any()).Select(c => new[] { c }).ToArray();
@@ -37,6 +37,11 @@ namespace LongNight.Balance
             if (Wants("four")) Table("Careful, first attempt, four together", Temper.Careful, full, beasts, rounds);
             if (Wants("helped")) Table("Careful, first attempt, with and without a Professor", Temper.Careful, helped, beasts, rounds);
             if (Wants("practised")) Table("Practised, alone", Temper.Practised, single, beasts, rounds);
+            if (Wants("mindful"))
+            {
+                Table("Careful, alone, and sees to a wound after the first heavy blow", Temper.Mindful, single, beasts, rounds);
+                Table("Practised, alone, and sees to a wound after the first heavy blow", Temper.MindfulPractised, single, beasts, rounds);
+            }
             if (Wants("careless")) Table("Careless, without the lore, alone", Temper.Careless, new[] { new[] { CallingId.Soldier }, new[] { CallingId.Cook } }, beasts, rounds);
             if (Wants("first"))
             {

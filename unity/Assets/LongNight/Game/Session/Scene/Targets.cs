@@ -45,10 +45,16 @@ namespace LongNight.Session
         private const double ByPointer = 2.5, ByStick = 0.5;
         /// <summary>Somebody who is plainly meant but stands too far away is still found, so that the spell does not go to the caster in their place.</summary>
         private const double Farthest = Healing.SpellReach * 1.8;
+        /// <summary>
+        /// So near to the mouse, somebody is plainly meant even when they are whole. Their wound may have closed just before
+        /// the press, and then it has to be refused, and not be spent on a scratch of her own.
+        /// </summary>
+        private const double Plainly = 1.2;
 
         /// <summary>
-        /// The wounded companion whom a Professor points at, or null when it is nobody and the spell is for herself. Whoever
-        /// is whole needs none, and the fallen come last, since no spell lifts them.
+        /// The companion whom a Professor points at, or null when it is nobody and the spell is for herself. The wounded come
+        /// first, then the fallen, since no spell lifts them, and then those who are whole. With the stick, which has only a
+        /// direction, the whole are passed over.
         /// </summary>
         /// <param name="aim">A yaw of the rules, for the stick.</param>
         /// <param name="pointer">Where the mouse points on the ground, or null with a gamepad.</param>
@@ -61,12 +67,13 @@ namespace LongNight.Session
             {
                 Remote r = pair.Value;
                 double health = r.State.Health ?? 1;
-                if (r.State.Kind != EntityKind.Player || health >= 1) continue;
+                bool isWhole = health >= 1;
+                if (r.State.Kind != EntityKind.Player || (isWhole && pointer == null)) continue;
                 double d = GameMath.Distance(r.Pose.X, r.Pose.Z, at.X, at.Z), off;
                 if (pointer is GroundPoint p)
                 {
                     off = p.DistanceTo(r.Pose.X, r.Pose.Z);
-                    if (off > ByPointer || d > Farthest) continue;
+                    if (off > (isWhole && r.Id != last ? Plainly : ByPointer) || d > Farthest) continue;
                 }
                 else
                 {
@@ -74,7 +81,7 @@ namespace LongNight.Session
                     if (angle > ByStick || d > Healing.SpellReach) continue;
                     off = angle * 4 + d * 0.02;
                 }
-                if (health <= 0) off += 10;
+                if (health <= 0) off += 10; else if (isWhole) off += 20;
                 if (r.Id == last) off -= 0.4;
                 if (off < least) { least = off; best = r; }
             }

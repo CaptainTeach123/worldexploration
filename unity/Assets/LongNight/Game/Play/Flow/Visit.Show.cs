@@ -93,7 +93,9 @@ namespace LongNight.Play
             string? prompt = null;
             if (_target != null && !_t.Interface.IsBusy)
             {
-                if (_target.Id != _promptFor || _target.State.Health != _promptHealth) { _promptFor = _target.Id; _promptHealth = _target.State.Health; _prompt = Words.Prompt(_target.State); if (_target.State.Kind == EntityKind.Fire && s.Self.Body.Calling == CallingId.Cook) _prompt += $", or {_t.Input.NameOf(PlayAction.Cook)} to cook"; if (_target.State.Kind == EntityKind.Fire && PhaseOf(s) != DayPhase.Day) _prompt += $", or kneel with {_t.Input.NameOf(PlayAction.Crouch)} and rest"; if (_target.State.Kind == EntityKind.Gather && Words.IsFull(_target.State.Name, s.Self.Pack)) _prompt = Words.FullPrompt(_target.State.Name!); }
+                // What is in the pack counts too: she may share a herb while she stands before the next one.
+                bool isFull = _target.State.Kind == EntityKind.Gather && Words.IsFull(_target.State.Name, s.Self.Pack);
+                if (_target.Id != _promptFor || _target.State.Health != _promptHealth || isFull != _promptFull) { _promptFor = _target.Id; _promptFull = isFull; _promptHealth = _target.State.Health; _prompt = Words.Prompt(_target.State); if (_target.State.Kind == EntityKind.Fire && s.Self.Body.Calling == CallingId.Cook) _prompt += $", or {_t.Input.NameOf(PlayAction.Cook)} to cook"; if (_target.State.Kind == EntityKind.Fire && PhaseOf(s) != DayPhase.Day) _prompt += $", or kneel with {_t.Input.NameOf(PlayAction.Crouch)} and rest"; if (isFull) _prompt = Words.FullPrompt(_target.State.Name!); }
                 prompt = _prompt;
             }
             else _promptFor = -1;
@@ -102,7 +104,7 @@ namespace LongNight.Play
             hud.Step(new HudFrame
             {
                 snapshot = s, cycle = _session.Cycle, stamina = _session.Body?.Stamina ?? 0, prompt = up ? prompt : null, belt = _belt, tracks = _tracks, gamepad = _t.Input.Gamepad, dt = dt,
-                boss = fight ? Species.Of(_danger.Beast!.Value).Name : null, bossHealth = (float)(beast?.State.Health ?? 0), patient = _patient?.State.Name, patientId = _patient?.Id ?? 0, bossWord = beast != null && beast.State.Bare ? "Laid bare" : "",
+                boss = fight ? Species.Of(_danger.Beast!.Value).Name : null, bossHealth = (float)(beast?.State.Health ?? 0), patient = _patient?.State.Name, patientId = _patient?.Id ?? 0, canMendPatient = _patient != null && Words.CanMend(_patient.State), bossWord = beast != null && beast.State.Bare ? "Laid bare" : "",
             });
             if (_t.Settings.ShowsMeasure && Time.frameCount % 20 == 0) hud.Measure(Measure()); else if (!_t.Settings.ShowsMeasure) hud.Measure(null);
         }
@@ -125,6 +127,7 @@ namespace LongNight.Play
 
         private int _promptFor = -1;
         private double? _promptHealth;
+        private bool _promptFull;
         private string? _prompt;
         private float _frameTime = 0.016f;
 

@@ -15,7 +15,7 @@ namespace LongNight.Play
         private PlayAction? _wish;
         private float _wishLeft;
         private GroundPoint? _pointer;
-        /// <summary>The companion whom the spell would go to. Null when it would go to the player.</summary>
+        /// <summary>The companion whom the spell is meant for, even if it would be refused. Null when it is for the player.</summary>
         private Remote? _patient;
 
         private bool IsProfessor => _session.Body?.Calling == CallingId.Professor;
@@ -64,12 +64,12 @@ namespace LongNight.Play
             return true;
         }
 
-        /// <summary>Finds whom she points at, and marks them for as long as a spell could go to them.</summary>
+        /// <summary>Finds whom she points at, and marks them, brightly for as long as a spell could go to them.</summary>
         private void StepCraft(bool up, float dt)
         {
             bool mends = up && IsProfessor && _session.Body!.Aura == AuraKind.Mending && !_t.Interface.IsBusy;
             _patient = mends && !_t.Input.Held(PlayAction.Walk) ? Targets.ToMend(_session.Remotes, _session.View, _intent.Yaw, _pointer, _patient?.Id ?? 0) : null;
-            _auras.Choose(_patient == null ? null : _stage.Find(_patient.Id, _session.Id), _patient != null && _session.WhyNotCast(_patient.Id) == null, dt);
+            _auras.Choose(_patient == null ? null : _stage.Find(_patient.Id, _session.Id), _patient != null && _session.CanCast(_patient.Id), dt);
             _auras.Step(_session, dt);
         }
     }

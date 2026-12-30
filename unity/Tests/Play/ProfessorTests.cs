@@ -91,7 +91,7 @@ namespace LongNight.Play.Tests
         {
             Table t = Sit(4);
             int id = t.Her.Id;
-            Assert.That(t.Her.WhyNotCast(id), Does.Contain("no wound")); Assert.That(t.Her.WhyNotCast(987654), Does.Contain("nobody"));
+            Assert.That(t.Her.WhyNotCast(id), Does.Contain("no wound")); Assert.That(t.Her.WhyNotCast(987654), Does.Contain("nobody")); Assert.That(t.Her.CanCast(id) || t.Her.CanCast(987654), Is.False);
             t.Her.Send(new CastMessage(id)); Assert.That(t.Her.Body!.Action, Is.EqualTo(ActionId.Move));
             t.Him.Send(new CastMessage(t.Him.Id)); Assert.That(t.Him.Body!.Action, Is.EqualTo(ActionId.Move));
             t.Him.Send(new AuraMessage(AuraKind.Shadow)); Assert.That(t.Him.Body!.Action, Is.EqualTo(ActionId.Move));
@@ -99,7 +99,7 @@ namespace LongNight.Play.Tests
             Assert.That(t.Her.Snapshot!.Self.Answered, Is.EqualTo(1));
             // Afterwards the two still count alike.
             t.Player(t.Her).Health = 20; t.Play(0.6);
-            Assert.That(t.Her.WhyNotCast(id), Is.Null);
+            Assert.That(t.Her.WhyNotCast(id), Is.Null); Assert.That(t.Her.CanCast(id));
             t.Her.Send(new CastMessage(id)); bool held = true;
             t.Play(0.8, () => held &= t.Her.Body!.Action == ActionId.Cast);
             Assert.That(held);
@@ -133,7 +133,11 @@ namespace LongNight.Play.Tests
             Remote near = Mate(1, 0, 5, 0.5), beside = Mate(2, 1.5, 5, 0.5), whole = Mate(3, 0.2, 5, 1), fallen = Mate(4, 0, 5.2, 0), beast = Mate(5, 0, 5, 0.5, EntityKind.Hound), far = Mate(6, 0, 18, 0.5);
             Assert.That(Pointed(new GroundPoint(0.1, 5), 0, 0, near, beside, whole, beast), Is.EqualTo(1));
             Assert.That(Pointed(new GroundPoint(1.4, 5), 0, 0, near, beside), Is.EqualTo(2));
-            Assert.That(Pointed(new GroundPoint(0, 5), 0, 0, whole, beast), Is.Zero, "nobody who needs it, so it is for herself");
+            Assert.That(Pointed(new GroundPoint(0, 5), 0, 0, whole, beast), Is.EqualTo(3), "plainly meant, so it is refused and not spent on herself");
+            Assert.That(Pointed(new GroundPoint(0, 5), 0, 0, whole, fallen), Is.EqualTo(4)); Assert.That(Pointed(new GroundPoint(0.2, 5), 0, 3, whole, beside), Is.EqualTo(2), "whoever has a wound comes first");
+            Assert.That(Pointed(new GroundPoint(0, 3), 0, 0, whole), Is.Zero, "only somewhere near them");
+            Assert.That(Pointed(new GroundPoint(0, 3), 0, 3, whole), Is.EqualTo(3), "their wound closed while she pointed at them");
+            Assert.That(Pointed(null, 0, 3, whole), Is.Zero);
             Assert.That(Pointed(new GroundPoint(0, -4), 0, 0, near, beside), Is.Zero);
             Assert.That(Pointed(new GroundPoint(0, 5.2), 0, 0, near, fallen), Is.EqualTo(1), "no spell lifts the fallen");
             Assert.That(Pointed(new GroundPoint(0, 5.2), 0, 0, fallen), Is.EqualTo(4), "but it says so when nobody else is meant");
@@ -173,14 +177,15 @@ namespace LongNight.Play.Tests
         {
             Table t = Sit(1);
             var craft = new Craft[3];
-            SelfState Look(string? whom = null) { SelfState s = t.Her.Snapshot!.Self; Words.Crafts(s, whom, craft); return s; }
+            SelfState Look(string? whom = null, bool canMend = true) { SelfState s = t.Her.Snapshot!.Self; Words.Crafts(s, whom, canMend, craft); return s; }
             Look(); Assert.That(craft.Select(c => c.Action), Is.EqualTo(new[] { PlayAction.Mend, PlayAction.Shade, PlayAction.Herb }));
             Assert.That(craft[0].Text, Is.EqualTo("Mend yourself")); Assert.That(craft[0].IsReady, Is.False, "she is whole"); Assert.That(craft[1].IsReady && craft[2].IsReady);
             Look("Bran"); Assert.That((craft[0].Text, craft[0].IsReady), Is.EqualTo(("Mend Bran", true)));
-            int key = Words.CraftKey(Look(), 0); Assert.That(Words.CraftKey(Look(), t.Him.Id), Is.Not.EqualTo(key));
+            Look("Bran", false); Assert.That((craft[0].Text, craft[0].IsReady), Is.EqualTo(("Mend Bran", false)), "he is whole, or has fallen");
+            int key = Words.CraftKey(Look(), 0, false); Assert.That(Words.CraftKey(Look(), t.Him.Id, true), Is.Not.EqualTo(key)); Assert.That(Words.CraftKey(Look(), t.Him.Id, true), Is.Not.EqualTo(Words.CraftKey(Look(), t.Him.Id, false)));
             t.Player(t.Him).Health = 20; t.Play(0.3); t.Her.Send(new CastMessage(t.Him.Id)); t.Play(1.2);
             Look("Bran"); Assert.That(craft[0].Text, Does.StartWith("Mend, in ")); Assert.That(craft[0].IsReady, Is.False);
-            Assert.That(Words.CraftKey(Look(), 0), Is.Not.EqualTo(key)); Assert.That(Words.Strength(Look()), Does.StartWith("There are 3 more spells"));
+            Assert.That(Words.CraftKey(Look(), 0, false), Is.Not.EqualTo(key)); Assert.That(Words.Strength(Look()), Does.StartWith("There are 3 more spells"));
             t.Player(t.Her).Mana = 10; t.Player(t.Her).Pack[ItemId.Yarrow] = 0; t.Play(3);
             Look("Bran"); Assert.That(craft[0].Text, Is.EqualTo("Spent, until Gravehaven")); Assert.That(craft[2].IsReady, Is.False); Assert.That(Words.WhyNoHerb(Look()), Does.Contain("no yarrow"));
             Assert.That(Words.WhyNoHerb(t.Him.Snapshot!.Self), Does.Contain("work for a professor"));

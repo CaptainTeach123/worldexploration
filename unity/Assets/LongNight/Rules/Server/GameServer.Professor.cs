@@ -43,7 +43,7 @@ namespace LongNight.Rules
             if (b.Aura == aura) return;
             p.AuraReadyAt = Now + Healing.TurnWait;
             if (b.Aura == AuraKind.Mending) _charms.GiveBack(p, p.ShadowTook);
-            p.ShadowTook = 0;
+            p.ShadowTook = 0; p.IsSpent = false;
         }
 
         // --- The spell ---
@@ -152,28 +152,34 @@ namespace LongNight.Rules
 
         /// <summary>
         /// It takes from her and from every beast near, and from the beasts only for as long as she has something to pay
-        /// with. When she has not, it lets go of her by itself.
+        /// with. When she has not, it lets go of her by itself, and whatever heals her from then on does not hold it.
         /// </summary>
         private void StepShadow(ServerPlayer p)
         {
             Body b = p.Body;
-            double cost = Healing.ShadowCost * Dt, paid = Math.Min(cost, p.Health - Healing.ShadowLeaves);
-            if (paid <= 1e-9)
+            double cost = Healing.ShadowCost * Dt, spare = p.Health - Healing.ShadowLeaves;
+            if (!p.IsSpent && spare < cost)
             {
+                p.IsSpent = true;
+                if (spare > 0) { p.Health = Healing.ShadowLeaves; p.ShadowTook += spare; }
+            }
+            if (p.IsSpent)
+            {
+                // In the middle of a stroke, or thrown off her feet, she cannot yet. It is tried again until she can.
                 if (PlayerStep.Begin(b, ActionId.TurnLight, b.Yaw)) { PlaySound(Sounds.TurnLight, b.X, b.Y + 1, b.Z); Toast(p, "The shadow has had all that you can spare, and lets go."); }
                 return;
             }
-            p.Health -= paid; p.ShadowTook += paid;
+            p.Health -= cost; p.ShadowTook += cost;
             // Settlements hold working wards. Nobody hunts from behind them.
             if (Map.IsSanctuary(b.X, b.Z)) return;
             foreach (Beast c in _beasts)
-                if (!c.Asleep && !c.Hidden && c.DistanceTo(b.X, b.Z) - c.Species.Radius <= Healing.AuraRadius) Waste(c, p, Healing.ShadowHarm * Dt * paid / cost);
+                if (!c.Asleep && !c.Hidden && c.DistanceTo(b.X, b.Z) - c.Species.Radius <= Healing.AuraRadius) Waste(c, p, Healing.ShadowHarm * Dt);
         }
 
         /// <summary>Harms a beast without a blow. It loses no footing by it, but it knows well enough where that comes from.</summary>
         private void Waste(Beast c, ServerPlayer by, double harm)
         {
-            c.Health -= harm;
+            c.Health -= harm * Bearing(c);
             MusterOf(c).TookHand(by.Id);
             if (c.Health <= 0) { Slay(c); return; }
             Fight.Wounded(c, 0);
