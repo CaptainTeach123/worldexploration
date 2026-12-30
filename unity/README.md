@@ -228,8 +228,8 @@ After an edit: `meshes.ts detail`, `materials.ts`, `world.ts`, `detail/life.ts`,
 
 | Estimate at the widest zoom (`detail/budget.py`) | Densest place | Of it detail |
 |---|---|---|
-| Triangles in view | 740,000 (the square) | up to 28,000 |
-| Mesh and material pairs in view | 409 (main street) | up to 103 |
+| Triangles in view | 740,000 (the square) | up to 20,000 |
+| Mesh and material pairs in view | 408 (main street) | up to 113 |
 | Meshes in memory | 582 MB | 19 MB |
 | Pictures added | | 6 MB |
 

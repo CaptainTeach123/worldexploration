@@ -136,6 +136,21 @@ export function detailed(): Detail {
   // The paving itself: small losses wherever many people pass.
   for (let i = 0; i < 150; i++) { const a = q() * TAU, e = range(q, 6, 26), sq = i < 60, x = sq ? Math.sin(a) * e : (i % 2 ? 1 : -1) * range(q, 28, 96), z = sq ? -3 + Math.cos(a) * e : -3 + (q() < 0.5 ? -1 : 1) * range(q, 1.6, 2.6), k = q(); if (k < 0.2) put('drain', x, z, Math.round(q() * 4) * HP); else if (k < 0.36) put('dropped', x, z, q() * TAU, { v: Math.floor(q() * 6) }); else if (k < 0.48) put('shoes', x, z, q() * TAU, { v: 0 }); else if (k < 0.6) put('vermin', x, z, q() * TAU, { v: Math.floor(q() * 2) }); else if (k < 0.7) put('toy', x, z, q() * TAU, { v: Math.floor(q() * 3) }); else if (k < 0.85) put('clutch', x, z, 0, { v: Math.floor(q() * 2) }); else put('hitch', x, z, Math.round(q() * 4) * HP); }
 
+  // --- Yards and halting places ---------------------------------------------------------------------------------------------
+  // Open ground where people work or wait. The middle stays free, and things gather in loose heaps with bare stone between them.
+  const YARD: [string, number[]][] = [['bushel', [0, 1, 2]], ['barrow', [0, 1, 2]], ['rubbish', [0]], ['drain', [0]], ['hitch', [0]], ['clutch', [1]], ['shoes', [0, 1]], ['dropped', [0, 3, 4]], ['offering', [0, 1, 4]], ['chattel', [3, 4]], ['tools', [2]], ['nest', [2]], ['bones', [1]]];
+  const CAMP: [string, number[]][] = [['shoes', [0, 1, 2]], ['dropped', [0, 2, 3, 4, 5]], ['bones', [0, 1, 4]], ['chattel', [0, 1, 2, 3, 4]], ['toy', [0, 1, 2]], ['bushel', [0, 1]], ['vermin', [0, 1]], ['nest', [2]], ['rubbish', [0]], ['clutch', [1]]];
+  const heap = (cx: number, cz: number, near: number, far: number, heaps: number, of: [string, number[]][], stains: MarkName[]): void => {
+    for (let h = 0; h < heaps; h++) {
+      const a = (h + q() * 0.7) * (TAU / heaps), e = range(q, near, far), x = cx + Math.sin(a) * e, z = cz + Math.cos(a) * e; if (hit(x, z, 0.4)) continue;
+      for (let i = 0; i < 4; i++) { const [k, vs] = pick(q, of), b = q() * TAU, w = i ? range(q, 0.8, 2.1) : 0; put(k, x + Math.sin(b) * w, z + Math.cos(b) * w, q() * TAU, { v: pick(q, vs) }, { steep: 0.3, near: 0.8 }); }
+      for (let i = 0; i < 2; i++) mark(pick(q, stains), x + range(q, -1.4, 1.4), z + range(q, -1.4, 1.4), range(q, 1.6, 3.4)); if (q() < 0.35) live('eddy', x, ground(x, z), z);
+    }
+  };
+  heap(t.abbey.x, t.abbey.z + 16, 7, 14, 7, YARD, ['straw', 'damp', 'leaves', 'ruts', 'water']); heap(t.abbey.x, t.abbey.z + 14, 17, 31, 17, YARD, ['straw', 'damp', 'leaves', 'ruts', 'water', 'papers', 'moss']);
+  heap(0, 99, 14, 40, 9, YARD, ['damp', 'straw', 'moss', 'fewleaves']);
+  for (const p of base.pois) if (p.id !== 'gravehaven' && p.id !== 'abbey') heap(p.x, p.z, 4, Math.min(16, p.radius), p.radius > 12 ? 7 : 4, CAMP, p.id === 'caravan' ? ['pool', 'drag', 'spatter', 'papers', 'straw', 'claws'] : ['straw', 'fewleaves', 'damp', 'moss', 'papers']);
+
   // Washing across the streets where two fronts face each other. It hangs above every head.
   for (const a of houses) for (const c of houses) {
     if (a.x >= c.x && a.z >= c.z) continue; const fa = Math.sin(a.yaw - c.yaw - Math.PI), dx = c.x - a.x, dz = c.z - a.z; if (Math.abs(fa) > 0.05 || Math.cos(a.yaw - c.yaw) > 0) continue;

@@ -219,7 +219,7 @@ What people left behind in the Unity version, place by place. Made by `tools/uni
 
 Behind every door in the city lives one household: a trade, a family, mourners, the sick, people who fled, the poor, or the careful. What stands before the house, what is painted on it and how it is kept all follow from that. Streets, roofs and the road add the rest. In all:
 
-- **Placed:** 310 candles, 279 cobwebs, 259 offerings, 184 shoes, 179 something dropped, 176 bones, 127 nests, 83 rubble, 75 dead vermin, 71 toys, 64 abandoned household goods, 57 brackets, 38 tools, 29 trade signs, 28 hanging lanterns, cages, herbs and hams, 27 drains, 25 crutches and wax limbs, 23 rain pipes, 20 hitching posts, 19 washing lines, 18 trade table, 14 baskets, 11 barrow, 7 an interrupted meal, 5 cold camp, 4 notice boards, 2 mask and bag, 2 unfinished coffin, 2 hook and oil can, 2 mason's corner, 2 ring of salt, 2 ladders, 1 scaffold.
+- **Placed:** 321 candles, 278 cobwebs, 250 offerings, 210 shoes, 202 bones, 199 something dropped, 164 nests, 101 dead vermin, 97 toys, 97 rubble, 76 abandoned household goods, 57 brackets, 42 tools, 34 drains, 29 baskets, 29 trade signs, 28 hanging lanterns, cages, herbs and hams, 26 hitching posts, 25 crutches and wax limbs, 23 rain pipes, 18 trade table, 16 barrow, 15 washing lines, 7 an interrupted meal, 5 cold camp, 4 notice boards, 2 mask and bag, 2 unfinished coffin, 2 hook and oil can, 2 mason's corner, 2 ring of salt, 2 ladders, 1 scaffold.
 - **On walls:** 287 run, 124 rise, 107 lichen, 49 splash, 44 crack, 41 moss, 26 bill, 21 lime, 19 tally, 13 cross, 13 hands, 3 wax.
-- **Moving by themselves:** 233 eddy, 188 moth, 95 fly, 94 drip, 58 smoke, 23 runnel, 11 candle.
+- **Moving by themselves:** 276 eddy, 170 moth, 94 drip, 81 fly, 58 smoke, 23 runnel, 11 candle.
 - **Rooms to look into:** 18 doors stand open, and every lit window shows a shallow room behind its glass.
