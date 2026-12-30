@@ -208,6 +208,7 @@ namespace LongNight.Rules.Tests
             double z = t.P.Body.Z;
             t.Tick(0, Buttons.Heavy); t.Run(1.2);
             double alone = t.P.Body.Z - z;
+            TestContext.Out.WriteLine($"a fleche carries him {alone:F2} m");
             Assert.That(alone, Is.InRange(2, 3.6));
             t = Road();
             Fiend[] row = t.Put(FiendKind.Ribling, (0, 2.6), (0.05, 3.6), (1.6, 2.6));

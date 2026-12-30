@@ -27,6 +27,12 @@
 - **The demons wear borrowed bodies and voices.** A Ribling is a small black hound, a Murmur a black townsman, a Reeve the Voice with a staff. The taunts have no recordings, so they can only be read.
 - **The push of a pack is not foretold to the inch.** Over a slow line that loses packets, nine of ten answers of the server move the player by less than 22 cm, and a single one by up to 70 cm.
 
+- **The Veteran has not been seen in Unity.** His fencing and his launcher were looked at in still pictures of our own renderer. The chain, its sparks, the hook in flight, his sounds and the words on the screen are untried.
+- **The Veteran wears the body of the hunter** without its left forearm, until he has one of his own. An axe on his back has no strap.
+- **The lamp of the Veteran hangs from the launcher,** and swings along when he shoots.
+- **A blow that strikes the Veteran off his chain cannot be foretold.** At 200 ms he has seen himself fly up to three metres further, and is set back once.
+- **What the Veteran says and is told has no recordings.** Six lines are missing, and four of the taunts.
+
 - **The circles of the dark on the map have not been seen in Unity.** They were drawn in a web browser from the same triangles. At the smallest zoom some of their names find no room and are left out.
 - **Only walked through so far.** Fights, beasts, trade and company have not been played in Unity. `unity/README.md` says what was checked outside.
 - **Scraps of what is cut away hang in the air:** the rags of a chain across a street, half a lantern, the edge of a crown.

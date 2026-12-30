@@ -209,6 +209,8 @@ The recordings were made without beasts, and leave out clues, folklore, death an
 | The aura of a Professor | `EntityState.Aura` and `SelfState.Aura`, null for everybody else. For the player herself `ClientSession.Body.Aura` is ahead of both. It changes at the end of the act `turn_shadow` or `turn_light` (`Healing.TurnTime`) |
 | Her spell | The act `cast` (`Healing.CastTime`), and a `CureEvent` for everybody whom a spell or a herb has reached: `By`, `Target` and `Kind` |
 | Her strength | `SelfState.Mana` and `MaxMana`, `SpellWait` and `AuraWait` in seconds |
+| The hook of a Veteran | For the player himself `ClientSession.Body.HookOut` and `HookHolds`, which are foretold. Of others an entity of the kind `Hook`: `Look` is whose it is, `Target` whom it holds. `SelfState.SpellWait` is its wait |
+| A riposte that is open | `ClientSession.Body.Riposte` in seconds |
 | Full health and breath | `SelfState.MaxHealth` and `MaxStamina`. They are not 100 for every calling |
 | The end | `DeadMessage` with a `DeathReport`. The same connection may then send a new `JoinMessage` without a token |
 
@@ -224,6 +226,15 @@ The recordings were made without beasts, and leave out clues, folklore, death an
 - **The shadow of herself.** `CharacterState.shadow` goes from 0 to 1 over the act `turn_shadow` and back over `turn_light` (`Shade`). What the body makes of it is up to the character view.
 - **Her sounds** are recipes in `LayerTable`, made of recordings that were there: `cast`, `spell`, `turn_shadow`, `turn_light`.
 - **Her lines are not recorded yet.** `story_professor` and the five `say_*_hail_professor` are silent, and `SoundTests` lists them.
+
+**The Veteran** (`Movement/Grapple.cs`, `Server/GameServer.Veteran.cs`, numbers in `Hooking` and `Fencing`).
+
+- **`HookMessage(yaw)` shoots,** and goes through `ClientSession.Send` like a spell. The hook flies, bites and hauls inside `PlayerStep`, which is given the foes within its reach (`Throng.Quarry`). Dragging the small ones is the server's alone. A beast that stands still is foretold to the bit at any delay.
+- **The action travels in four bits, and `Haul` has taken the last value.** The next `ActionId` needs a wider place in `SnapshotWire`.
+- **On the screen** (`Visit.Hook.cs`, `Effects/Chains.cs`, `Session/Scene/Hooks.cs`). The key of the Professor's spell shoots. The ring that marks her patient lies under whoever would be caught.
+- **A body of his own** needs only a rigged model called `veteran`. Until then `Style.StandInFor` lends him the hunter's, whose left forearm shrinks to nothing behind the launcher. A model whose rig is called `veteran` is expected to bring its launcher along.
+- **His gear** is made by `tools/unity/veteran_gear.py`: rapier, sheath, launcher.
+- **His lines are not recorded yet:** `story_veteran` and the five `say_*_hail_veteran`, in the list of `SoundTests`, and four `taunt_*_veteran_1`.
 
 **Saves.** `FilePersistence` keeps a world in a folder. A dead character is saved as a `CharacterSave` whose `Death` is set. Keep that file: it is what stops the token from opening the character again.
 
@@ -249,6 +260,8 @@ The table above is that of the four callings of before. Since then, each calling
 |---|---|---|---|---|---|
 | Careful, first attempt | 70% | 59% | 47% | 40% | 23% |
 | Practised | 92% | 80% | 74% | 65% | 45% |
+
+The Veteran came later. With 300 fights for each beast he wins 51% of careful first attempts alone and 81% of practised ones: 73 and 93% against the hound, 31 and 76% the Widow, 50 and 89% the Warden, 50 and 59% the Voice, 50 and 87% the Saint. In the place of the soldier a company of four wins 65 of 100 fights and not 73, and in the place of the merchant 72. In whole nights among the packs, alone and careful, he lives as often as the soldier: 100, 78 and 73 of 100 in steps II to IV, against 100, 71 and 72, and 96, 60 and 24 for a cook. For bots his hook is worth little more than it costs. They shoot it at the right moment and do nothing clever with it.
 
 | Careful companies | Won | Falls |
 |---|---|---|

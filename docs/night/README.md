@@ -6,7 +6,7 @@ The plan for demon packs, gear, levels and skill trees. **Stages 1 and 2 of `pla
 
 Packs of Riblings and Murmurs, and now and then a Reeve, hunt at night. Bodies are solid and push both ways. Touch never harms: only an announced blow that meets the body does.
 
-**To try it in a minute:** start alone in the editor and press F3 for the measurements. F6 is nightfall, F7 calls a wave (with Shift the third, with its leader), F8 is half a minute before first light, F9 makes you whole again. `docs/night/plan.md` says what each should look like.
+**To try it in a minute:** start alone in the editor and press F3 for the measurements. F6 is nightfall, F7 calls a wave (with Shift the third, with its leader), F8 is half a minute before first light, F9 makes you whole again, and F10 calls the hound (with Shift the Warden). `docs/night/plan.md` says what each should look like.
 
 | What | Where |
 |---|---|
