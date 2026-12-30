@@ -2,6 +2,7 @@
  * Exports every distinct building, prop, tree, rock, plant, weapon and small object of the browser game as mesh files for Unity.
  *   TLN_SOURCE=<folder of raw exports> npx tsx tools/unity/meshes.ts
  *   npx tsx tools/unity/meshes.ts detail       makes only what tools/unity/detail adds, and the houses whose doors stand open
+ *   npx tsx tools/unity/meshes.ts shops        makes only shops: their fronts, rooms, goods and moving parts
  *   npx tsx tools/unity/meshes.ts buildings    makes only the buildings, the same way
  *   npx tsx tools/unity/meshes.ts props        makes only the loose things of the old game
  *   npx tsx tools/unity/meshes.ts dressing     makes only what tools/unity/dressing adds, and drops what it no longer uses
@@ -28,13 +29,17 @@ import { OPEN } from './detail/open';
 import type { Placement } from '@tln/game/world/types';
 import { placementId } from '@tln/game/world/worldMap';
 import { scene } from './prototypes';
+import { isShopKind, SHOP_KINDS } from './shops/kinds';
+import { movingParts } from './shops/front';
+import { SHOPS, shopOf } from './shops/shops';
+import { WARES } from './shops/wares';
 
 const { VARIANTS, TURN } = borrow('apps/client/src/view/flora.ts', 'const VARIANTS', 'const WHITE', ['VARIANTS', 'TURN']) as { VARIANTS: Record<string, number>; TURN: Record<string, number[][]> };
 const { SURF } = borrow('apps/client/src/view/library.ts', 'const SURF', '/** Every material in the game', ['SURF'], {}, (s) => s) as { SURF: Record<string, { tile: number }> };
 /** Tiled surfaces get UVs in metres. Cards of foliage, glass and flames keep 0..1 across the picture. */
 const METRES: Record<string, number> = { ...Object.fromEntries(Object.entries(SURF).map(([k, v]) => [k, v.tile])), stained: TILES.stained, pane: TILES.pane, marble: TILES.marble, grille: TILES.grille, soil: TILES.soil, linen: TILES.linen, stream: TILES.stream, hang_iron: TILES.hang_iron, hang_board: TILES.hang_board, hang_cloth: TILES.hang_cloth };
 
-const only = process.argv[2] as 'dressing' | 'detail' | 'buildings' | 'props' | undefined, out = `${ART}Meshes/`, partly = only !== undefined; if (!partly) rmSync(out, { recursive: true, force: true });
+const only = process.argv[2] as 'dressing' | 'detail' | 'buildings' | 'props' | 'shops' | undefined, out = `${ART}Meshes/`, partly = only !== undefined; if (!partly) rmSync(out, { recursive: true, force: true });
 const catalog: Record<string, unknown>[] = []; let bytes = 0;
 const same = (a: Part[], b: Part[]): boolean => a.length === b.length && a.every((p, i) => p.mat === b[i].mat && p.index.length === b[i].index.length && p.attrs.position.a.length === b[i].attrs.position.a.length && Array.prototype.every.call(p.attrs.position.a, (v: number, k: number) => v === b[i].attrs.position.a[k]));
 /** The browser game marks what its cutaway leaves whole with "!". Here such parts join the others of their material. */
@@ -105,19 +110,21 @@ const BIG = ['house', 'church', 'forge', 'cottage', 'gatehouse', 'wall', 'tower'
 const DRESSING = 'statue coffins deadcart carriage vigil terrace urn crosses cairn fallen barricade wheelpole gibbet lychlamp lowwall rail yardgate bier kneeler bed cage censer cistern obelisk notice chainrow slabs gutter wheelway mend rosette court'.split(' ');
 const old = partly ? (JSON.parse(readFileSync(`${out}catalog.json`, 'utf8')) as { meshes: { name: string; group: string; file: string }[] }).meshes : [];
 /** What a partial run makes again. */
-const renew = (kind: string): boolean => isDetail(kind) || (only === 'dressing' && [...DRESSING, ...REPLACED].includes(kind)) || (only === 'buildings' && BIG.includes(kind)) || (only === 'props' && !BIG.includes(kind) && ![...DRESSING, ...REPLACED].includes(kind)), opened = new Set([...list].filter(([, p]) => OPEN[placementId(p)]).map(([n]) => n));
+const renew = (kind: string): boolean => (isShopKind(kind) && only !== 'props') || (isDetail(kind) && only !== 'shops') || (only === 'dressing' && [...DRESSING, ...REPLACED].includes(kind)) || (only === 'buildings' && BIG.includes(kind)) || (only === 'props' && !BIG.includes(kind) && ![...DRESSING, ...REPLACED].includes(kind)), opened = new Set([...list].filter(([, p]) => OPEN[placementId(p)] || shopOf(p)).map(([n]) => n));
 if (partly) {
   for (const c of old) {
-    const k = c.name.replace(/_\d+$/, ''), stale = (c.group === 'Props' || c.group === 'Buildings' || c.group === 'Dressing') && c.name !== 'portcullis' && !list.has(c.name);
-    if (stale || c.name in ANIMALS || opened.has(c.name) || ((only !== 'props' || c.group === 'Props') && renew(k)) || ((!only || only === 'dressing') && STREWN[k])) rmSync(out + c.file, { force: true }); else catalog.push(c);
+    const k = c.name.replace(/_\d+$/, ''), stale = (c.group === 'Props' || c.group === 'Buildings' || c.group === 'Dressing' || c.group === 'Shops') && c.name !== 'portcullis' && !list.has(c.name) || (c.group === 'Shops' && only !== 'props');
+    if (stale || (c.name in ANIMALS && only !== 'shops') || opened.has(c.name) || ((only !== 'props' || c.group === 'Props') && renew(k)) || ((!only || only === 'dressing') && STREWN[k])) rmSync(out + c.file, { force: true }); else catalog.push(c);
   }
 }
 for (const [name, p] of list) {
   if (partly && old.some((c) => c.name === name) && !renew(p.kind) && !opened.has(name)) continue;
   const made = ([2, 1, 0] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; build(b, p); return { parts: parts(b, p), marks: b.marks }; }), big = BIG.includes(p.kind);
-  save(isDetail(p.kind) ? 'Detail' : big ? 'Buildings' : DRESSING.includes(p.kind) ? 'Dressing' : 'Props', name, made.map((m) => m.parts), big ? [78, 170, 750] : DETAIL_KINDS[p.kind]?.ends ?? [40, 110, 260], made[0].marks, { kind: p.kind });
+  save(isShopKind(p.kind) ? 'Shops' : isDetail(p.kind) ? 'Detail' : big ? 'Buildings' : DRESSING.includes(p.kind) ? 'Dressing' : 'Props', name, made.map((m) => m.parts), big ? [78, 170, 750] : SHOP_KINDS[p.kind]?.ends ?? DETAIL_KINDS[p.kind]?.ends ?? [40, 110, 260], made[0].marks, { kind: p.kind });
 }
-for (const [name, make] of Object.entries(ANIMALS)) save('Detail', name, ([2, 1] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; make(b); return parts(b); }), [20, 60], [], { kind: name });
+if (only !== 'shops') for (const [name, make] of Object.entries(ANIMALS)) save('Detail', name, ([2, 1] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; make(b); return parts(b); }), [20, 60], [], { kind: name });
+// Goods on shelves, and the doors and flaps of shops, which the game sets in their places. See World/shops.json.
+if (only !== 'props') for (const [name, make] of [...Object.entries(WARES).map(([n, m]) => [`ware_${n}`, m] as const), ...SHOPS.flatMap((s) => Object.entries(movingParts(s)))]) save('Shops', name, ([2, 1] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; make(b); return parts(b); }), name.startsWith('ware_') ? [24, 42] : [30, 90], [], { kind: name });
 if (!only || only === 'dressing') for (const [kind, d] of Object.entries(STREWN)) d.list.forEach((q, i) => {
   const levels = ([2, 1] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; build(b, { kind, x: 0, y: 0, z: 0, yaw: 0, scale: 1, ...q }); return parts(b); });
   save('Undergrowth', `${kind}_${i}`, levels, [24, 60], [], { kind, flat: kind === 'flowers' ? undefined : true, tints: [[1, 1, 1]] });
