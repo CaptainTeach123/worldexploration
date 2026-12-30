@@ -29,6 +29,22 @@ namespace LongNight.Motion.Tests
             new Stage(kind).Run(script, Dt, q => w.Smooth(q, Dt, Joints)); TestContext.WriteLine($"{w.Jump:0.00}: {w.JumpAt}"); Assert.That(w.Jump, Is.LessThan(10f), w.JumpAt);
         }
 
+        [Test]
+        public void TheHoundNeverPops()
+        {
+            const float Dt = 1 / 120f; var w = new Watch(); string script = "act stare 1, act walk 1.5 1.2, act run 1.5 6.6"; foreach (string act in new[] { "hound_snap", "hound_worry", "hound_pounce", "hound_howl", "hound_course", "hound_hollow", "turn", "reel" }) script += $", act {act}, act walk 0.6 3";
+            // Paws are left out while it runs somebody down at 26 m/s, where a planted paw starts and stops within one frame.
+            new Stage("hound").Run(script + ", act dead", Dt, q => { w.Smooth(q, Dt, "Pelvis", "Chest", "Head"); if (q.Now.Act != "hound_course" && q.Now.Velocity.Length() < 9) w.Smooth(q, Dt, "ForePawL", "ForePawR", "HindPawL", "HindPawR", "ForeLowerL", "HindShinL"); }); TestContext.WriteLine($"{w.Jump:0.00}: {w.JumpAt}"); Assert.That(w.Jump, Is.LessThan(12f), w.JumpAt);
+        }
+
+        [TestCase("act walk 4 1.2")] [TestCase("act walk 4 3")] [TestCase("act run 4 6.6")]
+        public void PawsHoldTheGround(string script)
+        {
+            var s = new Stage("hound"); var held = new Dictionary<string, Vector3>(); float worst = 0; Skeleton k = Library.Rigs["hound"];
+            s.Run(script, 1 / 60f, q => { if (q.Time < 1) return; foreach (string paw in new[] { "ForePawL", "ForePawR", "HindPawL", "HindPawR" }) { Vector3 p = Watch.World(q, q.Figure.Bones.P[k.Of(paw)]); if (p.Y > 0.030f) { held.Remove(paw); continue; } if (held.TryGetValue(paw, out Vector3 at)) worst = Math.Max(worst, Turn.Length(p.X - at.X, p.Z - at.Z)); else held[paw] = p; } });
+            Assert.That(worst, Is.LessThan(0.06f));
+        }
+
         /// <summary>A warning must be read from high above: the body leaves its outline long before the blow.</summary>
         [TestCaseSource(nameof(Beasts))]
         public void WarningsAreLarge(string kind)

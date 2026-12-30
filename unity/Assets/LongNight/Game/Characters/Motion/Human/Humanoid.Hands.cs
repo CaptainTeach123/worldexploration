@@ -288,7 +288,7 @@ namespace LongNight.Motion
         private void Pastime(in ActorFrame f, float walk)
         {
             Blow? b = Pastimes.Of(Trade, _clock, _seed, out string name); if (walk < 0.02f) _pastime = name; if (b == null || _pastime != name) return;
-            Track t = Pastimes.TrackOf(b); t.Sample(Turn.Repeat(_clock * (0.92f + _seed * 0.16f) / t.Warn) * t.Warn, _v); Strike(_v, 1 - walk, 0.6f * (1 - walk), 1 - walk, false);
+            Track t = Pastimes.TrackOf(b); t.Sample(Turn.Repeat(_clock * (0.92f + _seed * 0.16f) / t.Warn) * t.Warn, _v); _s.Shift(Three(_v, Key.HipsAt) * (_tall * (1 - walk))); Strike(_v, 1 - walk, 0, 1 - walk, false);
         }
         /// <summary>Work that this person does when nobody talks to them. See <see cref="Pastimes"/>.</summary>
         public string Trade = "";

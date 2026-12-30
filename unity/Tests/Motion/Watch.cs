@@ -8,7 +8,7 @@ namespace LongNight.Motion.Tests
     public sealed class Watch
     {
         public float Slide, Float, Sink, Jump, Depth; public string SlideAt = "", FloatAt = "", JumpAt = "", DepthAt = "";
-        private readonly Dictionary<string, (Vector3 A, Vector3 B, int N)> _points = new(); private readonly Dictionary<Feet.Foot, Vector3> _held = new();
+        private readonly Dictionary<string, (Vector3 A, Vector3 B, int N)> _points = new(); private readonly Dictionary<string, float> _seen = new(); private readonly Dictionary<Feet.Foot, Vector3> _held = new();
 
         public static Vector3 World(Stage s, Vector3 own) => s.Now.Place + Vector3.Transform(own, Turn.Yaw(s.Figure.Facing));
         private static string When(Stage s) => $"{s.Now.Act} {s.Now.ActTime:0.00} at {s.Time:0.00}";
@@ -33,9 +33,9 @@ namespace LongNight.Motion.Tests
             Skeleton k = s.Figure.Bones.Rig; if (s.Time < 0.3f) return;
             foreach (string j in joints)
             {
-                Vector3 p = Vector3.Transform(s.Figure.Bones.P[k.Of(j)], Turn.Yaw(s.Figure.Facing - s.Now.Yaw)); (Vector3 a, Vector3 b, int n) = _points.TryGetValue(j, out var q) ? q : default;
+                Vector3 p = Vector3.Transform(s.Figure.Bones.P[k.Of(j)], Turn.Yaw(s.Figure.Facing - s.Now.Yaw)); (Vector3 a, Vector3 b, int n) = _points.TryGetValue(j, out var q) && s.Time - _seen[j] < dt * 1.5f ? q : default;
                 if (n >= 2) { float v = ((p - b) - (b - a)).Length() / dt / k.Height; if (v > Jump) { Jump = v; JumpAt = j + " " + When(s); } }
-                _points[j] = (b, p, n + 1);
+                _points[j] = (b, p, n + 1); _seen[j] = s.Time;
             }
         }
 
