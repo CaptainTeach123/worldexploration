@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { HUNGER } from '@tln/shared/config';
-import { CLASS_IDS, ITEM_IDS, RECIPE_IDS, WEAPON_IDS, type ClassId, type ItemId } from '@tln/shared/protocol';
+import { BTN, CLASS_IDS, ITEM_IDS, RECIPE_IDS, WEAPON_IDS, type ClassId, type ItemId } from '@tln/shared/protocol';
 import { CLASSES } from '@tln/game/classes/classes';
-import { RECIPES, SHOPS } from '@tln/game/survival/items';
-import { buyPrice, HAGGLE, lot, sellPrice, stockOf, type Deal } from '@tln/game/survival/trade';
-import { buildForage } from '@tln/game/world/forage';
-import type { CharacterSave } from '@tln/game/sim/gameServer';
-import { join, makeServer, map, run, type Bot } from './harness';
+import { ITEMS, MERCHANT_STOCK, RECIPES, SHOPS } from '@tln/game/survival/items';
+import { buyPrice, HAGGLE, handful, lot, sellPrice, stockOf, type Deal } from '@tln/game/survival/trade';
+import { CollisionWorld } from '@tln/game/sim/collision';
+import { Obstacles } from '@tln/game/sim/obstacles';
+import { copyBody, stepBody, type Body } from '@tln/game/sim/movement';
+import { buildForage, openGround } from '@tln/game/world/forage';
+import type { CharacterSave, WorldSave } from '@tln/game/sim/gameServer';
+import { flush, join, makeServer, map, run, type Bot } from './harness';
 
 const dev = (b: Bot, cmd: string, a?: number, c?: number): void => b.net.send({ t: 'dev', cmd, a, b: c });
 const shopOf = (b: Bot) => b.events.filter((e) => e.e === 'shop').at(-1) as Extract<Bot['events'][number], { e: 'shop' }>;
@@ -107,4 +110,81 @@ describe('hunger and the pot', () => {
     expect(a.snap.self.hungry).toBe(true); expect(a.snap.self.hp).toBeCloseTo(HUNGER.starveFloor, 0); expect(a.events.some((e) => e.e === 'death')).toBe(false);
   });
   it('can feed the cook from the inn alone', () => { expect(Object.keys(RECIPES.stew.needs).every((i) => (SHOPS.innkeep as string[]).includes(i))).toBe(true); });
+});
+
+describe('faults found in review', () => {
+  const BRAM = 'Bram of the Drowned Lantern', keep = () => {
+    const chars = new Map<string, CharacterSave>(); let world: WorldSave | null = null;
+    return { chars, loadCharacter: async (t: string) => { await flush(); return chars.has(t) ? structuredClone(chars.get(t)!) : null; }, saveCharacter: (t: string, c: CharacterSave) => { chars.set(t, structuredClone(c)); }, loadWorld: async () => world, saveWorld: (w: WorldSave) => { world = structuredClone(w); } };
+  };
+  it('never lets one traveller join twice while their pack is still loading', async () => {
+    const persistence = keep(), s0 = await makeServer({ persistence }), first = await join(s0, 'A', undefined, 'merchant'); await flush(); await flush(); s0.saveAll();
+    const token = first.token || [...persistence.chars.keys()][0], s = await makeServer({ persistence });
+    await Promise.all([join(s, 'A', token), join(s, 'A', token)]); for (let i = 0; i < 6; i++) await flush();
+    expect(s.players.size).toBe(1);
+  });
+  it('does not hold a place for someone who left while loading, and lets a traveller change name', async () => {
+    const persistence = keep(), s = await makeServer({ persistence }), a = await join(s, 'Gone'); a.net.close(); for (let i = 0; i < 6; i++) await flush();
+    expect([...s.players.values()].every((p) => !p.net)).toBe(true);
+    s.saveAll(); const token = [...persistence.chars.keys()][0], t = await makeServer({ persistence }); await join(t, 'Renamed', token); for (let i = 0; i < 6; i++) await flush();
+    expect([...t.players.values()][0].name).toBe('Renamed');
+  });
+  it('remembers spent purses and picked herbs when the world is loaded again', async () => {
+    const persistence = { ...keep(), loadCharacter: async () => null }, spot = buildForage(map).find((g) => g.item === 'mushroom')!;
+    const s = await makeServer({ persistence }), f = await join(s, 'F', undefined, 'farmer'); dev(f, 'tp', spot.x + 0.6, spot.z); await run(s, 0.6);
+    const near = (b: Bot) => b.snap.ents.filter((e) => e.k === 'gather' && Math.hypot(e.x - spot.x, e.z - spot.z) < 3); const herb = near(f)[0]; f.net.send({ t: 'interact', id: herb.id });
+    await run(s, 0.2); dev(f, 'tp', ...INN); dev(f, 'give stew', 2); await run(s, 0.6); const id = await visit(s, f, BRAM); f.net.send({ t: 'sell', npc: id, item: 'stew' }); await run(s, 0.2); const left = shopOf(f).purse; expect(left).toBeLessThan(160); s.saveAll();
+    const t = await makeServer({ persistence }); await t.restore(); const g = await join(t, 'G', undefined, 'farmer'); dev(g, 'tp', spot.x + 0.6, spot.z); await run(t, 0.6); expect(near(g)).toHaveLength(0);
+    dev(g, 'tp', ...INN); await run(t, 0.6); await visit(t, g, BRAM); expect(shopOf(g).purse).toBe(left);
+  });
+  it('shows a difference for every round won, and a merchant\u2019s bonus even on bread', () => {
+    const won = { day: 1, won: 1, done: false, sour: false };
+    for (const shop of Object.keys(SHOPS)) for (const i of stockOf(shop, 'merchant')) if (i !== 'bolt') expect(buyPrice(i, won), i).toBeLessThan(buyPrice(i));
+    for (const i of ['bread', 'turnip', 'yarrow', 'rowan', 'stew', 'pork'] as const) expect(sellPrice(i, 'merchant', 'innkeep'), i).toBeGreaterThan(sellPrice(i, 'soldier', 'innkeep'));
+    for (const stock of Object.values(MERCHANT_STOCK)) for (const i of stock) expect(CLASSES.merchant.weapons, 'goods that no merchant can buy').not.toContain(i);
+  });
+  it('says so when a trader is out of reach', async () => {
+    const s = await makeServer(), m = await join(s, 'M', undefined, 'merchant'); dev(m, 'tp', ...INN); await run(s, 0.6); const id = await visit(s, m, BRAM); dev(m, 'tp', -10, -14.5); await run(s, 0.2);
+    m.net.send({ t: 'buy', npc: id, item: 'bread' }); await run(s, 0.2); expect(m.events.some((e) => e.e === 'toast' && /too far/.test(e.text))).toBe(true);
+  });
+  it('tells both sides what became of a gift, and never makes or loses anything', async () => {
+    const s = await makeServer(), a = await join(s, 'A', undefined, 'cook'), b = await join(s, 'B', undefined, 'soldier'); await run(s, 0.2);
+    const told = (q: Bot, r: RegExp): boolean => q.events.some((e) => e.e === 'toast' && r.test(e.text)), sum = (i: ItemId): number => (a.snap.self.inv[i] ?? 0) + (b.snap.self.inv[i] ?? 0);
+    const coin = sum('coin'); a.net.send({ t: 'give', to: b.id, item: 'coin' }); await run(s, 0.2); expect(b.snap.self.inv.coin).toBe(CLASSES.soldier.kit.coin! + handful('coin')); expect(sum('coin')).toBe(coin); expect(told(a, /You hand B/)).toBe(true);
+    dev(a, 'give stew', 2); dev(b, 'give stew', 9); await run(s, 0.1); a.net.send({ t: 'give', to: b.id, item: 'stew' }); await run(s, 0.2); expect(sum('stew')).toBe(2 + ITEMS.stew.max); expect(told(a, /can carry no more/)).toBe(true);
+    dev(b, 'tp', 40, -300); await run(s, 0.2); a.net.send({ t: 'give', to: b.id, item: 'turnip' }); await run(s, 0.2); expect(a.snap.self.inv.turnip).toBe(CLASSES.cook.kit.turnip); expect(told(a, /too far/)).toBe(true);
+  });
+  it('does not take food that would do nothing', async () => {
+    const s = await makeServer(), a = await join(s, 'E', undefined, 'cook'); dev(a, 'food', 100, 60); s.players.get(a.id)!.hp = 50; await run(s, 0.1); const n = a.snap.self.inv.turnip!;
+    a.net.send({ t: 'use', item: 'turnip' }); await run(s, 0.2); expect(a.snap.self.inv.turnip).toBe(n);
+    a.net.send({ t: 'use', item: 'bread' }); await run(s, 0.2); expect(a.snap.self.inv.bread).toBe(0); expect(a.snap.self.hp).toBeGreaterThan(60);
+  });
+  it('does not make the absent hungry', async () => {
+    const s = await makeServer(), a = await join(s, 'Away'), p = s.players.get(a.id)!; p.sated = 100; a.net.close(); await run(s, 20); expect(p.sated).toBe(100);
+  });
+  it('spoils a pot when its makings are eaten, and never cooks from nothing', async () => {
+    const s = await makeServer(), a = await join(s, 'K', undefined, 'cook'); dev(a, 'road', 1240); await run(s, 0.3); a.net.send({ t: 'camp' }); await run(s, 0.2);
+    a.net.send({ t: 'cook', recipe: 'pottage' }); await run(s, 1); a.net.send({ t: 'use', item: 'mushroom' }); await run(s, HUNGER.cookTime + 1);
+    expect(a.snap.self.inv.pottage ?? 0).toBe(0); expect(a.snap.self.inv.turnip).toBe(CLASSES.cook.kit.turnip); expect(a.snap.self.cooking).toBeUndefined();
+  });
+  it('puts everything that can be gathered on open ground, for every farmer in the same place', async () => {
+    const o = new Obstacles(map), spots = [...buildForage(map), ...map.gather], hidden = spots.filter((g) => o.blocked(g.x, g.z, 0)); expect(hidden.length).toBeGreaterThan(0);
+    for (const g of spots) { const q = openGround(o, g.x, g.z); expect(o.blocked(q.x, q.z, 0.35)).toBe(false); expect(Math.hypot(q.x - g.x, q.z - g.z)).toBeLessThan(6.1); }
+    const g = buildForage(map).find((f) => o.blocked(f.x, f.z, 0.35))!, s = await makeServer(), f = await join(s, 'F', undefined, 'farmer'); dev(f, 'tp', g.x + 3, g.z + 3); await run(s, 1);
+    const seen = f.snap.ents.filter((e) => e.k === 'gather'); expect(seen.length).toBeGreaterThan(0); for (const e of seen) expect(o.blocked(e.x, e.z, 0.3)).toBe(false);
+  });
+  it('predicts every calling exactly, hungry or fed', async () => {
+    for (const cls of CLASS_IDS) for (const food of [80, 5]) {
+      const s = await makeServer(), a = await join(s, 'P', undefined, cls); dev(a, 'food', food); await run(s, 0.2);
+      const c = new CollisionWorld(map), mv = c.mover(); c.update([a.snap.self]); const body: Body = copyBody({ ...a.snap.self }); expect(body.hungry).toBe(food < HUNGER.weak);
+      for (let i = 0; i < 120; i++) { const cmd = { seq: i + 1, mx: 0, mz: -1, yaw: 3, btn: i < 40 ? BTN.sprint : i % 30 === 0 ? BTN.light : i === 70 ? BTN.heavy : 0 }; stepBody(body, cmd, mv.move); a.net.send({ t: 'input', cmds: [cmd] }); await flush(); s.tick(); await flush(); }
+      s.tick(); await flush(); expect(Math.hypot(body.x - a.snap.self.x, body.z - a.snap.self.z), cls).toBeLessThan(0.02); expect(body.st, cls).toBeCloseTo(a.snap.self.st, 3);
+    }
+  });
+  it('gives every calling food enough for a journey of 55 minutes, on foot and unhurried', () => {
+    for (const cls of CLASS_IDS) {
+      const { kit } = CLASSES[cls], raw = (Object.keys(kit) as ItemId[]).reduce((n, i) => n + (ITEMS[i].eat?.food ?? 0) * kit[i]!, 80);
+      expect((raw - HUNGER.weak) / (HUNGER.drain * (cls === 'farmer' ? HUNGER.farmer : 1)) / 60, cls).toBeGreaterThan(55);
+    }
+  });
 });

@@ -59,7 +59,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       'You kept the kitchen at the Drowned Lantern for sixteen years. The night before the caravan left, you fed all eleven: mutton, barley, the good butter. The youngest, a boy of twelve, asked for the recipe to take to his mother.',
       'Since then every pot you make tastes of iron, and people who ate at your table have been calling your name from the trees. You can put heart into a frightened company with one onion and a fire. You are going to find that boy, and he is going to eat.',
     ],
-    perks: ['Cooks meals at any lit fire, two bowls at a time', 'Meals heal, fill the belly and hold off hunger for a long while', 'Anyone in the company can eat them', 'Carries a kitchen knife, and knows how to use it'],
+    perks: ['Cooks meals at any camp fire, two bowls at a time', 'Meals heal, fill the belly and hold off hunger for a long while', 'Anyone in the company can eat them', 'Carries a kitchen knife, and knows how to use it'],
     weapons: ['knife'], kit: { coin: 45, wood: 4, bandage: 1, bread: 1, oil: 1, turnip: 3, pork: 2, mushroom: 1 },
   },
 };

@@ -19,12 +19,20 @@ export const FAR = 1.9;
 export const worth = (i: ItemId | WeaponId): number => (i in ITEMS ? ITEMS[i as ItemId].price : WEAPONS[i as WeaponId].price);
 export const stockOf = (shop: string, cls: ClassId): (ItemId | WeaponId)[] => [...SHOPS[shop], ...(cls === 'merchant' ? MERCHANT_STOCK[shop] ?? [] : [])];
 const terms = (d?: Deal): number => (!d ? 0 : d.sour ? -HAGGLE.sour : d.won * HAGGLE.step);
-export const buyPrice = (i: ItemId | WeaponId, d?: Deal): number => Math.max(1, Math.ceil(worth(i) * (1 - terms(d)) - 1e-9));
+/** Better terms are rounded down and worse ones up. Most goods cost less than twenty coin, so ordinary rounding would hide a round that was won. */
+export function buyPrice(i: ItemId | WeaponId, d?: Deal): number {
+  const w = worth(i) * (1 - terms(d));
+  return Math.max(1, terms(d) > 0 ? Math.floor(w + 1e-9) : Math.ceil(w - 1e-9));
+}
 /** What a trader pays for one item. Zero means that they do not want it. */
 export function sellPrice(i: ItemId, cls: ClassId, shop: string, d?: Deal): number {
   if (i === 'coin') return 0;
-  const from = GOODS[i], far = from && from !== (shop === 'abbey' ? 'abbey' : 'gravehaven');
-  return Math.max(0, Math.floor(worth(i) * (far ? FAR : 1) * (CLASSES[cls].sell + (terms(d) > 0 ? terms(d) : 0)) + 1e-9));
+  const from = GOODS[i], far = from && from !== (shop === 'abbey' ? 'abbey' : 'gravehaven'), w = worth(i) * (far ? FAR : 1), { sell } = CLASSES[cls];
+  // A merchant is owed the odd half coin. Rounded down like the rest, bread and turnips would earn them no bonus. Goods bought by the handful stay out of it, or a quiver would pay for itself.
+  const usual = cls === 'merchant' && lot(i) === 1 ? Math.round(w * sell) : 0;
+  return Math.max(usual, Math.floor(w * (sell + Math.max(0, terms(d))) + 1e-9));
 }
 /** How many units one purchase gives. */
 export const lot = (i: ItemId | WeaponId): number => (i === 'bolt' ? 5 : 1);
+/** How many units one gift hands over. */
+export const handful = (i: ItemId): number => (i === 'coin' ? 10 : lot(i));

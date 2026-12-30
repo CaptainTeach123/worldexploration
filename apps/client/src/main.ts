@@ -53,12 +53,14 @@ async function play(stage: Stage, cast: Cast, audio: AudioEngine | null, name: s
   const c = q.get('cycle')?.split(',').map(Number), cycle = c?.length === 3 ? { daylight: c[0] * 60, twilight: c[1] * 60, night: c[2] * 60 } : DEFAULT_CYCLE;
   if (address) net = await webSocketTransport(address); else { const s = await soloServer(cycle); net = s.net; pump = s.pump; server = s.server; }
   // Each calling is a character of its own. One made before callings existed joins the first that is chosen.
-  const old = address ? `tln.token.${address}` : 'tln.token.solo', key = `${old}.${cls}`, legacy = recall(old); if (legacy && !recall(key)) { remember(key, legacy); forget(old); }
+  const old = address ? `tln.token.${address}` : 'tln.token.solo', key = `${old}.${cls}`, fresh = q.has('fresh'), mine = fresh ? null : recall(key), legacy = fresh || mine ? null : recall(old);
+  // Held here as well, so that a browser that keeps nothing still returns to the same character after a lost connection.
+  let token = mine ?? legacy;
   const session = new Session(net, map);
-  await new Promise<void>((ok, no) => { session.events.on('joined', ({ token }) => { remember(key, token); ok(); }); session.events.on('refused', (w) => no(new Error(w))); session.join(name, q.has('fresh') ? undefined : recall(key) ?? undefined, cls); setTimeout(() => no(new Error('The server did not answer.')), address ? 10000 : 45000); });
+  await new Promise<void>((ok, no) => { session.events.on('joined', (j) => { token = j.token; if (!fresh) { remember(key, token); if (legacy) forget(old); } ok(); }); session.events.on('refused', (w) => no(new Error(w))); session.join(name, token ?? undefined, cls); setTimeout(() => no(new Error('The server did not answer.')), address ? 10000 : 45000); });
   const game = new Game(stage, cast, session, ui, canvas, { audio, touch, adaptive: !q.has('fixedres') });
   // Multiplayer reconnects by itself and resumes the same character.
-  if (address) session.events.on('closed', () => { game.hud.toast('Connection lost. Reconnecting…'); let n = 0; const again = (): void => { webSocketTransport<ClientMsg, ServerMsg>(address).then((t) => { Object.assign(net, { send: t.send, close: t.close }); t.onMessage = net.onMessage; t.onClose = net.onClose; session.join(name, recall(key) ?? undefined, cls); game.hud.toast('Reconnected.'); }).catch(() => { if (n++ < 20) setTimeout(again, 1500); else game.hud.toast('The server is gone. Reload to try again.'); }); }; setTimeout(again, 800); });
+  if (address) session.events.on('closed', () => { game.hud.toast('Connection lost. Reconnecting…'); let n = 0; const again = (): void => { webSocketTransport<ClientMsg, ServerMsg>(address).then((t) => { Object.assign(net, { send: t.send, close: t.close }); t.onMessage = net.onMessage; t.onClose = net.onClose; session.join(name, token ?? undefined, cls); game.hud.toast('Reconnected.'); }).catch(() => { if (n++ < 20) setTimeout(again, 1500); else game.hud.toast('The server is gone. Reload to try again.'); }); }; setTimeout(again, 800); });
   // A fault while drawing must be seen, not leave a black screen.
   let faults = 0;
   const frame = (t: number): void => { requestAnimationFrame(frame); try { pump(t); game.tick(t); faults = 0; } catch (e) { if (faults++ === 0) console.error(e); if (faults === 30) game.hud.toast(`Something went wrong: ${e instanceof Error ? e.message : String(e)}. Reload to try again.`); } };
@@ -85,7 +87,7 @@ async function title(): Promise<void> {
     const d = CLASSES[c]; tale.replaceChildren(el('p', 'ask', d.epithet), ...d.story.map((t) => el('p', '', t)), el('ul', '', ...d.perks.map((t) => el('li', '', t)))); dress(c);
   };
   choose(cls);
-  const box = el('div', 'screen', el('h1', '', 'The Long Night'), el('div', 'callings', ...picks.values()), tale, el('div', 'menu', el('div', 'row', field('Name', name), field('Detail', qual), ...(SOLO ? [] : [field('Server', addr)])), el('div', 'row', solo, ...(SOLO ? [] : [join]))), note);
+  const box = el('div', 'screen', el('h1', '', 'The Long Night'), el('div', 'callings', ...picks.values()), tale, el('div', 'menu', el('div', 'row', field('Name', name), field('Detail', qual), ...(SOLO ? [] : [field('Server', addr)]))), el('div', 'start', el('div', 'row', solo, ...(SOLO ? [] : [join])), note));
   ui.append(box); solo.disabled = join.disabled = true; note.textContent = 'Lighting the lamps…';
   progress = (k) => { note.textContent = `Lighting the lamps… ${Math.round(k * 100)}%`; };
   try {
@@ -98,7 +100,7 @@ async function title(): Promise<void> {
     const drift = (t: number): void => { if (!live) return; requestAnimationFrame(drift); const dt = Math.min(0.1, (t - tl) / 1000); tl = t; const k = (t - t0) / 1000; c.position.set(p0.x + Math.sin(k * 0.13) * 0.35, p0.y + Math.sin(k * 0.21) * 0.06, p0.z + Math.min(k * 0.12, 22)); who?.update({ x: c.position.x - 1.5, y: stage.map.height(c.position.x - 1.5, c.position.z + 4.3), z: c.position.z + 4.3, yaw: Math.PI + 0.35, speed: 0, act: 'move', actT: 0, lantern: false, weapon: CLASSES[cls].weapons[0] }, dt, null); lamp.x = c.position.x - 0.2; lamp.y = c.position.y + 0.7; lamp.z = c.position.z + 2.2; stage.update(sky, c.position.clone().setZ(c.position.z + 10), 1 / 60); stage.render(); };
     requestAnimationFrame(drift);
     solo.disabled = join.disabled = false; progress = () => {};
-    note.textContent = touch ? 'Left thumb walks. Right thumb looks. Arms changes weapon. Headphones help.' : 'WASD to walk, mouse to look, left button strikes, right button guards. F lights the lantern, B builds a fire, E speaks and gathers, Q changes weapon, Tab opens the journal.';
+    note.textContent = touch ? 'Left thumb walks. Right thumb looks. Arms changes weapon, Book holds your pack. Headphones help.' : 'WASD to walk, mouse to look, left button strikes, right button guards. F lights the lantern, B builds a fire, E speaks and gathers, Q changes weapon, Tab opens the journal and your pack. A cook presses G at a fire.';
     const begin = async (address: string | null): Promise<void> => {
       solo.disabled = join.disabled = true; note.className = 'note'; note.textContent = address ? 'Knocking…' : 'Opening the gate…';
       const named = name.value.trim() || 'Traveller'; remember('tln.name', named); if (address) remember('tln.server', address);

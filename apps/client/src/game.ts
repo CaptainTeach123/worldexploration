@@ -8,7 +8,7 @@ import { clamp, damp, wrapAngle } from '@tln/shared/math';
 import { BTN, type EntityState, type GameEvent } from '@tln/shared/protocol';
 import { GATE } from '@tln/game/world/gravehaven';
 import { ITEMS } from '@tln/game/survival/items';
-import type { ItemId } from '@tln/shared/protocol';
+import type { ItemId, WeaponId } from '@tln/shared/protocol';
 import { CLUES } from '@tln/game/quests/lore';
 import { mixAmbience, SOUNDS, VOICE } from './audio';
 import type { Actor, ActorState, Cast } from './characters/cast';
@@ -17,7 +17,7 @@ import { BELT, Hud, touchControls } from './ui/hud';
 import type { Stage } from './view/stage';
 import { buildThing, Specks } from './view/things';
 
-const BINDS: Record<string, string[]> = { fwd: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], sprint: ['ShiftLeft'], crouch: ['KeyC', 'ControlLeft'], walk: ['AltLeft'], jump: ['KeyV'], dodge: ['Space'], light: ['Mouse0'], heavy: ['KeyR', 'Mouse1'], block: ['Mouse2'], interact: ['KeyE'], lantern: ['KeyF'], camp: ['KeyB'], swap: ['KeyQ'], journal: ['Tab', 'KeyJ'], cook: ['KeyG'], debug: ['F3'] };
+const BINDS: Record<string, string[]> = { fwd: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], sprint: ['ShiftLeft'], crouch: ['KeyC', 'ControlLeft'], walk: ['AltLeft'], jump: ['KeyV'], dodge: ['Space'], light: ['Mouse0'], heavy: ['KeyR', 'Mouse1'], block: ['Mouse2'], interact: ['KeyE'], lantern: ['KeyF'], camp: ['KeyB'], swap: ['KeyQ'], close: ['Escape'], journal: ['Tab', 'KeyJ'], cook: ['KeyG'], debug: ['F3'] };
 interface View { actor?: Actor; thing?: THREE.Group; light?: LightSource; kind: string; step: number; last: ActorState }
 const MONSTER = new Set(['hound', 'warden', 'voice']);
 
@@ -40,7 +40,7 @@ export class Game {
     this.touch.classList.toggle('on', o.touch); this.hud.root.before(this.touch);
     stage.renderer.scene.add(this.specks.mesh);
     if (!o.touch) canvas.addEventListener('click', () => { if (!this.hud.open) this.input.lock(); });
-    this.hud.onUse = (item) => s.net.send({ t: 'use', item }); this.hud.onEquip = (weapon) => s.net.send({ t: 'equip', weapon }); this.hud.onCook = (recipe) => s.net.send({ t: 'cook', recipe }); this.hud.onGive = (to, item) => s.net.send({ t: 'give', to, item }); this.hud.stock = (i) => s.snap?.self.inv[i] ?? 0; this.hud.onClose = () => { this.input.enabled = true; if (!o.touch) this.input.lock(); };
+    this.hud.onUse = (item) => s.net.send({ t: 'use', item }); this.hud.onEquip = (weapon) => s.net.send({ t: 'equip', weapon }); this.hud.onCook = (recipe) => s.net.send({ t: 'cook', recipe }); this.hud.onGive = (to, item) => s.net.send({ t: 'give', to, item }); this.hud.stock = (i) => { const me = s.snap?.self; return !me ? 0 : i in ITEMS ? me.inv[i as ItemId] ?? 0 : me.weapons.includes(i as WeaponId) ? 1 : 0; }; this.hud.onClose = () => { this.input.enabled = true; if (!o.touch) this.input.lock(); };
     s.controls = () => this.command();
     s.events.on('game', (e) => this.onEvent(e));
     // Thunder follows the flash at the speed of sound.
@@ -62,7 +62,7 @@ export class Game {
     const { audio, hud } = this, now = performance.now();
     if (e.e === 'sound' && e.s.startsWith('say_')) void audio?.speak(e.s, e.x, e.y, e.z, 1.2); else if (e.e === 'sound') { const [reach, g] = VOICE[e.s] ?? [40, 0.8]; audio?.play(e.s, e.x, e.y, e.z, g * e.v, reach); if (e.s === 'stomp') this.shake = Math.max(this.shake, clamp(1.1 - Math.hypot(e.x - this.s.view.x, e.z - this.s.view.z) / 40) * 0.5); }
     else if (e.e === 'say') hud.speak(e.name, e.text, now); else if (e.e === 'toast') hud.toast(e.text); else if (e.e === 'lore') hud.toast('Your journal has a new line.');
-    else if (e.e === 'hit') { this.specks.burst(e.x, e.y, e.z, e.r === 'hit' ? 16 : 12, e.r === 'hit' ? 'blood' : e.r === 'immune' ? 'dust' : 'spark'); if (e.id === this.s.id && e.r === 'hit') { this.hurt = 1; this.shake = 0.45; } else if (e.by === this.s.id) this.shake = Math.max(this.shake, 0.12); if (e.r === 'immune' && e.by === this.s.id) hud.toast('The blow finds almost nothing.'); }
+    else if (e.e === 'hit') { this.specks.burst(e.x, e.y, e.z, e.r === 'hit' ? 16 : 12, e.r === 'hit' ? 'blood' : e.r === 'immune' ? 'dust' : 'spark'); if (e.id === this.s.id && hud.open) hud.close(); if (e.id === this.s.id && e.r === 'hit') { this.hurt = 1; this.shake = 0.45; } else if (e.by === this.s.id) this.shake = Math.max(this.shake, 0.12); if (e.r === 'immune' && e.by === this.s.id) hud.toast('The blow finds almost nothing.'); }
     else if (e.e === 'death') { const v = this.views.get(e.id); if (v && MONSTER.has(v.kind)) this.specks.burst(v.last.x, v.last.y + 1, v.last.z, 60, 'dust'); }
     else if (e.e === 'shop') { const n = this.s.remotes.get(e.npc)?.state.n ?? 'Trade'; const { net } = this.s, { npc } = e; hud.onBuy = (item) => net.send({ t: 'buy', npc, item }); hud.onSell = (item) => net.send({ t: 'sell', npc, item }); hud.onHaggle = () => net.send({ t: 'haggle', npc }); if (hud.shop(n, e, () => this.s.snap?.self.inv.coin ?? 0) && !e.again) { document.exitPointerLock?.(); this.input.enabled = false; } }
     else if (e.e === 'phase') { if (e.phase === 'dusk') hud.toast('The birds have stopped.'); if (e.phase === 'day') hud.toast('Dawn.'); }
@@ -141,12 +141,13 @@ export class Game {
   }
   private keys(): void {
     const { input: i, s, hud } = this;
-    if (i.hit('journal')) { if (hud.open) hud.close(); else { document.exitPointerLock?.(); i.enabled = false; hud.journal(s.lore, () => s.snap!.self, s.snap!.quest, () => s.snap!.party.filter((p) => p.id !== s.id && !p.down && Math.hypot(p.x - s.view.x, p.z - s.view.z) < 4.5)); } }
+    if (hud.open) { if (i.hit('close')) hud.close(); else if (i.hit('fwd')) hud.step(-1); else if (i.hit('back')) hud.step(1); }
+    if (i.hit('journal')) { if (hud.open) hud.close(); else { document.exitPointerLock?.(); i.enabled = false; hud.journal(s.lore, () => s.snap!.self, s.snap!.quest, () => s.snap!.party.filter((p) => { const r = s.remotes.get(p.id); return r && !p.down && Math.hypot(r.pose.x - s.view.x, r.pose.z - s.view.z) < 4; }).map((p) => ({ id: p.id, name: p.name }))); } }
     if (i.hit('debug')) { this.debug = !this.debug; hud.dbg.classList.toggle('hidden', !this.debug); }
     if (!i.enabled) return;
     if (i.hit('interact') && this.target) { const id = this.target.id; s.net.send({ t: 'interact', id }); }
     if (i.hit('lantern')) s.net.send({ t: 'lantern' }); if (i.hit('camp')) s.net.send({ t: 'camp' });
-    if (i.hit('cook') && s.snap!.self.cls === 'cook') { document.exitPointerLock?.(); i.enabled = false; hud.cookery(() => s.snap!.self); }
+    if (i.hit('cook') && s.snap!.self.hp > 0) { if (s.snap!.self.cls !== 'cook') hud.toast('You would only burn it. That is work for a cook.'); else { document.exitPointerLock?.(); i.enabled = false; hud.cookery(() => s.snap!.self, () => [...s.remotes.values()].some(({ state: e }) => e.k === 'fire' && (e.l ?? 0) > 0 && Math.hypot(e.x - s.view.x, e.z - s.view.z) < 3.5)); } }
     if (i.hit('swap')) { const w = s.snap!.self.weapons, n = w[(w.indexOf(s.snap!.self.weapon) + 1) % w.length]; s.net.send({ t: 'equip', weapon: n }); }
     BELT.slice(0, 10).forEach((item, k) => { if (this.input.hit(`slot${k}`)) s.net.send({ t: 'use', item }); });
   }

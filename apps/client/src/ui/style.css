@@ -6,19 +6,20 @@
 #ui{position:fixed;inset:0;pointer-events:none;color:var(--bone);font:500 18px/1.45 'Cormorant Garamond',Georgia,serif;user-select:none;-webkit-user-select:none;text-shadow:0 1px 3px #000c}
 #ui button,#ui input,#ui select{font:inherit;color:inherit;pointer-events:auto}
 #ui .hidden{display:none!important}
+#ui button:disabled{color:#776d5b;cursor:default}#ui .go:enabled:hover,#ui .shop button:enabled:hover{color:var(--ember)}
 .screen{position:absolute;inset:0;pointer-events:auto;display:flex;flex-direction:column;justify-content:safe center;padding:max(3vh,18px) max(7vw,24px) max(3vh,env(safe-area-inset-bottom));box-sizing:border-box;overflow:auto;background:linear-gradient(90deg,#060505e8 0,#060505b0 34%,#06050500 74%)}
 .screen h1{font:400 clamp(42px,7vw,84px)/.95 'IM Fell English',serif;margin:0 0 14px;letter-spacing:-.01em}
 .screen .ask{font:italic 400 clamp(19px,2.3vw,26px)/1.35 'IM Fell English',serif;color:var(--dim);margin:0 0 34px;max-width:24em}
 .callings{display:flex;flex-wrap:wrap;gap:2px 26px;margin:0 0 14px}.callings button{background:none;border:0;border-bottom:2px solid transparent;padding:6px 0;min-height:44px;font:400 26px/1.2 'IM Fell English',serif!important;color:var(--dim)!important;cursor:pointer}.callings button:hover{color:var(--bone)!important}.callings button[aria-pressed=true]{color:var(--bone)!important;border-color:var(--ember)}
 .tale{max-width:31em;margin-bottom:14px;font-size:17px;line-height:1.42;color:#cfc4ab}.tale .ask{margin:0 0 8px;color:var(--ember)}.tale p{margin:0 0 9px}.tale ul{margin:0;padding:0 0 0 1em}.tale li{margin:0 0 2px;color:var(--bone)}.tale li::marker{color:var(--ember);content:'– '}
 .screen>*{flex:none}
-.menu{display:flex;flex-direction:column;gap:12px;align-items:flex-start;max-width:min(560px,100%)}.menu .row{display:flex;flex-wrap:wrap;gap:8px 30px;width:100%;align-items:baseline}.menu .row label{flex:1 1 190px}.menu .row .go{margin-right:18px}
+.start{position:sticky;bottom:calc(-1*max(3vh,env(safe-area-inset-bottom)));z-index:1;margin:8px calc(-1*max(7vw,24px)) calc(-1*max(3vh,env(safe-area-inset-bottom)));padding:14px max(7vw,24px) max(3vh,env(safe-area-inset-bottom));background:linear-gradient(#06050500,#060505 14px)}.start .row{display:flex;flex-wrap:wrap;gap:2px 34px}.start .note{margin:2px 0 0}
+.menu{display:flex;flex-direction:column;gap:12px;align-items:flex-start;max-width:min(560px,100%)}.menu .row{display:flex;flex-wrap:wrap;gap:8px 30px;width:100%;align-items:baseline}.menu .row label{flex:1 1 190px}
 .menu label{display:flex;gap:14px;align-items:baseline;color:var(--dim);width:100%}
 .menu label span{min-width:3.4em;flex:none}
 .menu input,.menu select{flex:1;min-width:0;background:#0006;border:0;border-bottom:1px solid #a89c8466;padding:7px 8px;border-radius:0;outline-offset:3px}
 .menu select option{background:#14110e}
 .go{background:none;border:0;padding:7px 0;font:400 28px/1.2 'IM Fell English',serif!important;cursor:pointer;text-align:left;min-height:44px}
-.go:hover,.go:focus-visible{color:var(--ember)}.go:disabled{color:#776d5b;cursor:default}
 .note{color:var(--dim);font-size:16px;max-width:34em;margin:16px 0 0}
 .err{color:#e39a86}
 #hud{position:absolute;inset:0}
@@ -38,19 +39,26 @@
 @keyframes fade{0%{opacity:0}6%,78%{opacity:1}100%{opacity:0}}
 .quest{position:absolute;left:0;right:0;top:19%;text-align:center;padding:0 20px;transition:opacity 1.4s}.quest h2{font:400 clamp(30px,5vw,52px)/1.1 'IM Fell English';margin:0 0 6px}.quest p{margin:0 auto;max-width:32em;color:#d3c7ad}
 .party{position:absolute;right:max(18px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));text-align:right;font-size:16px}.party div{margin-bottom:4px}.party .bar{width:110px;margin-left:auto;margin-top:2px;height:4px}
-.panel{position:absolute;inset:0;pointer-events:auto;background:#080706e6;overflow:auto;padding:max(5vh,20px) max(7vw,20px);box-sizing:border-box}
+.panel{position:absolute;inset:0;pointer-events:auto;background:#080706f5;overflow:auto;padding:max(5vh,20px) max(7vw,20px);box-sizing:border-box}
 .panel h2{font:400 38px/1.1 'IM Fell English';margin:0 0 4px}.panel h3{font:400 25px/1.2 'IM Fell English';margin:26px 0 0}.panel .ep{font:italic 400 17px 'IM Fell English';color:var(--dim)}
 .panel .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px 52px}.panel ul{list-style:none;padding:0;margin:8px 0}.panel li{margin:0 0 9px}.panel li small{display:block;color:var(--dim);font-size:15px}
-.shop button{display:flex;width:100%;background:none;border:0;border-bottom:1px solid #a89c8430;padding:9px 0;cursor:pointer;gap:12px;text-align:left;align-items:baseline}.shop button:hover{color:var(--ember)}.shop button span{flex:1}.shop button small{color:var(--dim);font-size:16px}
-.shop button:disabled{color:#776d5b;cursor:default}.shop .rare span{color:#e0b878}.need{display:block}.need i{font-style:normal;margin-right:14px}.need .short{color:#c9705a}
+.shop button{display:flex;width:100%;background:none;border:0;border-bottom:1px solid #a89c8430;padding:9px 0;cursor:pointer;gap:12px;text-align:left;align-items:baseline}.shop button span{flex:1}.shop button small{color:var(--dim);font-size:16px}
+.shop .rare:enabled span{color:#e0b878}.need{display:block}.need i{font-style:normal;margin-right:14px}.need .short{color:#c9705a}
 .terms{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:baseline}.terms p{margin:0}.acts{display:flex;flex-wrap:wrap;gap:4px 18px}.acts button{background:none;border:0;padding:4px 0;min-height:32px;color:var(--ember)!important;font-size:16px!important;cursor:pointer}.panel section p{margin:8px 0;max-width:34em}
+.panel{outline:none}.panel .foot{position:sticky;bottom:calc(-1*max(5vh,20px));display:flex;align-items:baseline;gap:6px 26px;margin:18px 0 calc(-1*max(5vh,20px));padding:8px 0 max(12px,env(safe-area-inset-bottom));background:#080706;border-top:1px solid #a89c8430}.panel .foot .go{flex:none}.panel .word{margin:0;color:var(--ember);font-size:17px;line-height:1.25}
+.panel button:focus-visible{outline:2px solid var(--ember);outline-offset:3px}
 .down{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font:400 clamp(30px,5vw,54px) 'IM Fell English'}
 .touch{position:absolute;inset:0;display:none}.touch.on{display:block}
 .pad{position:absolute;left:0;bottom:0;width:45%;height:62%;pointer-events:auto;touch-action:none}.look{position:absolute;right:0;top:0;width:55%;height:100%;pointer-events:auto;touch-action:none}
 .nub{position:absolute;width:104px;height:104px;margin:-52px;border-radius:50%;border:1px solid #e6dcc655;background:#0003}.nub i{position:absolute;left:32px;top:32px;width:40px;height:40px;border-radius:50%;background:#e6dcc666}
 .tb{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:96px;display:grid;grid-template-columns:repeat(3,62px);gap:9px}.tb button{height:62px;border-radius:50%;border:1px solid #e6dcc650;background:#0006;font-size:14px!important;padding:0;touch-action:none}
 .tb .cookOnly{display:none}.isCook .tb .cookOnly{display:block}
-.isTouch .belt{bottom:max(14px,env(safe-area-inset-bottom));max-width:62vw;flex-wrap:nowrap;overflow-x:auto;pointer-events:auto}.isTouch .vitals{bottom:auto;top:max(16px,env(safe-area-inset-top));width:128px}.isTouch .toasts{top:112px}.isTouch .prompt{bottom:36%}.isTouch .say{bottom:20%;font-size:18px}
+.isTouch .belt{bottom:max(14px,env(safe-area-inset-bottom));max-width:62vw;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;pointer-events:auto;touch-action:pan-x}.isTouch .belt button{flex:none;white-space:nowrap;min-height:44px;padding:4px 11px}.isTouch .acts button{min-height:44px;min-width:44px;text-align:left;padding:4px 0}
+.isTouch .vitals{bottom:auto;top:max(16px,env(safe-area-inset-top));width:200px}.isTouch .toasts{top:132px}.isTouch .prompt{bottom:36%}.isTouch .say{bottom:74px;font-size:18px;width:min(640px,100vw - 460px)}
+.isTouch .party{right:auto;left:50%;top:92px;transform:translateX(-50%);text-align:center;white-space:nowrap}.isTouch .party .bar{margin:2px auto 0}
+/* Held upright, the buttons fill the lower right. The dial moves aside for the bars, and messages go above the buttons. */
+@media (max-width:640px){.isTouch .vitals{width:calc(100vw - 236px)}.isTouch .dial{left:auto;right:14px;transform:none}.isTouch .party{left:auto;right:14px;transform:none;text-align:right;top:114px}.isTouch .party .bar{margin-left:auto;margin-right:0}.isTouch .toasts{top:130px;max-width:56vw}.isTouch #hud:has(.party>div) .toasts{top:214px}.isTouch .prompt{bottom:386px;white-space:normal;width:92vw;text-align:center}.isTouch .say{bottom:386px;width:90vw}.isTouch .bar.pot{bottom:376px}}
+@media (max-height:480px){.screen h1{font-size:34px;margin-bottom:4px}}
 .dbg{position:absolute;left:var(--edge);top:40%;font:12px/1.5 ui-monospace,monospace;white-space:pre;color:#cfe0cf}
 @media (prefers-reduced-motion:reduce){.toasts div{animation-duration:6s}.quest,.say{transition:none}}
-@media (max-width:640px){.screen{background:linear-gradient(180deg,#060505d8,#060505c0)}.callings{gap:2px 18px}.callings button{font-size:22px!important}}
+@media (max-width:640px){.start .row{gap:2px 18px}.screen{background:linear-gradient(180deg,#060505d8,#060505c0)}.callings{gap:2px 18px}.callings button{font-size:22px!important}}
