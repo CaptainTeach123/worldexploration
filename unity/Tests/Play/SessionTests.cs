@@ -115,6 +115,44 @@ namespace LongNight.Play.Tests
         }
 
         [Test]
+        public void TownsfolkAreDrawnInCurvesAndNotRoundCorners()
+        {
+            // Somebody walks round a well at 1.3 m/s, is told of fifteen times a second and drawn 165 times.
+            var track = new PoseTrack();
+            const double step = 1000.0 / 15, turn = 1.3 / 1.5;
+            DrawnPose True(double ms) => new DrawnPose(Math.Sin(ms / 1000 * turn) * 1.5, 0, Math.Cos(ms / 1000 * turn) * 1.5, ms / 1000 * turn + Math.PI / 2);
+            (double Off, double Kink) Follow(Func<double, DrawnPose> draw)
+            {
+                double off = 0, kink = 0, told = 0; double? way = null; DrawnPose? last = null;
+                for (double now = 0; now < 8000; now += 1000.0 / 165)
+                {
+                    while (told <= now) { track.Add(told, True(told)); told += step; }
+                    if (now < 1000) continue;
+                    double at = now - 80 - step; DrawnPose p = draw(at), q = True(at); off = Math.Max(off, GameMath.Distance(p.X, p.Z, q.X, q.Z));
+                    if (last is DrawnPose l) { double h = GameMath.Heading(p.X - l.X, p.Z - l.Z); if (way is double was) kink = Math.Max(kink, Math.Abs(GameMath.WrapAngle(h - was))); way = h; }
+                    last = p;
+                }
+                return (off, kink * 180 / Math.PI);
+            }
+            (double Off, double Kink) curve = Follow(track.Along); track = new PoseTrack(); (double Off, double Kink) line = Follow(ms => track.At(ms));
+            TestContext.WriteLine($"CURVE off {curve.Off * 1000:0.00} mm, turns at most {curve.Kink:0.00} degrees in a frame | LINE off {line.Off * 1000:0.00} mm, {line.Kink:0.00} degrees");
+            Assert.That(curve.Off, Is.LessThan(line.Off / 5));
+            Assert.That(curve.Kink, Is.LessThan(line.Kink / 3));
+        }
+
+        [Test]
+        public void ACurveNeitherLeapsNorRunsAheadOfWhatIsKnown()
+        {
+            var track = new PoseTrack();
+            for (int i = 0; i < 8; i++) track.Add(i * 66, new DrawnPose(i < 4 ? 0 : 50, 0, 0, 0));
+            for (double t = 66; t < 460; t += 3) Assert.That(track.Along(t).X, Is.EqualTo(0).Or.EqualTo(50), $"at {t}");
+            track = new PoseTrack();
+            for (int i = 0; i < 8; i++) track.Add(i * 66, new DrawnPose(Math.Min(i, 4) * 0.08, 0, 0, 0));
+            double last = 0;
+            for (double t = 66; t < 460; t += 3) { double x = track.Along(t).X; Assert.That(x, Is.InRange(last - 0.004, 0.33)); last = x; }
+        }
+
+        [Test]
         public void ALeapIsNotDrawnAsAWalk()
         {
             var track = new PoseTrack();

@@ -36,6 +36,33 @@ namespace LongNight.Session
             _count = Math.Min(_count + 1, Kept);
         }
 
+        /// <summary>
+        /// The same way as a curve. Places come fifteen times a second, and straight lines between them are a corner each time.
+        /// It needs to know one place beyond the time that is asked for, so whoever is drawn so has to be drawn a little later.
+        /// </summary>
+        public DrawnPose Along(double timeMs)
+        {
+            for (int back = 2; back < _count - 1; back++)
+            {
+                double from = Time(back), to = Time(back - 1);
+                if (timeMs >= to) break;
+                if (timeMs < from) continue;
+                ref readonly DrawnPose a = ref Get(back + 1), b = ref Get(back), c = ref Get(back - 1), d = ref Get(back - 2);
+                if (IsLeap(a, b) || IsLeap(b, c) || IsLeap(c, d) || from - Time(back + 1) > 300 || to - from > 300 || Time(back - 2) - to > 300) break;
+                double span = to - from, t = (timeMs - from) / span, u = span / (to - Time(back + 1)), v = span / (Time(back - 2) - from);
+                double yb = GameMath.WrapAngle(b.Yaw - a.Yaw), yc = yb + GameMath.WrapAngle(c.Yaw - b.Yaw), yd = yc + GameMath.WrapAngle(d.Yaw - c.Yaw);
+                return new DrawnPose(Curve(a.X, b.X, c.X, d.X, t, u, v), GameMath.Lerp(b.Y, c.Y, t), Curve(a.Z, b.Z, c.Z, d.Z, t, u, v), a.Yaw + Curve(0, yb, yc, yd, t, u, v));
+            }
+            return At(timeMs);
+        }
+
+        /// <summary>From b to c, leaving b along a to c and coming to c along b to d.</summary>
+        private static double Curve(double a, double b, double c, double d, double t, double u, double v)
+        {
+            double m = (c - a) * u, n = (d - b) * v, s = t * t, r = s * t;
+            return (2 * r - 3 * s + 1) * b + (r - 2 * s + t) * m + (3 * s - 2 * r) * c + (r - s) * n;
+        }
+
         public DrawnPose At(double timeMs)
         {
             if (_count == 0) return default;
