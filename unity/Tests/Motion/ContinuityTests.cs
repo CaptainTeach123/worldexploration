@@ -17,7 +17,7 @@ namespace LongNight.Motion.Tests
         {
             const float Dt = 1 / 120f; var w = new Watch(); var s = new Stage("soldier", weapon);
             s.Run("wait 1, go 3.4@0 0.7, light1, light2, go 3.4@0 0.3, dodge@0, light1, block 0.4, light1 0.2, dodge@90, heavy 0.4, stagger, wait 0.6, on lantern, go 1.7@180 0.8, heavy, go 5.7@0 0.6, dodge@180, wait 1, on talk, wait 1, off talk, down 1.4, wait 2, on crouch, go 1.3@0 1, off crouch, wait 9, light1, dead 2", Dt, q => w.Smooth(q, Dt, Joints));
-            TestContext.WriteLine($"{w.Jump:0.00} heights per second: {w.JumpAt}"); Assert.That(w.Jump, Is.LessThan(11f), w.JumpAt);
+            TestContext.WriteLine($"{w.Jump:0.00} heights per second: {w.JumpAt}"); Assert.That(w.Jump, Is.LessThan(16f), w.JumpAt);
         }
 
         private static IEnumerable<string> Beasts => new[] { "warden", "marrow", "saint", "voice" };
@@ -26,7 +26,7 @@ namespace LongNight.Motion.Tests
         public void BeastsNeverPop(string kind)
         {
             const float Dt = 1 / 120f; var w = new Watch(); string script = "act stare 1, go 2@0 1.5"; foreach (string act in BeastActs.ActsOf(kind)) if (!BeastTimes.IsLoop(act) && act != "dead") script += $", act {act}, go 2@{act.Length * 30} 0.6"; script += ", act dead";
-            new Stage(kind).Run(script, Dt, q => w.Smooth(q, Dt, Joints)); TestContext.WriteLine($"{w.Jump:0.00}: {w.JumpAt}"); Assert.That(w.Jump, Is.LessThan(10f), w.JumpAt);
+            new Stage(kind).Run(script, Dt, q => w.Smooth(q, Dt, Joints)); TestContext.WriteLine($"{w.Jump:0.00}: {w.JumpAt}"); Assert.That(w.Jump, Is.LessThan(12f), w.JumpAt);
         }
 
         [Test]

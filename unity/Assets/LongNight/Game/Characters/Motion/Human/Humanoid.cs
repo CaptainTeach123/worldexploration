@@ -18,7 +18,7 @@ namespace LongNight.Motion
         private readonly int _tool;
         private readonly Skeleton _rig; private readonly ClipSet _clips; private readonly Style _style; private readonly Solver _s;
         private readonly Body _body; private readonly Feet _feet; private readonly Inertia _inertia;
-        private readonly Hinge[] _hinges; private readonly ArmEase _rightEase, _leftEase; private readonly Pose _pose, _a, _b;
+        private readonly Hinge[] _hinges; private readonly Fingers? _rightFingers, _leftFingers; private readonly ArmEase _rightEase, _leftEase; private readonly Pose _pose, _a, _b;
         private readonly float[] _upper, _legs;
         /// <summary>Height of a body whose shoulders stand at 0.80, in metres. Key poses are written for it.</summary>
         private readonly float _tall;
@@ -55,6 +55,7 @@ namespace LongNight.Motion
             _lu = rig.Of("LeftUpLeg"); _ll = rig.Of("LeftLeg"); _ru = rig.Of("RightUpLeg"); _rl = rig.Of("RightLeg");
             _rightEase = new ArmEase(_chest, _ra, _rf, _rh); _leftEase = new ArmEase(_chest, _la, _lf, _lh);
             _hinges = new[] { new Hinge(_chest, _ra, _rf, _rh), new Hinge(_chest, _la, _lf, _lh), new Hinge(_hips, _lu, _ll, rig.Of("LeftFoot")), new Hinge(_hips, _ru, _rl, rig.Of("RightFoot")) };
+            _rightFingers = Fingers.Of(rig, _s, "Right"); _leftFingers = Fingers.Of(rig, _s, "Left");
             _rest = new Quaternion[n]; for (int i = 0; i < n; i++) _rest[i] = rig.Joints[i].Rotation;
             _tall = rig.Joints[_ra].Position.Y / 0.80f; _h = rig.HipHeight; _seed = Turn.Repeat(seed * 0.618034f + 0.13f);
             _clock = _seed * 40; _phase = _seed; _glanceAt = _clock + 1 + _seed * 3; _random = (uint)(seed * 747796405 + 12345) | 1; _count = seed & 0xff;
@@ -98,6 +99,8 @@ namespace LongNight.Motion
             Hold(f, act, walk, dt); foreach (Hinge h in _hinges) h.Calm(_s, dt);
             Turnabout(f, act, dt);
             if (!f.Far) { _body.Update(); Cloth.Update(f.Place, Turn.Yaw(Facing), dt); } else for (int j = _s.Core; j < _s.P.Length; j++) _s.Follow(j);
+            bool limp = act == "dead" || act == "down"; float claws = _style.Beast != null ? 0.12f : 0.3f; if (_style.Beast != null && Blow != null && f.ActTime < Blow.Warn) claws = 0;
+            _rightFingers?.Update(_s, Weapon.Shown && !Weapon.Loose && _drawn > 0.5f ? 1 : limp ? 0.35f : claws, dt); _leftFingers?.Update(_s, _light > 0.3f || _shownBoth > 0.5f ? 1 : limp ? 0.35f : _guard > 0.5f || Blow != null && _style.Beast == null ? 0.65f : claws, dt);
         }
 
         /// <summary>Notices that a new act has begun.</summary>

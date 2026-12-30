@@ -28,4 +28,25 @@ namespace LongNight.Motion
             _bend = Vector3.Transform(before, Turn.Vector(aim * (Math.Sign(round) * most))); s.Reach(_up, _mid, _end, s.P[_end], Vector3.Transform(_bend, frame), 0);
         }
     }
+
+    /// <summary>Closes and opens the fingers of one hand. The fingers of a hand move as one, which is enough to hold a haft.</summary>
+    public sealed class Fingers
+    {
+        private readonly int _fingers, _tips, _thumb; private readonly Quaternion _q0, _q1, _q2; private readonly float _inward; private float _shown;
+
+        private Fingers(Skeleton k, Solver s, string side, int hand)
+        {
+            _fingers = k.Of(side + "HandFingers"); _tips = k.Of(side + "HandTips"); _thumb = k.Of(side + "HandThumb"); _q0 = s.Q[_fingers]; _q1 = s.Q[_tips]; _q2 = s.Q[_thumb];
+            // The palm looks at the thigh when the arm hangs.
+            Vector3 x = Vector3.Transform(Vector3.UnitX, k.Joints[hand].Rotation); _inward = Vector3.Dot(x, new Vector3(side == "Left" ? 1 : -1, -0.4f, 0)) > 0 ? 1 : -1;
+        }
+        public static Fingers? Of(Skeleton k, Solver s, string side) { foreach (Joint j in k.Joints) if (j.Name == side + "HandFingers") return new Fingers(k, s, side, k.Of(side + "Hand")); return null; }
+
+        /// <param name="closed">0 for a flat hand, 0.25 for one at rest, 1 for a fist.</param>
+        public void Update(Solver s, float closed, float dt)
+        {
+            _shown = Turn.Damp(_shown, closed, 18, dt); float a = _shown * -_inward;
+            s.Q[_fingers] = _q0 * Turn.Vector(new Vector3(0, 0, a * 1.25f)); s.Q[_tips] = _q1 * Turn.Vector(new Vector3(0, 0, a * 1.45f)); s.Q[_thumb] = _q2 * Turn.Vector(new Vector3(_shown * -0.35f, 0, a * 0.75f)); s.Follow(_fingers); s.Follow(_tips); s.Follow(_thumb);
+        }
+    }
 }

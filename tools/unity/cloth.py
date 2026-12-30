@@ -143,9 +143,21 @@ def sane(q):
     keep[empty] = 0; keep[empty, D[empty].argmin(1)] = 1; q.W = keep / keep.sum(1, keepdims=True); print('   ', q.name, int(bad.any(1).sum()), 'vertices freed from far bones')
 
 
+def fingers(q):
+    """Three bones for each hand, so that it can close: the fingers from the knuckles, their ends, and the thumb. In a hand +Y runs along the fingers and +Z towards the thumb."""
+    for side in ('Left', 'Right'):
+        i = [j['name'] for j in q.joints].index(side + 'Hand'); x, y, z, w = q.joints[i]['q']; R = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+        o = q.at[side + 'Hand']; L = (q.P - o) @ R; own = q.W[:, i].copy(); m = own > 0.6
+        if m.sum() < 60: continue
+        long = np.percentile(L[m, 1], 98); knuckle, mid = 0.50 * long, 0.75 * long; thumb = (L[:, 2] > 0.17 * long) & (L[:, 1] < 0.72 * long) & (L[:, 1] > 0.12 * long); add = lambda n, p, up: q.joints.append({'name': side + n, 'parent': side + up, 'p': [float(v) for v in o + R @ np.array(p)], 'q': list(q.joints[i]['q'])}) or q.at.__setitem__(side + n, o + R @ np.array(p)) or len(q.joints) - 1
+        cx = float(np.median(L[m & (np.abs(L[:, 1] - knuckle) < 0.08 * long), 0])); a = add('HandFingers', (cx, knuckle, 0), 'Hand'); b = add('HandTips', (cx, mid, 0), 'HandFingers'); c = add('HandThumb', (cx, 0.22 * long, 0.12 * long), 'Hand'); q.W = np.column_stack([q.W, np.zeros((len(q.P), 3))])
+        t = np.where(thumb, ramp(L[:, 2], 0.15 * long, 0.27 * long), 0); f = (1 - t) * ramp(L[:, 1], knuckle - 0.07 * long, knuckle + 0.07 * long); e = ramp(L[:, 1], mid - 0.06 * long, mid + 0.06 * long); q.W[:, c] = own * t; q.W[:, b] = own * f * e; q.W[:, a] = own * f * (1 - e); q.W[:, i] = own * (1 - t - f)
+
+
 def dress(name, d, position, joint, weight, index):
     """New joints, skin and chains for one character. Characters without a row in the table keep their own joints."""
     if name == 'hound': return d['joints'], joint, weight, []
     q = Dresser(name, d, position, joint, weight, index); sane(q)
+    if name != 'warden': fingers(q)
     for s in CLOTH.get(name, []): print('   ', name, s['name'], getattr(q, s['kind'])(s), 'vertices')
     J, W = q.finish(); return q.joints, J, W, q.chains
