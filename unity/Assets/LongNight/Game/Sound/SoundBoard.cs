@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace LongNight.Sound
 {
-    /// <summary>Everything that is heard. See <see cref="Recipes"/> for what each name plays.</summary>
+    /// <summary>Everything that is heard. See <see cref="LayerTable"/> for what each name plays.</summary>
     public sealed class SoundBoard : MonoBehaviour, ISoundBoard
     {
         private const int Shots = 48;
@@ -95,7 +95,7 @@ namespace LongNight.Sound
         public void Play(string cue, Vector3 at, float strength = 1)
         {
             if (cue.StartsWith("say_", StringComparison.Ordinal)) { Say(cue, at, strength); return; }
-            foreach (Layer layer in Recipes.Of(cue)) PlayLayer(layer, at, strength);
+            foreach (Layer layer in LayerTable.Of(cue)) PlayLayer(layer, at, strength);
         }
 
         public void PlayAll(Layer[] layers, Vector3 at, float strength = 1) { foreach (Layer layer in layers) PlayLayer(layer, at, strength); }
