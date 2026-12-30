@@ -161,11 +161,22 @@ def foot(d, P, J, W):
     return [round(float(v), 4) for v in (max(0.02, -np.percentile(q, 3)), max(0.03, np.percentile(q, 97) - (b - a)[[0, 2]] @ f), np.percentile(np.abs(w), 85))]
 
 
+def limbs(d, P, J, W):
+    """How thick thighs, shins, upper arms and forearms are, clothes included: four fifths of the surface lie within it."""
+    names = [j['name'] for j in d['joints']]; at = {j['name']: np.array(j['p']) for j in d['joints']}; own = J[np.arange(len(J)), W.argmax(1)]; out = []
+    for up, down, usual in (('UpLeg', 'Leg', 0.055), ('Leg', 'Foot', 0.045), ('Arm', 'ForeArm', 0.045), ('ForeArm', 'Hand', 0.034)):
+        far = []
+        for side in ('Left', 'Right'):
+            a, b = at[side + up], at[side + down]; q = P[own == names.index(side + up)] - a; t = q @ (b - a) / ((b - a) @ (b - a)); m = (t > 0.25) & (t < 0.9); far += list(np.linalg.norm(q[m] - t[m][:, None] * (b - a), axis=1))
+        out.append(round(float(np.clip(np.percentile(far, 80) if len(far) > 40 else usual * d['height'], 0.6 * usual * d['height'], 1.6 * usual * d['height'])), 4))
+    return out
+
+
 def rig(name, d, chains):
     index = {j['name']: i for i, j in enumerate(d['joints'])}; r = lambda v, k=5: round(float(v), k) + 0.0
     joints = [[j['name'], index[j['parent']] if j['parent'] else -1, *(r(v) for v in (-j['p'][0], j['p'][1], j['p'][2])), *(r(v, 6) for v in (j['q'][0], -j['q'][1], -j['q'][2], j['q'][3]))] for j in d['joints']]
     out = {'height': r(d['height'], 4), 'joints': joints}
-    if name != 'hound': out['shape'] = shape(d, d['P'], d['J'], d['W']); out['foot'] = foot(d, d['P'], d['J'], d['W'])
+    if name != 'hound': out['shape'] = shape(d, d['P'], d['J'], d['W']); out['foot'] = foot(d, d['P'], d['J'], d['W']); out['limbs'] = limbs(d, d['P'], d['J'], d['W'])
     out['chains'] = [dict(c, joints=[index[n] for n in c['joints']], tip=[r(-c['tip'][0]), r(c['tip'][1]), r(c['tip'][2])]) for c in chains]
     return out
 

@@ -130,7 +130,26 @@ namespace LongNight.Motion
                 if (_shownBoth > 0.02f) { _shownAlong = _shownBoth < 0.05f ? _along : Turn.Damp(_shownAlong, _along, strikes ? 40 : 14, dt); LeftOn(at, turn, _shownAlong, _shownBoth, g.Stock); }
             }
             else Weapon.Shown = false;
+            if (!f.Far && !limp && !rolls) { Elbow(true, ref _elbowRight, dt); Elbow(false, ref _elbowLeft, dt); }
             Lamp(f, dt, limp);
+        }
+
+        private float _elbowLeft, _elbowRight;
+        /// <summary>
+        /// Swings an elbow about the line from the shoulder to the wrist until neither it nor the forearm lies in the body.
+        /// The hand, and whatever it holds, stays where it is.
+        /// </summary>
+        private void Elbow(bool right, ref float shown, float dt)
+        {
+            int up = right ? _ra : _la, mid = right ? _rf : _lf, end = right ? _rh : _lh; float sign = right ? 1 : -1, best = float.MaxValue, want = 0; Vector3 at = _s.P[up], wrist = _s.P[end], line = Turn.Unit(wrist - at, -Vector3.UnitY), bone = _s.P[mid] - at;
+            for (int i = -7; i <= 7; i++)
+            {
+                float turn = i * 0.2f; Vector3 elbow = at + Vector3.Transform(bone, Turn.Vector(line * turn)), fore = Vector3.Lerp(elbow, wrist, 0.5f);
+                float cost = Coat(elbow, sign, 1).Length() + Coat(fore, sign, 1).Length() + Coat(Vector3.Lerp(at, elbow, 0.75f), sign, 1).Length() * 0.5f + Math.Abs(turn) * 0.02f * _tall + Math.Abs(turn - shown) * 0.008f * _tall;
+                if (cost < best) { best = cost; want = turn; }
+            }
+            shown = Turn.Damp(shown, want, 14, dt); if (Math.Abs(shown) < 1e-3f) return;
+            Quaternion keep = _s.R[end]; _s.Rotate(up, Turn.Vector(line * shown)); _s.Orient(end, keep);
         }
 
         private void LeftOn(Vector3 at, Quaternion turn, float along, float k, bool stock)
