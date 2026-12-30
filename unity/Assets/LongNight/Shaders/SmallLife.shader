@@ -147,7 +147,7 @@ Shader "LongNight/SmallLife"
                     if (mist)
                     {
                         p = float3(at.x, _Focus.y + _LN_Mist.y * lerp(0.05, 0.42, h.y), at.z); size = lerp(2.6, 5.2, h.z); up *= 0.42;
-                        opacity = edge * _LN_Mist.x * lerp(0.05, 0.17, h.x) * (0.55 + 0.45 * sin(time * 0.19 + h.y * 30)); colour = 0.85; soft = 1.3; age = h.x;
+                        opacity = edge * _LN_Mist.x * lerp(0.03, 0.09, h.x) * (0.55 + 0.45 * sin(time * 0.19 + h.y * 30)); colour = 0.85; soft = 2.2; age = h.x;
                     }
                     else { p = float3(at.x, _Focus.y + frac(at.y / box.y) * box.y - 0.4, at.z); size = lerp(0.004, 0.009, h.y); opacity = edge * _LN_Day.w * (0.35 + 0.65 * saturate(sin(time * lerp(0.6, 1.7, h.z) + h.x * 40))); colour = 0.8; soft = 0.05; }
                 }

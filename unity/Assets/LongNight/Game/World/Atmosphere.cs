@@ -212,11 +212,12 @@ namespace LongNight.World
             _sky.multiplier.Override(sky);
             float night = Mathf.InverseLerp(5.4f, 1.8f, look.ev);
             // The sky is one for the whole world and is worked out four times a second. What reaches a room, or a flash, goes through here.
-            // Streets are narrow and see a part of the sky, which nothing else in the picture knows.
-            _fill.indirectDiffuseLightingMultiplier.Override(Mathf.Lerp(0.70f, 0.72f, night) * inside * (1 + _flash * 3 / Mathf.Max(0.5f, sky)));
+            // Streets are narrow and see a part of the sky, which nothing else in the picture knows. At night there is more of it than is
+            // true, because eyes get used to the dark: shade has to stay readable beside moonlight.
+            _fill.indirectDiffuseLightingMultiplier.Override(Mathf.Lerp(0.70f, 1.7f, night) * inside * (1 + _flash * 3 / Mathf.Max(0.5f, sky)));
             _fill.reflectionLightingMultiplier.Override(inside);
             // Under cloud the eye opens a little less than the light falls, so bad weather stays darker than good.
-            _exposure.fixedExposure.Override(look.ev - Mathf.Lerp(Opened, 0.4f * Opened, night) - indoor * 0.35f - 0.25f * air.cloud - 0.2f * air.storm);
+            _exposure.fixedExposure.Override(look.ev - Mathf.Lerp(Opened, 0.75f * Opened, night) - indoor * 0.35f - 0.25f * air.cloud - 0.2f * air.storm);
 
             // The mist stays at the feet of the traveller when the road climbs.
             if (!_placed) { _ground = groundHeight; _placed = true; }
@@ -227,9 +228,9 @@ namespace LongNight.World
             _fog.meanFreePath.Override(look.fogMetres * Mathf.Lerp(1, 0.30f, air.mist) * Mathf.Lerp(1, 0.55f, air.rain));
             _fog.albedo.Override(Colour(look.fogColor));
             // Between houses the fog sees a part of the sky. With all of it, every street would drown in grey. It does not follow _fill.
-            _fog.globalLightProbeDimmer.Override(0.46f * inside);
+            _fog.globalLightProbeDimmer.Override(Mathf.Lerp(0.46f, 0.95f, night) * inside);
 
-            _grade.contrast.Override(look.contrast);
+            _grade.contrast.Override(look.contrast - 14 * night);
             _grade.saturation.Override(look.saturation - 8 * air.cloud);
             _tones.shadows.Override(Tint(look.shadowTint));
             _tones.highlights.Override(Tint(look.lightTint));
@@ -254,7 +255,7 @@ namespace LongNight.World
         private void Turn(in DayLook look, in Air air, float indoor)
         {
             float sun = look.sunLux * look.sun.share, moonlight = look.moonLux * look.moon.share;
-            if (_moon ? sun > moonlight * 1.5f : moonlight > sun * 1.5f) { _moon = !_moon; _key.angularDiameter = _moon ? 2.6f : 2.1f; }
+            if (_moon ? sun > moonlight * 1.5f : moonlight > sun * 1.5f) { _moon = !_moon; _key.angularDiameter = _moon ? 4f : 2.1f; }
             Aloft at = _moon ? look.moon : look.sun;
             // Never flat along the ground, where a single stone would darken the whole square.
             float height = Mathf.Max(at.height, 7);
@@ -263,9 +264,12 @@ namespace LongNight.World
             float cloud = 1 - air.cloud * (_moon ? 0.42f : 0.62f) - air.mist * 0.15f - air.storm * 0.15f, lux = (_moon ? moonlight : sun) * cloud;
             Color colour = Colour(_moon ? look.moonColor : look.sunColor);
             _keyLight.color = Color.Lerp(colour, new Color(0.82f, 0.9f, 1f), _flash);
-            _keyLight.intensity = lux + _flash * 46;
+            // Half of the moon of the curve. All of it burns white pools into wet stone, and leaves nothing but black beside them.
+            _keyLight.intensity = lux * (_moon ? 0.5f : 1) + _flash * 46;
+            // Mist that is lit in one place and black in the next looks like rags. By night it takes most of its light from the sky.
+            _key.volumetricDimmer = _moon ? 0.4f : 1.1f;
             _rimLight.color = new Color(0.60f, 0.74f, 1f);
-            _rimLight.intensity = 0.10f * look.moonLux * look.moon.share * cloud * (1 - indoor);
+            _rimLight.intensity = 0.26f * look.moonLux * look.moon.share * (1 - 0.6f * indoor);
             Shader.SetGlobalVector(DayShader.KeyDirection, new Vector4(towards.x, towards.y, towards.z, lux > 0.02f ? 1 : 0));
             Shader.SetGlobalVector(DayShader.KeyLight, colour * lux);
         }
@@ -282,7 +286,7 @@ namespace LongNight.World
         /// <summary>The sky of HDRP has one colour at the horizon and another below it. The curve of the day names the first one "low".</summary>
         public static Color Horizon(in DayLook look) => Color.Lerp(Colour(look.skyMiddle), Colour(look.skyLow), 0.4f);
         /// <summary>What wet earth and stone throw back from below. As bright as the sky, it would light chins and eaves from underneath.</summary>
-        public static Color Earth(in DayLook look) => new Color(0.20f, 0.17f, 0.14f) * Colour(look.skyMiddle);
+        public static Color Earth(in DayLook look) => new Color(0.26f, 0.25f, 0.24f) * Colour(look.skyMiddle);
 
         /// <summary>HDRP takes these colours as those of a screen and makes them linear. Ours are factors, and linear already.</summary>
         private static Vector4 Tint(Rgb c) => new Vector4(Mathf.LinearToGammaSpace(c.r), Mathf.LinearToGammaSpace(c.g), Mathf.LinearToGammaSpace(c.b), 0);
