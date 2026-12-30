@@ -74,6 +74,7 @@ namespace LongNight.Play
             Choice(play, "Rumble", "rumble", no, 1, "Only with a gamepad.");
             Choice(play, "Aim is drawn to beasts", "assist", no, 1, "Only with a gamepad.");
             Choice(play, "The view leads the aim", "lead", no, 1);
+            Choice(play, "The view follows the street", "streets", no, 0, "In the city it turns slowly to look along the street in which you walk, and never while a beast is near.");
             Choice(play, "Show measurements", "measure", no, 0, "Pictures a second, and how the connection is doing.");
 
             foreach (Session.Binding b in Bindings.All)
@@ -118,6 +119,7 @@ namespace LongNight.Play
             QualitySettings.maxQueuedFrames = 2;
             Application.targetFrameRate = frames <= 0 ? -1 : frames;
             ApplyUpscaling(Whole("dlss", UsualUpscaling));
+            _camera.FollowsStreets = Whole("streets", 0) != 0;
             _camera.ShakeScale = (float)_profile.Number("shake", 1);
             AudioListener.volume = (float)_profile.Number("volume.all", 0.9);
             foreach (string slider in SoundBoard.Sliders) _sound.SetVolume(slider, (float)_profile.Number("volume." + slider, slider == "MusicVolume" ? 0.75 : slider == "InterfaceVolume" ? 0.7 : 1));

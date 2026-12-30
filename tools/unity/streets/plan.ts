@@ -10,6 +10,9 @@ import { HOMES, LANTERN } from './kit';
  * the passes before it, so that nothing else moves. Positions are those of the browser game: north is -z, east is +x.
  */
 
+/** What lay there before this pass took something away. Meshes are handed out in this order, so that nothing that stays gets another one. */
+export const ORDER: { solid: Placement[]; flat: Placement[] } = { solid: [], flat: [] };
+
 /** Kinds of ./kit.ts and how far each level of detail is drawn. */
 export const STREET_KINDS: Record<string, { ends: [number, number, number] }> = {
   span: { ends: [48, 110, 400] }, stair: { ends: [48, 110, 500] }, pier: { ends: [40, 90, 260] }, oriel: { ends: [44, 100, 300] }, corner: { ends: [36, 80, 220] }, ironarm: { ends: [30, 70, 130] },
@@ -18,7 +21,7 @@ export const STREET_KINDS: Record<string, { ends: [number, number, number] }> = 
 
 const HP = Math.PI / 2;
 /** Along the main street (x = 0, z from -118 to -28), and along both side streets (z = -3, |x| from 40 to 98). */
-const inMain = (x: number, z: number): boolean => Math.abs(x) < 5.4 && z > -118 && z < -26, inSide = (x: number, z: number): boolean => Math.abs(z + 3) < 4.2 && Math.abs(x) > 36 && Math.abs(x) < 100;
+const inMain = (x: number, z: number): boolean => Math.abs(x) < 5.4 && z > -118 && z < -26, inSide = (x: number, z: number): boolean => Math.abs(z + 3) < 4.2 && Math.abs(x) > 34 && Math.abs(x) < 100;
 
 /** The seven that cross a street: which one, where, and the chain with its light that it takes the place of. */
 export const SPANS: { v: number; x: number; z: number; chain: [x: number, z: number] | null }[] = [
@@ -33,7 +36,7 @@ export const PIERS: [x: number, z: number, yaw: number][] = [
   [64.1, 1.05, Math.PI], [90.6, 1.05, Math.PI], [-56.75, 1.05, Math.PI], [-70.9, 1.05, Math.PI], [-88.55, 1.05, Math.PI], [73.45, -7.0, 0], [90.7, -7.0, 0], [-58.1, -7.0, 0], [-89.75, -7.0, 0],
 ];
 const ORIELS: [x: number, z: number][] = [[10, -78], [10.6, -46.8], [10.7, -38.9], [-84, 6.4], [-60.1, 5.9], [78.1, 5.7], [60.2, 5.9]];
-const CORNERS: [x: number, z: number, yaw: number][] = [[5.4, -28.2, -0.8], [26.9, 4.2, -HP], [40, 0.9, -2.4], [-40, 0.9, 2.4]];
+const CORNERS: [x: number, z: number, yaw: number][] = [[5.95, -27.45, -0.5], [26.45, 3.45, -2.2], [39.35, 0.5, -2.6], [-39.4, 0.5, 2.6]];
 /** Shops have signs and awnings of their own, so no iron reaches out of them. */
 const SHOPS: [x: number, z: number][] = [[-32.5, 11], [-33, -17], [10.7, -38.9], [10.3, -69.6], [-53, 6.5], [68.7, 6.5], [32.5, 11]];
 
@@ -42,10 +45,12 @@ export const SWEPT: [x: number, z: number][] = [...SHOPS.slice(0, 6), [32.5, 11]
 
 /** What may be taken away when something large needs its place. Paving, lamps and buildings never go. */
 const LOOSE = new Set('barrel crates sacks m_clutter bench woodpile urn vigil coffins chattel hitch goods bushel barrow rubbish shoes toy offering clutch bones vermin dropped tools drain nest web meal oilcan physician cage bier planter'.split(' '));
+/** Things that are fixed to a wall, and go only where stone is set against that wall. */
+const FIXED = new Set(['downpipe', 'board', 'ladder', 'tools']);
 const near = (a: number, b: number): boolean => Math.abs(a - b) < 0.6;
 
 export function streets(d: Detail): Detail {
-  if (HOMES.length) return d;
+  if (HOMES.length) return d; ORDER.solid.push(...d.solid); ORDER.flat.push(...d.flat);
   const { base, ground } = d.tools, houses = base.settlements.filter((p) => p.kind === 'house' && Math.hypot(p.x, p.z) < 125), found = (x: number, z: number): Placement => { const h = houses.find((p) => near(p.x, x) && near(p.z, z)); if (!h) throw new Error(`No house at ${x}, ${z}`); return h; };
   const taken: string[] = [];
   /** Takes away every loose thing, or every one of a kind, for which `where` holds, together with the light and the life that belong to it. */
@@ -67,7 +72,7 @@ export function streets(d: Detail): Detail {
   for (const s of SPANS) if (s.chain) { const [x, z] = s.chain; if (clear((p) => near(p.x, x) && near(p.z, z), new Set(['garland'])) !== 1) throw new Error(`No chain at ${x}, ${z}`); }
   // Washing would hang inside of the bridges.
   for (const s of SPANS) clear((p) => (Math.abs(s.x) < 1 ? inMain(p.x, p.z) && Math.abs(p.z - s.z) < 4.6 : inSide(p.x, p.z) && Math.abs(p.x - s.x) < 4.6), new Set(['washing']));
-  for (const [x, z] of STAIRS) clear((p) => Math.hypot(p.x - x, p.z - z) < 1.95); for (const [x, z, yaw] of PIERS) clear((p) => Math.hypot(p.x - x - Math.sin(yaw) * 0.5, p.z - z - Math.cos(yaw) * 0.5) < 1.25); for (const [x, z] of CORNERS) clear((p) => Math.hypot(p.x - x, p.z - z) < 1.1);
+  for (const [x, z] of STAIRS) { clear((p) => Math.hypot(p.x - x, p.z - z) < 1.95); clear((p) => Math.hypot(p.x - x, p.z - z) < 1.75, FIXED); } for (const [x, z, yaw] of PIERS) clear((p) => Math.hypot(p.x - x - Math.sin(yaw) * 0.5, p.z - z - Math.cos(yaw) * 0.5) < 1.25); for (const [x, z] of PIERS) clear((p) => Math.hypot(p.x - x, p.z - z) < 1.05, FIXED); for (const [x, z] of CORNERS) clear((p) => Math.hypot(p.x - x, p.z - z) < 1.1);
 
   // --- Across ------------------------------------------------------------------------------------------------------------
   for (const s of SPANS) {
@@ -80,7 +85,7 @@ export function streets(d: Detail): Detail {
   PIERS.forEach(([x, z, yaw], i) => { solid('pier', x, z, yaw, 21 + (i % 2)); d.tools.mark('water', x + Math.sin(yaw) * 1.6, z + Math.cos(yaw) * 1.6, 1.3); });
   for (const [x, z, yaw] of CORNERS) { solid('corner', x, z, yaw, 31); glow(x + Math.sin(yaw) * 0.4, 2.55, z + Math.cos(yaw) * 0.4); d.tools.mark('wax', x + Math.sin(yaw) * 0.7, z + Math.cos(yaw) * 0.7, 1.2); }
   const bays = new Map<Placement, number>();
-  for (const [x, z] of ORIELS) { const h = found(x, z), f = front(h), w = [...f.windows].sort((a, b) => Math.abs(b.x - f.x) - Math.abs(a.x - f.x))[0], lx = Math.max(-f.half + 1.3, Math.min(f.half - 1.3, w?.x ?? -f.x)), [ox, oz] = before(h, lx, 0); bays.set(h, lx); flat('oriel', ox, h.y - ground(ox, oz), oz, h.yaw, 51, { d: Math.round((0.9 + f.out) * 100) / 100 }); }
+  for (const [x, z] of ORIELS) { const h = found(x, z), f = front(h), reach = (lx: number): number => Math.max(-f.half + 1.3, Math.min(f.half - 1.3, lx)), room = (lx: number): boolean => { const [a, c] = before(h, lx, 0); return STAIRS.every((s) => Math.hypot(s[0] - a, s[1] - c) > 2.9) && SPANS.every((s) => (Math.abs(s.x) < 1 ? Math.abs(s.z - c) : Math.abs(s.x - a) + (Math.abs(a) < 30 ? 9 : 0)) > 2.6); } = before(h, lx, 0); bays.set(h, lx); flat('oriel', ox, h.y - ground(ox, oz), oz, h.yaw, 51, { d: Math.round((0.9 + f.out) * 100) / 100 }); }
   // Iron over the pavement, one arm for each front of the far rows, at the end that is free.
   let arm = 0; const hung = d.flat.filter((p) => ['bracket', 'downpipe', 'ladder', 'board'].includes(p.kind)), busy = [...STAIRS, ...PIERS] as [number, number, number, number?][];
   for (const h of houses) {

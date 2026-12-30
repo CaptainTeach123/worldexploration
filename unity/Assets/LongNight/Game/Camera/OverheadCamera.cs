@@ -33,6 +33,7 @@ namespace LongNight.View
         private Vector3 _focus, _focusSpeed, _kick, _kickSpeed;
         private float _distance = Start, _distanceNow = Start, _distanceSpeed, _turn = FirstTurn, _yaw = FirstTurn, _yawSpeed, _shake, _push, _noise, _punch, _punchSpeed;
         private bool _placed;
+        private readonly StreetView _streets = new StreetView();
 
         public Camera Camera => _camera;
         /// <summary>The direction on the ground that points up the screen, in degrees about +Y.</summary>
@@ -55,8 +56,11 @@ namespace LongNight.View
             data.TAAQuality = HDAdditionalCameraData.TAAQualityLevel.High;
         }
 
+        /// <summary>Whether the view turns by itself to look along a street of the city, so that both rows of houses stand to their roofs.</summary>
+        public bool FollowsStreets { get; set; }
+
         /// <summary>Turns the view by eighths of a circle.</summary>
-        public void Turn(int steps) => _turn += steps * 45;
+        public void Turn(int steps) { _turn += steps * 45; _streets.TurnedByHand(); }
         /// <summary>Moves nearer, or further away with a negative number.</summary>
         public void Zoom(float metres) => Distance = _distance - metres;
 
@@ -88,7 +92,8 @@ namespace LongNight.View
             _push = Mathf.MoveTowards(_push, shot.bossPhase > 0 ? 0.6f + shot.bossPhase * 0.7f : 0, dt * (shot.bossPhase > 0 ? 0.12f : 0.6f));
             float distance = Mathf.Max(Nearest * 0.8f, _distance + wide - _push - shot.solemn * 4.5f);
             _distanceNow = Mathf.SmoothDamp(_distanceNow, distance, ref _distanceSpeed, 0.35f, 60, dt);
-            _yaw = Mathf.SmoothDamp(_yaw, _turn, ref _yawSpeed, 0.22f, 400, dt);
+            if (FollowsStreets) _turn += _streets.Step(shot.player.x, shot.player.z, _turn, shot.beast != null, dt);
+            _yaw = Mathf.SmoothDamp(_yaw, _turn, ref _yawSpeed, FollowsStreets && _streets.IsTurning ? 1.1f : 0.22f, 400, dt);
             Place(dt);
         }
 

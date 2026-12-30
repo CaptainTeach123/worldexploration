@@ -44,7 +44,7 @@ def part_standing(k, n):
     out = []
     for i in s.items[k::n]:
         if i.kind in standing.HUNG or (i.kind == 'nest' and i.lo[1] > float(s.ground.height(i.p[0], i.p[2])) + 0.6):
-            if i.kind in ('web', 'garland', 'banner', 'm_gargoyle'): continue
+            if i.kind in ('web', 'garland', 'banner', 'm_gargoyle', 'lid'): continue
             # What hangs has to touch something that it can hang from.
             near = np.inf
             for o in s.items:

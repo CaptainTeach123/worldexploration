@@ -91,6 +91,8 @@ class Item:
             # From straight up to the normal of the ground, as Quaternion.FromToRotation does it.
             n = np.array([lean[0], 1, lean[1]]); n /= np.linalg.norm(n); v = np.array([n[2], 0, -n[0]]); x = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]); self.r = (np.eye(3) + x + x @ x / (1 + n[1])) @ self.r
         b = CATALOG[name]; size, mid = np.array(b['size']), np.array(b['centre']); q = np.array([[x, y, z] for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)]) * size + mid; q = self.out(q); self.lo, self.hi = q.min(0), q.max(0)
+        # The lid over sunken houses spans the whole city, and only the eye ever meets it.
+        if kind == 'lid': self.lo = self.hi = self.p + [0, 1e4, 0]
 
     @property
     def mesh(self): return mesh(self.name)
