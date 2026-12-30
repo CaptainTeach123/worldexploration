@@ -4,16 +4,38 @@ import { PoseBuffer, type Pose } from '@nocturne/engine/networking/interpolation
 import { Predictor } from '@nocturne/engine/networking/prediction';
 import type { Transport } from '@nocturne/engine/networking/transport';
 import { SIM } from '@tln/shared/config';
-import { damp, lerp, wrapAngle } from '@tln/shared/math';
+import { clamp, damp, lerp, wrapAngle } from '@tln/shared/math';
 import { PROTOCOL_VERSION, type ClassId, type ClientMsg, type EntityState, type GameEvent, type InputCmd, type SelfState, type ServerMsg } from '@tln/shared/protocol';
 import { CollisionWorld } from '@tln/game/sim/collision';
 import { copyBody, stepBody, type Body, type MoveFn } from '@tln/game/sim/movement';
 import type { WorldMap } from '@tln/game/world/worldMap';
 
 export type Snapshot = Extract<ServerMsg, { t: 'snap' }>;
-export interface Remote { state: EntityState; buf: PoseBuffer; pose: Pose; seen: number; /** Local time at which the current act began. */ actStart: number }
+export interface Remote { state: EntityState; buf: PoseBuffer; pose: Pose; seen: number; /** Local time at which the current act began. */ actStart: number; /** Velocity of the pose as drawn, so that legs match what the eye sees. */ vx: number; vz: number }
 
 const bodyOf = (s: SelfState): Body => ({ x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, st: s.st, stDelay: s.stDelay, act: s.act, actT: s.actT, dirX: s.dirX, dirZ: s.dirZ, yaw: s.yaw, grounded: s.grounded, prevBtn: s.prevBtn, weapon: s.weapon, cls: s.cls, hungry: s.hungry });
+
+/**
+ * The clock by which others are drawn. It runs at an even rate a little behind the server, and speeds up or
+ * slows down by a few per cent instead of jumping. A device that cannot keep up drops server time in solo play,
+ * so the offset may drift for good, and a clock that only ever trusts the earliest arrival would run ahead of
+ * the snapshots and make everybody freeze and leap.
+ */
+export class Playback {
+  private readonly late: number[] = []; private t = NaN; private last = 0; private seen = 0;
+  constructor(private readonly delay: number) {}
+  /** A snapshot of server time `time` came in at local time `now`. */
+  arrived(time: number, now: number): void { this.late.push(now - time); if (this.late.length > 20) this.late.shift(); this.last = time; }
+  /** Server time to draw at local time `now`. */
+  advance(now: number): number {
+    const dt = now - this.seen; this.seen = now; if (!this.late.length) return 0;
+    // Behind the usual arrival by the full delay, and behind the latest arrival by a snapshot.
+    let lo = Infinity, hi = -Infinity; for (const l of this.late) { if (l < lo) lo = l; if (l > hi) hi = l; }
+    const want = Math.min(now - Math.max(lo + this.delay, hi + 75), this.last + 60), err = want - this.t;
+    if (!(Math.abs(err) < 600)) this.t = want; else this.t += dt * (1 + clamp(err / 400, -0.25, 0.25));
+    return this.t;
+  }
+}
 
 /** One connection to a game: prediction for the local player and interpolation for everyone else. */
 export class Session {
@@ -27,7 +49,7 @@ export class Session {
   private pred: Predictor<Body, InputCmd> | null = null;
   private prev: Body | null = null;
   private readonly off = { x: 0, y: 0, z: 0 };
-  private seq = 0; private gate = true; private clockOff = Infinity; private yaw = 0;
+  private seq = 0; private drawn = 0; private gate = true; private readonly play = new Playback(SIM.interpolationDelayMs); private yaw = 0;
   private readonly move: MoveFn;
   private readonly loop: FixedLoop;
   private input: () => { mx: number; mz: number; yaw: number; btn: number } = () => ({ mx: 0, mz: 0, yaw: 0, btn: 0 });
@@ -48,7 +70,7 @@ export class Session {
   }
   private onSnap(m: Snapshot): void {
     this.snap = m;
-    const now = performance.now(); this.clockOff = Math.min(this.clockOff + 0.05, now - m.time);
+    const now = performance.now(); this.play.arrived(m.time, now);
     if (m.world.gate !== this.gate) { this.gate = m.world.gate; this.col.setGate(m.world.gate); }
     const auth = bodyOf(m.self);
     if (!this.pred) { this.col.update([auth]); this.pred = new Predictor(auth, (b, c) => stepBody(b, c, this.move), copyBody); this.prev = copyBody(auth); this.off.x = this.off.y = this.off.z = 0; } else if (m.self.hp <= 0) { this.pred.pending.length = 0; this.pred.state = auth; this.prev = copyBody(auth); } else {
@@ -61,7 +83,7 @@ export class Session {
     }
     for (const e of m.ents) {
       let r = this.remotes.get(e.id);
-      if (!r) this.remotes.set(e.id, (r = { state: e, buf: new PoseBuffer(), pose: { x: e.x, y: e.y, z: e.z, yaw: e.yaw }, seen: 0, actStart: 0 }));
+      if (!r) this.remotes.set(e.id, (r = { state: e, buf: new PoseBuffer(), pose: { x: e.x, y: e.y, z: e.z, yaw: e.yaw }, seen: 0, actStart: 0, vx: 0, vz: 0 }));
       if (r.state.a !== e.a || r.seen === 0 || e.at < now / 1000 - r.actStart - 0.35) r.actStart = now / 1000 - e.at;
       r.state = e; r.seen = m.tick; r.buf.push(m.time, e);
     }
@@ -82,8 +104,12 @@ export class Session {
       this.view.x = (far ? p.x : lerp(q.x, p.x, a)) + this.off.x; this.view.z = (far ? p.z : lerp(q.z, p.z, a)) + this.off.z; this.view.y = damp(this.view.y, (far ? p.y : lerp(q.y, p.y, a)) + this.off.y, Math.abs(this.view.y - p.y) > 2 ? 1000 : 22, dt);
       this.yaw += wrapAngle(q.yaw + wrapAngle(p.yaw - q.yaw) * a - this.yaw) * (1 - Math.exp(-dt * 24)); this.view.yaw = this.yaw;
     }
-    const t = now - this.clockOff - SIM.interpolationDelayMs;
-    for (const r of this.remotes.values()) r.buf.sample(t, r.pose);
+    // Real time, because the time of a slow frame is capped for everything else.
+    const t = this.play.advance(now), real = Math.min(1, (now - this.drawn) / 1000), k = 1 - Math.exp(-real * 16); this.drawn = now;
+    for (const r of this.remotes.values()) {
+      const { pose } = r, { x, z } = pose; r.buf.sample(t, pose); if (real <= 0) continue;
+      const vx = (pose.x - x) / real, vz = (pose.z - z) / real; if (vx * vx + vz * vz > 900) { r.vx = r.vz = 0; continue; } r.vx += (vx - r.vx) * k; r.vz += (vz - r.vz) * k;
+    }
   }
   pingNow(): void { this.net.send({ t: 'ping', c: performance.now() }); }
 }

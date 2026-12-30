@@ -18,7 +18,7 @@ import type { Stage } from './view/stage';
 import { buildThing, Specks } from './view/things';
 
 const BINDS: Record<string, string[]> = { fwd: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], sprint: ['ShiftLeft'], crouch: ['KeyC', 'ControlLeft'], walk: ['AltLeft'], jump: ['KeyV'], dodge: ['Space'], light: ['Mouse0'], heavy: ['KeyR', 'Mouse1'], block: ['Mouse2'], interact: ['KeyE'], lantern: ['KeyF'], camp: ['KeyB'], swap: ['KeyQ'], journal: ['Tab', 'KeyJ'], cook: ['KeyG'], debug: ['F3'] };
-interface View { actor?: Actor; thing?: THREE.Group; light?: LightSource; kind: string; step: number; last: ActorState }
+interface View { actor?: Actor; thing?: THREE.Group; light?: LightSource; kind: string; step: number; last: ActorState; /** Out of sight, so not being animated. */ away?: boolean; struck?: number }
 const MONSTER = new Set(['hound', 'warden', 'voice']);
 
 /** The running game: turns a session into pictures, sound and interface. */
@@ -94,13 +94,13 @@ export class Game {
     // Local character.
     if (!this.me) { const a = this.cast.spawn('player', s.id, self.cls); this.touch.classList.toggle('isCook', self.cls === 'cook'); this.me = { actor: a, kind: 'player', step: 0, last: { x: 0, y: 0, z: 0, yaw: 0, speed: 0, act: 'move', actT: 0, lantern: false }, light: stage.pool.add({ x: 0, y: 0, z: 0, intensity: 24, radius: 16, flicker: 0.1, priority: 60, air: 0.22, on: false }) }; stage.renderer.scene.add(a.root); }
     const speed = self.hp > 0 ? Math.hypot(b.vx, b.vz) : 0, crouch = input.held('crouch') && b.act === 'move';
-    this.pose(this.me, { x: s.view.x, y: s.view.y, z: s.view.z, yaw: s.view.yaw, speed, act: self.hp > 0 ? b.act : 'down', actT: self.hp > 0 ? b.actT : self.actT, lantern: self.lantern, weapon: self.weapon, crouch }, dt, onDeck ? null : ground, true);
+    this.pose(this.me, { x: s.view.x, y: s.view.y, z: s.view.z, yaw: s.view.yaw, speed, act: self.hp > 0 ? b.act : 'down', actT: self.hp > 0 ? b.actT : self.actT, lantern: self.lantern, weapon: self.weapon, crouch, vx: b.vx, vz: b.vz, airborne: !b.grounded && Math.abs(b.vy) > 1.6, gaze: this.yaw, gazeUp: this.pitch }, dt, onDeck ? null : ground, true);
 
     // Everyone and everything else.
     let near = 1e9; stage.world.fires.length = 0;
     for (const [id, r] of s.remotes) {
       const e = r.state, v = this.viewOf(e);
-      if (v.actor) { this.pose(v, { x: r.pose.x, y: r.pose.y, z: r.pose.z, yaw: r.pose.yaw, speed: e.s ?? 0, act: e.a, actT: now / 1000 - r.actStart, lantern: !!e.l && e.k === 'player', weapon: e.k === 'player' ? e.w : undefined }, dt, onDeck || Math.hypot(r.pose.x - s.view.x, r.pose.z - s.view.z) > 30 ? null : ground, false); if (MONSTER.has(e.k)) near = Math.min(near, Math.hypot(r.pose.x - s.view.x, r.pose.z - s.view.z) - (e.k === 'warden' ? 10 : 0)); }
+      if (v.actor) { this.pose(v, { x: r.pose.x, y: r.pose.y, z: r.pose.z, yaw: r.pose.yaw, speed: e.s ?? 0, act: e.a, actT: now / 1000 - r.actStart, lantern: !!e.l && e.k === 'player', weapon: e.k === 'player' ? e.w : undefined, vx: r.vx, vz: r.vz, talk: e.a === 'talk', hp: e.hp }, dt, onDeck || Math.hypot(r.pose.x - s.view.x, r.pose.z - s.view.z) > 30 ? null : ground, false); if (MONSTER.has(e.k)) near = Math.min(near, Math.hypot(r.pose.x - s.view.x, r.pose.z - s.view.z) - (e.k === 'warden' ? 10 : 0)); }
       else if (v.thing) { v.thing.position.set(r.pose.x, r.pose.y, r.pose.z); if (e.k === 'fire') { const k = clamp((e.l ?? 0) * 2.4, 0, 1); v.light!.on = k > 0; v.light!.intensity = 9 + 19 * k; if (k > 0) { stage.world.fires.push({ x: e.x, y: e.y + 0.12, z: e.z, s: 0.65 + 0.5 * k }); if (Math.random() < dt * 7) this.specks.burst(e.x, e.y + 0.5, e.z, 1, 'ember'); } this.audio?.loop(`f${id}`, 'fire', e.x, e.y + 0.4, e.z, k > 0 ? 0.9 : 0); } }
     }
     for (const [id, v] of this.views) if (!s.remotes.has(id)) this.drop(id, v);
@@ -132,12 +132,38 @@ export class Game {
   }
   private get cycle(): number { const c = this.s.cycle; return c.daylight + c.twilight + c.night; }
 
+  private readonly frustum = new THREE.Frustum(); private readonly ball = new THREE.Sphere(); private readonly mat = new THREE.Matrix4(); private beast = 1e9; private beastNext = 1e9;
+  private readonly slope: [number, number] = [0, 0]; private readonly spot: [number, number] = [0, 0];
+  /** What the feet of the local player stand on, including steps and floors. */
+  private readonly floor = (x: number, z: number): number => { const y = this.s.view.y + 0.6; return y - this.s.col.phys.raycast(x, y, z, 0, -1, 0, 1.3); };
   private pose(v: View, st: ActorState, dt: number, ground: ((x: number, z: number) => number) | null, own: boolean): void {
-    v.actor!.update(st, dt, ground); v.last = st;
-    if (st.lantern) { v.light ??= this.stage.pool.add({ x: 0, y: 0, z: 0, intensity: 24, radius: 16, priority: 30, flicker: 0.1, air: 0.4 }); if (v.actor!.lamp(this.v)) { v.light.x = this.v.x; v.light.y = this.v.y; v.light.z = this.v.z; } }
+    const cam = this.stage.renderer.camera, d = Math.hypot(st.x - cam.position.x, st.z - cam.position.z), actor = v.actor!;
+    if (own) { this.mat.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.mat); this.beast = this.beastNext; this.beastNext = 1e9; } else if (MONSTER.has(v.kind)) this.beastNext = Math.min(this.beastNext, Math.hypot(st.x - this.s.view.x, st.z - this.s.view.z));
+    // Nobody pays for a body that cannot be seen. Near ones keep a margin, because their shadows may still show.
+    if (!own && v.kind !== 'player') {
+      const big = v.kind === 'warden' ? 4 : 1.3; this.ball.center.set(st.x, st.y + big * 0.8, st.z); this.ball.radius = big + (d < 16 ? 2.5 : 0.4);
+      const away = !this.frustum.intersectsSphere(this.ball); actor.root.visible = !away && !(d < 0.75 && Math.abs(cam.position.y - st.y - 1) < 1.2); // Nor one that the lens is inside.
+      if (away) { v.away = true; v.last = st; if (v.light) v.light.on = st.lantern; this.tread(v, st, dt, own); return; }
+      if (v.away) { v.away = false; actor.wake(); }
+    }
+    const far = v.kind === 'warden' ? 0.35 : 1; st.lod = own || d * far < 20 ? 0 : d * far < 42 ? 1 : 2;
+    if (own) { st.struck = this.hurt > 0.35 ? (1 - this.hurt) / 1.3 : undefined; if (st.act !== 'down') ground = this.floor; } else {
+      // Legs follow the motion on the screen, not the number in the last snapshot.
+      if (st.vx !== undefined && v.kind !== 'player' || st.act === 'move' || st.act === 'crouch') st.speed = Math.hypot(st.vx ?? 0, st.vz ?? 0);
+      if (st.hp !== undefined && v.last.hp !== undefined && st.hp < v.last.hp - 0.02) v.struck = 0; else if (v.struck !== undefined) v.struck += dt; if (v.struck !== undefined && v.struck < 0.6) st.struck = v.struck;
+      if (ground && Math.abs(ground(st.x, st.z) - st.y) > 0.3) ground = null;
+      if (v.kind === 'npc' && Math.hypot(st.x - this.s.view.x, st.z - this.s.view.z) < 4) { this.spot[0] = this.s.view.x; this.spot[1] = this.s.view.z; st.look = this.spot; }
+    }
+    st.alert = v.kind === 'player' && this.beast < 28;
+    if (st.act === 'down') { const h = this.stage.map; this.slope[0] = Math.atan2(h.height(st.x, st.z - 0.7) - h.height(st.x, st.z + 0.7), 1.4); this.slope[1] = Math.atan2(h.height(st.x + 0.7, st.z) - h.height(st.x - 0.7, st.z), 1.4); st.slope = this.slope; }
+    actor.update(st, dt, ground); v.last = st;
+    if (st.lantern) { v.light ??= this.stage.pool.add({ x: 0, y: 0, z: 0, intensity: 24, radius: 16, priority: 30, flicker: 0.1, air: 0.4 }); if (actor.lamp(this.v)) { v.light.x = this.v.x; v.light.y = this.v.y; v.light.z = this.v.z; } }
     if (v.light) v.light.on = st.lantern;
-    // Footsteps follow distance travelled, on the surface underfoot.
-    if (st.speed > 0.6 && st.act !== 'dodge' && v.kind !== 'voice') { v.step += st.speed * dt; const stride = v.kind === 'hound' ? 0.8 : 0.72 + st.speed * 0.16; if (v.step > stride && v.kind !== 'warden') { v.step = 0; const hard = this.stage.map.isSanctuary(st.x, st.z) || (this.stage.map.terrain.road.nearest(st.x, st.z)?.d ?? 9) < 2.4; this.audio?.play(hard ? 'step_stone' : 'step_earth', st.x, st.y, st.z, (own ? 0.34 : 0.5) * clamp(st.speed / 4, 0.25, 1) * (st.crouch || st.act === 'crouch' ? 0.35 : 1), own ? 12 : 24, v.kind === 'hound' ? 1.25 : 1); } }
+    this.tread(v, st, dt, own);
+  }
+  /** Footsteps follow distance travelled, on the surface underfoot. */
+  private tread(v: View, st: ActorState, dt: number, own: boolean): void {
+    if (st.speed > 0.6 && st.act !== 'dodge' && v.kind !== 'voice') { v.step += st.speed * dt; const stride = v.kind === 'hound' ? 0.8 : 0.72 + st.speed * 0.16; if (v.step > stride && v.kind !== 'warden') { v.step = 0; if (!own && Math.hypot(st.x - this.s.view.x, st.z - this.s.view.z) > 26) return; const hard = this.stage.map.isSanctuary(st.x, st.z) || (this.stage.map.terrain.road.nearest(st.x, st.z)?.d ?? 9) < 2.4; this.audio?.play(hard ? 'step_stone' : 'step_earth', st.x, st.y, st.z, (own ? 0.34 : 0.5) * clamp(st.speed / 4, 0.25, 1) * (st.crouch || st.act === 'crouch' ? 0.35 : 1), own ? 12 : 24, v.kind === 'hound' ? 1.25 : 1); } }
   }
   private keys(): void {
     const { input: i, s, hud } = this;
@@ -150,15 +176,21 @@ export class Game {
     if (i.hit('swap')) { const w = s.snap!.self.weapons, n = w[(w.indexOf(s.snap!.self.weapon) + 1) % w.length]; s.net.send({ t: 'equip', weapon: n }); }
     BELT.slice(0, 10).forEach((item, k) => { if (this.input.hit(`slot${k}`)) s.net.send({ t: 'use', item }); });
   }
+  private side = 0.42;
   private camera(dt: number, h: number): void {
-    const c = this.stage.renderer.camera, { view } = this.s, cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), ox = view.x - cy * 0.42, oy = view.y + h, oz = view.z + sy * 0.42;
-    const dx = -sy * cp, dy = sp, dz = -cy * cp, hit = this.s.col.phys.raycast(ox, oy, oz, dx, dy, dz, this.dist + 0.35) - 0.3;
+    const c = this.stage.renderer.camera, { view } = this.s, { phys } = this.s.col, cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), oy = view.y + h;
+    // Slide the shoulder in when a wall is beside it, so that the view never starts inside one.
+    const room = phys.raycast(view.x, oy, view.z, -cy, 0, sy, 0.72) - 0.28; this.side = Math.min(Math.max(0, room), damp(this.side, 0.42, 5, dt)); const side = this.side, ox = view.x - cy * side, oz = view.z + sy * side;
+    // Five rays stand in for a small ball, because one ray slips past corners and leaves the lens in the stone.
+    const dx = -sy * cp, dy = sp, dz = -cy * cp, R = 0.2, len = this.dist + 0.3; let hit = phys.raycast(ox, oy, oz, dx, dy, dz, len);
+    for (let i = 0; i < 4; i++) { const a = i < 2 ? (i ? -R : R) : 0, u = i < 2 ? 0 : i === 2 ? R : -R, ex = -cy * a - sy * sp * -u, ey = cp * u, ez = sy * a - cy * sp * -u; hit = Math.min(hit, phys.raycast(ox + ex, oy + ey, oz + ez, dx, dy, dz, len)); }
     // Pull in at once, and ease back out.
-    const want = clamp(Math.min(hit, this.dist), 0.55, this.dist); this.camD = want < this.camD ? want : damp(this.camD, want, 4, dt);
+    const want = clamp(hit - 0.25, 0.3, this.dist); this.camD = want < this.camD ? want : damp(this.camD, want, 4, dt);
     this.shake = Math.max(0, this.shake - dt * 1.6); const q = this.shake ** 2 * 0.22;
     c.position.set(ox + dx * this.camD + (Math.random() - 0.5) * q, Math.max(oy + dy * this.camD, this.stage.map.height(ox + dx * this.camD, oz + dz * this.camD) + 0.25) + (Math.random() - 0.5) * q, oz + dz * this.camD + (Math.random() - 0.5) * q);
     this.v.set(ox + sy * cp * 6, oy - sp * 6 + 0.1, oz + cy * cp * 6); c.lookAt(this.v); c.updateMatrixWorld(true);
-    this.me!.actor!.root.visible = this.camD > 0.85;
+    // A body that would fill the view is not drawn. The two limits keep it from flickering at the edge.
+    const root = this.me!.actor!.root; root.visible = this.camD > (root.visible ? 0.8 : 0.95);
   }
 }
 BELT.slice(0, 10).forEach((_, k) => { BINDS[`slot${k}`] = [`Digit${(k + 1) % 10}`]; });

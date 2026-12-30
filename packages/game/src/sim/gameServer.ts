@@ -2,7 +2,7 @@ import { World, type Store } from '@nocturne/engine/ecs/ecs';
 import type { Noise } from '@nocturne/engine/ai/perception';
 import type { Transport } from '@nocturne/engine/networking/transport';
 import { DEFAULT_CYCLE, HUNGER, MOVE, SIM, STAMINA, SURVIVAL, type DayCycleConfig } from '@tln/shared/config';
-import { clamp, dampAngle, dist2, makeRng, range, wrapAngle, type Rng } from '@tln/shared/math';
+import { clamp, dist2, makeRng, range, wrapAngle, type Rng } from '@tln/shared/math';
 import { BTN, ClientMsg, PROTOCOL_VERSION, WEAPON_IDS, type ClassId, type EntityKind, type EntityState, type GameEvent, type InputCmd, type ItemId, type Phase, type RecipeId, type SelfState, type ServerMsg, type Weather, type WeaponId } from '@tln/shared/protocol';
 import { CLASSES, GREETINGS } from '../classes/classes';
 import { attackFor, WEAPONS } from '../combat/weapons';
@@ -44,7 +44,8 @@ interface Player {
   cls: ClassId; food: number; sated: number; deals: Record<string, Deal>; pot: { recipe: RecipeId; t: number } | null;
 }
 interface Thing { kind: EntityKind; x: number; y: number; z: number; yaw: number; n?: string; l?: number; a: string; at: number; ttl?: number; amount?: number; owner?: number; respawn?: number; vx?: number; vy?: number; vz?: number; dmg?: number; silver?: boolean; /** Only this calling can see or take it. */ only?: ClassId }
-interface Npc { def: NpcDef; x: number; z: number; y: number; yaw: number; speed: number; goal: { x: number; z: number } | null; wait: number; inside: boolean; /** Coin this trader will still spend today. */ purse: number; purseDay: number }
+interface Npc { def: NpcDef; x: number; z: number; y: number; yaw: number; speed: number; goal: { x: number; z: number } | null; wait: number; inside: boolean; /** Coin this trader will still spend today. */ purse: number; purseDay: number;
+  /** Turning speed, and where to face while standing. */ spin: number; face: number; stuck: number; /** Speaking until this time, to this player. */ talk: number; to: number }
 
 const TICK_NOISE = 0.5;
 /** What each trader can spend in a day, whoever is selling. */
@@ -90,7 +91,7 @@ export class GameServer implements BeastWorld {
     this.collision = new CollisionWorld(map);
     this.things = this.ecs.define('thing'); this.beasts = this.ecs.define('beast'); this.npcs = this.ecs.define('npc');
     for (const t of map.territories) { const e = this.ecs.create(); const b = new Beast(e, CREATURES[t.creature], t, this); b.x = t.x; b.z = t.z; this.beasts.set(e, b); }
-    for (const d of npcDefs(map)) this.npcs.set(this.ecs.create(), { def: d, x: d.x, z: d.z, y: map.height(d.x, d.z), yaw: d.yaw, speed: 0, goal: null, wait: this.rng() * 6, inside: false, purse: PURSE, purseDay: 0 });
+    for (const d of npcDefs(map)) this.npcs.set(this.ecs.create(), { def: d, x: d.x, z: d.z, y: map.height(d.x, d.z), yaw: d.yaw, speed: 0, goal: null, wait: this.rng() * 6, inside: false, purse: PURSE, purseDay: 0, spin: 0, face: d.yaw, stuck: 0, talk: 0, to: 0 });
     for (const g of map.gather) this.thing({ kind: 'gather', x: g.x, z: g.z, n: g.item, amount: g.n, yaw: this.rng() * 6 });
     for (const g of buildForage(map)) this.thing({ kind: 'gather', x: g.x, z: g.z, n: g.item, amount: g.n, yaw: (g.x * 7 + g.z) % 6.28, only: 'farmer' });
     for (const c of map.clues) this.thing({ kind: 'clue', x: c.x, z: c.z, n: c.id });
@@ -422,7 +423,7 @@ export class GameServer implements BeastWorld {
     for (const p of this.players.values()) this.stepPlayer(p, dt);
     this.updatePrey();
     this.stepBeasts(dt);
-    if (this.tickNo % 3 === 0) this.stepNpcs(dt * 3);
+    this.stepNpcs(dt);
     this.stepThings(dt);
     this.ecs.flush();
     if (this.tickNo % SIM.snapshotEvery === 0) this.broadcast();
@@ -574,22 +575,62 @@ export class GameServer implements BeastWorld {
       if (b.def.kind === 'hound' && b.speed > 1 && near < 40 && this.rng() < dt * 0.06) this.sound('branch', b.x, b.y, b.z, 0.7);
     }
   }
+  /**
+   * Townsfolk move on every tick, so that snapshots show them advancing evenly. They turn before they walk,
+   * walk the way they face, ease in and out of each stop, and give way to people and to one another.
+   */
   private stepNpcs(dt: number): void {
-    const dark = this.phase !== 'day';
-    for (const n of this.npcs.dense) {
-      const d = n.def;
-      n.inside = dark && !!d.indoors && this.clock.phase === 'night';
-      n.speed = 0;
-      if (!d.roam || n.inside) continue;
-      n.wait -= dt;
-      const talking = [...this.players.values()].find((p) => dist2(p.b.x, p.b.z, n.x, n.z) < 2.4);
-      if (talking) { n.yaw = dampAngle(n.yaw, Math.atan2(talking.b.x - n.x, talking.b.z - n.z), 5, dt); continue; }
-      if (!n.goal && n.wait < 0) { const a = this.rng() * 6.283, r = this.rng() * d.roam, x = d.x + Math.sin(a) * r, z = d.z + Math.cos(a) * r; if (this.obstacles.clear(n.x, n.z, x, z) && !this.obstacles.blocked(x, z, 0.5)) n.goal = { x, z }; else n.wait = 0.5; }
-      if (n.goal) {
-        const dx = n.goal.x - n.x, dz = n.goal.z - n.z, l = Math.hypot(dx, dz);
-        if (l < 0.25) { n.goal = null; n.wait = 3 + this.rng() * 9; } else { n.yaw = dampAngle(n.yaw, Math.atan2(dx, dz), 5, dt); const s = Math.min(l, 1.05 * dt); n.x += (dx / l) * s; n.z += (dz / l) * s; n.speed = 1.05; }
-      }
+    const night = this.clock.phase === 'night', { dense, entities } = this.npcs;
+    for (const { ev } of this.events) if (ev.e === 'say') { const n = this.npcs.get(ev.id); if (n) { n.talk = this.now + clamp(ev.text.length * 0.065, 2, 9); let best = 9; for (const p of this.players.values()) { const l = dist2(p.b.x, p.b.z, n.x, n.z); if (l < best) { best = l; n.to = p.id; } } } }
+    for (let i = 0; i < dense.length; i++) {
+      const n = dense[i], d = n.def; let near = Infinity, who: Player | null = null;
+      for (const p of this.players.values()) { const l = dist2(p.b.x, p.b.z, n.x, n.z); if (l < near) { near = l; who = p; } }
+      // Nobody fades from the street in front of a traveller.
+      n.inside = night && !!d.indoors && (n.inside || near > 28);
+      if (n.inside) { n.speed = 0; n.goal = null; continue; }
+      // Streets that nobody can see run at a fifth of the rate.
+      let h = dt; if (near > 120) { if ((this.tickNo + entities[i]) % 5) continue; h = dt * 5; }
+      this.stepNpc(n, h, near, who);
     }
+  }
+  private stepNpc(n: Npc, dt: number, near: number, who: Player | null): void {
+    const d = n.def, talking = n.talk > this.now, pace = 0.92 + ((d.look * 37) % 11) * 0.022; let want = 0, face = n.face, sx = 0, sz = 0;
+    n.wait -= dt;
+    const home = dist2(n.x, n.z, d.x, d.z), to = talking ? this.players.get(n.to) ?? who : who;
+    if (to && (talking ? near < 9 : near < 2.4)) { face = n.face = Math.atan2(to.b.x - n.x, to.b.z - n.z); n.wait = Math.max(n.wait, 1.2); } else {
+      if (!d.roam) { if (home > 0.2 && !n.goal && near > 1.2) n.goal = { x: d.x, z: d.z }; else if (!n.goal) face = n.face = d.yaw; } else if (!n.goal && n.wait < 0) {
+        const a = this.rng() * 6.283, r = Math.sqrt(this.rng()) * d.roam, x = d.x + Math.sin(a) * r, z = d.z + Math.cos(a) * r;
+        if (dist2(x, z, n.x, n.z) > 1.8 && !this.obstacles.blocked(x, z, 0.55) && this.open(n.x, n.z, x, z) && !this.npcs.dense.some((o) => o !== n && !o.inside && dist2(o.goal?.x ?? o.x, o.goal?.z ?? o.z, x, z) < 1.3)) n.goal = { x, z }; else n.wait = 0.4;
+      } else if (!n.goal && n.wait > 1.5 && this.rng() < dt * 0.09) n.face = wrapAngle(n.yaw + (this.rng() - 0.5) * 1.9); // Look at something else for a while.
+    }
+    let left = 0;
+    if (n.goal) { left = dist2(n.goal.x, n.goal.z, n.x, n.z); if (left < 0.22 || (left < 0.6 && n.speed < 0.08 && n.stuck > 0.5)) { n.goal = null; n.stuck = 0; n.wait = 3 + this.rng() * 9; n.face = d.roam ? wrapAngle(n.yaw + (this.rng() - 0.5) * 0.8) : d.yaw; face = n.face; } else if (!to || near >= 2.4 && !talking) { face = Math.atan2(n.goal.x - n.x, n.goal.z - n.z); want = Math.min(pace, Math.sqrt(2 * 1.1 * Math.max(0, left - 0.14)) + 0.08); } }
+    // Give way: slow behind someone, pass on the right, and move aside when somebody stands too close.
+    const fx = Math.sin(n.yaw), fz = Math.cos(n.yaw);
+    const avoid = (x: number, z: number, body: number, yields: boolean): void => {
+      const dx = x - n.x, dz = z - n.z, l = Math.hypot(dx, dz); if (l > 1.9 || l < 1e-4) return;
+      const ahead = (dx * fx + dz * fz) / l;
+      if (want > 0 && ahead > 0.45 && left > l - 0.4) { want *= clamp((l - 0.7) / 0.7, 0, 1); face -= 0.75 * clamp((1.9 - l) / 1.1); }
+      if (yields && l < body) { const k = (body - l) * 2.4 / l; sx -= dx * k; sz -= dz * k; }
+    };
+    for (const o of this.npcs.dense) if (o !== n && !o.inside) avoid(o.x, o.z, 0.72, !!d.roam || !o.def.roam);
+    if (who && near < 2) for (const p of this.players.values()) if (p.hp > 0) avoid(p.b.x, p.b.z, 0.78, true);
+    // Turn first. The feet follow once the body faces the way it means to go.
+    const err = wrapAngle(face - n.yaw), rate = Math.abs(err) < 0.02 ? 0 : clamp(err * 3.6, -2.5, 2.5); n.spin += (rate - n.spin) * Math.min(1, dt * 9); n.yaw = wrapAngle(n.yaw + n.spin * dt);
+    want *= clamp((Math.cos(err) - 0.35) / 0.5, 0, 1);
+    n.speed += clamp(want - n.speed, -2 * dt, 1.3 * dt); if (n.speed < 0.02 && want === 0) n.speed = 0;
+    const push = Math.hypot(sx, sz), cap = push > 0.55 ? 0.55 / push : 1, mx = (Math.sin(n.yaw) * n.speed + sx * cap) * dt, mz = (Math.cos(n.yaw) * n.speed + sz * cap) * dt;
+    if (mx || mz) {
+      const x = n.x + mx, z = n.z + mz, was = this.obstacles.blocked(n.x, n.z, 0.3);
+      if (was || !this.obstacles.blocked(x, z, 0.3)) { n.x = x; n.z = z; n.y = this.obstacles.ground(x, z); } else if (n.goal) { n.goal = null; n.wait = 0.6 + this.rng(); n.face = n.yaw; n.speed = 0; }
+    }
+    if (n.goal && want < 0.15 && Math.abs(err) < 0.6 && near > 2.4) { n.stuck += dt; if (n.stuck > 2.2) { n.goal = null; n.stuck = 0; n.wait = 0.5 + this.rng() * 2; n.face = n.yaw; } } else if (want > 0.3) n.stuck = 0;
+  }
+  /** A straight way wide enough for a person. */
+  private open(ax: number, az: number, bx: number, bz: number): boolean {
+    const n = Math.ceil(dist2(ax, az, bx, bz) / 0.45);
+    for (let i = 1; i <= n; i++) if (this.obstacles.blocked(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n, 0.42)) return false;
+    return true;
   }
   private stepThings(dt: number): void {
     for (let i = this.things.entities.length - 1; i >= 0; i--) {
@@ -626,7 +667,7 @@ export class GameServer implements BeastWorld {
     const time = Math.round(this.now * 1000);
     for (const p of this.players.values()) if (p.net) all.push({ id: p.id, k: 'player', x: round(p.b.x), y: round(p.b.y), z: round(p.b.z), yaw: round(p.b.yaw), a: p.b.act === 'move' && p.btn & BTN.crouch ? 'crouch' : p.b.act, at: round(p.b.actT), s: round(Math.hypot(p.b.vx, p.b.vz)), hp: round(p.hp / 100), l: p.lantern ? 1 : 0, n: p.name, w: p.b.weapon, v: p.id, c: p.cls });
     this.beasts.dense.forEach((b) => { if (!b.asleep && !b.hidden) all.push({ id: b.id, k: b.def.kind, x: round(b.x), y: round(b.y), z: round(b.z), yaw: round(b.yaw), a: b.anim, at: round(this.now - b.animAt), s: round(b.speed), hp: round(b.hp / b.def.hp) }); });
-    this.npcs.dense.forEach((n, i) => { if (!n.inside) all.push({ id: this.npcs.entities[i], k: 'npc', x: round(n.x), y: round(n.y), z: round(n.z), yaw: round(n.yaw), a: 'move', at: 0, s: n.speed, n: n.def.name, v: n.def.look }); });
+    this.npcs.dense.forEach((n, i) => { if (!n.inside) all.push({ id: this.npcs.entities[i], k: 'npc', x: round(n.x, 1000), y: round(n.y, 1000), z: round(n.z, 1000), yaw: round(n.yaw, 1000), a: n.talk > this.now ? 'talk' : 'move', at: 0, s: round(n.speed), n: n.def.name, v: n.def.look }); });
     this.things.dense.forEach((t, i) => {
       if (t.kind === 'gather' && !t.amount) return;
       (t.only ? (hidden[t.only] ??= []) : all).push({ id: this.things.entities[i], k: t.kind, x: round(t.x), y: round(t.y), z: round(t.z), yaw: round(t.yaw), a: t.a, at: round(this.now - t.at), n: t.n, l: t.kind === 'fire' ? round((t.l ?? 0) / SURVIVAL.fireFuelMax) : undefined });
