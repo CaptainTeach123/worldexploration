@@ -135,9 +135,17 @@ class Dresser:
         W = self.W; order = np.argsort(-W, axis=1)[:, :4]; w = np.take_along_axis(W, order, 1); w = np.where(w < 0.004, 0, w); w /= w.sum(1, keepdims=True); return order[self.back].astype('u2'), w[self.back].astype('f4')
 
 
+def sane(q):
+    """The automatic rig gave some finger tips to a leg that was near them. Such weights stretch into threads."""
+    kids = {}
+    for j in q.joints: kids.setdefault(j['parent'], []).append(j['name'])
+    D = np.stack([np.min([to_segment(q.P, q.at[j['name']], q.at[k])[0] for k in kids.get(j['name'], [j['name']])], axis=0) for j in q.joints], 1); least = D.min(1, keepdims=True); bad = (q.W > 0) & (D > np.maximum(3.2 * least, least + 0.10 * q.tall)); keep = np.where(bad, 0, q.W); empty = keep.sum(1) < 0.05
+    keep[empty] = 0; keep[empty, D[empty].argmin(1)] = 1; q.W = keep / keep.sum(1, keepdims=True); print('   ', q.name, int(bad.any(1).sum()), 'vertices freed from far bones')
+
+
 def dress(name, d, position, joint, weight, index):
-    """New joints, skin and chains for one character. Characters without a row in the table keep what they have."""
-    if name not in CLOTH: return d['joints'], joint, weight, []
-    q = Dresser(name, d, position, joint, weight, index)
-    for s in CLOTH[name]: print('   ', name, s['name'], getattr(q, s['kind'])(s), 'vertices')
+    """New joints, skin and chains for one character. Characters without a row in the table keep their own joints."""
+    if name == 'hound': return d['joints'], joint, weight, []
+    q = Dresser(name, d, position, joint, weight, index); sane(q)
+    for s in CLOTH.get(name, []): print('   ', name, s['name'], getattr(q, s['kind'])(s), 'vertices')
     J, W = q.finish(); return q.joints, J, W, q.chains
