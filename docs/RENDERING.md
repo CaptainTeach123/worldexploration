@@ -31,6 +31,8 @@
 
 Quality switches that change shader code live in `features` in `env.ts`, and must be set before the first material is built.
 
+**Overhead view.** `view/overhead.ts` places the camera and sets `env.over`, `env.clear` (air that fog ignores) and `env.centre` (middle of the rain and snow). `cutaway()` in `materials.ts` opens whatever hides the player, and lifts church roofs through `env.indoor`. Ask for the opening version of a material with `lib.get(name, true)`. Set `MeshBuilder.whole` for things that must stay in one piece, such as street lamps. `env.sight` is how far the player sees before the dark closes in. Test with `--iso` and the `iso_*` shots.
+
 **Look.** The grade drains colour from everything but fire and blood, and adds film grain. Ambient light is an analytic sky with occlusion baked per vertex (`skylight.ts`, `openSky.ts`). High and ultra add relief marching on paving, contact shadows, screen reflections in wet ground, and SMAA. Low has none of these.
 
 Not implemented: reflection probes, occlusion culling and GPU-compressed textures. See `ROADMAP.md`.

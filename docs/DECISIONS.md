@@ -9,4 +9,6 @@
 7. **Closed-form fog and airlight instead of ray marching.** Most of the look for a fraction of the cost, without noise.
 8. **Procedural architecture, generated characters.** Code excels at masonry and repetition. Faces, cloth and anatomy needed sculpts.
 9. **Four permanent callings.** This replaces the earlier decision against classes, at the owner's request. A calling belongs to the character, so a company has to rely on its members. Hunger wears people down but never kills.
-10. **Rebuild for Windows PC in Unity.** The owner chose this after playing the browser version, and it overrides the original brief's ban on Unity. The browser version stays playable and is the reference for behaviour. The rebuild lives in `unity/`, uses HDRP and keeps the authoritative server design.
+10. **Unity was started and set aside.** The owner asked for a rebuild in Unity, then chose to stay with Three.js. `unity/README.md` keeps the plan. A C# port of the rules and an art export exist only as unfinished local branches.
+11. **Isometric camera.** A long lens (26 degrees) at a fixed 42 degree angle, not an orthographic one, so that fog, shadows and reflections need no second version. Only about 40 m around the player is seen, which also makes the game several times cheaper to draw.
+12. **Night has one warm colour: fire.** Everything else goes to cold slate under a large moon.
