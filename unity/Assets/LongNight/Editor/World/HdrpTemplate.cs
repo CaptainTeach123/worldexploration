@@ -26,6 +26,8 @@ namespace LongNight.Editor.World
         [Enum(None, 0, Leaded panes, 1, Stained glass, 2, Flame, 3, Ember, 4, Water, 5)] _Glow(""Special"", Float) = 0
         [HDR] _GlowColor(""Glow"", Color) = (0, 0, 0, 1)
         [ToggleUI] _Whole(""Never cut away"", Float) = 0
+        [ToggleUI] _Hollow(""Backs show as solid masonry where a wall is cut"", Float) = 0
+        _Grade(""Dark, crisp, colour, dull"", Vector) = (1, 0, 1, 1)
 ";
 
         private const string GroundProperties = @"
@@ -52,8 +54,8 @@ namespace LongNight.Editor.World
 
         private const string Constants = @"
 // The Long Night
-float _VertexTint, _Moss, _Porous, _Puddles, _HideRepeat, _Sway, _Glow, _Whole;
-float4 _GlowColor;
+float _VertexTint, _Moss, _Porous, _Puddles, _HideRepeat, _Sway, _Glow, _Whole, _Hollow;
+float4 _GlowColor, _Grade;
 #ifdef LN_GROUND
 float4 _GroundRect, _LayerTiles;
 float _RockTile;

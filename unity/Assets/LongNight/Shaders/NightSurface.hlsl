@@ -10,20 +10,28 @@
 // ---------------------------------------------------------------------------------------------------------------------
 void NightCutaway(FragInputs input, PositionInputs posInput)
 {
-#if !defined(SHADER_STAGE_RAY_TRACING) && (SHADERPASS != SHADERPASS_SHADOWS) && !defined(SCENEPICKINGPASS) && !defined(SCENESELECTIONPASS) && !defined(LN_GROUND) && (SHADERPASS != SHADERPASS_LIGHT_TRANSPORT)
-    if (_Whole > 0.5 || _LN_CutCamera.w + _LN_Roof.w <= 0.001) return;
-    float3 p = GetAbsolutePositionWS(input.positionRWS);
-    float3 view = _LN_CutFocus.xyz - _LN_CutCamera.xyz;
-    float along = dot(p - _LN_CutCamera.xyz, view) / max(dot(view, view), 0.01);
-    float away = length(p - _LN_CutCamera.xyz - view * along), radius = _LN_CutFocus.w * (0.45 + 0.55 * saturate(along));
-    float ragged = (NightNoise(float2(p.x + p.z, p.y) * 0.21).r - 0.5) * 0.35;
-    // The foot of a wall stays, so that it can still be seen where the wall is.
-    float cut = saturate((radius - away) / (radius * 0.38) + ragged) * saturate((0.965 - along) * 22) * saturate((p.y - _LN_CutFocus.y + 0.45) * 2.2) * _LN_CutCamera.w;
+#if !defined(SHADER_STAGE_RAY_TRACING) && !defined(LN_GROUND) && (SHADERPASS != SHADERPASS_LIGHT_TRANSPORT)
+    // Walls and roofs are hollow shells whose backs must not be seen, except where the shell is open.
+    bool back = _Hollow > 0.5 && !input.isFrontFace, shell = back;
+#if (SHADERPASS != SHADERPASS_SHADOWS) && !defined(SCENEPICKINGPASS) && !defined(SCENESELECTIONPASS)
+    if (_Whole < 0.5 && _LN_CutCamera.w + _LN_Roof.w > 0.001)
+    {
+        float3 p = GetAbsolutePositionWS(input.positionRWS);
+        float3 view = _LN_CutFocus.xyz - _LN_CutCamera.xyz;
+        float along = dot(p - _LN_CutCamera.xyz, view) / max(dot(view, view), 0.01);
+        float away = length(p - _LN_CutCamera.xyz - view * along), radius = _LN_CutFocus.w * (0.45 + 0.55 * saturate(along));
+        float ragged = (NightNoise(float2(p.x + p.z, p.y) * 0.21).r - 0.5) * 0.35;
+        // The foot of a wall stays, so that it can still be seen where the wall is.
+        float cut = saturate((radius - away) / (radius * 0.38) + ragged) * saturate((0.965 - along) * 22) * saturate((p.y - _LN_CutFocus.y + 0.45) * 2.2) * _LN_CutCamera.w;
 
-    float2 q = p.xz - _LN_Roof.xz;
-    float2 inside = _LN_RoofBox.xy - abs(float2(q.x * _LN_RoofBox.w - q.y * _LN_RoofBox.z, q.x * _LN_RoofBox.z + q.y * _LN_RoofBox.w));
-    float lift = saturate(min(inside.x, inside.y) * 2 + 1) * saturate((p.y - _LN_Roof.y) * 1.4 + ragged) * _LN_Roof.w;
-    clip(1 - max(cut, lift) - 0.001 - 0.998 * InterleavedGradientNoise(posInput.positionSS.xy, _FrameCount & 7));
+        float2 q = p.xz - _LN_Roof.xz;
+        float2 inside = _LN_RoofBox.xy - abs(float2(q.x * _LN_RoofBox.w - q.y * _LN_RoofBox.z, q.x * _LN_RoofBox.z + q.y * _LN_RoofBox.w));
+        float lift = saturate(min(inside.x, inside.y) * 2 + 1) * saturate((p.y - _LN_Roof.y) * 1.4 + ragged) * _LN_Roof.w;
+        clip(1 - max(cut, lift) - 0.001 - 0.998 * InterleavedGradientNoise(posInput.positionSS.xy, _FrameCount & 7));
+        if (away < radius * 1.15 && along < 1.02) shell = false;
+    }
+#endif
+    if (shell) clip(-1);
 #endif
 }
 
@@ -54,6 +62,14 @@ void NightTilt(FragInputs input, float2 tilt, inout float3 normalTS)
     float3 n = input.tangentToWorld[2];
     normalTS += SurfaceGradientFromPerturbedNormal(n, normalize(n + float3(tilt.x, 0, tilt.y)));
 #endif
+}
+
+/// This town is sooted and soaked: darker, with less colour and a wider step between worn edges and dirty joints.
+void NightGrade(float4 grade, inout float3 color, inout float smoothness)
+{
+    float y = max(Luminance(color), 0.0001);
+    color = lerp(y.xxx, color, grade.z) * grade.x * pow(max(y * 7.0, 0.02), grade.y);
+    smoothness = 1 - (1 - smoothness) * grade.w;
 }
 
 /// Rings of rain on standing water.
@@ -180,9 +196,11 @@ void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, in
 
     // Large patches of dirt break up the repeat.
     float patches = lerp(0.72, 1.16, saturate(broad.x * 0.8 + close.y * 0.4));
-    s.baseColor = o.base * patches * lerp(float3(1, 1, 1), float3(0.80, 0.88, 1.0), cobble * 0.6);
+    float dull = o.mask.z;
+    NightGrade(float4(0.62, lerp(0.2, 0.5, max(cobble, rock)), lerp(0.62, 0.3, cobble), lerp(0.94, 0.84, cobble)), o.base, dull);
+    s.baseColor = o.base * patches * lerp(float3(1, 1, 1), float3(0.92, 0.98, 1.08), cobble);
     s.metallic = 0;
-    s.perceptualSmoothness = o.mask.z;
+    s.perceptualSmoothness = dull;
     s.ambientOcclusion = o.mask.y * lerp(0.42, 1, w.a);
     float relief = o.mask.y;
 #ifdef SURFACE_GRADIENT
@@ -225,8 +243,18 @@ void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, in
 #endif
         s.baseColor = lerp(s.baseColor, other * _BaseColor.rgb, _HideRepeat * smoothstep(0.42, 0.6, NightNoise(uv * 0.17).r));
     }
+    NightGrade(_Grade, s.baseColor, s.perceptualSmoothness);
     if (_VertexTint > 0.5) s.baseColor *= input.color.rgb;
     if (_Glow > 0.5) return;
+#if !defined(SHADER_STAGE_RAY_TRACING)
+    if (_Hollow > 0.5 && !input.isFrontFace)
+    {
+        s.baseColor = 0.003;
+        s.perceptualSmoothness = 0;
+        s.metallic = 0;
+        return;
+    }
+#endif
 
     float3 n = NightNormal(input, normalTS);
     if (_Moss > 0)

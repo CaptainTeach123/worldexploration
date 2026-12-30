@@ -13,14 +13,13 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import * as THREE from 'three/webgpu';
 import { MeshBuilder } from '@nocturne/engine/renderer/meshBuilder';
-import type { Placement } from '@tln/game/world/types';
 import { Cast } from '../../apps/client/src/characters/cast';
 import { TUFTS } from '../../apps/client/src/kit/trees';
 import { produce, type GeoRequest } from '../../apps/client/src/view/geometryWorker';
 import { TILES, type Library } from '../../apps/client/src/view/library';
 import { buildThing } from '../../apps/client/src/view/things';
-import { ART, borrow, json, put, ROOT, SOURCE, writeMesh, type Part } from './lib';
-import { build, STREWN } from './dressing/build';
+import { ART, borrow, json, put, SOURCE, writeMesh, type Part } from './lib';
+import { build, REPLACED, STREWN } from './dressing/build';
 import { ANIMALS } from './detail/kit/animals';
 import { DETAIL_KINDS, isDetail } from './detail/solids';
 import { OPEN } from './detail/open';
@@ -51,10 +50,10 @@ const { list } = scene(), BIG = ['house', 'church', 'forge', 'cottage', 'gatehou
 const DRESSING = 'statue coffins deadcart carriage vigil terrace urn crosses cairn fallen barricade wheelpole gibbet lychlamp lowwall rail yardgate bier kneeler bed cage censer cistern obelisk notice chainrow slabs gutter wheelway mend rosette court'.split(' ');
 const old = partly ? (JSON.parse(readFileSync(`${out}catalog.json`, 'utf8')) as { meshes: { name: string; group: string; file: string }[] }).meshes : [];
 /** What a partial run makes again. */
-const renew = (kind: string): boolean => isDetail(kind) || (!justDetail && DRESSING.includes(kind)), opened = new Set([...list].filter(([, p]) => OPEN[placementId(p)]).map(([n]) => n));
+const renew = (kind: string): boolean => isDetail(kind) || (!justDetail && [...DRESSING, ...REPLACED].includes(kind)), opened = new Set([...list].filter(([, p]) => OPEN[placementId(p)]).map(([n]) => n));
 if (partly) {
   if (justDetail) for (const c of old) { const k = c.name.replace(/_\d+$/, ''); if (isDetail(k) || c.name in ANIMALS) rmSync(out + c.file, { force: true }); else if (!opened.has(c.name)) catalog.push(c); }
-  else for (const c of old) if (c.name in ANIMALS || isDetail(c.name.replace(/_\d+$/, '')) || opened.has(c.name) || DRESSING.includes(c.name.replace(/_\d+$/, '')) || STREWN[c.name.replace(/_\d+$/, '')] || ((c.group === 'Props' || c.group === 'Buildings') && c.name !== 'portcullis' && !list.has(c.name))) rmSync(out + c.file, { force: true }); else catalog.push(c);
+  else for (const c of old) if (c.name in ANIMALS || isDetail(c.name.replace(/_\d+$/, '')) || opened.has(c.name) || [...DRESSING, ...REPLACED].includes(c.name.replace(/_\d+$/, '')) || STREWN[c.name.replace(/_\d+$/, '')] || ((c.group === 'Props' || c.group === 'Buildings') && c.name !== 'portcullis' && !list.has(c.name))) rmSync(out + c.file, { force: true }); else catalog.push(c);
 }
 for (const [name, p] of list) {
   if (partly && old.some((c) => c.name === name) && !renew(p.kind) && !opened.has(name)) continue;
