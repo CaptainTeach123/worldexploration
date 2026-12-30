@@ -37,6 +37,8 @@ out.web = { ...out.leaf_twig, ...set('Foliage', 'web'), castShadows: false, roug
 out.beam = { kind: 'beam', castShadows: false, note: 'Shaft of daylight behind a church window. uv.y runs 0 at the glass to 1 at the far end, which the shader pushes 17 m along the sunlight. Vertex colour red and green times 2 minus 1 are the x and z of the direction into the room, in world space of Unity.' };
 for (const k of Object.keys(SCULPT)) out[k] = { kind: 'sculpt', ...set('Sculpts', k), uvInMetres: false, vertexColour: false, castShadows: true, metallic: 0, roughness: 1 };
 for (const k of ['soldier_body', 'merchant_body', 'farmer_body', 'cook_body', 'professor_body', 'marrow_body', 'saint_body', 'hunter_body', 'townsman_body', 'townswoman_body', 'guard_body', 'voice_body', 'warden_body', 'hound_hide']) out[k] = { kind: 'character', ...set('Characters', k), uvInMetres: false, castShadows: true, doubleSided: true, metallic: 1, roughness: 1, maskBlue: '1 on cloth, 0 on skin' };
+// The small demons of tools/unity/fiends.py. What glows on them has a picture of its own.
+for (const k of ['ribling_body', 'murmur_shroud_body', 'murmur_drowned_body', 'crawler_body']) out[k] = { kind: 'character', ...set('Characters', k), uvInMetres: false, castShadows: true, doubleSided: true, metallic: 1, roughness: 1, maskBlue: '1 on cloth, 0 on skin', glowMap: `Textures/Characters/${k}_glow.png` };
 out.hound_eyes = { kind: 'unlit', castShadows: false, color: [1, 0.618, 0.218], strength: 5.5 };
 for (const k of used) if (!out[k]) throw new Error(`No material for ${k}`);
 /** Six dyes for townsfolk, as in Cast.cloth: a factor on the base colour, which already holds the tone of the model. */

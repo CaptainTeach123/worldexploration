@@ -1021,6 +1021,19 @@
    "roughness": 1,
    "maskBlue": "1 on cloth, 0 on skin"
   },
+  "ribling_body": {
+   "kind": "character",
+   "base": "Textures/Characters/ribling_body_base.jpg",
+   "normal": "Textures/Characters/ribling_body_normal.jpg",
+   "mask": "Textures/Characters/ribling_body_mask.png",
+   "uvInMetres": false,
+   "castShadows": true,
+   "doubleSided": true,
+   "metallic": 1,
+   "roughness": 1,
+   "maskBlue": "1 on cloth, 0 on skin",
+   "glowMap": "Textures/Characters/ribling_body_glow.png"
+  },
   "hound_eyes": {
    "kind": "unlit",
    "castShadows": false,

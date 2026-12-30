@@ -8,7 +8,7 @@ namespace LongNight.Motion
     /// The hound on four legs. Paws are planted in the world and the legs reach for them, so nothing slides at any
     /// speed or on any slope, and the spine bends and straightens with each bound. Key poses lie over all of that.
     /// </summary>
-    public sealed class Hound : IFigure
+    public sealed partial class Hound : IFigure
     {
         private sealed class Leg
         {
@@ -32,6 +32,7 @@ namespace LongNight.Motion
             Leg Fore(string s, int side) { int paw = rig.Of("ForePaw" + s); return new Leg { Fore = true, Side = side, Up = rig.Of("ForeUpper" + s), Mid = rig.Of("ForeLower" + s), Foot = paw, Paw = paw, HomeX = side * 0.12f, HomeZ = 0.3f }; }
             Leg Hind(string s, int side) { int foot = rig.Of("HindFoot" + s), paw = rig.Of("HindPaw" + s); return new Leg { Side = side, Up = rig.Of("HindThigh" + s), Mid = rig.Of("HindShin" + s), Foot = foot, Paw = paw, HomeX = side * 0.15f, HomeZ = -0.5f, Shin = rig.Joints[foot].Position - rig.Joints[paw].Position }; }
             _legs = new[] { Fore("L", -1), Fore("R", 1), Hind("L", -1), Hind("R", 1) }; _hinges = new Hinge[4]; for (int i = 0; i < 4; i++) _hinges[i] = new Hinge(_legs[i].Fore ? _chest : _pelvis, _legs[i].Up, _legs[i].Mid, _legs[i].Foot);
+            if (rig.Name != "hound") Fit(rig);
         }
 
         public void Forget() { _born = false; _inertia.Forget(); _key = ""; foreach (Hinge h in _hinges) h.Forget(); }
@@ -65,6 +66,7 @@ namespace LongNight.Motion
             Set(_neck, level * 0.6f + own * (0.35f * L + 0.24f * go + gallop * 0.22f) + neck.X + breath * 0.02f + _gazeBend * 0.4f + _flinch.X, -0.12f - sway * 0.05f + neck.Y + _gazeTurn * 0.5f + _flinch.Y, neck.Z + _flinch.Z);
             Set(_head, level * 0.4f - own * (0.22f * L + 0.14f * go) + head.X + _gazeBend * 0.6f + _flinch.X * 0.4f, -0.42f * (1 - 0.5f * Turn.Clamp(Math.Abs(head.Y) + Math.Abs(neck.Y))) + head.Y + _gazeTurn * 0.5f, head.Z + own * Turn.Wander(_t * 0.7f, _seed + 2) * 0.12f * still);
             Set(_tail1, -0.1f + own * (gallop * (0.85f + bound * 0.15f) + L * 0.15f) + tail.X, Turn.Sin(_t * 1.3f) * 0.14f - sway * 0.12f + tail.Y, 0); Set(_tail2, own * gallop * 0.3f + tail.X * 0.35f, Turn.Sin(_t * 1.3f - 0.8f) * 0.22f - sway * 0.1f + tail.Y * 0.6f, 0);
+            if (_fits) Straighten(track, f.ActTime, head.Y, neck.Y);
             string key = track != null ? act : "free"; if (key != _key) { if (_key.Length > 0) _inertia.Start(_pose, track?.Blow.Ease ?? 0.3f); _key = key; } _inertia.Apply(_pose, dt); _s.Load(_pose);
 
             Paws(f, dt, move, turned, goes && !leaps && (track == null || runs), leaps, cut, tx, tz, half, duty, trot, gallop, v, act == "dead" ? Turn.Smooth(0.7f, 1.8f, f.ActTime) : 0, Ground);
@@ -125,16 +127,20 @@ namespace LongNight.Motion
             }
             need = Turn.Clamp(need, 0, 0.32f) * (1 - limp); int n = Math.Max(1, (int)Math.Ceiling(dt / 0.006f)); float q = dt / n, w = need > _drop ? 50 : 16; for (int i = 0; i < n; i++) { _dropSpeed += ((need - _drop) * w * w - _dropSpeed * 2 * w) * q; _drop += _dropSpeed * q; } _s.Shift(new Vector3(0, -_drop, 0));
             if (limp > 0) _s.Shift(new Vector3(0, -Lowest() * limp, 0)); // The carcass lies on its flank, and the legs lie wherever that leaves them.
+            if (_fits && Blow != null) Settle(limp);
             foreach (Leg l in _legs)
             {
                 var to = new Vector3(l.At.X, 0.026f + ground(l.At.X, l.At.Y) + l.Lift, l.At.Y); if (limp > 0) to = Vector3.Lerp(to, Slack(l), limp); Vector3 root = _s.P[l.Up];
+                if (_fits && limp > 0) to.Y = Turn.Mix(to.Y, Math.Max(0.07f, to.Y * 0.25f), limp); // Dead legs lie down.
                 if (l.Fore) { _s.Reach(l.Up, l.Mid, l.Paw, to, new Vector3(0, 0, -1)); continue; }
                 // The hock leans with the leg, and folds while the paw is in the air.
                 float lean = Turn.Clamp((to.Z - root.Z - 0.06f) / 0.55f, -1), high = Turn.Clamp(l.Lift / 0.22f), a = (0.1f - lean * 0.5f + high * 0.75f + _low * 0.3f) * (1 - limp); Quaternion hock = Turn.Euler(a, 0, 0); if (limp > 0) hock = Turn.Blend(hock, _s.R[_pelvis], limp);
                 _s.Orient(l.Foot, hock); _s.Reach(l.Up, l.Mid, l.Foot, to + Vector3.Transform(l.Shin, hock), new Vector3(0, 0, 1)); _s.Orient(l.Foot, hock);
             }
+            if (_fits) Level(limp);
             foreach (Hinge h in _hinges) h.Calm(_s, dt);
             Trail(_tail1, _s.P[_tail2] - _s.P[_tail1], 0.06f, ground); Trail(_tail2, Vector3.Transform(new Vector3(0.03f, -0.52f, -0.10f), _s.R[_tail2]), 0.03f, ground);
+            if (_fits) Muzzle(ground);
         }
         /// <summary>A tail that would go through the ground is laid along it.</summary>
         private void Trail(int joint, Vector3 bone, float above, Func<float, float, float> ground)
