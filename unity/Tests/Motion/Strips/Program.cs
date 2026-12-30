@@ -12,15 +12,22 @@ using LongNight.Motion.Tests;
 //   <kind> <weapon or -> | <script> | <first:last:count or time,time> | <iso, near, side or front> <turn in degrees> [seed=1 fps=60 slope=0 trade=smith travel=1 wide=1]
 // Usage: Strips <folder of meshes> <picture.ppm> [size of a column in pixels] < rows
 // With --frames <file> before everything else it writes the frames of the first row for tools/unity/strip.py instead.
+// With --clip <motion.bytes> before everything else a row is a recorded clip as it lies in the file: <kind> <clip> | | <first:last:count> | <view> <turn>
+ClipSet[]? raw = null; if (args[0] == "--clip") { raw = ClipSet.ReadAll(File.ReadAllBytes(args[1])); args = args[2..]; }
 string? frames = null; if (args[0] == "--frames") { frames = args[1]; args = args[2..]; }
 float N(string s) => float.Parse(s, CultureInfo.InvariantCulture); string folder = args[0]; int size = args.Length > 2 ? int.Parse(args[2]) : 230; var soups = new Dictionary<string, Soup>(); Soup Get(string n) => soups.TryGetValue(n, out Soup? s) ? s : soups[n] = new Soup(Path.Combine(folder, n + ".mesh"));
 int row = 0;
 for (string? line; (line = Console.ReadLine()) != null;)
 {
     if (line.Trim() == "") continue; string[] part = line.Split('|', StringSplitOptions.TrimEntries), who = part[0].Split(' '), view = part[3].Split(' '); var set = view.Skip(2).ToDictionary(v => v.Split('=')[0], v => v.Split('=')[1]); float Set(string k, float d) => set.TryGetValue(k, out string? v) ? N(v) : d;
-    string? weapon = who[1] == "-" ? null : who[1]; float fps = Set("fps", 60), slope = Set("slope", 0); var stage = new Stage(who[0], weapon, (int)Set("seed", 1), slope != 0 ? new Hill { Slope = slope } : null); if (stage.Figure is Humanoid h0 && set.TryGetValue("trade", out string? trade)) h0.Trade = trade;
+    string? weapon = raw != null || who[1] == "-" ? null : who[1]; float fps = Set("fps", 60), slope = Set("slope", 0); var stage = new Stage(who[0], weapon, (int)Set("seed", 1), slope != 0 ? new Hill { Slope = slope } : null); if (stage.Figure is Humanoid h0 && set.TryGetValue("trade", out string? trade)) h0.Trade = trade;
     Skeleton rig = stage.Figure.Bones.Rig; float tall = rig.Height; int joints = rig.Joints.Length; var shots = new List<(Vector3 Place, float Face, Vector3[] P, Quaternion[] R, Held Weapon, Held Lamp, string Act, float T)>();
-    stage.Run(part[1], 1 / fps, s => { var h = s.Figure as Humanoid; shots.Add((s.Now.Place, s.Figure.Facing, (Vector3[])s.Figure.Bones.P.Clone(), (Quaternion[])s.Figure.Bones.R.Clone(), h?.Weapon ?? default, h?.Lantern ?? default, s.Now.Act, s.Now.ActTime)); });
+    if (raw != null)
+    {
+        Clip c = raw[0][who[1]]; var pose = new Pose(raw[0].Joints.Length + 1); Solver b = stage.Figure.Bones; Console.WriteLine($"{c.Name} {c.Seconds:0.00} s");
+        for (float t = 0; t <= c.Seconds; t += 1 / fps) { c.Sample(t, pose); b.Load(pose); for (int j = b.Core; j < b.P.Length; j++) b.Follow(j); shots.Add((Vector3.Zero, 0, (Vector3[])b.P.Clone(), (Quaternion[])b.R.Clone(), default, default, "", t)); }
+    }
+    else stage.Run(part[1], 1 / fps, s => { var h = s.Figure as Humanoid; shots.Add((s.Now.Place, s.Figure.Facing, (Vector3[])s.Figure.Bones.P.Clone(), (Quaternion[])s.Figure.Bones.R.Clone(), h?.Weapon ?? default, h?.Lantern ?? default, s.Now.Act, s.Now.ActTime)); });
     if (frames != null) { Write(frames, weapon ?? (who[0] == "saint" ? "crook" : ""), fps, shots); return; }
     Soup body = Get(who[0]);
     float[] when; if (part[2].Contains(':')) { float[] q = part[2].Split(':').Select(N).ToArray(); when = Enumerable.Range(0, (int)q[2]).Select(i => q[0] + (Math.Min(q[1], shots.Count / fps) - q[0]) * i / Math.Max(1, q[2] - 1)).ToArray(); } else when = part[2].Split(',').Select(N).ToArray();

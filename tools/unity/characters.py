@@ -172,11 +172,25 @@ def limbs(name, d, P, J, W):
     return out
 
 
+def legs(name, d, P, J, W):
+    """
+    Where both thighs and both shins really lie. The automatic rig puts its bones up to 10 cm away from the middle of
+    the leg, and cloth that was laid round the bones stood off like a hoop skirt. Offset x and z from the bone, and radius.
+    """
+    names = [j['name'] for j in d['joints']]; at = {j['name']: np.array(j['p']) for j in d['joints']}; own = J[np.arange(len(J)), W.argmax(1)]; out = []
+    for up, down, usual in (('UpLeg', 'Leg', 0.052), ('Leg', 'Foot', 0.040)):
+        for side in ('Left', 'Right'):
+            a, b = at[side + up], at[side + down]; v = b - a; q = P[own == names.index(side + up)] - a; t = q @ v / (v @ v); m = (t > 0.2) & (t < 0.95); q = (q - t[:, None] * v)[m][:, [0, 2]]
+            if len(q) < 40 or name in ('voice', 'marrow', 'saint'): out.append([0.0, 0.0, round(usual * d['height'], 4)]); continue
+            lo, hi = np.percentile(q, [4, 96], axis=0); c = (lo + hi) / 2; r = np.percentile(np.linalg.norm(q - c, axis=1), 85); out.append([round(float(-c[0]), 4) + 0.0, round(float(c[1]), 4) + 0.0, round(float(np.clip(r, 0.6 * usual * d['height'], 1.6 * usual * d['height'])), 4)])
+    return out
+
+
 def rig(name, d, chains):
     index = {j['name']: i for i, j in enumerate(d['joints'])}; r = lambda v, k=5: round(float(v), k) + 0.0
     joints = [[j['name'], index[j['parent']] if j['parent'] else -1, *(r(v) for v in (-j['p'][0], j['p'][1], j['p'][2])), *(r(v, 6) for v in (j['q'][0], -j['q'][1], -j['q'][2], j['q'][3]))] for j in d['joints']]
     out = {'height': r(d['height'], 4), 'joints': joints}
-    if name != 'hound': out['shape'] = shape(d, d['P'], d['J'], d['W']); out['foot'] = foot(d, d['P'], d['J'], d['W']); out['limbs'] = limbs(name, d, d['P'], d['J'], d['W'])
+    if name != 'hound': out['shape'] = shape(d, d['P'], d['J'], d['W']); out['foot'] = foot(d, d['P'], d['J'], d['W']); out['limbs'] = limbs(name, d, d['P'], d['J'], d['W']); out['legs'] = legs(name, d, d['P'], d['J'], d['W'])
     out['chains'] = [dict(c, joints=[index[n] for n in c['joints']], tip=[r(-c['tip'][0]), r(c['tip'][1]), r(c['tip'][2])]) for c in chains]
     return out
 

@@ -32,6 +32,8 @@ const EXTRA = {
   elder: { as: 'walk_elder', loop: true }, ponder: { as: 'walk_ponder', gait: true }, carry: { as: 'walk_carry', gait: true }, spearwalk: { as: 'walk_spear', loop: true }, swordback: { as: 'walk_back_sword', gait: true }, frank: { as: 'walk_monster', gait: true }, wander: { loop: true },
   slash: {}, heavy: {}, thrust: {}, shoot: {}, stomp: {}, gather: {},
 };
+// TLN_EVERY=1 adds every other clip whole, only to look at them before choosing.
+if (process.env.TLN_EVERY) for (const f of readdirSync(SOURCE)) { const n = /^anim\.(\w+)\.glb$/.exec(f)?.[1]; if (n && !(n in EXTRA)) (EXTRA as Record<string, unknown>)[n] = { as: `raw_${n}` }; }
 /** Distance covered by the hips of each clip before it is put on the spot, in hip heights, and its length in seconds. */
 const travelled: Record<string, { x: number; z: number; s: number }> = {};
 interface Raw { rot: Float32Array; hips: Float32Array; loop: boolean; gait: Gait | null }

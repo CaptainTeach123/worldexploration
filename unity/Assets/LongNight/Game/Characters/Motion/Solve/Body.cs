@@ -40,7 +40,9 @@ namespace LongNight.Motion
         public readonly Capsule[] Parts = new Capsule[Count];
         private readonly Solver _s;
         private readonly int _hips, _chest, _neck, _head, _lu, _ll, _lf, _ru, _rl, _rf, _la, _lfa, _ra, _rfa;
-        private readonly float _trunk, _belly, _skull, _thigh, _shin, _arm;
+        private readonly float _trunk, _belly, _skull, _arm;
+        /// <summary>From the bone to the middle of the flesh, in the frame of the bone.</summary>
+        private readonly Vector3[] _aside = new Vector3[4]; private readonly float[] _thick = new float[4];
 
         public Body(Solver s)
         {
@@ -49,7 +51,9 @@ namespace LongNight.Motion
             _lu = k.Of("LeftUpLeg"); _ll = k.Of("LeftLeg"); _lf = k.Of("LeftFoot"); _ru = k.Of("RightUpLeg"); _rl = k.Of("RightLeg"); _rf = k.Of("RightFoot");
             _la = k.Of("LeftArm"); _lfa = k.Of("LeftForeArm"); _ra = k.Of("RightArm"); _rfa = k.Of("RightForeArm");
             Slice hip = At(k, k.Joints[_hips].Position.Y), chest = At(k, k.Joints[_chest].Position.Y - 0.03f * h);
-            _belly = Depth(hip, h); _trunk = Depth(chest, h); _skull = 0.062f * h; _thigh = k.Limbs.X; _shin = k.Limbs.Y; _arm = k.Limbs.Z;
+            _belly = Depth(hip, h); _trunk = Depth(chest, h); _skull = 0.062f * h; _arm = k.Limbs.Z;
+            for (int i = 0; i < 4; i++) { Vector3 l = k.Legs[i]; Joint j = k.Joints[i == 0 ? _lu : i == 1 ? _ru : i == 2 ? _ll : _rl]; _aside[i] = Vector3.Transform(new Vector3(l.X, 0, l.Y), Quaternion.Conjugate(j.Rotation)); _thick[i] = l.Z; }
+            Update();
         }
 
         private static float Depth(Slice s, float h) => Turn.Clamp((s.Front - s.Back) / 2, 0.055f * h, 0.085f * h);
@@ -60,14 +64,15 @@ namespace LongNight.Motion
             return s[s.Length - 1];
         }
 
+        private Capsule Leg(int i, int from, int to) { Vector3 o = Vector3.Transform(_aside[i], _s.R[from]); return new Capsule(_s.P[from] + o, _s.P[to] + o, _thick[i]); }
+
         public void Update()
         {
             Vector3[] P = _s.P; Vector3 up = Turn.Unit(P[_neck] - P[_hips], Vector3.UnitY);
             Parts[Trunk] = new Capsule(P[_chest] - up * (0.10f * _s.Rig.Height), P[_neck] - up * _trunk * 0.6f, _trunk);
             Parts[Belly] = new Capsule((P[_lu] + P[_ru]) / 2, P[_chest] - up * (0.10f * _s.Rig.Height), _belly);
             Parts[Head] = new Capsule(P[_head], P[_head] + Vector3.Transform(_s.RestLocal(_head, _s.Rig.Joints[_head].Position + new Vector3(0, 0.05f, 0.012f) * _s.Rig.Height), _s.R[_head]), _skull);
-            Parts[LeftThigh] = new Capsule(P[_lu], P[_ll], _thigh); Parts[RightThigh] = new Capsule(P[_ru], P[_rl], _thigh);
-            Parts[LeftShin] = new Capsule(P[_ll], P[_lf], _shin); Parts[RightShin] = new Capsule(P[_rl], P[_rf], _shin);
+            Parts[LeftThigh] = Leg(0, _lu, _ll); Parts[RightThigh] = Leg(1, _ru, _rl); Parts[LeftShin] = Leg(2, _ll, _lf); Parts[RightShin] = Leg(3, _rl, _rf);
             Parts[LeftArm] = new Capsule(P[_la], P[_lfa], _arm); Parts[RightArm] = new Capsule(P[_ra], P[_rfa], _arm);
             Parts[Shoulders] = new Capsule(P[_la], P[_ra], _arm);
         }

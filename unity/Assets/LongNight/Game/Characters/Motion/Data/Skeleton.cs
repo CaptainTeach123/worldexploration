@@ -50,11 +50,13 @@ namespace LongNight.Motion
         public readonly Vector3 Sole;
         /// <summary>Radius of the thigh, the shin, the upper arm and the forearm, with the clothes on them.</summary>
         public readonly Vector4 Limbs;
+        /// <summary>Left and right thigh, left and right shin: how far their middle lies from the bone in x and z at rest, and their radius.</summary>
+        public readonly Vector3[] Legs;
         private readonly Dictionary<string, int> _index = new Dictionary<string, int>();
 
-        private Skeleton(string name, float height, Joint[] joints, ChainInfo[] chains, Slice[] shape, Vector3 sole, Vector4 limbs)
+        private Skeleton(string name, float height, Joint[] joints, ChainInfo[] chains, Slice[] shape, Vector3 sole, Vector4 limbs, Vector3[] legs)
         {
-            Name = name; Height = height; Joints = joints; Chains = chains; Shape = shape; Sole = sole; Limbs = limbs;
+            Name = name; Height = height; Joints = joints; Chains = chains; Shape = shape; Sole = sole; Limbs = limbs; Legs = legs;
             for (int i = 0; i < joints.Length; i++) _index[joints[i].Name] = i;
         }
 
@@ -92,9 +94,10 @@ namespace LongNight.Motion
             IReadOnlyList<JsonValue> outline = v["shape"]?.Items ?? Array.Empty<JsonValue>();
             var shape = new Slice[outline.Count];
             for (int i = 0; i < shape.Length; i++) { IReadOnlyList<JsonValue> s = outline[i].Items; shape[i] = new Slice(F(s[0]), F(s[1]), F(s[2]), F(s[3])); }
-            IReadOnlyList<JsonValue>? foot = v["foot"]?.Items, limbs = v["limbs"]?.Items; float height = F(Need(v, "height"));
+            IReadOnlyList<JsonValue>? foot = v["foot"]?.Items, limbs = v["limbs"]?.Items, thick = v["legs"]?.Items; float height = F(Need(v, "height"));
+            var legs = new Vector3[4]; for (int i = 0; i < 4; i++) legs[i] = thick == null ? new Vector3(0, 0, (i < 2 ? 0.055f : 0.045f) * height) : new Vector3(F(thick[i].Items[0]), F(thick[i].Items[1]), F(thick[i].Items[2]));
             return new Skeleton(name, height, joints, chains, shape, foot == null ? Vector3.Zero : new Vector3(F(foot[0]), F(foot[1]), F(foot[2])),
-                limbs == null ? new Vector4(0.055f, 0.045f, 0.045f, 0.034f) * height : new Vector4(F(limbs[0]), F(limbs[1]), F(limbs[2]), F(limbs[3])));
+                limbs == null ? new Vector4(0.055f, 0.045f, 0.045f, 0.034f) * height : new Vector4(F(limbs[0]), F(limbs[1]), F(limbs[2]), F(limbs[3])), legs);
         }
 
         private static float F(JsonValue v) => (float)(v.AsNumber ?? throw new InvalidDataException("rigs.json holds text where a number belongs."));

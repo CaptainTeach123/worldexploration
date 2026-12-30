@@ -34,6 +34,12 @@ namespace LongNight.Motion
         private float _left; private bool _fresh = true;
         private Vector3 _placeBefore; private Quaternion _faceBefore = Quaternion.Identity;
         private readonly int[] _solids;
+        /// <summary>
+        /// How near each weight, the middle of its bone and the middle of the cloth beside it may come to each leg. It
+        /// is never more than they have at rest: a coat is cut to the leg, and must not be blown up by one that is
+        /// drawn as a round bar.
+        /// </summary>
+        private readonly float[] _room = Array.Empty<float>();
 
         /// <summary>Direction and strength of the wind in the world, in metres per second squared.</summary>
         public Vector3 Wind;
@@ -58,6 +64,20 @@ namespace LongNight.Motion
                 for (int k = 0; k < a.Info.Joints.Length; k++) { _beside[a.First + k] = b.First + k; _besideLength[a.First + k] = Vector3.Distance(RestEnd(a, k), RestEnd(b, k)); }
             }
             _solids = body == null ? Array.Empty<int>() : new[] { Body.LeftThigh, Body.RightThigh, Body.LeftShin, Body.RightShin, Body.Belly, Body.Trunk, Body.LeftArm, Body.RightArm };
+            if (body == null) return;
+            _room = new float[n * _solids.Length * 3];
+            foreach (Chain c in _chains) for (int k = 0; k < c.Info.Joints.Length; k++)
+            {
+                int i = c.First + k; Vector3 p = RestEnd(c, k), from = _s.Rig.Joints[c.Info.Joints[k]].Position, half = p; if (_beside[i] >= 0) foreach (Chain o in _chains) if (_beside[i] >= o.First && _beside[i] < o.First + o.Info.Joints.Length) half = (p + RestEnd(o, _beside[i] - o.First)) / 2;
+                for (int s0 = 0; s0 < _solids.Length; s0++) for (int w = 0; w < 3; w++) _room[(i * _solids.Length + s0) * 3 + w] = Room(body.Parts[_solids[s0]], w == 0 ? p : w == 1 ? (from + p) / 2 : half, c.Info.Radius, k);
+            }
+        }
+
+        /// <summary>The distance that a point keeps from the middle of a limb, given where it is cut to hang.</summary>
+        private static float Room(in Capsule c, Vector3 p, float radius, int row)
+        {
+            Vector3 ab = c.B - c.A; float t = Turn.Clamp(Vector3.Dot(p - c.A, ab) / Math.Max(1e-6f, ab.LengthSquared())), full = c.Radius + radius;
+            return Turn.Clamp(Vector3.Distance(p, c.A + ab * t), full * 0.72f, full);
         }
 
         private Vector3 RestEnd(Chain c, int k) => _s.Rig.Joints[c.Info.Joints[k]].Position + _rest[c.First + k];
@@ -161,10 +181,10 @@ namespace LongNight.Motion
                         Vector3 push = part.Push(p, f.Radius, outward); if (f.Loop >= 0 && Vector3.Dot(push, outward) < 0) push -= outward * (Vector3.Dot(push, outward) * 2);
                         Move(i, push); p = _at[i]; continue;
                     }
-                    Move(i, Over(part, p, f.Radius, outward)); p = _at[i];
-                    Move(i, Over(part, (from + p) / 2, f.Radius, outward) * 1.4f); p = _at[i];
+                    int cut = (i * _solids.Length + s) * 3; Move(i, Over(part, p, _room[cut], outward)); p = _at[i];
+                    Move(i, Over(part, (from + p) / 2, _room[cut + 1], outward) * 1.4f); p = _at[i];
                     int b = _beside[i]; if (b < 0) continue;
-                    Vector3 half = Over(part, (p + _at[b]) / 2, f.Radius, outward + Outward(Next(n))); if (half == Vector3.Zero) continue;
+                    Vector3 half = Over(part, (p + _at[b]) / 2, _room[cut + 2], outward + Outward(Next(n))); if (half == Vector3.Zero) continue;
                     Move(i, half); Move(b, half); p = _at[i];
                 }
                 _at[i] = from + Turn.Unit(p - from, -Vector3.UnitY) * _length[i]; from = _at[i];
@@ -178,11 +198,11 @@ namespace LongNight.Motion
         /// The way for cloth onto the outer side of a limb. Cloth that the limb has passed through altogether is
         /// brought back as well: it belongs outside, however far inside it is. Over a raised limb outside means above.
         /// </summary>
-        private static Vector3 Over(in Capsule c, Vector3 p, float radius, Vector3 outward)
+        private static Vector3 Over(in Capsule c, Vector3 p, float need, Vector3 outward)
         {
-            Vector3 ab = c.B - c.A; float long2 = Math.Max(1e-6f, ab.LengthSquared()), t = Vector3.Dot(p - c.A, ab) / long2, need = c.Radius + radius;
-            if (t <= 0 || t >= 1) return c.Push(p, radius, outward);
-            Vector3 axis = ab / (float)Math.Sqrt(long2), off = p - c.A - ab * t, up = outward + new Vector3(0, 0.7f, 0); up -= axis * Vector3.Dot(up, axis); float l = up.Length(); if (l < 0.15f) return c.Push(p, radius, outward);
+            Vector3 ab = c.B - c.A; float long2 = Math.Max(1e-6f, ab.LengthSquared()), t = Vector3.Dot(p - c.A, ab) / long2;
+            if (t <= 0 || t >= 1) return c.Push(p, need - c.Radius, outward);
+            Vector3 axis = ab / (float)Math.Sqrt(long2), off = p - c.A - ab * t, up = outward + new Vector3(0, 0.7f, 0); up -= axis * Vector3.Dot(up, axis); float l = up.Length(); if (l < 0.15f) return c.Push(p, need - c.Radius, outward);
             up /= l; float high = Vector3.Dot(off, up), aside = Vector3.Dot(off, Vector3.Cross(axis, up)); if (Math.Abs(aside) >= need) return Vector3.Zero;
             float want = (float)Math.Sqrt(need * need - aside * aside); return high >= want || high < -need * 2.2f ? Vector3.Zero : up * (want - high);
         }
