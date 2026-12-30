@@ -89,14 +89,14 @@ def part_twins(k, n):
 
 
 def part_solids(k, n):
-    out = []
+    out = []; rooms = {tuple(np.round(i.p[[0, 2]], 2)): i for i in s.items if i.kind == 'shoproom'}
     for i in s.items[k::n]:
         if i.kind in ('garland', 'banner') or i.lo[1] > i.p[1] + 2.2: continue
         c = solids.clips(s, i); mine = own.get(i.index, [])
         if c['deep'] > 0.1 and c['area'] > 0.02: out.append(row('stands in', c['deep'], c['at'], i, area=c['area'], sheet=c['sheet'], solids=len(mine)))
         if c['feet_area'] > 0.05: out.append(row('feet in', c['feet'], i.p, i, area=c['feet_area'], solids=len(mine)))
-        if mine:
-            w, mean, at = solids.juts(s, i, mine)
+        if mine and i.kind != 'shoproom':
+            w, mean, at = solids.juts(s, i, mine, room=rooms.get(tuple(np.round(i.p[[0, 2]], 2))))
             if w > 0.15: out.append(row('invisible wall', w, at, i, mean=mean))
     if k == 0:
         for q, name in enumerate(s.tree_names):

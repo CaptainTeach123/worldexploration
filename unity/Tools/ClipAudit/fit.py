@@ -93,7 +93,9 @@ def more(i, own):
 if __name__ == '__main__':
     s = S.Scene(); own = {}; items = {}; [own.setdefault(c[0], []).append(c) for c in s.solids]; before = json.loads(OUT.read_text()) if OUT.exists() else {}; fit = {}
     for i in s.items: items.setdefault(i.name, []).append(i)
+    shops = [i.p for i in s.items if i.kind == 'shoproom']  # Their solids come from tools/unity/shops/shops.ts.
     for n, l in sorted(items.items()):
+        if n.startswith('house') and any(np.hypot(*(l[0].p - q)[[0, 2]]) < 0.01 for q in shops): continue
         i = l[0]; k = float(np.median([j.k[0] for j in l]))
         if i.kind in SKIP: continue
         if i.kind == 'tower': fit[n] = dict(list=[['cyl', 0, 0, round(i.shape['r'] + 0.48, 2), 14]]); continue

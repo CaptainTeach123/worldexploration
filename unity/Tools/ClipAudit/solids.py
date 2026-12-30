@@ -61,8 +61,18 @@ def clips(s, i, which=None, low=0.12):
     return out
 
 
-def juts(s, i, own, body=HEIGHT):
-    """How far the solids of an item reach past what is seen of it, at the heights of a body: worst and mean over their outline."""
+def around(i, room, q):
+    """Which points lie in the room of a shop, or outside of its house."""
+    e = room.shape; l = i.into(np.column_stack([q[:, 0], np.full(len(q), i.p[1]), q[:, 1]])); x, z = -l[:, 0], l[:, 2]
+    if e['x1'] <= e['x0']: return np.ones(len(q), bool)  # A workshop is one room.
+    return ((x > e['x0'] - 0.1) & (x < e['x1'] + 0.1) & (z > e['z0'] - 0.1) & (z < e['z1'] + 0.1)) | (np.abs(x) > e['w'] / 2) | (np.abs(z) > e['d'] / 2)
+
+
+def juts(s, i, own, body=HEIGHT, room=None):
+    """
+    How far the solids of an item reach past what is seen of it, at the heights of a body: worst and mean over their outline.
+    A shop is a house and the `room` in it, and what is closed of that house has no outline that anybody could touch.
+    """
     worst = (0.0, 0.0, i.p); p = None
     for c in own:
         if c[9] - i.p[1] <= STEP: continue
@@ -70,11 +80,12 @@ def juts(s, i, own, body=HEIGHT):
         if c[1]:
             e = np.concatenate([np.column_stack([u * c[4], v * c[5]]) for u, v in [(np.linspace(-1, 1, 40), np.full(40, e)) for e in (-1, 1)] + [(np.full(40, e), np.linspace(-1, 1, 40)) for e in (-1, 1)]]); q = np.column_stack([c[2] + e[:, 0] * c[7] + e[:, 1] * c[6], c[3] - e[:, 0] * c[6] + e[:, 1] * c[7]])
         else: q = np.column_stack([c[2] + np.sin(a * 6.2832) * c[4], c[3] + np.cos(a * 6.2832) * c[4]])
-        if p is None: p, _, _, _ = i.points(0.06 if i.kind != 'church' else 0.12, i.lo - 0.01, np.array([i.hi[0] + 0.01, i.p[1] + body + 0.3, i.hi[2] + 0.01])); p = p[p[:, 1] > i.p[1] + 0.1]
+        if p is None: p, _, _, _ = i.points(0.06 if i.kind != 'church' else 0.12, i.lo - 0.01, np.array([i.hi[0] + 0.01, i.p[1] + body + 0.3, i.hi[2] + 0.01])); p = p[p[:, 1] > i.p[1] + 0.1]; p = p if room is None else np.concatenate([p, room.points(0.06, room.lo - 0.01, np.array([room.hi[0] + 0.01, i.p[1] + body + 0.3, room.hi[2] + 0.01]))[0]])
         if not len(p): return (9.0, 9.0, i.p)
         d, _ = cKDTree(p[:, [0, 2]]).query(q); o = d > 0.12
         for e in own:
             if e is not c and e[9] - i.p[1] > STEP: d[away(e, q[:, 0], q[:, 1]) <= 0] = 0
+        if room is not None: d[~around(i, room, q)] = 0
         o = d > 0.12
         # Outlines that run through the inside of a thing are no surprise to anybody.
         if o.any(): x = np.column_stack([q[o, 0], np.full(o.sum(), i.p[1] + 0.9), q[o, 1]]); d[np.flatnonzero(o)[S.inside(i, x) > 0]] = 0
