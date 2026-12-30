@@ -78,7 +78,7 @@ namespace LongNight.Interface
             Hud = new HudView(root, a => KeyName(a));
             Title = new TitleView(root);
             _host = new PanelHost(root, () => Hud.LastWord);
-            Moments = new MomentView(root);
+            Moments = new MomentView(root, a => KeyName(a));
             _black = Ui.Box("layer");
             _black.style.backgroundColor = Color.black;
             root.Add(_black);

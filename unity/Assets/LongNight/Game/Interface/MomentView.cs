@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using LongNight.Rules;
+using LongNight.Session;
 using UnityEngine.UIElements;
 
 namespace LongNight.Interface
@@ -15,9 +16,11 @@ namespace LongNight.Interface
         private readonly Button _take;
         private readonly List<Button> _again = new List<Button>();
         private Action? _taken;
+        private readonly Func<PlayAction, string> _keyName;
 
-        public MomentView(VisualElement parent)
+        public MomentView(VisualElement parent, Func<PlayAction, string> keyName)
         {
+            _keyName = keyName;
             _take = Ui.Word("Take it with you", () => Take());
             _take.style.marginTop = 34;
             _trophy = new VisualElement().With("layer moment fades gone hidden").Put(_beast, _over, _name, Line(), _history, _effect, _take);
@@ -68,6 +71,8 @@ namespace LongNight.Interface
             string gone = report.Coin > 0 ? $"{report.Coin} coin" : "";
             foreach (OwnedTrophy t in report.Trophies) gone += (gone.Length > 0 ? ", " : "") + Trophies.Get(t.Id).Name;
             if (gone.Length > 0) lost.Add(Ui.Text("Gone with you: " + gone + ".", "epithet wrap"));
+            // A death that teaches nothing is only bad luck. Whoever comes next knows what the last one died of.
+            if (report.Killer is CreatureKind killer) lost.Add(Ui.Text(Words.WithKeys(Counsel.Of(killer).Weakness, _keyName), "italic wrap"));
             VisualElement row = Ui.Box("row");
             row.style.marginTop = 16;
             foreach (CallingId c in Names.Callings.All)

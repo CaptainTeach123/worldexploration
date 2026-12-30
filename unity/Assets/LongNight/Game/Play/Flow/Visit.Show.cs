@@ -21,6 +21,7 @@ namespace LongNight.Play
             bool begins = act != _lastAct || (act == ActionId.Dodge && b!.ActionTime < _lastDodge);
             _lastAct = act;
             _lastDodge = act == ActionId.Dodge ? (float)b!.ActionTime : 0;
+            if (_isBreathless) { _isBreathless = false; _t.Interface.Hud.Breathless(); _t.Sound.Play("refuse"); }
             bool ranged = b != null && Weapons.Get(b.Weapon).Ranged;
             if (begins && up)
             {
@@ -92,7 +93,7 @@ namespace LongNight.Play
             string? prompt = null;
             if (_target != null && !_t.Interface.IsBusy)
             {
-                if (_target.Id != _promptFor || _target.State.Health != _promptHealth) { _promptFor = _target.Id; _promptHealth = _target.State.Health; _prompt = Words.Prompt(_target.State); if (_target.State.Kind == EntityKind.Fire && s.Self.Body.Calling == CallingId.Cook) _prompt += $", or {_t.Input.NameOf(PlayAction.Cook)} to cook"; }
+                if (_target.Id != _promptFor || _target.State.Health != _promptHealth) { _promptFor = _target.Id; _promptHealth = _target.State.Health; _prompt = Words.Prompt(_target.State); if (_target.State.Kind == EntityKind.Fire && s.Self.Body.Calling == CallingId.Cook) _prompt += $", or {_t.Input.NameOf(PlayAction.Cook)} to cook"; if (_target.State.Kind == EntityKind.Fire && PhaseOf(s) != DayPhase.Day) _prompt += $", or kneel with {_t.Input.NameOf(PlayAction.Crouch)} and rest"; }
                 prompt = _prompt;
             }
             else _promptFor = -1;

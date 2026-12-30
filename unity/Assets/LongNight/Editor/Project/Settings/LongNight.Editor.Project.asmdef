@@ -4,6 +4,8 @@
     "references": [
         "LongNight.Editor.Build",
         "LongNight.World",
+        "LongNight.Day",
+        "LongNight.Rules",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.GPUDriven.Runtime",
         "Unity.RenderPipelines.HighDefinition.Runtime",

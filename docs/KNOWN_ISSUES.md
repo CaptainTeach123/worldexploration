@@ -26,12 +26,11 @@
 - **Nobody has opened the project in Unity yet.** `unity/README.md` says what was checked outside.
 - **Light, fog and exposure are guesses.** Begin with `tools/unity/detail/day.ts`.
 - **The lantern and camp fires still draw their shadows in every frame,** six pictures each, because they move or stand among people who do. The street lamps no longer do.
-- **Laid-out stalls are not drawn.** The rules send them.
 - **The new lines of townsfolk have no recordings,** so they are read and not heard.
-- **Snapshots in the square are large,** about 60 KiB a second for each guest at noon.
 - **Townsfolk do not flee,** shelter from a storm, or react to a fallen traveller in the street.
 - **Open doors cannot be entered.** Eighteen houses show a room behind an open door, and the whole house is still one solid. Nothing tells the player so.
-- **Shutters and doors do not move yet.** The server says which are open, and `NightWorld.HouseTold` passes it on. So far it only changes the light in the windows, since the shutters are part of the mesh of each house.
+- **Doors and shutters stand before the meshes and are not part of them.** The leaf swings outwards, the shutters that belong to the mesh never move, and only windows on the ground floor are closed, so that the town keeps its lights. To do better, `meshes.ts` would have to leave out of each house and write as meshes of their own: the planked door with its ironwork (`door()` in `apps/client/src/kit/house.ts`, with the dark board behind it), each leaf of the shutters (the loop at the end of `casement()`) with its hinge, and of each stall what lies on the counter.
+- **An open door hits nobody.** It is a picture, and people walk through its edge if they come from the side.
 - **Rooms behind panes are guessed.** The shader places floors by the usual storey height, so in grand houses a floor can lie up to 0.7 m too low.
 - **Small clipping that remains,** measured by `unity/Tools/ClipAudit`: 2 pairs of things through one another with 1.2 m of seam, 7 things that hang in the air by at most 7 cm, 5 that sink too far, wing tips of 16 statues and a few awnings and antlers that a head can touch, arches under the bridge where only a swimmer could come, and 180 solids that reach 15 to 37 cm past what is seen, half of them barricades, posts and house fronts.
 - **Twenty plants have their root in the edge of a thing.**

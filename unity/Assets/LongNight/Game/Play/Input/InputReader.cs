@@ -58,6 +58,8 @@ namespace LongNight.Play
             string? saved = profile[SaveKey];
             if (!string.IsNullOrEmpty(saved)) _map.LoadBindingOverridesFromJson(saved);
             _map.Enable();
+            // A gamepad is asked sixty times a second unless told otherwise, which is as slow as a whole picture.
+            InputSystem.pollingFrequency = 250;
         }
 
         /// <summary>The player last touched a gamepad.</summary>

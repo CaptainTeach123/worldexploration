@@ -228,7 +228,8 @@ namespace LongNight.World
             double off = _shown < 0 ? 1 : _cycle - _shown;
             off -= Math.Round(off);
             if (_shown < 0 || Math.Abs(off) > 0.004) return _shown = _cycle;
-            _shown = DayPhases.Wrap(_shown + dt / DayCycle.Default.Length + off * (1 - Math.Exp(-dt * 0.8)));
+            // Harder the further it is behind, because the hours go by six times as fast while a company rests by its fire.
+            _shown = DayPhases.Wrap(_shown + dt / DayCycle.Default.Length + off * (1 - Math.Exp(-dt * (0.8 + Math.Abs(off) * 4000))));
             return _shown;
         }
 

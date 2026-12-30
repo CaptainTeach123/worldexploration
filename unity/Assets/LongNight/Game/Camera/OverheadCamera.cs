@@ -31,7 +31,7 @@ namespace LongNight.View
 
         private Camera _camera = null!;
         private Vector3 _focus, _focusSpeed, _kick, _kickSpeed;
-        private float _distance = Start, _distanceNow = Start, _distanceSpeed, _turn = FirstTurn, _yaw = FirstTurn, _yawSpeed, _shake, _push, _noise;
+        private float _distance = Start, _distanceNow = Start, _distanceSpeed, _turn = FirstTurn, _yaw = FirstTurn, _yawSpeed, _shake, _push, _noise, _punch, _punchSpeed;
         private bool _placed;
 
         public Camera Camera => _camera;
@@ -65,6 +65,9 @@ namespace LongNight.View
         /// <summary>A short push of the view along a blow, in metres.</summary>
         public void Kick(Vector3 along) => _kickSpeed += along * 18;
 
+        /// <summary>Brings the view closer for a moment, by some tenths of a metre, for a blow with weight behind it.</summary>
+        public void Punch(float metres) => _punchSpeed += metres * 34;
+
         /// <summary>Goes to a place at once.</summary>
         public void Cut(Vector3 to) { _focus = to; _focusSpeed = Vector3.zero; _placed = true; }
 
@@ -91,14 +94,20 @@ namespace LongNight.View
 
         private void Place(float dt)
         {
-            _kickSpeed += (-_kick * 260 - _kickSpeed * 26) * dt;
-            _kick += _kickSpeed * dt;
+            // In short steps, because a stiff spring flies apart in a long frame.
+            int steps = Mathf.Max(1, Mathf.CeilToInt(dt / 0.012f));
+            float q = dt / steps;
+            for (int i = 0; i < steps; i++)
+            {
+                _kickSpeed += (-_kick * 260 - _kickSpeed * 26) * q; _kick += _kickSpeed * q;
+                _punchSpeed += (-_punch * 320 - _punchSpeed * 24) * q; _punch += _punchSpeed * q;
+            }
             _shake = Mathf.Max(0, _shake - dt * 1.7f);
             _noise += dt * 23;
             float s = _shake * _shake * ShakeScale;
             Vector3 jolt = new Vector3(Wander(0), Wander(7), 0) * (s * 0.45f);
             Quaternion look = Quaternion.Euler(Pitch, _yaw, Wander(13) * s * 1.1f);
-            Vector3 at = _focus + Vector3.up + _kick * ShakeScale - look * Vector3.forward * _distanceNow + look * jolt;
+            Vector3 at = _focus + Vector3.up + _kick * ShakeScale - look * Vector3.forward * (_distanceNow - _punch * ShakeScale) + look * jolt;
             transform.SetPositionAndRotation(at, look);
         }
 

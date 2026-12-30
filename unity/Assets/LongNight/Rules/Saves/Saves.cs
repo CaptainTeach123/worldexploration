@@ -25,6 +25,9 @@ namespace LongNight.Rules
         public Dictionary<string, Deal> Deals { get; set; } = new Dictionary<string, Deal>();
         /// <summary>Trophies, and what they remember.</summary>
         public CharmSave Charm { get; set; } = new CharmSave();
+        /// <summary>Beasts met, and whether a fire has held one off for a night already.</summary>
+        public int Encounters { get; set; }
+        public bool WasSheltered { get; set; }
         /// <summary>Dawns seen.</summary>
         public int Dawns { get; set; }
         /// <summary>Seconds that they have already lain dying, and what brought them down. Null for anybody on their feet.</summary>

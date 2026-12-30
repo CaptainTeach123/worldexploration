@@ -52,6 +52,8 @@ namespace LongNight.Rules
         internal virtual bool StartsUnseen => false;
         /// <summary>Seconds for which it waits outside a fire or a ring of salt before it goes.</summary>
         internal double Patience = 45;
+        /// <summary>Seconds of running after which it lets somebody go who has stopped fighting. Whoever flees always gets away, if they live so long.</summary>
+        internal double Chase = 24;
         /// <summary>Still strikes from outside whatever bars its way.</summary>
         internal virtual bool ReachesOverBarriers => false;
         /// <summary>What it does after a change of manner.</summary>

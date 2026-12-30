@@ -79,7 +79,7 @@ namespace LongNight.Rules
                 Thing t = _things[i];
                 if (t.Until != 0 && Now > t.Until) { _things.Remove(t.Id); continue; }
                 if (t.IsBurning) Burn(t);
-                else if (t.Kind == EntityKind.Gather) { if (t.Amount == 0 && Now > t.GrowsBackAt) t.Amount = 2; }
+                else if (t.Kind == EntityKind.Gather) { if (t.Amount == 0) { t.GrowsBackAt -= _dayDt - Dt; if (Now > t.GrowsBackAt) t.Amount = 2; } }
                 else if (t.Kind == EntityKind.Bolt) Fly(t);
                 else if (t.Kind == EntityKind.Grove) foreach (ServerPlayer p in _players) if (p.IsUp && p.DistanceTo(t.X, t.Z) < 5) Heal(p, t.Strength * Dt);
             }
@@ -87,7 +87,7 @@ namespace LongNight.Rules
 
         private void Burn(Thing fire)
         {
-            fire.Fuel = Math.Max(0, fire.Fuel - Dt * _weather.FireBurnRate);
+            fire.Fuel = Math.Max(0, fire.Fuel - _dayDt * _weather.FireBurnRate);
             // Ashes stay for a minute, and can be fed back to life.
             if (fire.Fuel > 0) { fire.Until = 0; return; }
             fire.Until = Now + 60;

@@ -112,6 +112,8 @@ namespace LongNight.Play
             if (detail >= 0 && detail < QualitySettings.count) WorldExtras.SetQuality(detail);
             int frames = Frames[Mathf.Clamp(Whole("frames", 0), 0, Frames.Length - 1)];
             QualitySettings.vSyncCount = frames == 0 ? 1 : 0;
+            // One picture waits for the graphics card, not two. Each more is another sixtieth of a second between hand and eye.
+            QualitySettings.maxQueuedFrames = 1;
             Application.targetFrameRate = frames <= 0 ? -1 : frames;
             ApplyUpscaling(Whole("dlss", 1));
             _camera.ShakeScale = (float)_profile.Number("shake", 1);

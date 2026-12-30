@@ -8,7 +8,8 @@ namespace LongNight.Sound
 {
     /// <summary>
     /// The mixing desk: a group for each bus, the player's volumes, and the snapshots that make room for what matters.
-    /// Without a mixer asset the same is done roughly in code.
+    /// Without a mixer asset the same is done roughly in code. That music and ambience step back for speech and for the
+    /// warning of a beast is done here in either case, because it must never fail.
     /// </summary>
     internal sealed class Desk
     {
@@ -49,13 +50,16 @@ namespace LongNight.Sound
         {
             int slider = bus == Bus.Music ? 1 : bus == Bus.Voice ? 2 : bus == Bus.Interface ? 3 : 0;
             float volume = _groups[bus] == null || _byCode[slider] ? _volumes[slider] : 1;
-            return _groups[bus] == null && (bus == Bus.Music || bus == Bus.Beds) ? volume * _duck : volume;
+            return bus == Bus.Music || bus == Bus.Beds ? volume * _duck : volume;
         }
 
-        public void Step(in SoundMood m, bool menu, bool speaking, float dt)
+        /// <param name="gives">Somebody speaks, or a beast announces a blow.</param>
+        public void Step(in SoundMood m, bool menu, bool gives, float dt)
         {
             string wanted = menu ? "Menu" : m.dead ? "Fallen" : m.hush > 0.4f ? "Hush" : m.bossPhase > 0 ? "Fight" : "Walk";
-            _duck = Mathf.MoveTowards(_duck, speaking ? 0.45f : menu ? 0.6f : 1, dt * 2);
+            // Five decibels, in a tenth of a second down and in most of a second up again.
+            float room = gives ? 0.56f : menu && _mixer == null ? 0.6f : 1;
+            _duck = Mathf.MoveTowards(_duck, room, dt * (room < _duck ? 4.4f : 0.6f));
             if (wanted == _snapshot || _mixer == null) return;
             _snapshot = wanted;
             AudioMixerSnapshot? snapshot = _mixer.FindSnapshot(wanted);

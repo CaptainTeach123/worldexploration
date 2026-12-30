@@ -17,12 +17,18 @@ namespace LongNight.Balance
         public double Greed = 0.05;
         /// <summary>Health below which they give up and try to get away. Zero never does.</summary>
         public double FleeBelow;
+        /// <summary>They use up bandages until this many are left, and only then run.</summary>
+        public int KeepsBandages = 1;
 
         /// <summary>Has read, prepared and watches, and meets this beast for the first time.</summary>
         public static readonly Temper Careful = new Temper();
         /// <summary>The same player some evenings later.</summary>
         public static readonly Temper Practised = new Temper { FirstSlip = 0.08, Slip = 0.06, Greed = 0.02, Timing = 0.045 };
         public static readonly Temper Careless = new Temper { Reaction = 0.4, FirstSlip = 0.5, Slip = 0.4, Lore = false, Reserve = 8, Greed = 0.45, Timing = 0.1 };
+        /// <summary>Somebody clumsy who has met one beast, has been told that running is allowed, and does so when it goes badly.</summary>
+        public static readonly Temper Warned = new Temper { Reaction = 0.4, FirstSlip = 0.5, Slip = 0.4, Lore = false, Reserve = 8, Greed = 0.3, Timing = 0.1, FleeBelow = 60, KeepsBandages = 99 };
+        /// <summary>The same who has also bought what the advice named.</summary>
+        public static readonly Temper Advised = new Temper { Reaction = 0.4, FirstSlip = 0.45, Slip = 0.35, Reserve = 15, Greed = 0.2, Timing = 0.1, FleeBelow = 60, KeepsBandages = 99 };
         /// <summary>Fights as the careful do, and runs when it goes badly.</summary>
         public static readonly Temper Wary = new Temper { FleeBelow = 60 };
     }

@@ -38,6 +38,7 @@ namespace LongNight.Play
         public float Wetness { get; private set; }
         public Actor? Self { get; private set; }
 
+        private readonly Facing _facing = new Facing();
         private string _pastime = "";
         private float _pastimeLeft, _pastimeAge;
 
@@ -48,6 +49,7 @@ namespace LongNight.Play
         private string Pastime(SelfState self, Body b, float dt)
         {
             if (self.Cooking != null && b.Speed < 0.4) { if (_pastime != "cook") Busy("cook", 1); _pastimeLeft = 0.3f; }
+            if (self.IsResting) { if (_pastime != "kneel") Busy("kneel", 1); _pastimeLeft = 0.3f; }
             _pastimeLeft -= dt; _pastimeAge += dt;
             if (_pastimeLeft > 0 && b.Speed < 0.6) return _pastime;
             _pastime = ""; _pastimeLeft = 0;
@@ -112,10 +114,11 @@ namespace LongNight.Play
             string hands = up && b.Action == ActionId.Move ? Pastime(self, b, dt) : "", act = up ? b.Action == ActionId.Move ? hands : b.Action.Name() : "down";
             Self.Show(new ActorFrame
             {
-                position = at, yaw = Space.Yaw(session.View.Yaw), velocity = up ? Space.Point(b.VelocityX, b.Grounded ? 0 : b.VelocityY, b.VelocityZ) : Vector3.zero,
-                act = act, actTime = hands.Length > 0 ? _pastimeAge : up ? b.ActionTime : self.Body.ActionTime, weapon = b.Weapon, lantern = self.LanternLit && up, crouching = b.Action == ActionId.Move && (b.Held & Buttons.Crouch) != 0,
+                position = at, yaw = Space.Yaw(_facing.Step(b, session.View.Yaw, aim, isAlert && up, dt)), velocity = up ? Space.Point(b.VelocityX, b.Grounded ? 0 : b.VelocityY, b.VelocityZ) : Vector3.zero,
+                act = act, actTime = hands.Length > 0 ? _pastimeAge : up ? session.ActTime : self.Body.ActionTime, weapon = b.Weapon, lantern = self.LanternLit && up, crouching = b.Action == ActionId.Move && (b.Held & Buttons.Crouch) != 0,
                 alert = isAlert, health = (float)(self.Health / 100), lookAt = at + Vector3.up * 1.5f + Space.Heading(aim) * 6,
             }, this, dt);
+            if (self.Cooking != null && up) Sound.Loop(-11, "pot_loop", at + Vector3.up * 0.4f, 1);
             if (self.LanternLit && up) Sound.Loop(-10, "lamp_loop", at + Vector3.up, 1);
         }
 

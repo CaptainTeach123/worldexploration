@@ -112,7 +112,7 @@ namespace LongNight.Rules
                 return false;
             }
             // In daylight it is a shadow of what it was in the dark.
-            double blow = move.Damage * (beast.IsInSun ? Hunting.SunBlow : 1);
+            double blow = move.Damage * (beast.IsInSun ? Hunting.SunBlow : 1) * (beast.IsGentle ? Gentle.Harm : 1);
             double damage = guarded ? TakeOnGuard(p, blow, rooted) : blow;
             if (!guarded)
             {
@@ -120,8 +120,10 @@ namespace LongNight.Rules
                 if (move.Snuffs && p.LanternLit) { p.LanternLit = false; Toast(p, "Your lantern gutters out."); }
             }
             damage = _charms.Taken(p, damage * p.Calling.Hide);
+            if (beast.IsGentle) damage = Math.Min(damage, Math.Max(0, p.Health - Gentle.Leaves));
             p.Foe = beast.Kind; p.FoeBlow = move.Id;
             Hurt(p, damage);
+            RemindToRun(beast, p);
             if (p.IsUp) p.Owed.Owe(damage, guarded, Now); else p.Owed.Forfeit();
             if (move.Drags && !guarded && p.IsUp) Drag(b, beast);
             ReportHit(p.Id, beast.Id, damage, b.X, b.Y + 1.1, b.Z, guarded ? HitResult.Block : HitResult.Hit);

@@ -286,7 +286,7 @@ namespace LongNight.Balance
         /// <summary>Each beast lets go of something else.</summary>
         private bool Flee(Body me, in EntityState foe, double d, double yaw)
         {
-            if (!HasFled && (_now!.Self.Health >= _temper.FleeBelow || _now.Self.Pack[ItemId.Bandage] > 1)) return false;
+            if (!HasFled && (_now!.Self.Health >= _temper.FleeBelow || _now.Self.Pack[ItemId.Bandage] > _temper.KeepsBandages)) return false;
             if (!HasFled) { HasFled = true; _nextItem = 0; }
             double now = _now!.TimeMs / 1000.0;
             CreatureKind kind = KindOf(foe);

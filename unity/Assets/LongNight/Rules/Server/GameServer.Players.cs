@@ -69,7 +69,7 @@ namespace LongNight.Rules
         private void BurnLantern(ServerPlayer p)
         {
             if (!p.LanternLit) return;
-            p.Oil = Math.Max(0, p.Oil - _pace.LanternBurn * Dt);
+            p.Oil = Math.Max(0, p.Oil - _pace.LanternBurn * _dayDt);
             if (p.Oil > 0) return;
             p.LanternLit = false;
             Toast(p, "The lantern burns dry.");
@@ -79,7 +79,7 @@ namespace LongNight.Rules
         private void Rest(ServerPlayer p, Body b)
         {
             if (Now - p.LastHurt <= 8 || p.Health >= 100 || b.Hungry) return;
-            if (FireNear(b.X, b.Z, 5) != null || Map.IsSanctuary(b.X, b.Z)) p.Health = Math.Min(100, p.Health + Dt * 1.6);
+            if (FireNear(b.X, b.Z, 5) != null || Map.IsSanctuary(b.X, b.Z)) p.Health = Math.Min(100, p.Health + _dayDt * 1.6);
         }
 
         /// <summary>Helps a fallen companion up. Takes a while, and both must stay where they are.</summary>

@@ -51,6 +51,12 @@ namespace LongNight.Rules
             }
         }
 
+        /// <summary>No sign has been given, and nothing is out there.</summary>
+        public bool IsCalm => _stage == Stage.None && !_isOvertime;
+
+        /// <summary>The hours go by faster than the clock on the wall, and what is coming comes sooner by it.</summary>
+        public void Hurry(double seconds) => _wait -= seconds;
+
         /// <summary>How quiet the animals have fallen, from 0 to 1.</summary>
         public double Hush => _stage == Stage.None ? 0 : _stage == Stage.Omens ? GameMath.Clamp(0.25 + 0.75 * (_world.Now - _omensBegan) / _world.Pace.OmensMost) : 1;
 
@@ -76,6 +82,7 @@ namespace LongNight.Rules
 
         private void EndNight()
         {
+            if (_stage == Stage.Omens && _omens >= Hunting.OmenCount && _heldSince > 0) _world.CountShelter();
             if (_stage != Stage.None && !_slain.Contains(_beast)) RememberWounds(_world.BeastOf(_beast));
             // Only nights that somebody spent on the road count.
             if (_hasHunted) _silentNights = 0; else if (_wasOutside) _silentNights = Math.Min(2, _silentNights + 1);
@@ -97,10 +104,11 @@ namespace LongNight.Rules
         public void FallSilent() { _isDone = true; _tonight = false; _stage = Stage.None; }
 
         /// <summary>Begins a hunt here and now, for tools and tests.</summary>
-        public void Force(Beast b)
+        public void Force(Beast b, bool gently = false)
         {
+            b.IsGentle = gently;
             _isDone = false; _tonight = _hasHunted = true; _stage = Stage.Hunt; _beast = b.Kind; _omens = Hunting.OmenCount; _returns = 0;
-            b.FullHealth = b.Species.HealthAgainst(_world.Players.Count);
+            b.FullHealth = b.Species.HealthAgainst(_world.Players.Count) * (gently ? Gentle.Health : 1);
         }
 
         public void Step()
@@ -148,6 +156,7 @@ namespace LongNight.Rules
                 if (_world.PlaceSign(_beast, w.X, w.Z, w.Yaw)) sign = new GroundPoint(w.X, w.Z);
             }
             Murmur(p);
+            if (_omens == 0) _world.ExplainHunt(_beast); else if (_omens == 2) _world.NameWeakness(_beast);
             _world.Tell(new OmenEvent(_beast, _omens, omen.Words[_omens % omen.Words.Count], sign, p.Id), p);
             _omens++;
         }
@@ -183,7 +192,8 @@ namespace LongNight.Rules
             bool mindsFire = _beast != CreatureKind.Marrow && _beast != CreatureKind.Warden;
             if (_omens >= Hunting.OmenCount && _heldSince == 0) _heldSince = _world.Now;
             // A company that never leaves its fire is not let off for ever: it comes to the edge of the light, and waits there.
-            if (mindsFire && _world.Now - _heldSince < _world.Pace.FireHolds && _outside.TrueForAll(p => _world.FireNear(p.Body.X, p.Body.Z, 10) != null))
+            // The first hunt of somebody new is held off by it for the whole night, as they have just been told.
+            if (mindsFire && (_world.Now - _heldSince < _world.Pace.FireHolds || (_stage == Stage.Omens && _world.HoldsAllNight())) && _outside.TrueForAll(p => _world.FireNear(p.Body.X, p.Body.Z, 10) != null))
             {
                 // It waits for somebody to leave the fire.
                 _nextStep = _world.Now + 6;
@@ -215,7 +225,8 @@ namespace LongNight.Rules
                 double x = q.X + StableMath.Sin(a) * d, z = q.Z + StableMath.Cos(a) * d;
                 if (_world.IsAnyoneWithin(x, z, Hunting.Clear + 1) || !b.CanStand(x, z)) continue;
                 if (b.Kind == CreatureKind.Warden && !b.Home.Contains(x, z)) continue;
-                b.FullHealth = b.Species.HealthAgainst(_world.CountNear(q.X, q.Z, GameServer.CompanyRadius));
+                b.IsGentle = _world.IsUntried(q.X, q.Z);
+                b.FullHealth = b.Species.HealthAgainst(_world.CountNear(q.X, q.Z, GameServer.CompanyRadius)) * (b.IsGentle ? Gentle.Health : 1);
                 b.Wake(x, z, health);
                 return true;
             }

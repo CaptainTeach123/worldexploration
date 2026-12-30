@@ -124,6 +124,7 @@ namespace LongNight.Rules
             p.Health = save.Health; p.Oil = save.Oil; p.Food = save.Food; p.Sated = Math.Min(save.Sated, _pace.LongestMeal);
             p.Journal = new Journal(save.Journal); p.Deals = CopyDeals(save.Deals);
             p.Charm = _charms.Load(save.Charm, calling); p.Dawns = save.Dawns;
+            p.Encounters = save.Encounters; p.WasSheltered = save.WasSheltered;
             if (save.DownFor == null) return p;
             // Whoever left while dying is still dying.
             p.Health = 0; p.DownSince = Now - save.DownFor.Value; p.Foe = save.Foe; p.FoeBlow = save.FoeBlow;
@@ -244,7 +245,7 @@ namespace LongNight.Rules
             {
                 Name = p.Name, Health = p.IsUp ? GameMath.Clamp(p.Health, 1, 100) : 0, Weapon = p.Body.Weapon, Weapons = new List<WeaponId>(p.Weapons), Pack = new Inventory(p.Pack),
                 Journal = new Journal(p.Journal), X = p.Body.X, Y = p.Body.Y, Z = p.Body.Z, Oil = p.Oil, Calling = p.CallingId, Food = p.Food, Sated = p.Sated, Deals = CopyDeals(p.Deals),
-                Charm = _charms.Save(p.Charm), Dawns = p.Dawns, DownFor = p.IsUp ? (double?)null : Now - p.DownSince, Foe = p.IsUp ? null : p.Foe, FoeBlow = p.IsUp ? null : p.FoeBlow,
+                Charm = _charms.Save(p.Charm), Dawns = p.Dawns, Encounters = p.Encounters, WasSheltered = p.WasSheltered, DownFor = p.IsUp ? (double?)null : Now - p.DownSince, Foe = p.IsUp ? null : p.Foe, FoeBlow = p.IsUp ? null : p.FoeBlow,
             });
         }
 

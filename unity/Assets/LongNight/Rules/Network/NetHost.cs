@@ -102,6 +102,7 @@ namespace LongNight.Rules
             private readonly TcpClient _client;
             private readonly Outbox _outbox;
             private readonly ConcurrentQueue<ClientMessage?> _inbox = new ConcurrentQueue<ClientMessage?>();
+            private readonly SnapshotPacker _packer = new SnapshotPacker();
             private int _isBroken;
 
             public Line(NetHost host, TcpClient client)
@@ -119,10 +120,12 @@ namespace LongNight.Rules
 
             public void Send(ServerMessage message)
             {
+                // Packed when its turn comes, because it tells the difference to the last one that was really sent.
+                if (message is SnapshotMessage snapshot) { if (!_outbox.AddLate(() => _packer.Pack(snapshot))) Break(); return; }
                 JsonWriter w = _host._writer;
                 w.Clear();
                 ServerMessageJson.Write(message, w);
-                if (!_outbox.Add(Frames.Pack(w.ToString()), message is SnapshotMessage)) Break();
+                if (!_outbox.Add(Frames.Pack(w.ToString()))) Break();
             }
 
             public void Close() => _outbox.Close();

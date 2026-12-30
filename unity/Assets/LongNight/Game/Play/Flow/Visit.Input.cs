@@ -10,16 +10,19 @@ namespace LongNight.Play
     // What the player wants.
     internal sealed partial class Visit
     {
-        private Intent Controls() => _intent.Step(IsBusy());
-
-        /// <summary>Whether a new act would be refused right now, so that it is worth keeping for a moment.</summary>
-        private bool IsBusy()
+        private Intent Controls()
         {
-            Body? b = _session.Body;
-            if (b == null || b.Action == ActionId.Move || b.Action == ActionId.Block) return false;
-            Attack? a = Weapons.Get(b.Weapon).AttackFor(b.Action);
-            return !(b.Action == ActionId.Light1 && a != null && b.ActionTime > a.Windup + a.Active + a.Recover * 0.45);
+            const Buttons efforts = Buttons.Light | Buttons.Heavy | Buttons.Dodge;
+            Buttons accepted = Accepted;
+            Intent want = _intent.Step(accepted);
+            // The rules refuse whoever has no breath left.
+            if (_session.Body is Body b && (want.Buttons & ~b.Held & accepted & efforts) != 0 && b.Stamina < 8) _isBreathless = true;
+            return want;
         }
+        private bool _isBreathless;
+
+        private bool IsUrgent() => _intent.IsUrgent(Accepted);
+        private Buttons Accepted => _session.Body is Body b ? PlayerStep.Accepts(b) : Buttons.None;
 
         private void ReadInput(float dt)
         {

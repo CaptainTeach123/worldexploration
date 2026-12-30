@@ -108,9 +108,11 @@ namespace LongNight.Rules
         private void Listen(Stream stream)
         {
             string? problem = "The server has closed.";
+            var snapshots = new SnapshotUnpacker();
             try
             {
-                while (Frames.Read(stream, Frames.MostFromServer) is string json) if (ServerMessageReader.Read(json) is ServerMessage m) _inbox.Enqueue(m);
+                while (Frames.ReadBytes(stream, Frames.MostFromServer) is byte[] body)
+                    if ((body[0] == SnapshotWire.Mark ? snapshots.Unpack(body) : ServerMessageReader.Read(Frames.TextOf(body))) is ServerMessage m) _inbox.Enqueue(m);
             }
             catch (IOException) { problem = "The connection to the server was lost."; }
             catch (InvalidDataException) { problem = "The server speaks another language. Is it the same version?"; }

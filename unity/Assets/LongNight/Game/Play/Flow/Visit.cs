@@ -36,6 +36,8 @@ namespace LongNight.Play
         private readonly ClientSession _session;
         private readonly Action<TownState, TownPlan>? _showTown;
         private TownState? _shownTown;
+        private TownParts? _town;
+        private bool _hasTown;
         private readonly Stage _stage;
         private readonly Heralds _heralds;
         private readonly Feedback _feedback;
@@ -71,6 +73,7 @@ namespace LongNight.Play
             _picture = new Picture(_stage.Root);
             _groundAt = p => tools.World.Surface(p, out _);
             _session.Controls = Controls;
+            _session.IsUrgent = IsUrgent;
             _session.Happened += Hear;
             _session.Left += _stage.Remove;
             tools.Sound.Occlusion = Hidden;
@@ -122,7 +125,13 @@ namespace LongNight.Play
             SnapshotMessage? s = _session.Snapshot;
             if (s == null) return;
             _t.World.SetTime((float)s.World.Time, PhaseOf(s) == DayPhase.Night, s.World.Weather.Name(), (float)s.World.Wetness, s.World.GateOpen);
-            if (_session.Town != null && _session.Town != _shownTown) { _shownTown = _session.Town; _showTown?.Invoke(_shownTown, TownPlan.Of(_session.Map)); }
+            if (_session.Town != null && _session.Town != _shownTown) 
+            {
+                _shownTown = _session.Town;
+                _showTown?.Invoke(_shownTown, TownPlan.Of(_session.Map));
+                if (!_hasTown) { _hasTown = true; _town = TownParts.Create(_stage.Root, _t.Assets, _t.Sound, _session.Map); }
+                _town?.Tell(_shownTown);
+            }
             bool up = s.Self.Health > 0 && _session.Body != null;
             Remote? beast = Targets.NearestBeast(_session.Remotes, _session.View, 90, out double distance);
             _danger.Step(distance, beast == null ? (CreatureKind?)null : KindOf(beast.State.Kind), beast?.State.Manner ?? 0, s.Telegraphs.Count > 0, s.World.Hush, dt);
@@ -130,6 +139,7 @@ namespace LongNight.Play
             Vector3 player = Space.Point(_session.View);
             _t.Specks.Ground((float)_session.View.Y);
             _stage.Step(_session, now, _intent.Yaw, distance < 28, dt);
+            _town?.Step(player, dt);
             _wilds.Step(paused ? 0 : dt);
             _showWild?.Invoke(_wilds.Life);
             _heralds.Step(_session, dt);
@@ -171,6 +181,7 @@ namespace LongNight.Play
             _t.Sound.Occlusion = null;
             _t.Veils.ClearAll();
             _picture.Dispose();
+            _town?.Dispose();
             _stage.Dispose();
             _session.Dispose();
         }

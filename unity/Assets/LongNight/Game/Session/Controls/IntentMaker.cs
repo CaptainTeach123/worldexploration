@@ -29,12 +29,13 @@ namespace LongNight.Session
     {
         private const double StickAim = 0.35, StickMove = 0.18;
         /// <summary>How long a press waits for an action that is still under way, so that a chain need not be timed to the frame.</summary>
-        private const double Patience = 0.18;
-        private const Buttons Patient = Buttons.Light | Buttons.Heavy | Buttons.Dodge;
+        private const double Patience = 0.28;
+        private const Buttons Strokes = Buttons.Light | Buttons.Heavy, Patient = Strokes | Buttons.Dodge;
 
         private RawInput _raw;
         private double _view, _waited, _x, _z;
         private Buttons _pressed, _held, _last;
+        private bool _wasStill = true;
 
         /// <summary>Where the player aims, as a yaw of the rules.</summary>
         public double Yaw { get; set; }
@@ -53,7 +54,12 @@ namespace LongNight.Session
         public void Frame(in RawInput raw, double view, in DrawnPose at, AimTarget? lockOn, double dt)
         {
             _raw = raw; _view = view;
-            if (raw.Pressed != 0) { _pressed |= raw.Pressed; _waited = 0; }
+            if (raw.Pressed != 0)
+            {
+                // Of two strokes that wait, the later one is meant.
+                if ((raw.Pressed & Strokes) != 0) _pressed &= ~Strokes;
+                _pressed |= raw.Pressed; _waited = 0;
+            }
             _held = raw.Held;
             double x = raw.MoveX, y = raw.MoveY;
             if (raw.Gamepad && Math.Sqrt(x * x + y * y) < StickMove) x = y = 0;
@@ -87,14 +93,21 @@ namespace LongNight.Session
             Yaw = GameMath.DampAngle(Yaw, wanted, 26, dt);
         }
 
+        /// <summary>
+        /// Something has just been asked for that the next step would do, so it is worth taking that step at once instead of
+        /// when it is due.
+        /// </summary>
+        /// <param name="accepted">See <see cref="PlayerStep.Accepts"/>.</param>
+        public bool IsUrgent(Buttons accepted) => (_pressed & ~(Patient & ~accepted) & ~_last) != 0 || (_wasStill && (_x != 0 || _z != 0));
+
         /// <summary>Called once for each step of the simulation.</summary>
-        /// <param name="busy">An act is under way that a new one cannot interrupt yet.</param>
-        public Intent Step(bool busy)
+        /// <param name="accepted">What a new press could begin right now. A press of anything else waits a little.</param>
+        public Intent Step(Buttons accepted)
         {
             Buttons buttons = _held;
             if (_pressed != 0)
             {
-                Buttons waiting = busy && _waited < Patience ? _pressed & Patient : Buttons.None, now = _pressed & ~waiting;
+                Buttons waiting = _waited < Patience ? _pressed & Patient & ~accepted : Buttons.None, now = _pressed & ~waiting;
                 if (waiting != 0) _waited += Simulation.Step;
                 // The simulation sees a press only after a step without it.
                 Buttons again = now & _last;
@@ -102,6 +115,7 @@ namespace LongNight.Session
                 _pressed = waiting | again;
             }
             _last = buttons;
+            _wasStill = _x == 0 && _z == 0;
             return new Intent { MoveX = _x, MoveZ = _z, Yaw = Yaw, Buttons = buttons };
         }
 

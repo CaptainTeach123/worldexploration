@@ -54,3 +54,11 @@
 - **Shapes that share a plane flicker only when they are different things.** Counting the overlapping faces of one block as flicker hid the real cases.
 - **Measure under Mono, not only .NET.** The operators of `Vector3` and `Quaternion` in `System.Numerics` were about ten times slower there. Write the innermost loops in single numbers.
 - **Moving a weapon on the back can switch on a rule meant for the hip.** The axe hung lower, the rule that keeps blades off the legs began to act on it, and tilted it into the body. The audit found this. The picture that was looked at, a person standing still, did not show it.
+- **Measure from the key, not from the step.** The simulation took a press within a step, and the picture still showed nothing for two more: at a time of zero a new act looks like the old one, and its time only moved with the next step. Taking the step early and running the time of the act with every frame brought 65 ms down to 25 without touching the rules.
+- **A buffer must know what the rules accept.** Presses were kept back until a whole stroke was over, while the rules had allowed a dodge long before. One function now answers for both.
+- **Freeze the place as well as the pose.** A body held by a blow slid on through its lunge, which looked like ice and not like weight.
+- **Differences need the last thing that was sent, not the last that was made.** A slow line replaces snapshots that still wait. So a snapshot is packed by the sending thread when its turn comes.
+- **Unity's "Force to Mono" also makes a file as loud as it can.** Measured levels are worth nothing after it. Mono files are left as they are.
+- **Sitting through a night is not tension.** Half of a journey with camps was waiting. The hours of rest now go by faster and cost the same.
+- **Losing for good needs a first time that does not count.** Careless bots lost every fight. Making beasts weaker would have taken the point out of them. Telling people what is coming, letting the first one go, and making flight work did not.
+- **A test that is slow may only stand in the wrong place.** One third of the time of the rules' tests was a whole town living through ten days, for a test that counted bells. It now listens from the hills.

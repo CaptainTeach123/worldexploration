@@ -11,7 +11,7 @@ namespace LongNight.Sound
         private sealed class Deck
         {
             public readonly AudioSource[] Tiers = new AudioSource[3];
-            public readonly float[] Levels = new float[3];
+            public readonly float[] Levels = new float[3], Gains = { 1, 1, 1 };
             public Piece Piece;
             public int Tier;
             public double From, FadeIn, Out = double.PositiveInfinity, FadeOut, TierAt;
@@ -69,6 +69,7 @@ namespace LongNight.Sound
                 s.clip = i < clips.Length && i < info.Tiers ? clips[i] : null;
                 deck.Levels[i] = 0; s.volume = 0;
                 if (s.clip == null) continue;
+                deck.Gains[i] = _library.Gain(s.clip);
                 s.loop = info.Loop;
                 // All tiers run together from the same sample, so that one can take over from another at any bar.
                 s.PlayScheduled(c.At);
@@ -84,7 +85,7 @@ namespace LongNight.Sound
             for (int i = 0; i < 3; i++)
             {
                 if (now >= deck.TierAt) deck.Levels[i] = Mathf.MoveTowards(deck.Levels[i], Heard(deck, i) ? 1 : 0, dt / (deck.From == deck.TierAt ? 0.02f : 0.5f));
-                deck.Tiers[i].volume = (float)level * deck.Levels[i] * loudness * _desk.Gain(Bus.Music);
+                deck.Tiers[i].volume = (float)level * deck.Levels[i] * loudness * deck.Gains[i] * _desk.Gain(Bus.Music);
             }
             if (now <= deck.Out + deck.FadeOut) return;
             foreach (AudioSource s in deck.Tiers) { s.Stop(); s.clip = null; }

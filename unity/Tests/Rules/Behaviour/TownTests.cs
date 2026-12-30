@@ -219,15 +219,21 @@ namespace LongNight.Rules.Tests
             far.Dev("road", 2000); s.Run(1);
             far.Towns.Clear(); near.Towns.Clear();
             var writer = new JsonWriter();
-            long snapshots = 0, towns = 0, people = 0;
-            near.Arrived = m => { writer.Clear(); ServerMessageJson.Write(m, writer); int n = writer.ToString().Length; if (m is TownMessage) towns += n; else if (m is SnapshotMessage snap) { snapshots += n; people += snap.Entities.Count; } };
+            var packer = new SnapshotPacker();
+            long snapshots = 0, towns = 0, people = 0, whole = 0;
+            near.Arrived = m =>
+            {
+                writer.Clear(); ServerMessageJson.Write(m, writer);
+                int n = writer.ToString().Length;
+                if (m is TownMessage) towns += n; else if (m is SnapshotMessage snap) { whole += n; snapshots += packer.Pack(snap).Length; people += snap.Entities.Count; }
+            };
             const int seconds = 400;
             s.Run(seconds);
-            TestContext.WriteLine($"town {towns / seconds} B/s in {near.Towns.Count} messages, snapshots {snapshots / 1024.0 / seconds:F1} KiB/s with {people / (seconds * 15.0):F1} people on average");
+            TestContext.WriteLine($"town {towns / seconds} B/s in {near.Towns.Count} messages, snapshots {snapshots / 1024.0 / seconds:F1} KiB/s, and {whole / 1024.0 / seconds:F1} if they were whole, with {people / (seconds * 15.0):F1} people on average");
             Assert.That(far.Towns, Is.Empty);
             Assert.That(near.Towns.Count, Is.InRange(20, seconds * 2));
             Assert.That(towns / seconds, Is.LessThan(300));
-            Assert.That(snapshots / 1024.0 / seconds, Is.LessThan(80));
+            Assert.That(snapshots / 1024.0 / seconds, Is.LessThan(6));
 
             // The same comes out of the wire.
             writer.Clear();

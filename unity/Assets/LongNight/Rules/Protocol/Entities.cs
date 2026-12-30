@@ -86,6 +86,8 @@ namespace LongNight.Rules
         public bool IsOverlooked { get; internal set; }
         /// <summary>The clause is invoked: any blow that wounds them kills.</summary>
         public bool IsUnderPact { get; internal set; }
+        /// <summary>At rest by a fire. The hours go by quickly when everybody is.</summary>
+        public bool IsResting { get; internal set; }
         /// <summary>Where beasts are, to the nearest metre. Null for anybody who cannot read tracks.</summary>
         public IReadOnlyList<GroundPoint>? Tracks { get; internal set; }
     }

@@ -36,9 +36,10 @@ namespace LongNight.Rules.Tests
             Wayfarer w = Journey(calling, seed);
             TestContext.WriteLine(w);
             Assert.That(w.HasArrived);
-            Assert.That(w.Minutes, Is.InRange(55, 90));
+            Assert.That(w.Minutes, Is.InRange(45, 70));
             Assert.That(w.Nights, Is.InRange(4, 7));
             Assert.That(w.FirstShelter, Is.LessThan(0), "a fire before the first dark");
+            Assert.That(w.Weak, Is.LessThan(60), "the kit and one trip to the shops feed them all the way");
         }
 
         private static Wayfarer Journey(CallingId calling, uint seed)

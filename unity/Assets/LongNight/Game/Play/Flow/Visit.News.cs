@@ -32,6 +32,7 @@ namespace LongNight.Play
                 case PhaseEvent s: hud.Note(s.Phase == DayPhase.Dusk ? "The birds have stopped." : s.Phase == DayPhase.Day ? "Dawn." : "The gate is shut. Nothing holds beyond the lamps."); break;
                 case OmenEvent s: if (s.To == _session.Id || s.To == 0) hud.Omen(s.Words); break;
                 case BeastEvent s: Beast(s); break;
+                case CounselEvent s: if (s.To == _session.Id) hud.Counsel(s.Title, s.Text); break;
                 case TrophyEvent s: if (s.To == _session.Id) _trophies.Enqueue((s.Id, s.Degree)); break;
                 case DeathEvent s: Fell(s.Id); break;
             }

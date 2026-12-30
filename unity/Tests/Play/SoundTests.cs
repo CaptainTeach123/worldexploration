@@ -91,6 +91,83 @@ namespace LongNight.Play.Tests
             }
         }
 
+        private static string Art => Path.Combine(Root(), "unity/Assets/LongNight/Art/Sound");
+        private static List<string> Recordings() => new[] { "*.ogg", "*.wav", "*.mp3" }.SelectMany(p => Directory.GetFiles(Art, p, SearchOption.AllDirectories)).Select(f => Path.GetFileNameWithoutExtension(f)!).ToList();
+
+        [Test]
+        public void EveryRecordingHasBeenMeasured()
+        {
+            Levels levels = Levels.Parse(File.ReadAllText(Path.Combine(Art, "sounds.json")));
+            Assert.That(Recordings().Where(r => !levels.Decibels.ContainsKey(r)), Is.Empty);
+            Assert.That(levels.Decibels.Keys.Except(Recordings()), Is.Empty);
+            Assert.That(levels.Of("amb_church_1"), Is.EqualTo(Math.Pow(10, -28 / 20.0)).Within(1e-6), "a group at -15 and a trim of -13");
+            Assert.That(levels.Of("something new"), Is.InRange(0.2, 0.3));
+            Assert.That(() => Levels.Parse("{}"), Throws.InstanceOf<InvalidDataException>());
+        }
+
+        /// <summary>Nothing lies in the folder that the game never plays, and nothing is played that is not there.</summary>
+        [Test]
+        public void EveryRecordingIsReachedByTheGame()
+        {
+            // Lines of the Borrowed Voice and the call from the gate are named by the rules.
+            string code = string.Join("\n", new[] { "Game", "Rules/Creatures", "Rules/Server" }.SelectMany(f => Directory.GetFiles(Path.Combine(Root(), "unity/Assets/LongNight", f), "*.cs", SearchOption.AllDirectories)).Select(File.ReadAllText));
+            var played = new HashSet<string>(LayerTable.All.SelectMany(r => r.Value).Select(l => l.Cue).Concat(Ambience.Beds));
+            foreach (Move m in Moves.All) foreach (SoundCue c in new[] { m.Cue, m.Land }) foreach (Layer l in Interpreter.Read(c.Like, c.Name, m.Beast.Name(), c.Name == m.Cue.Name ? m.Windup : 1)) played.Add(l.Cue);
+            foreach (CreatureKind k in LongNight.Rules.Names.Creatures.All)
+            {
+                played.Add(LayerTable.Impact(k.Name()));
+                foreach (SoundCue c in Omens.Of(k).Sounds) foreach (Layer l in Interpreter.Read(c.Like, c.Name, "", 1)) played.Add(l.Cue);
+                foreach (Layer l in Interpreter.Read("groan", k.Name() + "_cry", k.Name(), 1)) played.Add(l.Cue);
+            }
+            var step = new List<Layer>();
+            foreach (string surface in new[] { "stone", "earth", "leaves", "wood", "snow", "water" }) { Footsteps.Layers(new Footfall { Surface = surface, Speed = 5, Weight = 1, Wetness = 1, Armoured = true }, step); played.UnionWith(step.Select(l => l.Cue)); }
+            foreach (Piece p in Enum.GetValues(typeof(Piece))) played.Add(PieceInfo.Of(p).Name);
+            PersonInfo[] people = Worlds.Server().Townspeople.Select(t => t.Info).ToArray();
+            foreach (CallingId c in LongNight.Rules.Names.Callings.All)
+            {
+                played.Add("story_" + c.Name());
+                foreach (PersonInfo person in people) if (Greetings.For(person.Id, c) != null) played.Add($"say_{person.Voice}_hail_{c.Name()}");
+            }
+            foreach (PersonInfo person in people)
+            {
+                for (int i = 0; i < person.ByDay.Count; i++) played.Add($"say_{person.Voice}_d{i}");
+                for (int i = 0; i < (person.ByNight?.Count ?? 0); i++) played.Add($"say_{person.Voice}_n{i}");
+            }
+            var have = new HashSet<string>(Recordings().Select(r => System.Text.RegularExpressions.Regex.Replace(r, @"_\d+$", "")));
+            CueTable table = Table();
+            string[] idle = have.Where(c => !played.Contains(c) && !code.Contains($"\"{c}\"")).ToArray();
+            Assert.That(idle, Is.Empty, "recordings that nothing plays");
+            Assert.That(table.Cues.Keys.Where(c => c != "say_line" && !have.Contains(c)), Is.Empty, "cues without a recording");
+            Assert.That(played.Where(c => c.Contains("_hail_") && !have.Contains(c)), Is.Empty, "greetings without a recording");
+        }
+
+        [Test]
+        public void TheLimiterCatchesPeaksAndLeavesTheRestAlone()
+        {
+            var limiter = new Limiter(48000, 2);
+            var random = new Random(8);
+            var quiet = new float[2048];
+            for (int i = 0; i < quiet.Length; i++) quiet[i] = (float)(random.NextDouble() - 0.5);
+            var data = (float[])quiet.Clone();
+            limiter.Process(data);
+            const int late = 72 * 2;
+            for (int i = late; i < data.Length; i++) Assert.That(data[i], Is.EqualTo(quiet[i - late]), "only later");
+            Assert.That(limiter.Least, Is.EqualTo(1));
+            long before = 0;
+            for (int block = 0; block < 60; block++)
+            {
+                for (int i = 0; i < data.Length / 2; i++) data[i * 2] = data[i * 2 + 1] = (float)Math.Sin(i * 0.05 * (1 + block % 7)) * (block % 5 == 0 ? 3.5f : 0.4f);
+                if (block == 10) before = GC.GetAllocatedBytesForCurrentThread();
+                limiter.Process(data);
+                foreach (float v in data) if (!(Math.Abs(v) <= Limiter.Ceiling)) Assert.Fail($"{v}");
+            }
+            Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.LessThan(200), "nothing is allocated on the thread of the audio system");
+            Assert.That(limiter.Least, Is.InRange(0.2f, 0.3f));
+            data[0] = float.NaN; limiter.Process(data);
+            limiter.Process(data);
+            Assert.That(data.All(v => !float.IsNaN(v)));
+        }
+
         [TestCase(1), TestCase(2), TestCase(3), TestCase(8)]
         public void NoTakeIsHeardTwiceInARow(int count)
         {

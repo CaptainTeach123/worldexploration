@@ -10,6 +10,9 @@ namespace LongNight.Rules
     /// </summary>
     internal static class Fight
     {
+        /// <summary>Faster than anybody walks who still means to fight.</summary>
+        private const double Runs = 4.4;
+
         // --- States ---
 
         /// <summary>Above most others. Daylight ends every hunt that has not become a fight, and so does an empty road.</summary>
@@ -17,7 +20,8 @@ namespace LongNight.Rules
         {
             if (b.World.Phase == DayPhase.Day && (!b.HasMet || (b.InSun += dt) > Hunting.SunBears || !b.IsAnyoneWithin(b.X, b.Z, Hunting.SunLeave))) return Leave;
             b.Lonely = IsAnyoneInReach(b) ? 0 : b.Lonely + dt;
-            return b.HasMet && b.Lonely > Hunting.LoseAfter ? Leave : null;
+            if (b.HasMet && Quarry(b) is Prey p && (p.Speed > Runs || b.DistanceTo(p) > 9)) b.Shunned += dt;
+            return b.HasMet && (b.Lonely > Hunting.LoseAfter || b.Shunned > b.Species.Chase) ? Leave : null;
         });
 
         /// <summary>Out in the dark. It knows roughly where they are, and comes on until its senses take over.</summary>
@@ -50,7 +54,7 @@ namespace LongNight.Rules
                 b.Meet();
                 b.Move = null;
                 // It hesitates less the more there are of them.
-                b.Timer = b.Species.Pace[b.Manner] * b.World.Random.Range(0.7, 1.3) / (1 + 0.3 * (b.Crowd - 1));
+                b.Timer = b.Species.Pace[b.Manner] * b.World.Random.Range(0.7, 1.3) / (1 + 0.3 * (Math.Max(1, b.Crowd) - 1)) * (b.IsGentle ? Gentle.Rest : 1);
                 b.Kept = Math.Max(0, b.Kept - 1);
             },
             FaceDown);
@@ -147,9 +151,11 @@ namespace LongNight.Rules
         /// <summary>After every wound that it survives: opens it when its footing goes, and changes its manner.</summary>
         public static void Wounded(Beast b, double stagger)
         {
+            b.Shunned = 0;
             int manner = Hunting.MannerAt(b.Health / b.FullHealth);
             if (manner > b.Manner && b.States.Current != Turn)
             {
+                if (b.IsGentle) { LetGo(b); return; }
                 b.World.Hush(b);
                 b.Move = null; b.Manner = manner; b.Shaken = 0;
                 b.States.Go(Turn);
@@ -161,6 +167,9 @@ namespace LongNight.Rules
             b.Shaken += stagger * b.Species.Footing / b.Crowd;
             if (b.Shaken >= 100) Stun(b, Reel, 2.4, 1.35);
         }
+
+        /// <summary>A first meeting ends here, for this night.</summary>
+        private static void LetGo(Beast b) { b.IsAtPeace = true; b.States.Go(Leave); }
 
         // --- Whom it goes for ---
 
@@ -223,6 +232,7 @@ namespace LongNight.Rules
             b.Shaken = Math.Max(0, b.Shaken - dt * 3);
             if (p == null) { b.Speed = 0; b.Play("stare"); return null; }
             b.Target = p.Id;
+            if (b.IsGentle && p.Health < Gentle.LetsGoAt) { b.IsAtPeace = true; return Leave; }
             double d = b.DistanceTo(p);
             Barrier? bar = b.Species.Bars(b, p);
             if (bar == null) b.Kept = Math.Max(0, b.Kept - dt);

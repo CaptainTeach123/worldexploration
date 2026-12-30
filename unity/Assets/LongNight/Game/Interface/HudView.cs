@@ -127,6 +127,22 @@ namespace LongNight.Interface
             while (_notes.Count > 5) { _notes[0].Label.RemoveFromHierarchy(); _notes.RemoveAt(0); }
         }
 
+        /// <summary>Advice for somebody who has never done this before. It takes the place of the errand and stays long enough to be read in a fight.</summary>
+        public void Counsel(string title, string text)
+        {
+            text = Words.WithKeys(text, KeyName);
+            _questTitle.Say(title); _questText.Say(text);
+            _quest.Fade(true);
+            _questUntil = _now + Words.ReadingTime(text) + 2;
+            LastWord = text;
+            Ui.Sound("quest");
+        }
+
+        /// <summary>A press was refused for want of breath. Without a sign the button would seem to be broken.</summary>
+        public void Breathless() => _breathlessUntil = _now + 0.45f;
+        private float _breathlessUntil;
+        private static readonly Color Breath = new Color32(167, 162, 127, 255);
+
         /// <summary>A quiet line in the middle of the dark. Something is coming.</summary>
         public void Omen(string words)
         {
@@ -153,6 +169,7 @@ namespace LongNight.Interface
             _now += f.dt;
             SelfState self = f.snapshot.Self;
             _health.Set((float)Math.Min(1, self.Health / 100), (float)(self.Owed / 100), f.dt);
+            _breath.Tone(_now < _breathlessUntil ? Ui.Blood : Breath);
             _breath.Set((float)(f.stamina / Stamina.Max), 0, f.dt * 3);
             _food.Set((float)(self.Food / Hunger.Max), true, self.Food < Hunger.Weak, self.Sated > 0);
             _oil.Set((float)(self.Oil / Survival.LanternOilMax), self.LanternLit, self.LanternLit && self.Oil < 12);

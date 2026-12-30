@@ -15,6 +15,8 @@ namespace LongNight.Sound
         /// <summary>The cue that it plays, or null.</summary>
         public Cue? Cue;
         public float Began, Level;
+        /// <summary>The measured level of the recording.</summary>
+        public float Gain = 1;
         /// <summary>For loops: the level that it moves towards, and when somebody last asked for it.</summary>
         public float Wanted, Asked;
 
@@ -36,9 +38,9 @@ namespace LongNight.Sound
         /// <summary>Long recordings are read in the background when they are first wanted, and are silent until then.</summary>
         public bool IsOver => !Source.isPlaying && Time.unscaledTime - Began > 0.1f && (Source.clip == null || Source.clip.loadState != AudioDataLoadState.Loading);
 
-        public void Prepare(Cue cue, AudioClip clip, Desk desk, Vector3 at)
+        public void Prepare(Cue cue, AudioClip clip, float gain, Desk desk, Vector3 at)
         {
-            Cue = cue;
+            Cue = cue; Gain = gain;
             Began = Time.unscaledTime;
             bool placed = cue.Reach > 0;
             Source.clip = clip;

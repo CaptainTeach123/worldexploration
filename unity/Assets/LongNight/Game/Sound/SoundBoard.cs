@@ -32,7 +32,7 @@ namespace LongNight.Sound
         private Echo _echo;
         private SoundMood _mood;
         private Transform _ear = null!;
-        private float _nextMuffle, _speakingUntil;
+        private float _nextMuffle, _speakingUntil, _warningUntil;
         private Cue _told = new Cue("narration", Bus.Voice, 0.9, 0, 0, 0);
         private Cue _line = new Cue("say_line", Bus.Voice, 1, 26, 0, 0);
 
@@ -77,6 +77,7 @@ namespace LongNight.Sound
             _ear.SetParent(transform, false);
             foreach (AudioListener other in FindObjectsByType<AudioListener>(FindObjectsSortMode.None)) other.enabled = false;
             _ear.gameObject.AddComponent<AudioListener>();
+            _ear.gameObject.AddComponent<MasterLimiter>();
             _room = _ear.gameObject.AddComponent<AudioReverbZone>();
             _room.minDistance = 900; _room.maxDistance = 1000;
             _room.reverbPreset = AudioReverbPreset.User;
@@ -130,11 +131,14 @@ namespace LongNight.Sound
             float distance = cue.Reach > 0 ? Vector3.Distance(at, _ear.position) : 0;
             if (cue.Reach > 0 && distance > cue.Reach) return null;
             AudioClip[] clips = _library.Takes(files);
-            if (clips.Length == 0) { Missing(files); return null; }
+            // Most lines have no recording and are only read. That is no fault.
+            if (clips.Length == 0) { if (cue != _line) Missing(files); return null; }
             Voice? v = Choose(cue);
             if (v == null) return null;
             if (!_takes.TryGetValue(files, out Takes? takes)) _takes[files] = takes = new Takes(clips.Length, _random);
-            v.Prepare(cue, clips[takes.Next()], _desk, at);
+            AudioClip clip = clips[takes.Next()];
+            v.Prepare(cue, clip, _library.Gain(clip), _desk, at);
+            if (cue.Bus == Bus.Beasts && cue.IsWarning) _warningUntil = Time.unscaledTime + clip.length;
             v.Source.pitch = (float)(layer.Pitch * (1 + Stray(cue.Pitch)));
             v.Level = (float)(cue.Level * layer.Level * strength * (1 + Stray(cue.Spread)));
             Muffle(v, distance);
@@ -164,7 +168,7 @@ namespace LongNight.Sound
                 AudioClip[] clips = _library.Takes(_telling);
                 if (clips.Length == 0) { Missing(_telling); return; }
                 _teller ??= new Voice(transform, "Teller");
-                _teller.Prepare(_told, clips[0], _desk, Vector3.zero);
+                _teller.Prepare(_told, clips[0], _library.Gain(clips[0]), _desk, Vector3.zero);
                 _teller.Level = (float)_told.Level;
                 _teller.Source.Play();
             }
@@ -196,10 +200,10 @@ namespace LongNight.Sound
 
         private void Muffle(Voice v, float distance)
         {
-            if (v.Cue!.Reach <= 0) { v.Source.volume = Mathf.Clamp01(v.Level * _desk.Gain(v.Cue.Bus)); return; }
+            if (v.Cue!.Reach <= 0) { v.Source.volume = Mathf.Clamp01(v.Level * v.Gain * _desk.Gain(v.Cue.Bus)); return; }
             float hidden = Occlusion == null || distance < 1 ? 0 : Occlusion(v.Position);
             v.Muffle(Hearing.Cutoff(distance, hidden));
-            v.Source.volume = Mathf.Clamp01(v.Level * (float)Hearing.Behind(hidden) * _desk.Gain(v.Cue.Bus));
+            v.Source.volume = Mathf.Clamp01(v.Level * v.Gain * (float)Hearing.Behind(hidden) * _desk.Gain(v.Cue.Bus));
         }
 
         // --- Loops ---
@@ -215,7 +219,8 @@ namespace LongNight.Sound
                 AudioClip[] clips = _library.Takes(cueName);
                 if (clips.Length == 0) { Missing(cueName); return; }
                 v = _spareLoops.Count > 0 ? _spareLoops.Pop() : new Voice(transform, "Loop");
-                v.Prepare(cue, clips[Math.Abs(key) % clips.Length], _desk, at);
+                AudioClip clip = clips[Math.Abs(key) % clips.Length];
+                v.Prepare(cue, clip, _library.Gain(clip), _desk, at);
                 v.Level = 0; v.Source.volume = 0;
                 v.Source.time = v.Source.clip.length * (float)_random.NextDouble() * 0.95f;
                 v.Source.Play();
@@ -261,7 +266,7 @@ namespace LongNight.Sound
                 if (v.IsOver && !AudioListener.pause) v.Release();
                 else if (muffle) Muffle(v, Vector3.Distance(v.Position, _ear.position));
             }
-            _desk.Step(_mood, Menu, Time.unscaledTime < _speakingUntil, dt);
+            _desk.Step(_mood, Menu, Time.unscaledTime < Mathf.Max(_speakingUntil, _warningUntil), dt);
             _orchestra.Step(facts, dt);
             StepBeds(facts, dt);
             StepBody();
@@ -290,11 +295,11 @@ namespace LongNight.Sound
                     AudioClip[] clips = _library.Takes(cue.Name);
                     if (clips.Length == 0) { Missing(cue.Name); continue; }
                     _beds[i] = v = new Voice(transform, cue.Name);
-                    v.Prepare(cue, clips[0], _desk, Vector3.zero);
+                    v.Prepare(cue, clips[0], _library.Gain(clips[0]), _desk, Vector3.zero);
                     v.Source.time = v.Source.clip.length * (float)_random.NextDouble() * 0.9f;
                     v.Source.Play();
                 }
-                v.Source.volume = level * (float)v.Cue!.Level * _desk.Gain(Bus.Beds);
+                v.Source.volume = level * (float)v.Cue!.Level * v.Gain * _desk.Gain(Bus.Beds);
                 if (level <= 0.001f && v.Source.isPlaying) v.Source.Pause();
                 else if (level > 0.002f && !v.Source.isPlaying) v.Source.UnPause();
             }

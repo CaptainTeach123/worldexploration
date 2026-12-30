@@ -9,6 +9,8 @@ namespace LongNight.Play.Tests
 {
     public class ControlTests
     {
+        private const Buttons All = Buttons.Light | Buttons.Heavy | Buttons.Dodge;
+
         [Test]
         public void EveryActionHasItsRowAndNoTwoShareAKey()
         {
@@ -23,6 +25,15 @@ namespace LongNight.Play.Tests
         {
             foreach (Binding b in Bindings.All)
                 if (b.Action > PlayAction.Right && b.Action != PlayAction.Walk && b.Action < PlayAction.Slot1) Assert.That(b.Gamepad, Is.Not.Null, b.Label);
+        }
+
+        [Test]
+        public void AdviceNamesTheKeysOfThePlayer()
+        {
+            foreach (CreatureKind k in Rules.Names.Creatures.All)
+                foreach (string text in new[] { Counsel.Of(k).Shelter, Counsel.Of(k).Weakness, Counsel.Of(k).Escape, Counsel.Marks })
+                    Assert.That(Interface.Words.WithKeys(text, a => a.ToString().ToUpperInvariant()), Does.Not.Contain("{"), text);
+            Assert.That(Interface.Words.WithKeys("Press {Dodge} now.", a => "Space"), Is.EqualTo("Press Space now."));
         }
 
         [Test]
@@ -41,8 +52,8 @@ namespace LongNight.Play.Tests
             var maker = new IntentMaker();
             maker.Frame(new RawInput { Pressed = Buttons.Dodge }, 0, default, null, 0.004);
             maker.Frame(new RawInput(), 0, default, null, 0.004);
-            Assert.That(maker.Step(false).Buttons, Is.EqualTo(Buttons.Dodge));
-            Assert.That(maker.Step(false).Buttons, Is.EqualTo(Buttons.None));
+            Assert.That(maker.Step(All).Buttons, Is.EqualTo(Buttons.Dodge));
+            Assert.That(maker.Step(All).Buttons, Is.EqualTo(Buttons.None));
         }
 
         [Test]
@@ -50,9 +61,9 @@ namespace LongNight.Play.Tests
         {
             var maker = new IntentMaker();
             maker.Frame(new RawInput { Pressed = Buttons.Light, Held = Buttons.Light }, 0, default, null, 0.01);
-            var seen = new List<Buttons> { maker.Step(false).Buttons };
+            var seen = new List<Buttons> { maker.Step(All).Buttons };
             maker.Frame(new RawInput { Pressed = Buttons.Light, Held = Buttons.Light }, 0, default, null, 0.01);
-            for (int i = 0; i < 3; i++) seen.Add(maker.Step(false).Buttons);
+            for (int i = 0; i < 3; i++) seen.Add(maker.Step(All).Buttons);
             Assert.That(seen, Is.EqualTo(new[] { Buttons.Light, Buttons.None, Buttons.Light, Buttons.Light }));
         }
 
@@ -62,14 +73,14 @@ namespace LongNight.Play.Tests
             var maker = new IntentMaker();
             maker.Frame(new RawInput { Pressed = Buttons.Light }, 0, default, null, 0.01);
             maker.Frame(new RawInput(), 0, default, null, 0.01);
-            Assert.That(maker.Step(true).Buttons, Is.EqualTo(Buttons.None));
-            Assert.That(maker.Step(true).Buttons, Is.EqualTo(Buttons.None));
-            Assert.That(maker.Step(false).Buttons, Is.EqualTo(Buttons.Light));
+            Assert.That(maker.Step(Buttons.None).Buttons, Is.EqualTo(Buttons.None));
+            Assert.That(maker.Step(Buttons.None).Buttons, Is.EqualTo(Buttons.None));
+            Assert.That(maker.Step(All).Buttons, Is.EqualTo(Buttons.Light));
 
             maker.Frame(new RawInput { Pressed = Buttons.Light }, 0, default, null, 0.01);
             maker.Frame(new RawInput(), 0, default, null, 0.01);
-            for (int i = 0; i < 12; i++) maker.Step(true);
-            Assert.That(maker.Step(false).Buttons, Is.EqualTo(Buttons.None), "An old press must not become a surprise.");
+            for (int i = 0; i < 12; i++) maker.Step(Buttons.None);
+            Assert.That(maker.Step(All).Buttons, Is.EqualTo(Buttons.None), "An old press must not become a surprise.");
         }
 
         [Test]

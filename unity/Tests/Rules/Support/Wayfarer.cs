@@ -43,6 +43,8 @@ namespace LongNight.Rules.Tests
         public double Dark { get; private set; }
         public double Weak { get; private set; }
         public double Minutes => _k / 30.0 / 60;
+        /// <summary>How long that would have been if every night had been sat through at its own pace.</summary>
+        public double DayMinutes => ((_s.Clock.Day - 1) * _s.Clock.Cycle.Length + _s.Clock.Seconds) / 60;
         public bool HasArrived { get; private set; }
         /// <summary>Seconds after nightfall at which the first fire or shelter was reached. Negative when it was before.</summary>
         public double? FirstShelter { get; private set; }
@@ -76,7 +78,8 @@ namespace LongNight.Rules.Tests
             if (dark && !NeverRests && !Map.IsSanctuary(me.X, me.Z) && (Me.Pack[ItemId.Wood] >= Survival.FireStartWood || Fire().HasValue))
             {
                 if (second && !IsFighting) TendFire();
-                _bot.Move(0, 0);
+                // Every other second they look to the fire, and rest again.
+                _bot.Move(0, 0, Buttons.Crouch);
                 return;
             }
             Walk(me);
@@ -162,6 +165,6 @@ namespace LongNight.Rules.Tests
         private int _asideUntil;
 
         public override string ToString() =>
-            $"{Calling,-9} {(HasArrived ? "abbey" : "stopped")} after {Minutes,5:F1} min, {Nights} nights on the road, {NightsHunted} hunted, {BeastsMet} meetings, {_s.Slain.Count} slain, wood {Wood}, oil {Oil}, meals {Meals}, gathered {Gathered}, dark without fire {Dark:F0} s, weak {Weak:F0} s, left {Me.Pack[ItemId.Wood]} wood {Me.Pack[ItemId.Coin]} coin, first shelter {FirstShelter:F0} s, at {_along:F0} m ({Me.Body.X:F1}, {Me.Body.Z:F1})";
+            $"{Calling,-9} {(HasArrived ? "abbey" : "stopped")} after {Minutes,5:F1} min (the clock says {DayMinutes:F0}), {Nights} nights on the road, {NightsHunted} hunted, {BeastsMet} meetings, {_s.Slain.Count} slain, wood {Wood}, oil {Oil}, meals {Meals}, gathered {Gathered}, dark without fire {Dark:F0} s, weak {Weak:F0} s, left {Me.Pack[ItemId.Wood]} wood {Me.Pack[ItemId.Coin]} coin, first shelter {FirstShelter:F0} s, at {_along:F0} m ({Me.Body.X:F1}, {Me.Body.Z:F1})";
     }
 }
