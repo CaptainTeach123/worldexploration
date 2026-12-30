@@ -114,14 +114,24 @@ namespace LongNight.Play
             }
             else _promptFor = -1;
             bool fight = _danger.Phase > 0 && beast != null && _danger.Beast != null;
+            Remote? leader = fight ? null : LeaderOfPack();
             FindTracks(s.Self);
             hud.Step(new HudFrame
             {
                 snapshot = s, cycle = _session.Cycle, stamina = _session.Body?.Stamina ?? 0, prompt = up ? prompt : null, belt = _belt, tracks = _tracks, gamepad = _t.Input.Gamepad, dt = dt,
                 chosen = up && IsChosen(s),
-                boss = fight ? Species.Of(_danger.Beast!.Value).Name : null, bossHealth = (float)(beast?.State.Health ?? 0), patient = _patient?.State.Name, patientId = _patient?.Id ?? 0, canMendPatient = _patient != null && Words.CanMend(_patient.State), bossWord = beast != null && beast.State.Bare ? "Laid bare" : "",
+                boss = fight ? Species.Of(_danger.Beast!.Value).Name : leader != null ? FiendNature.Of(FiendKind.Reeve).Name : null, bossHealth = (float)((fight ? beast : leader)?.State.Health ?? 0), patient = _patient?.State.Name, patientId = _patient?.Id ?? 0, canMendPatient = _patient != null && Words.CanMend(_patient.State), bossWord = !fight && leader != null ? "" : beast != null && beast.State.Bare ? "Laid bare" : "",
             });
             if (_t.Settings.ShowsMeasure && Time.frameCount % 20 == 0) hud.Measure(Measure()); else if (!_t.Settings.ShowsMeasure) hud.Measure(null);
+        }
+
+        /// <summary>The leader of a pack that is here, near enough to be struck at. Its health is shown as that of a beast is.</summary>
+        private Remote? LeaderOfPack()
+        {
+            if (_pack.Press != PackPress.Pressed) return null;
+            foreach (KeyValuePair<int, Remote> r in _session.Remotes)
+                if (r.Value.State.Kind == EntityKind.Reeve && r.Value.State.Health > 0 && GameMath.Distance(r.Value.Pose.X, r.Value.Pose.Z, _session.View.X, _session.View.Z) < 22) return r.Value;
+            return null;
         }
 
         private static bool IsChosen(SnapshotMessage s) { foreach (PartyMember m in s.Party) if (m.Id == s.Self.Id) return m.Chosen; return false; }

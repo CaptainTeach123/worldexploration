@@ -9,7 +9,7 @@ namespace LongNight.Motion
         private Single? _single; private float _singleTime, _dodge, _hop = -1, _ease = 0.3f;
         private float _stance, _leftFootTurn, _rightFootTurn, _raiseLeft, _raiseRight; private Vector2 _leftFoot, _rightFoot;
         private float _hot, _armed; private Track? _after; private float _afterTime;
-        private Vector3 _flinch, _flinchSpeed, _hurtFrom = Vector3.UnitZ; private float _healthBefore = 1, _hurtHard = 0.6f, _hurtAgo = 9; private Reel _reel;
+        private Vector3 _flinch, _flinchSpeed, _hurtFrom = Vector3.UnitZ; private float _healthBefore = 1, _hurtHard = 0.6f, _hurtAgo = 9; private Reel _reel; private float _lame;
         /// <summary>How hard something beat upon the guard, and what is left of it.</summary>
         private float _brunt, _bruntSpeed;
         private float _pitch, _roll; private Vector3 _pull;
@@ -65,6 +65,9 @@ namespace LongNight.Motion
             Recoil();
             // Weight goes into a turn, a start and a stop with the whole trunk, and the head stays level.
             if (_style.Beast == null) { _s.Rotate(_mid, Turn.Vector(new Vector3(-_inhale * 0.7f, 0, 0))); _s.Rotate(_chest, Turn.Vector(new Vector3(-_inhale * 0.5f, 0, 0))); _s.Rotate(_neck, Turn.Vector(new Vector3(_inhale * 0.9f, 0, 0))); _s.Rotate(_ls, Turn.Vector(new Vector3(0, 0, -_inhale * 1.3f))); _s.Rotate(_rs, Turn.Vector(new Vector3(0, 0, _inhale * 1.3f))); }
+            // A shade under a third of its strength sinks over one leg at every other step.
+            _lame = Turn.Damp(_lame, _style.Falls && Blow == null && _healthBefore > 0 && _healthBefore < 0.34f ? 1 : 0, 5, _dt); float drags = _lame * Turn.Smooth(0.2f, 1, _speed) * Math.Max(0, Turn.Sin(_clock * 6.5f));
+            if (drags > 0.001f) { _s.Shift(new Vector3(0, -0.055f * drags * _tall, 0)); _s.Rotate(_hips, Turn.Vector(new Vector3(0.14f, 0, 0.30f) * drags)); }
             Vector3 give = new Vector3(_pitch, 0, _roll) + new Vector3(_flinch.X, _flinch.Y, _flinch.Z);
             if (give.LengthSquared() < 1e-7f) return;
             _s.Rotate(_hips, Turn.Vector(new Vector3(_pitch * 0.25f + _flinch.X * 0.15f, 0, _roll * 0.45f + _flinch.Z * 0.15f)));

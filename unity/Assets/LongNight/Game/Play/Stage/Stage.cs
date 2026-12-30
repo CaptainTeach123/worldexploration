@@ -209,6 +209,11 @@ namespace LongNight.Play
             if (act == "out" && time < 0.3) { for (int i = 0; i < 3; i++) if (UnityEngine.Random.value < dt * 60) Specks.Throw(Speck.Gloom, a.Position + Vector3.up * UnityEngine.Random.Range(0.2f, 1.7f), Vector3.up * 0.5f, 0.5f, 1, 0.55f, 0.8f, 0.2f); }
             else if (isShade && isSeen && UnityEngine.Random.value < dt * 5) Specks.Throw(Speck.Gloom, a.Inside(UnityEngine.Random.value), Vector3.up * 0.35f, 0.12f, 1, 0.4f, 1.5f, 0.12f);
             if (act == "press" && UnityEngine.Random.value < dt * 5) Specks.Throw(Speck.Dust, a.Position + Vector3.up * 0.06f, Vector3.up * 0.25f, 0.4f, 1, 0.22f, 0.7f, 0.2f);
+            // A leader who reels loses something: straw out of the sleeves, and a splinter of the staff.
+            if (a.Kind == EntityKind.Reeve && act == "reel" && time < 0.25)
+            {
+                for (float n = dt * 130; n > UnityEngine.Random.value; n--) Specks.Throw(UnityEngine.Random.value < 0.7f ? Speck.Leaf : Speck.Dust, a.Inside(0.6f), Vector3.up * 1.8f, 1.8f, 1, 0.09f, 1.6f, 0.3f);
+            }
             if (act != "burn") return;
             // The light comes out between the ribs, and then there is only what the wind takes.
             float k = Mathf.Clamp01((float)time / (a.Kind == EntityKind.Reeve ? 2.4f : 1.5f));

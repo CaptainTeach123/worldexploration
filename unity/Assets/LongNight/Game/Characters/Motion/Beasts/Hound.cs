@@ -64,6 +64,8 @@ namespace LongNight.Motion
             // Trunk. Between blows it breathes, circles low, and never holds quite still.
             float beat = Turn.Sin(ph * 2 + 0.6f), bound = Turn.Sin(ph + 0.9f), breath = Turn.Sin(_t * 1.7f), sway = Turn.Sin(ph) * go * (1 - gallop), flex = Turn.Sin(ph - 0.5f), still = 1 - go, L = _low; for (int i = 0; i < _pose.Q.Length; i++) _pose.Q[i] = Quaternion.Identity;
             float y = -L * 0.17f + (1 - gallop) * beat * 0.015f * go * (0.4f + trot * 0.8f) + gallop * bound * 0.063f + breath * 0.010f; Vector3 hip = _rest[_pelvis] + new Vector3(Turn.Wander(_t * 0.5f, _seed) * 0.02f * still, y + gb * 0.9f, 0) + body; _pose.Hip = hip / _height; float ribs = 1 + tail.Z * 0.5f;
+            // Under a third of its strength one of its hind legs no longer carries it.
+            _lame = Turn.Damp(_lame, _isRibling && track == null && f.Health > 0 && f.Health < 0.34f ? 1 : 0, 5, dt); float drags = _lame * go * Math.Max(0, Turn.Sin(ph)); if (_lame > 0.001f) { pelvis += new Vector3(-0.16f, 0, 0.42f) * drags; chest += new Vector3(0.12f, 0, -0.14f) * drags; neck += new Vector3(0.35f, 0, 0) * drags; _pose.Hip -= new Vector3(0, 0.17f * drags, 0) / _height; }
             Set(_pelvis, _slope + gallop * flex * 0.26f, -sway * 0.07f, _lean - sway * 0.03f); _pose.Q[_pelvis] = Turn.Euler(pelvis.X, pelvis.Y, pelvis.Z) * _pose.Q[_pelvis];
             Set(_spine, -gallop * Turn.Sin(ph) * 0.3f + chest.X * 0.5f + breath * 0.015f * ribs, sway * 0.07f + chest.Y * 0.5f, chest.Z * 0.5f); Set(_chest, -gallop * Turn.Sin(ph + 0.5f) * 0.2f + L * 0.06f + chest.X * 0.5f, sway * 0.07f + chest.Y * 0.5f, chest.Z * 0.5f);
             // The head stays level and low, and fixed on its prey.
@@ -78,6 +80,7 @@ namespace LongNight.Motion
 
         /// <summary>Kept, because a pack asks for it many times in every frame and must leave no garbage.</summary>
         private readonly Func<float, float, float> _under;
+        private float _lame;
         private IGround? _ground; private Vector3 _groundPlace; private float _groundYaw;
         private float Under(float x, float z) => _ground == null ? 0 : Turn.Clamp(_ground.Height(_groundPlace.X + x * Turn.Cos(_groundYaw) + z * Turn.Sin(_groundYaw), _groundPlace.Z - x * Turn.Sin(_groundYaw) + z * Turn.Cos(_groundYaw), _groundPlace.Y) - _groundPlace.Y, -0.7f, 0.7f);
 

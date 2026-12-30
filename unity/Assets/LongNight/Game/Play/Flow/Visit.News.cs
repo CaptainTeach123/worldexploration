@@ -108,6 +108,12 @@ namespace LongNight.Play
         /// <summary>The words stand on the side from which they come, and turn with the view.</summary>
         private void StepWhisper(float dt)
         {
+            // Whom they have chosen hears somebody breathe behind them, and nobody else does. In the silence it stops too.
+            if (_pack.Press == PackPress.Stalked && _pack.Hush < 0.5 && IsChosen(_session.Snapshot!))
+            {
+                float back = Space.Yaw(_session.View.Yaw) + 180;
+                _t.Sound.Loop(-2999, "breath_tired", _stage.Ear + Quaternion.Euler(0, back, 0) * Vector3.forward * 1.3f, 0.16f, 0.72f);
+            }
             _whisperFor -= dt;
             if (_whispered == null) return;
             if (_whisperFor <= 0) { _whispered = null; _t.Interface.Hud.Whisper(null, default); return; }

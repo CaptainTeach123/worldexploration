@@ -101,6 +101,27 @@ namespace LongNight.Motion.Tests
             if (kind == "murmur") { var starts = new HashSet<string>(); for (int side = 0; side < 4; side++) for (int d = 1; d <= 4; d++) { var s = new Stage(kind, null, 0); s.Run("act still 0.5", Dt); s.Figure.Hurt(Vector3.Transform(Vector3.UnitZ, Turn.Yaw(side * Turn.Pi / 2 + s.Now.Yaw)), 0.5f); s.Run($"act dead_{d} 0.3", Dt); starts.Add(((Humanoid)s.Figure).Playing.Name); } Assert.That(starts.Count, Is.GreaterThanOrEqualTo(5), string.Join(", ", starts)); }
         }
 
+        /// <summary>Under a third of its strength a small one sinks over one leg as it goes. Its feet stay on the ground.</summary>
+        [TestCase("ribling")] [TestCase("murmur")]
+        public void WhoeverIsNearlyDoneForLimps(string kind)
+        {
+            (float Sinks, float Low) Walk(float health)
+            {
+                var s = new Stage(kind, null, 0); s.Run("act run 0.5 1.6", Dt); ActorFrame f = s.Now; f.Act = "run"; f.Velocity = new Vector3(0, 0, 1.6f); f.Yaw = 0; f.Health = health; s.Now = f;
+                Solver b = s.Figure.Bones; float high = -9, down = 9, low = 9;
+                for (int i = 0; i < 300; i++)
+                {
+                    f.Place += f.Velocity * Dt; f.ActTime += Dt; s.Figure.Update(f, Dt, null); if (i < 90) continue;
+                    high = Math.Max(high, b.P[0].Y); down = Math.Min(down, b.P[0].Y);
+                    for (int j = 0; j < b.Core; j++) low = Math.Min(low, b.P[j].Y);
+                }
+                return ((high - down) / b.Rig.Height, low / b.Rig.Height);
+            }
+            (float Sinks, float Low) whole = Walk(1), hurt = Walk(0.2f);
+            TestContext.Out.WriteLine($"{kind}: whole {whole}, hurt {hurt}");
+            Assert.That(hurt.Sinks, Is.GreaterThan(whole.Sinks + 0.02f)); Assert.That(hurt.Low, Is.GreaterThan(-0.03f));
+        }
+
         /// <summary>They walk while they press, or their feet would slide under whoever is pushed.</summary>
         [Test]
         public void TheirFeetGoAlongWhileTheyPress()
