@@ -6,7 +6,7 @@ import { buildPortcullis, buildProp } from '../kit/props';
 import { buildTree, buildTuft } from '../kit/trees';
 
 export type GeoRequest =
-  | { id: number; t: 'static'; ox: number; oz: number; fine: boolean; list: Placement[]; tiles: Record<string, number> }
+  | { id: number; t: 'static'; ox: number; oz: number; fine: 0 | 1 | 2; list: Placement[]; tiles: Record<string, number> }
   | { id: number; t: 'terrain'; cx: number; cz: number; n: number }
   | { id: number; t: 'proto'; kind: string; seed: number; detail: 0 | 1; tiles: Record<string, number> };
 export interface GeoPart { mat: string; attrs: Record<string, { a: Float32Array; n: number }>; index: Uint32Array }
@@ -74,7 +74,7 @@ function terrain(cx: number, cz: number, n: number): GeoPart[] {
 export function produce(q: GeoRequest): GeoReply {
   if (q.t === 'terrain') return { id: q.id, parts: terrain(q.cx, q.cz, q.n), marks: [] };
   const b = new MeshBuilder(q.tiles);
-  if (q.t === 'static') b.fine = q.fine;
+  if (q.t === 'static') b.level = q.fine;
   if (q.t === 'static') for (const p of q.list) { b.reset().move(p.x - q.ox, p.y, p.z - q.oz).rotY(p.yaw).scale(p.scale); buildProp(b, p); }
   else if (q.kind === 'portcullis') buildPortcullis(b);
   else if (q.kind.startsWith('tuft_')) buildTuft(b, q.kind.slice(5) as 'grass');

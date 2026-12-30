@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { noise2 } from '@tln/shared/math';
 
 export type V3 = readonly [number, number, number];
 export type V2 = readonly [number, number];
@@ -22,11 +23,18 @@ export class MeshBuilder {
   private readonly tmp = new THREE.Matrix4();
   private readonly v = new THREE.Vector3();
   private readonly nv = new THREE.Vector3();
-  /** Darkens geometry near this local height, standing in for baked occlusion and splash-back grime. */
-  grimeBase: number | null = null;
+  private ground: number | null = null;
+  /** Darkens geometry near this height, standing in for baked occlusion and splash-back grime. Set it in the frame of the whole object: parts placed by later transforms are still measured from the same ground. */
+  set grimeBase(y: number | null) { this.ground = y === null ? null : this.v.set(0, y, 0).applyMatrix4(this.m).y; }
+  /** Extra vertex shade from local position, for soot under eaves, streaks below sills and the like. */
+  stain: ((x: number, y: number, z: number) => number) | null = null;
+  /** Multiplier for the faces being written: edges are worn pale, joints are dark. */
+  private k = 1;
   sway = 0;
-  /** When false, chamfers and hidden faces of mouldings are left out. Used for buildings seen from afar. */
-  fine = true;
+  /** 0 for buildings seen from afar, 1 with chamfers and the sides of mouldings, 2 with every stone and peg modelled. */
+  level: 0 | 1 | 2 = 2;
+  get fine(): boolean { return this.level > 0; }
+  get close(): boolean { return this.level > 1; }
   /** Texture offset, to hide repetition between identical parts. */
   uvShift: [number, number] = [0, 0];
 
@@ -47,13 +55,20 @@ export class MeshBuilder {
   scale(x: number, y = x, z = x): this { this.m.multiply(this.tmp.makeScale(x, y, z)); return this; }
   reset(): this { this.m.identity(); return this; }
 
-  private vert(p: V3, n: V3, u: number, v: number): number {
+  private vert(p: V3, nn: V3, u: number, v: number): number {
     const b = this.b, k = b.p.length / 3;
-    let g = 1;
-    if (this.grimeBase !== null) { const h = p[1] - this.grimeBase; g = h < 2.6 ? 0.55 + 0.45 * Math.max(0, h / 2.6) ** 0.6 : 1; }
-    this.v.set(p[0], p[1], p[2]).applyMatrix4(this.m); this.nv.set(n[0], n[1], n[2]).transformDirection(this.m);
+    let g = this.k, green = 0;
+    this.v.set(p[0], p[1], p[2]).applyMatrix4(this.m);
+    if (this.ground !== null) {
+      // Splash and rising damp reach an uneven height, and leave stone greener as well as darker.
+      const h = this.v.y - this.ground, n = noise2(this.v.x * 0.7 + 40, this.v.z * 0.7 + this.v.y * 0.35 + 40, 7), top = 1.5 + n * 2, wall = this.nv.set(nn[0], nn[1], nn[2]).transformDirection(this.m).y ** 2;
+      if (h < top) g *= 1 - 0.44 * (1 - Math.max(0, h / top) ** 0.6) * (1 - wall * 0.75);
+      green = Math.max(0, 1 - Math.max(0, h) / (0.35 + n * 1.1)) * 0.2 * (1 - wall); g *= 0.86 + 0.28 * noise2(this.v.x * 0.32 + 90, this.v.y * 0.22 + this.v.z * 0.32 + 90, 11);
+    }
+    if (this.stain) g *= this.stain(p[0], p[1], p[2]);
+    this.nv.set(nn[0], nn[1], nn[2]).transformDirection(this.m);
     b.p.push(this.v.x, this.v.y, this.v.z); b.n.push(this.nv.x, this.nv.y, this.nv.z); b.u.push(u + this.uvShift[0], v + this.uvShift[1]);
-    b.c.push(this.col[0] * g, this.col[1] * g, this.col[2] * g); b.s.push(this.sway);
+    b.c.push(this.col[0] * g * (1 - green * 0.8), this.col[1] * g, this.col[2] * g * (1 - green)); b.s.push(this.sway);
     return k;
   }
   private uvFor(p: V3, n: V3): [number, number] {
@@ -88,9 +103,11 @@ export class MeshBuilder {
     // Sides, vertical chamfers, then the top edge.
     const ring = (yy: number, k: number): V3[] => { const a = X - k, b = Z - k; return [[x - xi, yy, z + b], [x + xi, yy, z + b], [x + a, yy, z + zi], [x + a, yy, z - zi], [x + xi, yy, z - b], [x - xi, yy, z - b], [x - a, yy, z - zi], [x - a, yy, z + zi]]; };
     const lo = ring(y, 0), mid = ring(yi, 0), top = ring(y1, e);
-    for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; this.quad(lo[i], lo[j], mid[j], mid[i]); if (i % 2 === 0) this.quad(mid[i], mid[j], top[j], top[i]); }
+    for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; this.k = i % 2 ? 1.22 : 1; this.quad(lo[i], lo[j], mid[j], mid[i]); if (i % 2 === 0) { this.k = 1.22; this.quad(mid[i], mid[j], top[j], top[i]); } else this.tri(mid[i], mid[j], top[i]); }
+    this.k = 1;
     this.quad([x - xi, y1, z + zi], [x + xi, y1, z + zi], [x + xi, y1, z - zi], [x - xi, y1, z - zi]);
-    if (!skipBottom) this.quad([x - X, y, z - Z], [x + X, y, z - Z], [x + X, y, z + Z], [x - X, y, z + Z]);
+    // The chamfer leaves a slot between stacked stones, through which a missing underside would show the sky.
+    if (!skipBottom || this.close) this.quad([x - X, y, z - Z], [x + X, y, z - Z], [x + X, y, z + Z], [x - X, y, z + Z]);
     return this;
   }
 
@@ -120,18 +137,93 @@ export class MeshBuilder {
   }
 
   /** Strip of rectangular section that follows a 2D path: arch mouldings, tracery and string courses. */
-  moulding(path: V2[], width: number, z0: number, z1: number, closed = false): this {
+  moulding(path: V2[], width: number, z0: number, z1: number, closed = false, sides = true): this {
+    // Written for strips that lie to the right of travel. The other side is the same strip travelled backwards.
+    if (width > 0) return this.moulding([...path].reverse(), -width, z0, z1, closed, sides);
     const n = path.length, off: V2[] = path.map((p, i) => {
       const a = path[closed ? (i + n - 1) % n : Math.max(0, i - 1)], b = path[closed ? (i + 1) % n : Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
       return [(-dy / l) * width, (dx / l) * width];
     });
     for (let i = 0; i < (closed ? n : n - 1); i++) {
       const j = (i + 1) % n, a = path[i], b = path[j], c: V2 = [b[0] + off[j][0], b[1] + off[j][1]], d: V2 = [a[0] + off[i][0], a[1] + off[i][1]];
-      this.quad([a[0], a[1], z1], [d[0], d[1], z1], [c[0], c[1], z1], [b[0], b[1], z1]);
-      if (!this.fine) continue;
-      this.quad([a[0], a[1], z0], [a[0], a[1], z1], [b[0], b[1], z1], [b[0], b[1], z0]);
-      this.quad([d[0], d[1], z1], [d[0], d[1], z0], [c[0], c[1], z0], [c[0], c[1], z1]);
+      if (!this.fine) { this.quad([a[0], a[1], z1], [d[0], d[1], z1], [c[0], c[1], z1], [b[0], b[1], z1]); continue; }
+      // Splayed on both arrises, as a mason would run it.
+      const t = 0.26, e = Math.min(Math.abs(z1 - z0) * 0.55, Math.abs(width) * 0.34), zm = z1 - e, mix = (p: V2, q: V2, k: number): V2 => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k], ai = mix(a, d, t), di = mix(a, d, 1 - t), bi = mix(b, c, t), ci = mix(b, c, 1 - t);
+      this.k = 1.1; this.quad([ai[0], ai[1], z1], [di[0], di[1], z1], [ci[0], ci[1], z1], [bi[0], bi[1], z1]); this.k = 0.92;
+      this.quad([a[0], a[1], zm], [ai[0], ai[1], z1], [bi[0], bi[1], z1], [b[0], b[1], zm]).quad([di[0], di[1], z1], [d[0], d[1], zm], [c[0], c[1], zm], [ci[0], ci[1], z1]); this.k = 1; if (!sides) continue; this.k = 0.72;
+      this.quad([a[0], a[1], z0], [a[0], a[1], zm], [b[0], b[1], zm], [b[0], b[1], z0]);
+      this.quad([d[0], d[1], zm], [d[0], d[1], z0], [c[0], c[1], z0], [c[0], c[1], zm]); this.k = 1;
     }
+    return this;
+  }
+
+  /**
+   * One stone, plank or tile: a convex outline in the XY plane, counter-clockwise, with a rounded front at z1. Without `sides` the
+   * edge slopes straight back to z0, which costs little and suits masonry that stands only slightly proud of its joints.
+   */
+  prism(ps: V2[], z0: number, z1: number, bevel: number, o: { sides?: boolean; joint?: number; round?: number } = {}): this {
+    const n = ps.length, t = this.tile; let cx = 0, cy = 0; for (const p of ps) { cx += p[0] / n; cy += p[1] / n; }
+    if (!this.fine) { this.poly(ps.map((p) => [p[0], p[1], z1] as const)); if (o.sides) for (let i = 0; i < n; i++) { const a = ps[i], b = ps[(i + 1) % n]; this.quad([a[0], a[1], z1], [a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1]); } return this; }
+    const out = ps.map((p, i): V2 => { const a = ps[(i + n - 1) % n], b = ps[(i + 1) % n], ax = p[1] - a[1], ay = a[0] - p[0], bx = b[1] - p[1], by = p[0] - b[0], la = Math.hypot(ax, ay) || 1, lb = Math.hypot(bx, by) || 1, x = ax / la + bx / lb, y = ay / la + by / lb, d = Math.max(0.5, (x * x + y * y) / 2); return [x / d, y / d]; });
+    const rd = o.round ?? 0.3, ring = (z: number, inset: number, side: number, face: number, shade: number): number[] => { this.k = shade; const r = ps.map((p, i) => { const l = Math.hypot(out[i][0], out[i][1]) || 1, nx = (out[i][0] / l) * side, ny = (out[i][1] / l) * side, q = Math.hypot(nx, ny, face) || 1, x = p[0] - out[i][0] * inset, y = p[1] - out[i][1] * inset; return this.vert([x, y, z], [nx / q, ny / q, face / q], (x + z1 - z) / t, (y + (z1 - z) * 0.7) / t); }); this.k = 1; return r; };
+    const band = (a: number[], b: number[]): void => { for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.b.i.push(a[i], a[j], b[j], a[i], b[j], b[i]); } };
+    const front = ring(z1, bevel, rd, 1, 1.05), joint = o.joint ?? 0.6;
+    if (n > 8) { this.k = 1; const c = this.vert([cx, cy, z1], [0, 0, 1], cx / t, cy / t); for (let i = 0; i < n; i++) this.b.i.push(front[i], front[(i + 1) % n], c); } else for (let i = 1; i < n - 1; i++) this.b.i.push(front[0], front[i], front[i + 1]);
+    if (!o.sides) { band(ring(z0, 0, 1, 0.55, joint), front); return this; }
+    band(ring(z1 - bevel, 0, 1, 0.9, 1.12), front); band(ring(z0, 0, 1, 0, joint), ring(z1 - bevel, 0, 1, 0, 0.95));
+    return this;
+  }
+
+  /** Run a profile of [distance to the left of travel, z] points along a 2D path with mitred corners: hoods, strings, cornices and copings. The profile runs from the near edge to the far one. */
+  sweep(path: V2[], profile: V2[], closed = false): this {
+    const n = path.length, off = path.map((p, i): V2 => { const a = path[closed ? (i + n - 1) % n : Math.max(0, i - 1)], b = path[closed ? (i + 1) % n : Math.min(n - 1, i + 1)], nrm = (u: V2, v: V2): V2 => { const x = v[0] - u[0], y = v[1] - u[1], l = Math.hypot(x, y); return l < 1e-6 ? [0, 0] : [-y / l, x / l]; }, q = nrm(a, p), w = nrm(p, b), x = q[0] + w[0], y = q[1] + w[1], d = Math.max(0.35, (x * x + y * y) / (q[0] || q[1] ? (w[0] || w[1] ? 2 : 1) : 1)); return [x / d, y / d]; });
+    const at = (i: number, k: number): V3 => [path[i][0] + off[i][0] * profile[k][0], path[i][1] + off[i][1] * profile[k][0], profile[k][1]];
+    let l = 0; const len = [0]; for (let i = 1; i <= (closed ? n : n - 1); i++) { const a = path[i - 1], b = path[i % n]; l += Math.hypot(b[0] - a[0], b[1] - a[1]); len.push(l); }
+    let v = 0; for (let k = 0; k < profile.length - 1; k++) { const w = Math.hypot(profile[k + 1][0] - profile[k][0], profile[k + 1][1] - profile[k][1]); for (let i = 0; i < (closed ? n : n - 1); i++) { const j = (i + 1) % n, t = this.tile; this.quad(at(i, k), at(j, k), at(j, k + 1), at(i, k + 1), [[len[i] / t, v / t], [len[i + 1] / t, v / t], [len[i + 1] / t, (v + w) / t], [len[i] / t, (v + w) / t]]); } v += w; }
+    return this;
+  }
+  /** Skin between two paths of equal length at different depths, such as the splay of a reveal. Shades run from the first to the second. */
+  loft(a: V2[], za: number, b: V2[], zb: number, sa = 1, sb = 0.6): this {
+    for (let i = 0; i < a.length - 1; i++) {
+      const p: V3[] = [[a[i][0], a[i][1], za], [b[i][0], b[i][1], zb], [b[i + 1][0], b[i + 1][1], zb], [a[i + 1][0], a[i + 1][1], za]], ux = p[1][0] - p[0][0], uy = p[1][1] - p[0][1], uz = zb - za, vx = p[3][0] - p[0][0], vy = p[3][1] - p[0][1];
+      const nx = -uz * vy, ny = uz * vx, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1, N: V3 = [nx / l, ny / l, nz / l], id = p.map((q, k) => { this.k = k === 0 || k === 3 ? sa : sb; const [u, v] = this.uvFor(q, N); return this.vert(q, N, u, v); });
+      this.b.i.push(id[0], id[1], id[2], id[0], id[2], id[3]);
+    }
+    this.k = 1; return this;
+  }
+
+  /**
+   * A squared timber between two points: waney edges, a slight bow, uneven section and pale end grain. The grain runs along it.
+   * `w` is measured across and `d` towards local Z, as with `beam`.
+   */
+  hewn(a: V3, b: V3, w: number, d: number, r: () => number, o: { bow?: V3; taper?: number; rough?: number; ends?: boolean; back?: boolean; seg?: number } = {}): this {
+    const dir = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = dir.length();
+    this.push(); this.m.multiply(new THREE.Matrix4().compose(new THREE.Vector3(...a), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()), new THREE.Vector3(1, 1, 1)));
+    if (!this.close) { if (!o.bow) return this.box(0, 0, 0, w, l, d, 0, false).pop(); }
+    const seg = o.bow ? 5 : (o.seg ?? Math.max(1, Math.min(4, Math.round(l / 1.1)))), rough = o.rough ?? 0.012, t = this.tile, us = r() * 7, vs = r() * 7, bend = (r() - 0.5) * Math.min(0.05, l * 0.012), bend2 = (r() - 0.5) * Math.min(0.03, l * 0.008), rows: number[][] = [], bow = new THREE.Vector3();
+    if (o.bow) bow.set(...o.bow).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir).invert());
+    const e = Math.min(w, d) * 0.16, s2 = 0.7071, N8: V2[] = [[0, 1], [s2, s2], [1, 0], [s2, -s2], [0, -1], [-s2, -s2], [-1, 0], [-s2, s2]];
+    const cuts = [0, 1, 2, 3].map(() => e * (0.5 + r() * 1.3));
+    for (let i = 0; i <= seg; i++) {
+      const v = i / seg, q = Math.sin(v * Math.PI), k = 1 - (o.taper ?? 0) * v, X = (w / 2) * k + (r() - 0.5) * rough, Z = (d / 2) * k + (r() - 0.5) * rough, ox = bend * q + bow.x * q, oy = bow.y * q, oz = bend2 * q + bow.z * q, c = cuts.map((u) => Math.min(u * (0.8 + r() * 0.4), X * 0.7, Z * 0.7));
+      // Corners in order: +x+z, +x-z, -x-z, -x+z. Each is two points, one on either face.
+      const P: V2[] = [[X - c[0], Z], [X, Z - c[0]], [X, -Z + c[1]], [X - c[1], -Z], [-X + c[2], -Z], [-X, -Z + c[2]], [-X, Z - c[3]], [-X + c[3], Z]], row: number[] = [];
+      for (let f = 0; f < 8; f++) { const p = P[(f + 7) % 8], g = P[f], nn: V3 = [N8[f][0], 0, N8[f][1]]; this.k = f % 2 ? 1.16 : 1; const u0 = us + (f * 0.13); row.push(this.vert([p[0] + ox, l * v + oy, p[1] + oz], nn, u0, vs + (l * v) / t), this.vert([g[0] + ox, l * v + oy, g[1] + oz], nn, u0 + Math.hypot(g[0] - p[0], g[1] - p[1]) / t, vs + (l * v) / t)); }
+      rows.push(row);
+      if ((o.ends ?? true) && (i === 0 || i === seg)) { const s = i ? 1 : -1; this.k = 0.62; const cn = this.vert([ox, l * v + oy + s * 0.004, oz], [0, s, 0], us, vs); this.k = 1.35; const ids = P.map((p) => this.vert([p[0] + ox, l * v + oy, p[1] + oz], [0, s, 0], us + p[0] / t, vs + p[1] / t)); for (let f = 0; f < 8; f++) { const j = (f + 1) % 8; if (s > 0) this.b.i.push(cn, ids[f], ids[j]); else this.b.i.push(cn, ids[j], ids[f]); } }
+    }
+    this.k = 1;
+    for (let i = 0; i < seg; i++) for (let f = 0; f < 8; f++) { if (f === 4 && o.back === false) continue; const p = rows[i][f * 2], q = rows[i][f * 2 + 1], g = rows[i + 1][f * 2 + 1], h = rows[i + 1][f * 2]; this.b.i.push(p, q, g, p, g, h); }
+    return this.pop();
+  }
+
+  /** A wall cut into panels around rectangular openings [x0, y0, x1, y1], so that it can bulge and carry stains. `out` gives the bulge in metres. */
+  sheet(x0: number, y0: number, x1: number, y1: number, z: number, holes: readonly (readonly [number, number, number, number])[], step: number, out: (x: number, y: number) => number, depth = 0.25): this {
+    const cuts = (a: number, b: number, at: number[]): number[] => { const k = [a, b, ...at.filter((v) => v > a + 0.01 && v < b - 0.01)].sort((p, q) => p - q), o: number[] = []; for (let i = 0; i < k.length - 1; i++) { const n = this.close ? Math.max(1, Math.round((k[i + 1] - k[i]) / step)) : 1; for (let j = 0; j < n; j++) o.push(k[i] + ((k[i + 1] - k[i]) * j) / n); } o.push(b); return o; };
+    const X = cuts(x0, x1, holes.flatMap((h) => [h[0], h[2]])), Y = cuts(y0, y1, holes.flatMap((h) => [h[1], h[3]])), t = this.tile, e = 0.05;
+    const id = Y.map((y) => X.map((x) => { const dx = (out(x + e, y) - out(x - e, y)) / (2 * e), dy = (out(x, y + e) - out(x, y - e)) / (2 * e), l = Math.hypot(dx, dy, 1); return this.vert([x, y, z + out(x, y)], [-dx / l, -dy / l, 1 / l], x / t, y / t); }));
+    for (let j = 0; j < Y.length - 1; j++) for (let i = 0; i < X.length - 1; i++) { const mx = (X[i] + X[i + 1]) / 2, my = (Y[j] + Y[j + 1]) / 2; if (holes.some((h) => mx > h[0] && mx < h[2] && my > h[1] && my < h[3])) continue; this.b.i.push(id[j][i], id[j][i + 1], id[j + 1][i + 1], id[j][i], id[j + 1][i + 1], id[j + 1][i]); }
+    for (const [a, c, d, g] of holes) { const p: V2[] = [[a, c], [a, g], [d, g], [d, c], [a, c]]; this.loft(p, z + 0.01, p, z - depth, 0.85, 0.45); }
     return this;
   }
 
