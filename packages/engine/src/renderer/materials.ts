@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, color, float, instanceIndex, mix, normalMap, normalWorldGeometry, positionLocal, positionWorld, sin, smoothstep, texture, uv, vec2, vec3, vertexColor, hash, dot, faceDirection, normalView, roughness, specularF90 } from 'three/tsl';
-import { env, noiseTexture } from './env';
+import { attribute, Break, cameraPosition, color, dot, faceDirection, float, Fn, hash, If, instanceIndex, Loop, mix, normalMap, normalView, normalWorldGeometry, positionLocal, positionView, positionWorld, roughness, sin, smoothstep, specularF90, texture, uv, vec2, vec3, vertexColor } from 'three/tsl';
+import { env, features, noiseTexture } from './env';
 
 /* TSL node types are deep generics that slow the compiler and add little safety here. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -38,14 +38,32 @@ class MatteStandardMaterial extends THREE.MeshStandardNodeMaterial {
 }
 
 /** Decode a two-channel normal and hand it to three's tangent-space path. */
-function decodeNormal(n: N, strength: N): N {
-  const xy = n.rg.mul(2).sub(1).toVar();
+function decodeNormal(n: N, strength: N, add?: N): N {
+  // Added relief, such as ripples, keeps its strength where the surface below is flattened by water.
+  const read: N = n.rg.mul(2).sub(1).mul(strength), xy: N = (add ? read.add(add) : read).toVar();
   const z = float(1).sub(dot(xy, xy)).max(0.04).sqrt();
-  return normalMap(vec3(n.r, n.g, z.mul(0.5).add(0.5)), vec2(strength, strength) as N);
+  return normalMap(vec3(xy.mul(0.5).add(0.5), z.mul(0.5).add(0.5)));
 }
 
+/** Rings spreading from raindrops: two layers of cells, each with its own rhythm. Returns a tangent-space tilt. */
+export function ripples(p: N): N {
+  const layer = (k: number, seed: number): N => {
+    const q: N = p.mul(k).add(seed), c: N = q.floor(), h: N = hash(c.x.mul(127.1).add(c.y.mul(311.7)).add(seed)), t: N = (env.time as N).mul(h.mul(0.5).add(1.1)).add(h.mul(17)).fract();
+    const at: N = q.fract().sub(0.5).sub(vec2(h.sub(0.5), h.mul(7.3).fract().sub(0.5)).mul(0.4)), d: N = at.length(), w: N = d.sub(t.mul(0.36)).mul(46);
+    return at.div(d.max(0.02)).mul(sin(w.clamp(-4.7, 4.7))).mul(float(1).sub(t).pow(2)).mul(smoothstep(4.7, 1.5, w.abs()));
+  };
+  return layer(3.1, 0).add(layer(4.7, 13.7)).mul(env.rain as N);
+}
+/** How much snow lies here: always above the snow line, and below it only after a fall. */
+function snowCover(p: N, up: N, ledge = 0): N {
+  const nz: N = texture(noiseTexture(), p.xz.mul(0.043)).r, fine: N = texture(noiseTexture(), p.xz.mul(0.37)).b;
+  const lies: N = smoothstep(-7, 9, p.y.sub(env.snowLine as N).add(nz.sub(0.5).mul(22))).max(env.snow as N);
+  return smoothstep(0.42, 0.74, up.add(fine.sub(0.5).mul(0.5)).add(nz.sub(0.5).mul(0.35)).add(ledge)).mul(smoothstep(0.12, 0.6, lies.add(fine.mul(0.25).mul(lies))));
+}
+const SNOW: N = vec3(0.56, 0.61, 0.68);
+
 /** Sky seen in still water. Lamps already reflect as highlights, but without this, puddles in daylight are black holes. */
-function skyMirror(amount: N): N {
+export function skyMirror(amount: N): N {
   const v: N = positionWorld.sub(cameraPosition).normalize(), up: N = v.y.negate().max(0.02), f: N = float(1).sub(up).pow(5).mul(0.42).add(0.04);
   const ripple: N = texture(noiseTexture(), positionWorld.xz.mul(0.35).add((env.time as N).mul(0.02))).b.sub(0.5).mul(0.08).mul(env.wet);
   const sky: N = mix(env.horizon as N, env.skyTop as N, smoothstep(0.02, 0.6, up.add(ripple))), s: N = dot(vec3(v.x, v.y.negate(), v.z), env.sunDir as N).max(0);
@@ -63,7 +81,9 @@ export function surfaceMaterial(def: SurfaceDef, tex: TextureSource): THREE.Mesh
   let col: N = c.rgb.mul(vertexColor().rgb).mul(macro.mul(0.75).add(0.62));
   if (def.tint) col = col.mul(color(def.tint));
   let rough: N = n.b.mul(def.rough ?? 1);
-  let strength: N = float(def.normal ?? 1);
+  let strength: N = float(def.normal ?? 1), tilt: N = null;
+  // A second, finer reading of the same relief keeps masonry crisp at arm's length.
+  if (features.detail && !def.doubleSided) tilt = (texture(t.n!, uv().mul(3.7).add(0.37)) as N).rg.mul(2).sub(1).mul(0.38).mul(smoothstep(14, 3, positionView.z.abs()));
   if (def.moss) {
     const patch: N = texture(nz, p.xz.mul(0.09).add(p.y.mul(0.13))).r;
     const k: N = smoothstep(0.35, 0.95, up.mul(0.75).add(patch.mul(0.95)).sub(0.22)).mul(def.moss);
@@ -73,6 +93,11 @@ export function surfaceMaterial(def: SurfaceDef, tex: TextureSource): THREE.Mesh
   const damp: N = env.wet.mul(def.porous ?? 0.7);
   col = col.mul(float(1).sub(damp.mul(0.42)));
   rough = rough.mul(float(1).sub(damp.mul(0.42)));
+  if (!def.doubleSided) {
+    // Water runs down walls in rivulets while it rains, and leaves them glossy.
+    const side: N = p.x.add(p.z), run: N = texture(nz, vec2(side.mul(0.42), p.y.mul(0.035).add((env.time as N).mul(0.075)))).b.mul(0.6).add(texture(nz, vec2(side.mul(0.11), p.y.mul(0.02))).r.mul(0.5)), k: N = smoothstep(0.52, 0.68, run).mul(smoothstep(0.6, 0.2, up.abs())).mul(env.rain as N).toVar();
+    rough = mix(rough, float(0.2), k.mul(0.8)); col = col.mul(float(1).sub(k.mul(0.32)));
+  }
   if (def.puddles) {
     const low: N = texture(nz, p.xz.mul(0.034)).r.add(texture(nz, p.xz.mul(0.13)).r.mul(0.35));
     const k: N = smoothstep(0.86, 0.92, low.add(env.wet.mul(0.17)).sub(c.g.mul(0.35))).mul(smoothstep(0.85, 0.97, up)).mul(def.puddles).toVar();
@@ -80,9 +105,11 @@ export function surfaceMaterial(def: SurfaceDef, tex: TextureSource): THREE.Mesh
     col = mix(col, col.mul(0.3), k);
     strength = strength.mul(float(1).sub(k.mul(0.93)));
     m.emissiveNode = skyMirror(k.mul(0.42));
+    const drops: N = ripples(p.xz).mul(k).mul(0.42); tilt = tilt ? tilt.mul(float(1).sub(k)).add(drops) : drops;
   }
+  if (!def.doubleSided) { const sn: N = snowCover(p, up).toVar(); col = mix(col, SNOW, sn) as N; rough = mix(rough, float(0.82), sn); strength = strength.mul(float(1).sub(sn.mul(0.7))); if (m.emissiveNode) m.emissiveNode = (m.emissiveNode as N).mul(float(1).sub(sn)); }
   m.colorNode = col; m.roughnessNode = rough.clamp(0.05, 1); m.metalnessNode = float(def.metal ?? 0);
-  m.normalNode = decodeNormal(n, strength);
+  m.normalNode = decodeNormal(n, strength, tilt);
   if (def.doubleSided) m.side = THREE.DoubleSide;
   return m;
 }
@@ -90,10 +117,10 @@ export function surfaceMaterial(def: SurfaceDef, tex: TextureSource): THREE.Mesh
 /** Terrain blends grass, leaf litter, mud and rock by slope and by painted vertex weights. */
 export function terrainMaterial(tex: TextureSource): THREE.MeshStandardNodeMaterial {
   const m = new MatteStandardMaterial(), nz = noiseTexture(), p: N = positionWorld;
-  const w: N = attribute('splat', 'vec4'); // r = track, g = litter, b = cobble, a = unused
+  const w: N = attribute('splat', 'vec4'); // r = track, g = litter, b = cobble, a = open sky
   const u: N = p.xz, up: N = normalWorldGeometry.y;
   const s = (name: string, k: number): { c: N; n: N } => { const t = tex(name); return { c: texture(t.c, u.mul(k)), n: texture(t.n!, u.mul(k)) }; };
-  const grass = s('grass', 1 / 2.6), litter = s('litter', 1 / 2.8), mud = s('mud', 1 / 3.1), cob = s('cobble', 1 / 2.7), rockT = tex('rock');
+  const grass = s('grass', 1 / 2.6), litter = s('litter', 1 / 2.8), mud = s('mud', 1 / 3.1), cob = s('cobble', 1 / 2.7), lift: { d: N } = { d: float(0) }, rockT = tex('rock');
   const side: N = vec2(p.x.add(p.z), p.y).mul(1 / 5);
   const rock = { c: texture(rockT.c, side) as N, n: texture(rockT.n!, side) as N };
   const patch: N = texture(nz, u.mul(0.045)).r, fine: N = texture(nz, u.mul(0.31)).r;
@@ -102,18 +129,31 @@ export function terrainMaterial(tex: TextureSource): THREE.MeshStandardNodeMater
   // Broken paving survives in patches along the old road.
   const kc: N = smoothstep(0.45, 0.62, w.b.add(patch.sub(0.5).mul(1.5)).add(fine.sub(0.5).mul(0.5)));
   const kr: N = smoothstep(0.86, 0.7, up.add(fine.sub(0.5).mul(0.18)));
+  if (features.parallax) {
+    // March the view ray into a height map, so that setts stand proud and hide the joints behind them.
+    const h = tex('cobble_h').c, k = 1 / 2.7, base: N = u.mul(k), near: N = smoothstep(16, 6, positionView.z.abs()), depth = 0.05 * k;
+    const marched: N = Fn(() => {
+      const v: N = cameraPosition.sub(p).normalize(), slide: N = v.xz.div(v.y.max(0.22)).mul(depth).mul(near).negate(), at: N = base.toVar(), layer: N = float(1).toVar(), STEPS = 9;
+      Loop(STEPS, () => { const here: N = (texture(h, at) as N).level(0).r; If(here.greaterThanEqual(layer), () => { Break(); }); layer.subAssign(1 / STEPS); at.addAssign(slide.div(STEPS)); });
+      return vec3(at, layer);
+    })().toVar();
+    const ct = tex('cobble'); cob.c = texture(ct.c, marched.xy); cob.n = texture(ct.n!, marched.xy); lift.d = float(1).sub(marched.z).mul(near);
+  }
   // Lift the setts so that each stone reads.
-  cob.c = cob.c.mul(1.25);
+  cob.c = cob.c.mul(1.25).mul(float(1).sub(lift.d.mul(0.55)));
   const blend = (f: 'c' | 'n'): N => mix(mix(mix(mix(grass[f], litter[f], kl), mud[f], km), cob[f], kc), rock[f], kr);
   const c: N = blend('c').toVar(), n: N = blend('n').toVar();
   const low: N = texture(nz, u.mul(0.027)).g.add(fine.mul(0.22));
-  const pud: N = smoothstep(0.872, 0.915, low.add(env.wet.mul(0.17)).add(km.max(kc).mul(0.05)).sub(c.g.mul(0.35))).mul(km.max(kc)).mul(smoothstep(0.96, 0.99, up)).toVar();
-  const damp: N = env.wet.mul(0.6);
-  m.colorNode = c.rgb.mul(texture(nz, u.mul(0.011)).g.mul(0.9).add(0.5)).mul(float(1).sub(damp.mul(0.45))).mul(float(1).sub(pud.mul(0.6)));
+  const pud: N = smoothstep(0.872, 0.915, low.add(env.wet.mul(0.135)).add(km.max(kc).mul(0.05)).sub(c.g.mul(0.35))).mul(km.max(kc)).mul(smoothstep(0.96, 0.99, up)).toVar();
+  const damp: N = env.wet.mul(0.6), open: N = w.a.toVar(), sn: N = snowCover(p, up).mul(mix(0.35, 1, open)).mul(float(1).sub(km.max(kc).mul(0.62))).toVar();
+  // Ambient light is only as strong as the piece of sky that each point can see.
+  m.aoNode = open;
+  const ground: N = c.rgb.mul(mix(0.68, 1, open)).mul(texture(nz, u.mul(0.011)).g.mul(0.9).add(0.5)).mul(float(1).sub(damp.mul(0.45))).mul(float(1).sub(pud.mul(0.6)));
+  m.colorNode = mix(ground, SNOW.mul(mix(0.7, 1, open)), sn);
   // Indirect light reflects at grazing angles without occlusion, so open ground is kept matte away from standing water.
-  m.roughnessNode = mix(mix(n.b, float(0.97), 0.62).mul(float(1).sub(damp.mul(0.24))), float(0.07), pud).clamp(0.05, 1);
-  m.emissiveNode = skyMirror(pud.mul(0.42));
-  m.normalNode = decodeNormal(n, float(1.15).mul(float(1).sub(pud.mul(0.92))));
+  m.roughnessNode = mix(mix(n.b, float(0.97), 0.62).mul(float(1).sub(damp.mul(0.24))), float(0.07), pud).max(sn.mul(0.8)).clamp(0.05, 1);
+  m.emissiveNode = skyMirror(pud.mul(0.42).mul(open).mul(float(1).sub(sn)));
+  m.normalNode = decodeNormal(n, float(1.15).mul(float(1).sub(pud.mul(0.92))).mul(float(1).sub(sn.mul(0.65))), ripples(u).mul(pud.add(km.max(kc).mul(0.1))).mul(0.42));
   return m;
 }
 
@@ -122,7 +162,8 @@ export function foliageMaterial(name: string, tex: TextureSource, o: { sway: num
   const m = new MatteStandardMaterial({ side: THREE.DoubleSide });
   const t = tex(name), c: N = texture(t.c, uv()), seed: N = hash(instanceIndex);
   const vary: N = seed.mul(0.5).add(0.72);
-  m.colorNode = c.rgb.mul(vertexColor().rgb).mul(vary).mul(color(o.tint ?? 0xffffff));
+  const sn: N = snowCover(positionWorld, normalWorldGeometry.y, 0.28).mul(0.85).toVar();
+  m.colorNode = mix(c.rgb.mul(vertexColor().rgb).mul(vary).mul(color(o.tint ?? 0xffffff)), SNOW, sn);
   m.opacityNode = c.a; m.alphaTest = o.cutoff ?? 0.42;
   m.roughnessNode = float(0.86).sub(env.wet.mul(0.34)); m.metalnessNode = float(0);
   // Undo the back-face flip: leaves are lit by the shape of the crown rather than by each card.
@@ -130,9 +171,11 @@ export function foliageMaterial(name: string, tex: TextureSource, o: { sway: num
   const thin: N = smoothstep(0.2, 1, dot(positionWorld.sub(cameraPosition).normalize(), env.sunDir as N).max(0));
   m.emissiveNode = c.rgb.mul(vertexColor().rgb).mul(env.sunColor as N).mul(thin.mul(0.12));
   // Vertex colour alpha is unavailable, so sway weight travels in its own attribute.
+  // Gusts cross the land as moving fronts, so that a wood bows in waves instead of trembling in place.
+  const front: N = (texture(noiseTexture(), positionLocal.xz.mul(0.009).sub(vec2((env.time as N).mul(0.045), (env.time as N).mul(0.018)))) as N).level(0).r, push: N = smoothstep(0.4, 0.72, front).mul(1.7).add(0.35);
   const k: N = attribute('sway', 'float'), ph: N = seed.mul(20);
   const gust: N = sin((env.time as N).mul(1.3).add(ph).add(positionLocal.x.mul(0.4))).mul(0.6).add(sin((env.time as N).mul(3.7).add(ph.mul(1.7)).add(positionLocal.z.mul(1.3))).mul(0.3));
-  m.positionNode = positionLocal.add(vec3(gust, gust.mul(0.25), gust.mul(0.7)).mul(k).mul(env.wind as N).mul(o.sway));
+  m.positionNode = positionLocal.add(vec3(gust.add(push.sub(0.35).mul(1.1)), gust.mul(0.25).sub(push.mul(0.12)), gust.mul(0.7).add(push.sub(0.35).mul(0.45))).mul(push).mul(k).mul(env.wind as N).mul(o.sway));
   return m;
 }
 

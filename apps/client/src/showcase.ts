@@ -1,10 +1,12 @@
 import * as THREE from 'three/webgpu';
 import type { WeaponId, Weather } from '@tln/shared/protocol';
+import { makeRng } from '@tln/shared/math';
 import type { WorldMap } from '@tln/game/world/worldMap';
 import type { Cast } from './characters/cast';
 import type { Stage } from './view/stage';
+import { buildThing } from './view/things';
 
-export interface Shot { cam: [number, number, number]; look: [number, number, number]; t: number; weather: Weather; wet?: number; fov?: number; /** Heights are relative to the ground under each point. */ ground?: boolean; gate?: boolean; actors?: { kind: string; look?: number; at: [number, number]; yaw: number; act: string; t: number; speed?: number; lantern?: boolean; weapon?: WeaponId }[]; fire?: [number, number]; /** Light carried at the camera, as in play. */ lantern?: boolean }
+export interface Shot { cam: [number, number, number]; look: [number, number, number]; t: number; weather: Weather; wet?: number; fov?: number; /** Heights are relative to the ground under each point. */ ground?: boolean; gate?: boolean; actors?: { kind: string; look?: number; at: [number, number]; yaw: number; act: string; t: number; speed?: number; lantern?: boolean; weapon?: WeaponId }[]; fire?: [number, number]; /** Light carried at the camera, as in play. */ lantern?: boolean; /** Lightning at the moment of the picture. */ flash?: number }
 const DUSK = 25 / 45, NIGHT = 30 / 45;
 
 /** Repeatable compositions for visual regression tests and review. */
@@ -15,6 +17,9 @@ export function shots(map: WorldMap): Record<string, Shot> {
   const N = 0.82, D = 0.3, T = (DUSK + NIGHT) / 2 - 0.005, ab = map.terrain.abbey;
   return {
     square_day: { cam: [-13, 2.6, -25], look: [4, 11, 26], t: D, weather: 'overcast', ground: true, fov: 62 },
+    forest_dawn: { ...along(1960, 30, 2, 3, 0.045, 'mist'), fov: 60 }, forest_rain: { ...along(2240, 26, 2, 2.4, 0.42, 'rain', 0, 1), fov: 60 }, storm_night: { cam: [9, 2.4, -190], look: [-6, 16, -118], t: N, weather: 'storm', wet: 1, ground: true, fov: 60, flash: 0.75 }, cathedral_day: { cam: [1.5, 2.4, 31], look: [-1.5, 8, 82], t: 0.16, weather: 'clear', ground: true, fov: 66 },
+    snow_day: { cam: [ab.x + 9, 2.4, ab.z + 33], look: [ab.x - 5, 9, ab.z], t: 0.4, weather: 'rain', ground: true, fov: 62 }, river_dusk: { cam: [map.terrain.bridge.x + 26, 3, map.terrain.bridge.z + 27], look: [map.terrain.bridge.x - 6, 0.6, map.terrain.bridge.z - 4], t: T, weather: 'overcast', ground: true, fov: 58 }, camp_mist: { ...along(1246, 14, 1.9, 1.2, N, 'mist', 0, 0.6), fov: 58, fire: at(1254, 0.4), actors: [{ kind: 'player', at: at(1251.5, 2), yaw: 0.6, act: 'move', t: 0, weapon: 'sword' }, { kind: 'player', at: at(1256.5, -1.6), yaw: 3.4, act: 'move', t: 0, weapon: 'spear' }] },
+    highland: { ...along(map.terrain.road.length - 620, 160, 4, 40, 0.42, 'clear', 5), fov: 56 },
     market_day: { cam: [-9, 2.3, -26], look: [3, 4.2, 4], t: 0.36, weather: 'clear', ground: true, fov: 64 }, street_day: { cam: [1.8, 2, -96], look: [-0.6, 6.4, -50], t: 0.36, weather: 'clear', ground: true, fov: 62 },
     market_night: { cam: [15, 2.4, 12], look: [-6, 4, -14], t: N, weather: 'mist', wet: 0.7, ground: true, fov: 62 }, side_street: { cam: [30, 2, -4.2], look: [70, 4.5, -2.6], t: T, weather: 'clear', wet: 0.4, ground: true, fov: 60 },
     street_night: { cam: [-1.6, 2.1, -100], look: [0.6, 7.5, -40], t: N, weather: 'mist', wet: 0.8, ground: true },
@@ -50,7 +55,11 @@ export async function compose(stage: Stage, cast: Cast, s: Shot, frames = 2): Pr
     const p = new THREE.Vector3(), l = o.lamp(p) ? stage.pool.add({ x: p.x, y: p.y, z: p.z, intensity: 24, radius: 15, priority: 40, air: 0.35, flicker: 0 }) : null;
     return () => { o.dispose(); if (l) stage.pool.remove(l); };
   });
-  for (let i = 0; i < frames; i++) { stage.update(sky, f, 0, true); stage.render(); await new Promise((r) => requestAnimationFrame(r)); }
+  const camp = s.fire ? { at: [s.fire[0], stage.map.height(...s.fire), s.fire[1]] as const, thing: buildThing(stage.lib, 'fire', '', 3), light: stage.pool.add({ x: s.fire[0], y: stage.map.height(...s.fire) + 0.75, z: s.fire[1], g: 0.48, b: 0.15, intensity: 26, radius: 20, priority: 30, flicker: 0, air: 0.28 }) } : null;
+  if (camp) { camp.thing.position.set(...camp.at); stage.renderer.scene.add(camp.thing); stage.world.fires.push({ x: camp.at[0], y: camp.at[1] + 0.12, z: camp.at[2], s: 1.1 }); }
+  for (let i = 0; i < frames; i++) { if (s.flash) { stage.sky.strike(c.position, makeRng(12), Math.atan2(dir.x, dir.z) + 0.42); stage.sky.flash = s.flash; } stage.update(sky, f, 0, true); stage.render(); await new Promise((r) => requestAnimationFrame(r)); }
+  stage.sky.flash = 0;
+  if (camp) { camp.thing.removeFromParent(); stage.pool.remove(camp.light); stage.world.fires.length = 0; }
   if (lamp) stage.pool.remove(lamp);
   cast_.forEach((f) => f());
 }

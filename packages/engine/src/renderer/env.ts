@@ -18,10 +18,28 @@ export const env = {
   fogBase: uniform(20),
   fogFalloff: uniform(0.045),
   mist: uniform(0.3),
+  /** Rain reaching the ground here, 0..1. */
+  rain: uniform(0),
+  /** Fresh snow lying below the permanent snow line, 0..1. */
+  snow: uniform(0),
+  /** World height above which snow always lies. */
+  snowLine: uniform(104),
+  /** Lightning, 0..1, and the direction it came from. */
+  flash: uniform(0),
+  flashDir: uniform(new THREE.Vector3(0, 0.3, 1)),
+  /** Colour times intensity of the sun or moon, before cloud shadow. */
+  key: uniform(new THREE.Color(1, 1, 1)),
+  /** Strength of drifting cloud shadows, and of light broken up by a canopy overhead. */
+  cloudShadow: uniform(0),
+  canopy: uniform(0),
+  indoor: uniform(0),
   cloud: uniform(0.6),
   /** Position of the local player, used to bend undergrowth. */
   focus: uniform(new THREE.Vector3()),
 };
+
+/** Shading features that are compiled in or out. Set once, before any material is built. */
+export const features = { parallax: false, detail: false, volumetric: false, volumeSteps: 12 };
 
 let noiseTex: THREE.DataTexture | null = null;
 /** Tileable noise: R is fbm, G a second fbm, B fine detail. Far cheaper than evaluating noise per pixel. */

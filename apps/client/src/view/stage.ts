@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { Assets } from '@nocturne/engine/assets/assets';
 import { Atmosphere } from '@nocturne/engine/renderer/atmosphere';
 import { LightPool } from '@nocturne/engine/renderer/lightPool';
-import { env } from '@nocturne/engine/renderer/env';
+import { env, features } from '@nocturne/engine/renderer/env';
 import { NocturneRenderer } from '@nocturne/engine/renderer/nocturneRenderer';
 import { QUALITY, type Preset, type Quality } from '@nocturne/engine/renderer/quality';
 import { clamp, smoothstep } from '@tln/shared/math';
@@ -21,7 +21,7 @@ const WEATHER: Record<Weather, { cloud: number; mist: number; rain: number; stor
 export class Stage {
   readonly renderer: NocturneRenderer;
   readonly assets = new Assets('assets/');
-  readonly lib = new Library(this.assets);
+  readonly lib: Library;
   readonly quality: Quality;
   readonly pool: LightPool;
   readonly sky: Atmosphere;
@@ -29,12 +29,14 @@ export class Stage {
   time = 0;
   /** Smoothed weather, so that conditions change gradually. */
   readonly now = { ...WEATHER.overcast };
-  onThunder: () => void = () => {};
+  onThunder: (metres: number) => void = () => {};
   private readonly look = new THREE.Vector3();
   private bolt = 9;
 
   constructor(canvas: HTMLCanvasElement, readonly map: WorldMap, preset: Preset, o: { webgl?: boolean } = {}) {
-    this.quality = QUALITY[preset];
+    this.quality = QUALITY[preset]; const q = this.quality;
+    Object.assign(features, { parallax: q.parallax, detail: q.detail, volumetric: q.volumeSteps > 0, volumeSteps: q.volumeSteps });
+    this.lib = new Library(this.assets);
     this.renderer = new NocturneRenderer(canvas, this.quality, o.webgl);
     const { scene } = this.renderer;
     this.pool = new LightPool(scene, this.quality.lights, this.quality.lanternShadow);
@@ -55,13 +57,15 @@ export class Stage {
     n.cloud += (w.cloud - n.cloud) * k; n.mist += (w.mist - n.mist) * k; n.rain += (w.rain - n.rain) * k; n.storm += (w.storm - n.storm) * k;
     const light = daylightAt(s.t, s.duskAt, s.nightAt), dusk = smoothstep(s.duskAt - 0.05, s.duskAt + 0.02, s.t) * (1 - smoothstep(s.nightAt - 0.035, s.nightAt, s.t)) + Math.max(0, 1 - s.t / 0.035) * 0.55 + smoothstep(0.985, 1, s.t) * 0.55;
     const night = clamp(1 - light - dusk * 0.35), region = this.map.region(focus.x, focus.z), cam = this.renderer.camera;
-    if (n.storm > 0.5 && (this.bolt -= dt) < 0) { this.bolt = 6 + Math.random() * 16; this.sky.flash = 1; this.onThunder(); }
+    if (n.storm > 0.5 && (this.bolt -= dt) < 0) { this.bolt = 6 + Math.random() * 16; this.onThunder(this.sky.strike(cam.position)); }
     env.wet.value = s.wet; (env.focus.value as THREE.Vector3).copy(focus);
-    const inside = this.indoor(focus);
-    this.sky.update({ sun: sunHeight(s.t, s.nightAt), arc: clamp(s.t / s.nightAt), night, dusk: clamp(dusk), ...n, baseY: this.map.height(focus.x, focus.z) - 1, regional: region === 'gravehaven' ? 0.75 : region === 'wychwood' ? 1.25 : region === 'abbey' ? 0.6 : 1, indoor: inside }, focus, this.time, cut ? 100 : dt);
+    const inside = this.indoor(focus), { terrain } = this.map, forest = clamp(this.map.forest(focus.x, focus.z) * 1.15 - 0.1) * (region === 'gravehaven' || region === 'abbey' ? 0 : 1);
+    // Rain turns to snow as the road climbs towards the abbey.
+    const cold = smoothstep(84, 104, focus.y), wetSky = Math.max(n.rain, 0), above = terrain.height(focus.x, focus.z);
+    this.sky.update({ sun: sunHeight(s.t, s.nightAt), arc: clamp(s.t / s.nightAt), night, dusk: clamp(dusk), ...n, baseY: above - 1, mistiness: region === 'gravehaven' ? 0.55 : region === 'abbey' ? 0.7 : 1, forest, cold, regional: region === 'gravehaven' ? 0.75 : region === 'wychwood' ? 1.25 : region === 'abbey' ? 0.6 : 1, indoor: inside }, focus, this.time, cut ? 100 : dt);
     this.sky.dome.position.copy(cam.position);
     cam.getWorldDirection(this.look);
-    this.world.update(focus, { dt: cut ? 100 : dt, lampsLit: light < 0.62 || n.rain > 0.5, rain: n.rain * (1 - inside), gateOpen: s.gate, day: s.t < s.duskAt - 0.01 && s.t > 0.02, budget: cut ? 1000 : 6 });
+    this.world.update(focus, { dt: cut ? 100 : dt, lampsLit: light < 0.62 || n.rain > 0.5, rain: wetSky * (1 - inside) * (1 - cold), snow: (wetSky + 0.16) * cold * (1 - inside), leaves: forest * (0.45 + n.storm * 0.5) * (1 - cold), flies: forest * clamp(dusk + night * 0.6) * (n.rain > 0.2 ? 0 : 1) * (1 - cold), time: this.time, gateOpen: s.gate, day: s.t < s.duskAt - 0.01 && s.t > 0.02, budget: cut ? 1000 : 6 });
     if (cut) this.pool.settle(cam.position, this.look, this.time); else this.pool.update(cam.position, this.look, this.time, dt);
   }
   /** 1 inside a roofed church. */

@@ -5,7 +5,7 @@ import type { Quality } from '@nocturne/engine/renderer/quality';
 import { GATE } from '@tln/game/world/gravehaven';
 import { CHUNK, type LightSpot } from '@tln/game/world/types';
 import type { WorldMap } from '@tln/game/world/worldMap';
-import { Crows, Flames, lampHalos, Precipitation, Smoke } from './effects';
+import { Crows, Drift, Flames, lampHalos, Precipitation, Smoke, Splashes } from './effects';
 import { Flora, isFlora } from './flora';
 import { GeometryPool } from './geometry';
 import { TILES, type Library } from './library';
@@ -24,6 +24,8 @@ export class WorldView {
   readonly sky = new Precipitation();
   readonly smoke = new Smoke();
   readonly crows = new Crows();
+  readonly drift = new Drift();
+  readonly splashes = new Splashes();
   private readonly chimneys = new Map<string, { x: number; y: number; z: number }[]>();
   /** Extra flames for this frame, such as campfires. */
   readonly fires: { x: number; y: number; z: number; s: number }[] = [];
@@ -43,7 +45,7 @@ export class WorldView {
     this.statics = new ChunkStreamer(CHUNK, viewRadius * 1.15, (cx, cz, key) => this.loadStatics(cx, cz, key), (key) => { this.drop(`s${key}`); this.fine.delete(key); });
     for (const l of map.lights) this.lamps.push({ l, s: pool.add({ ...l, flicker: FLICKER[l.kind] }) });
     for (const p of map.settlements) { if (p.kind === 'brazier') this.torches.push({ x: p.x, y: p.y + 0.95, z: p.z, s: 0.85 }); }
-    this.root.add(this.flames.mesh, lampHalos(map.lights), this.sky.rain, this.sky.motes, this.smoke.mesh, this.crows.mesh, this.river());
+    this.root.add(this.flames.mesh, lampHalos(map.lights), this.sky.rain, this.sky.motes, this.smoke.mesh, this.crows.mesh, this.drift.group, this.splashes.mesh, this.river());
   }
   async load(): Promise<void> {
     await Promise.all([this.flora.load(), this.sculptures()]);
@@ -82,7 +84,7 @@ export class WorldView {
       if (!this.statics.loaded.has(key) || this.fine.get(key) !== fine) { parts.forEach((p) => p.geo.dispose()); return; }
       this.drop(`s${key}`);
       const g = new THREE.Group();
-      for (const p of parts) { const m = new THREE.Mesh(p.geo, this.lib.get(p.mat)); m.castShadow = !['flame', 'wax', 'ember', 'pane', 'stained', 'leaf_ivy', 'iron', 'flag'].includes(p.mat); m.receiveShadow = true; m.position.set(ox, 0, oz); g.add(m); }
+      for (const p of parts) { const m = new THREE.Mesh(p.geo, this.lib.get(p.mat)); m.castShadow = !['flame', 'wax', 'ember', 'pane', 'stained', 'leaf_ivy', 'iron', 'flag', 'beam'].includes(p.mat); m.receiveShadow = true; m.position.set(ox, 0, oz); g.add(m); }
       this.groups.set(`s${key}`, g); this.root.add(g);
       if (parts.marks.length) { this.chimneys.set(`s${key}`, parts.marks.map((m) => ({ x: m.x + ox, y: m.y, z: m.z + oz }))); this.emit(); }
     });
@@ -92,7 +94,7 @@ export class WorldView {
   private river(): THREE.Mesh {
     const pos: number[] = [], idx: number[] = [], t = this.map.terrain;
     for (let i = 0; i <= 200; i++) { const x = -1000 + i * 10, z = t.riverLine(x); pos.push(x, t.riverY, z - 15, x, t.riverY, z + 15); if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2)); g.setIndex(idx);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: pos.length / 3 }, (_, i) => [i >> 1, i % 2]).flat(), 2)); g.setIndex(idx);
     const m = new THREE.Mesh(g, this.lib.get('water')); m.receiveShadow = true; m.frustumCulled = false;
     return m;
   }
@@ -100,7 +102,7 @@ export class WorldView {
   get pending(): number { return this.geo.pending + this.backlog; }
   private backlog = 1;
 
-  update(c: THREE.Vector3, o: { dt: number; lampsLit: boolean; rain: number; gateOpen: boolean; day: boolean; budget?: number }): void {
+  update(c: THREE.Vector3, o: { dt: number; lampsLit: boolean; rain: number; gateOpen: boolean; day: boolean; snow: number; leaves: number; flies: number; time: number; budget?: number }): void {
     this.focus.copy(c);
     const budget = o.budget ?? 6;
     this.backlog = this.geo.pending > 24 ? this.backlog : this.terrain.update([c], budget) + this.statics.update([c], budget);
@@ -111,6 +113,7 @@ export class WorldView {
     for (const t of this.torches) if ((t.x - c.x) ** 2 + (t.z - c.z) ** 2 < 180 ** 2) this.flames.put(t.x, t.y, t.z, t.s);
     for (const f of this.fires) this.flames.put(f.x, f.y, f.z, f.s);
     this.flames.end();
+    this.drift.set('snow', o.snow); this.drift.set('leaves', o.leaves); this.drift.set('flies', o.flies); this.splashes.update(c, o.rain, o.time, o.dt > 1 ? 0.3 : o.dt, (x, z) => this.map.height(x, z));
     this.sky.set(o.rain); this.crows.update(c, o.day && o.rain < 0.3, o.dt);
     const ty = o.gateOpen ? 6.4 : 0;
     this.gateY += Math.max(-o.dt * 2.6, Math.min(o.dt * 1.2, ty - this.gateY));

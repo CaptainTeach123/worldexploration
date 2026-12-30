@@ -36,17 +36,23 @@ export class Cast {
         const mat = o.material as THREE.MeshStandardMaterial; mat.metalness = m === 'guard' ? 0.45 : 0.08; mat.roughness = Math.max(0.75, mat.roughness); mat.envMapIntensity = 0.5; mat.side = THREE.FrontSide;
         if (m !== 'hound') mat.color.setScalar(STYLES[m].tone);
         if (m === 'hound') { mat.metalness = 0; mat.roughness = 0.9; mat.color.setScalar(0.5); }
+        this.track(mat);
       });
       this.models.set(m, g.scene);
     })]);
     this.motion = new MotionLibrary(file, SkeletonUtils.clone(this.models.get('hunter')!));
     for (const w of ['sword', 'spear', 'axe', 'crossbow', 'lantern'] as const) this.gear.set(w, this.buildGear(w));
   }
+  private readonly skins: { m: THREE.MeshStandardMaterial; r: number; c: THREE.Color }[] = [];
+  /** Rain soaks into cloth and hide: darker, and shining. */
+  soak(wet: number): void { for (const s of this.skins) { s.m.roughness = s.r * (1 - wet * 0.5); s.m.color.copy(s.c).multiplyScalar(1 - wet * 0.32); } }
+  private track(m: THREE.MeshStandardMaterial): void { this.skins.push({ m, r: m.roughness, c: m.color.clone() }); }
   spawn(kind: string, look = 0): Actor {
     if (kind === 'hound') return new Hound(this.models.get('hound')!);
     const m = (kind === 'npc' ? (look === 5 || look === 6 || look === 1 ? 'guard' : [2, 9].includes(look) || (look >= 20 && look % 5 === 1) || (look >= 20 && look % 5 === 3) ? 'townswoman' : 'townsman') : kind === 'player' ? 'hunter' : kind) as Exclude<Model, 'hound'>;
     const o = SkeletonUtils.clone(this.models.get(m)!);
-    if (kind === 'npc') { const h = ((look * 47) % 17) / 17, t = STYLES[m].tone * (0.75 + h * 0.5); o.traverse((c) => { if (c instanceof THREE.Mesh) { const mt = (c.material as THREE.MeshStandardMaterial).clone(); mt.color.setRGB(t * (0.9 + 0.25 * ((look * 31) % 7) / 7), t, t * (0.8 + 0.35 * ((look * 13) % 5) / 5)); c.material = mt; } }); }
+    if (kind === 'npc') { const h = ((look * 47) % 17) / 17, t = STYLES[m].tone * (0.75 + h * 0.5); o.traverse((c) => { if (c instanceof THREE.Mesh) { const mt = (c.material as THREE.MeshStandardMaterial).clone(); mt.color.setRGB(t * (0.9 + 0.25 * ((look * 31) % 7) / 7), t, t * (0.8 + 0.35 * ((look * 13) % 5) / 5)); c.material = mt; } });
+    if (kind === 'npc' && this.skins.length < 400) o.traverse((c) => { if (c instanceof THREE.Mesh) this.track(c.material as THREE.MeshStandardMaterial); }); }
     return new Humanoid(o, STYLES[m], this.motion, (n) => this.gear.get(n)!.clone());
   }
 

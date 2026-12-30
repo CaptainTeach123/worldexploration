@@ -19,4 +19,8 @@ Northern European Gothic of the 14th century, weathered and structurally believa
 
 **Type:** IM Fell English for titles and voices, Cormorant Garamond for everything else. No frames, no gold ornament.
 
+**Weather is a character.** Each kind changes sight, sound and footing. The land grows colder towards the abbey, and arriving means walking into snow.
+
+**Dusk is two colours,** warm towards the sun and blue away from it. If a dusk frame reads as one hue, it is wrong.
+
 **Creatures** must be recognisable in silhouette: a pony-sized hound with an open ribcage, a walking oak with standing stones on its shoulders, and a hooded figure that is slightly too tall.

@@ -42,6 +42,7 @@ export function buildChurch(b: MeshBuilder, pl: Placement): void {
         b.mat('ashlar').extrude(rect(-bay / 2, 0, bay / 2, naveH), [arch(aw, ah, 0, 0.02), arch(cw, ch, 0, cy)], -0.45, 0.45, { edges: false });
         hood(b, 0, 0, aw, ah, 0.45, 2, 0.14); b.push().rotY(Math.PI); hood(b, 0, 0, aw, ah, 0.45, 2, 0.14); b.pop();
         tracery(b, 0, cy, cw, ch, 0, 3, lit); b.mat('ashlar'); hood(b, 0, cy, cw, ch, 0.45, 1);
+        beam(b, pl.yaw, s, cw * 0.8, cy + 0.4, ch * 0.92);
         // Blind triforium.
         b.push().rotY(Math.PI); b.mat('ashlar', 0.8); for (let k = 0; k < 5; k++) b.moulding(shift(archPath(0.85, 1.7, 1, 4), -2.1 + k * 1.05, aisleH + 0.75), -0.12, 0.45, 0.62); b.box(0, aisleH + 0.45, 0.55, bay, 0.2, 0.3, 0.05).box(0, aisleH + 2.7, 0.55, bay, 0.2, 0.3, 0.05); b.pop();
         b.mat('ashlar').box(0, naveH - 0.3, 0.55, bay, 0.3, 0.34, 0.08); parapet(b, -bay / 2, bay / 2, naveH, 0.4, 0.95);
@@ -131,6 +132,12 @@ function jag(x0: number, x1: number, h: number, r: () => number): [number, numbe
   const n = 7, out: [number, number][] = [[x0, 0], [x1, 0]];
   for (let i = 0; i <= n; i++) out.push([x1 + ((x0 - x1) * i) / n, h * (0.72 + r() * 0.36)]);
   return out;
+}
+/** Sunbeam prism. Every vertex sits on the window, and the shader pushes the far end along the light. Colour carries the wall's outward direction. */
+function beam(b: MeshBuilder, yaw: number, s: number, w: number, y: number, h: number): void {
+  b.mat('beam').tint(Math.cos(yaw) * s * 0.5 + 0.5, -Math.sin(yaw) * s * 0.5 + 0.5, 0);
+  const c: [number, number][] = [[-w / 2, y], [w / 2, y], [w / 2, y + h * 0.8], [0, y + h], [-w / 2, y + h * 0.8]];
+  for (let i = 0; i < 5; i++) { const p = c[i], q = c[(i + 1) % 5]; for (let k = 0; k < 4; k++) b.quad([p[0], p[1], -0.5], [q[0], q[1], -0.5], [q[0], q[1], -0.5], [p[0], p[1], -0.5], [[i / 5, k / 4], [(i + 1) / 5, k / 4], [(i + 1) / 5, (k + 1) / 4], [i / 5, (k + 1) / 4]]); }
 }
 function roof(b: MeshBuilder, w: number, d: number, y: number, rise: number): void {
   const X = w / 2 + 0.25, Z = d / 2, L = Math.hypot(X, rise), T = 2.8;

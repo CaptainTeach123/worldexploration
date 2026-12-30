@@ -35,13 +35,13 @@ export class Specks {
     m.colorNode = c.rgb; m.opacityNode = smoothstep(0.5, 0.2, uv().sub(0.5).length()).mul(c.a);
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), m, cap); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.renderOrder = 7;
   }
-  burst(x: number, y: number, z: number, n: number, kind: 'blood' | 'spark' | 'ember' | 'dust'): void {
-    const K = { blood: [2.6, 0.045, 0.7, 9, [0.13, 0.008, 0.006]], spark: [5, 0.022, 0.35, 6, [6, 3.6, 1.4]], ember: [0.5, 0.02, 2.4, -0.5, [5, 1.7, 0.4]], dust: [1.3, 0.35, 1.5, -0.1, [0.05, 0.05, 0.055]] } as const, [v, s, life, g, c] = K[kind];
+  burst(x: number, y: number, z: number, n: number, kind: 'blood' | 'spark' | 'ember' | 'dust' | 'breath'): void {
+    const K = { blood: [2.6, 0.045, 0.7, 9, [0.13, 0.008, 0.006]], spark: [5, 0.022, 0.35, 6, [6, 3.6, 1.4]], ember: [0.5, 0.02, 2.4, -0.5, [5, 1.7, 0.4]], dust: [1.3, 0.35, 1.5, -0.1, [0.05, 0.05, 0.055]], breath: [0.16, 0.12, 1.5, -0.12, [0.2, 0.22, 0.25]] } as const, [v, s, life, g, c] = K[kind];
     for (let i = 0; i < n && this.live.length < this.cap; i++) { const a = Math.random() * 6.283, u = Math.random() * 2 - 0.4, k = v * (0.4 + Math.random()); this.live.push({ x, y, z, vx: Math.sin(a) * k, vy: u * k * 0.8 + (kind === 'ember' ? 0.8 : 0), vz: Math.cos(a) * k, t: 0, life: life * (0.6 + Math.random() * 0.7), s: s * (0.6 + Math.random()), g, c }); }
   }
   update(dt: number): void {
     let n = 0;
-    for (let i = this.live.length - 1; i >= 0; i--) { const p = this.live[i]; p.t += dt; if (p.t > p.life) { this.live[i] = this.live[this.live.length - 1]; this.live.pop(); continue; } p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const k = p.t / p.life; this.pos.setXYZW(n, p.x, p.y, p.z, p.s * (1 + (p.s > 0.2 ? k * 2 : 0))); this.col.setXYZW(n, p.c[0], p.c[1], p.c[2], (1 - k) * (p.s > 0.2 ? 0.4 : 1)); n++; }
+    for (let i = this.live.length - 1; i >= 0; i--) { const p = this.live[i]; p.t += dt; if (p.t > p.life) { this.live[i] = this.live[this.live.length - 1]; this.live.pop(); continue; } p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const k = p.t / p.life; this.pos.setXYZW(n, p.x, p.y, p.z, p.s * (1 + (p.s > 0.06 ? k * 2.4 : 0))); this.col.setXYZW(n, p.c[0], p.c[1], p.c[2], (1 - k) * (p.s > 0.2 ? 0.4 : p.s > 0.06 ? 0.14 : 1)); n++; }
     this.mesh.count = n; this.pos.needsUpdate = true; this.col.needsUpdate = true;
   }
 }

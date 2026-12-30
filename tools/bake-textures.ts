@@ -2,6 +2,7 @@
  * Bakes every surface of the game from code: original, tileable PBR sets.
  *   <name>_c.webp  sRGB albedo with cavity shading
  *   <name>_n.webp  RG = tangent normal, B = roughness
+ *   cobble_h_c.webp  height, for relief on paving
  * Foliage uses <name>_c.webp with alpha. Run with: npm run bake [-- name name]
  */
 import { spawn } from 'node:child_process';
@@ -183,6 +184,7 @@ async function bake(name: string, fn: Fn, strength: number): Promise<void> {
     for (let k = 0; k < 3; k++) c[i * 3 + k] = clamp(C[i * 3 + k] * cav, 0, 255);
     n[i * 3] = (nx / l * 0.5 + 0.5) * 255; n[i * 3 + 1] = (ny / l * 0.5 + 0.5) * 255; n[i * 3 + 2] = clamp(R[i]) * 255;
   }
+  if (name === 'cobble') { let lo = 9, hi = -9; for (const v of H) { lo = Math.min(lo, v); hi = Math.max(hi, v); } await sharp(Buffer.from(Uint8Array.from(H, (v) => ((v - lo) / (hi - lo)) * 255)), { raw: { width: N, height: N, channels: 1 } }).resize(512, 512).webp({ quality: 88 }).toFile(`${OUT}${name}_h_c.webp`); }
   const raw = { raw: { width: N, height: N, channels: 3 as const } };
   await sharp(c, raw).webp({ quality: 82 }).toFile(`${OUT}${name}_c.webp`);
   await sharp(n, raw).webp({ quality: 86, smartSubsample: true }).toFile(`${OUT}${name}_n.webp`);

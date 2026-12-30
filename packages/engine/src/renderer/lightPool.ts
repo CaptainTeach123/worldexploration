@@ -14,6 +14,10 @@ export class LightPool {
   /** xyz = position, w = radius; and rgb = colour times intensity. */
   readonly posU = uniformArray(Array.from({ length: 16 }, () => new THREE.Vector4()));
   readonly colU = uniformArray(Array.from({ length: 16 }, () => new THREE.Vector4()));
+  /** The few lights that matter most to fog around the camera, strongest first. */
+  readonly nearPos = uniformArray(Array.from({ length: 4 }, () => new THREE.Vector4()));
+  readonly nearCol = uniformArray(Array.from({ length: 4 }, () => new THREE.Vector4()));
+  private readonly rank: number[] = [];
   private readonly owner: (LightSource | null)[] = [];
   private readonly fade: number[] = [];
   private timer = 0;
@@ -58,6 +62,9 @@ export class LightPool {
       l.position.set(s.x, s.y, s.z); l.color.setRGB(s.r, s.g, s.b); l.intensity = k; l.distance = s.radius;
       P.set(s.x, s.y, s.z, s.radius); C.set(s.r * k, s.g * k, s.b * k, s.air ?? 1);
     }
+    const p = this.posU.array as THREE.Vector4[], c = this.colU.array as THREE.Vector4[], weight = (i: number): number => (i < this.count ? (c[i].x * (0.4 + 0.6 * c[i].w)) / (30 + (p[i].x - cam.x) ** 2 + (p[i].z - cam.z) ** 2) : 0);
+    this.rank.length = 0; for (let i = 0; i < this.count; i++) this.rank.push(i); this.rank.sort((a, b) => weight(b) - weight(a));
+    for (let k = 0; k < 4; k++) { const i = this.rank[k] ?? 0; (this.nearPos.array as THREE.Vector4[])[k].copy(p[i]); (this.nearCol.array as THREE.Vector4[])[k].copy(c[i]).multiplyScalar(k < this.count ? 1 : 0); }
   }
   /** Apply immediately, without fades. Used when the camera cuts. */
   settle(cam: THREE.Vector3, look: THREE.Vector3, time: number): void { this.timer = 0; this.owner.fill(null); this.fade.fill(0); for (let i = 0; i < 4; i++) this.update(cam, look, time, 0.5); }

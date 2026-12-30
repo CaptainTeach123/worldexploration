@@ -4,6 +4,8 @@ import { makeRng, noise2, range, type Rng } from '@tln/shared/math';
 /** detail 1 is the near mesh, 0 the distant one. */
 export function buildTree(b: MeshBuilder, kind: string, seed: number, detail: 0 | 1): void {
   const r = makeRng(seed);
+  // Trunks darken towards the root, where moss and shade gather.
+  b.grimeBase = -0.5;
   if (kind === 'pine') return pine(b, r, detail);
   if (kind === 'sapling') return sapling(b, r, detail);
   broadleaf(b, r, seed, detail, kind);

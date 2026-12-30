@@ -31,7 +31,7 @@ export class Game {
   private readonly specks = new Specks();
   private readonly v = new THREE.Vector3(); private readonly f = new THREE.Vector3(); private readonly focus = new THREE.Vector3();
   private last = 0; private shake = 0; private danger = 0; private target: EntityState | null = null; private frame = 0; private camD = 3.3; private hurt = 0;
-  private readonly res = new DynamicResolution(); private readonly touch: HTMLElement; private debug = false; private pingT = 0; private running = true; private intro = 1;
+  private readonly res = new DynamicResolution(); private readonly touch: HTMLElement; private debug = false; private pingT = 0; private breathT = 0; private running = true; private intro = 1;
 
   constructor(readonly stage: Stage, readonly cast: Cast, readonly s: Session, ui: HTMLElement, canvas: HTMLCanvasElement, o: { audio: AudioEngine | null; touch: boolean; adaptive: boolean }) {
     this.audio = o.audio; this.hud = new Hud(ui, o.touch); this.input = new Input(canvas, BINDS); this.adaptive = o.adaptive;
@@ -43,7 +43,8 @@ export class Game {
     this.hud.onUse = (item) => s.net.send({ t: 'use', item }); this.hud.onEquip = (weapon) => s.net.send({ t: 'equip', weapon }); this.hud.onClose = () => { this.input.enabled = true; if (!o.touch) this.input.lock(); };
     s.controls = () => this.command();
     s.events.on('game', (e) => this.onEvent(e));
-    stage.onThunder = () => { setTimeout(() => this.audio?.flat('stomp', 0.5, 0.35), 900 + Math.random() * 2200); };
+    // Thunder follows the flash at the speed of sound.
+    stage.onThunder = (m) => { setTimeout(() => this.audio?.flat('stomp', 0.75 - m / 1600, 0.3), (m / 343) * 1000); };
     if (this.audio) this.audio.occlusion = (x, y, z) => { const c = stage.renderer.camera.position, d = Math.hypot(x - c.x, y - c.y, z - c.z); if (d < 1 || d > 90) return d > 90 ? 0.5 : 0; return s.col.phys.raycast(c.x, c.y, c.z, (x - c.x) / d, (y - c.y) / d, (z - c.z) / d, d) < d - 1 ? 0.75 : 0; };
   }
   private readonly adaptive: boolean;
@@ -104,6 +105,9 @@ export class Game {
     }
     for (const [id, v] of this.views) if (!s.remotes.has(id)) this.drop(id, v);
     this.specks.update(dt);
+    if (this.frame % 20 === 0) this.cast.soak(clamp(stage.now.rain * (1 - stage.indoor(this.focus)) * 1.2));
+    // Breath hangs in the air at night and in the high country.
+    if (now > this.breathT && self.hp > 0) { this.breathT = now + (speed > 4 ? 1300 : 3300); if (stage.night > 0.55 || s.view.y > 88) { const f = s.view.yaw; this.specks.burst(s.view.x + Math.sin(f) * 0.24, s.view.y + 1.62, s.view.z + Math.cos(f) * 0.24, 5, 'breath'); } }
 
     // Interaction.
     this.target = null; let bd = 3.3;
