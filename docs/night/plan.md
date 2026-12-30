@@ -1,5 +1,7 @@
 # The new night: one plan over three designs
 
+> **Sections 10 and 11 at the end were added by the user later and win over everything before them:** being struck and dying, and who the small demons are.
+
 Read this first, then `design-swarm.md` (S), `design-loot.md` (L) and `design-growth.md` (G). **Where this page differs, this page wins.** Whatever it does not mention stands as designed. `R/`, `S/`, `G/`, `T/`, `B/` are the paths used there.
 
 **How sure things are**
@@ -412,3 +414,26 @@ Weight comes from more than the pose: a few hundredths of a second of standing s
 **In the rules** nothing changes that is not in 6.2: the picture follows what the server says (`HitEvent` with strength and direction, health, the kind of harm). Several can die in one snapshot. Nobody loses the control of their own character for the sake of a picture.
 
 **Tests:** each kind has its flinch, its throw and its deaths, from four sides; no foot or body below the ground or in a wall; nothing jumps between being struck, thrown and dead; no garbage while twelve die at once. Film strips of all of them, looked at.
+
+---
+
+## 11. Added by the user after the plan was approved: who the small demons are
+
+Their words, in this order: **"I like the demon dog but not the tall one"** (the picture of the Ribling and that of the Gleaner), then **"I also want more humanoid shade demons that have voice lines that are ethereal and taunt the player while they swarm them"**. This wins over anything above.
+
+| Kind | What becomes of it |
+|---|---|
+| **Ribling** | Stays as designed. Its picture is approved and a model is made |
+| **Murmur** (new, `EntityKind.Murmur`, small) | A humanoid shade: the shadow of somebody who died on the road. As tall as a person, slender, black, half smoke, pale eyes. **It comes first, in stage 2, together with the Ribling, and in the place of the Gleaner.** Of the small bodies of a wave about two in five are Murmurs |
+| **Gleaner** | Its look is refused: it was a giant. What it *does*, hooking somebody and dragging them out of the company, stays for stage 3, in a small body that the user still has to choose |
+
+**The Murmur in a fight.** Health, speed and turns between the Ribling and the Gleaner of 4.1. It walks like somebody one used to know, a little too slowly, and is suddenly nearer: it goes out like a candle and stands again up to 3 m on, never closer than 3 m to a player, never into a wall, never behind the back of somebody without the sound of it. One announced blow with both hands (a short cone), and one that costs breath and light instead of health: it leans in and whispers, a small circle, and whoever stays in it loses 20 breath and their lantern burns low for some seconds. Stand-in until its model is there: the bodies of townsfolk, black, with the edge of the Professor's shadow form if that is in the tree, otherwise the darkest dye, eyes pale.
+
+**They speak.** While a pack stalks, circles and swarms, its Murmurs taunt. That is not decoration: it tells what the pack has in mind, and to whom.
+- **When:** stalking (seldom, from the edge of hearing, from the wrong side), the choice of a prey, somebody alone, somebody hurt, a lantern gone out, somebody down, a healer healing, the Professor as her shadow, before the rush (then silence), when one of theirs falls, first light.
+- **To whom:** the one they have chosen hears it close and clear; the others hear a murmur that they cannot make out. It is spoken by calling (the soldier's brother at the gate, the merchant's contract, the farmer's field, the cook's last supper, the Professor's pupil), never by a name typed by a player.
+- **How often:** one voice at a time for each player, never the same line within a night, at least 7 s between two lines while they stalk and 4 s while they swarm, nothing over a line of a person or over the announced sound of a blow.
+- **How it sounds:** ethereal: a whisper and a voice laid over each other, a little apart, with a tail that begins before the word. Made in the game from dry recordings (`Game/Sound`): a second quieter copy some milliseconds late and slightly lower, a low-pass that opens as it nears, reverb by the place. The words are also shown, small, pale and crooked, at the side they come from, and can be switched off.
+- **In the rules** the server says which kind of moment it is and to whom (an event with the pack, the moment and the player, no text). The client picks the line. Files are `taunt_<moment>_<n>` and `taunt_<moment>_<calling>_<n>` under `Art/Sound/Voice`. Until they are recorded the words are only shown. The list of lines is written by the builder of stage 2 into `tools/unity/taunts.txt` (about 60, short, plain, quiet, cruel without filth, in the voice of the game), and recorded afterwards.
+
+**Tests:** never two voices for one player at once, the pauses, no line twice, silence before the rush, every moment has at least four lines, every calling at least three of its own, a guest hears what concerns them.
