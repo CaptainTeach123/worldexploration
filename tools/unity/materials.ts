@@ -20,7 +20,7 @@ const used = new Set((JSON.parse(readFileSync(`${ART}Meshes/catalog.json`, 'utf8
 for (const [k, s] of Object.entries(SURF)) out[k] = { kind: 'surface', ...set('Surfaces', s.tex), tile: s.tile, uvInMetres: true, vertexColour: true, castShadows: !SHADOWLESS.includes(k), doubleSided: !!s.doubleSided, metallic: s.metal ?? 0, roughness: s.rough ?? 1, normalStrength: s.normal ?? 1, tint: rgb(s.tint ?? 0xffffff), moss: s.moss, porous: s.porous, puddles: s.puddles, hideRepeat: s.loose, grain: s.grain };
 // The dressing: polished dark stone, iron that casts a shadow, open earth and standing water. See tools/unity/dressing.
 out.marble = { ...out.dressed, normalStrength: 0.42, moss: 0.3, roughness: 0.92 }; out.grille = { ...out.iron, castShadows: true, roughness: 0.8 }; out.soil = { ...out.timber, ...set('Surfaces', 'mud'), tile: 3.1, moss: 0.08, porous: 0.6 };
-out.film = { kind: 'plain', vertexColour: true, castShadows: false, color: [0.0065, 0.0075, 0.0085], roughness: 0.2, metallic: 0 };
+out.film = { kind: 'plain', vertexColour: true, castShadows: false, color: [0.0065, 0.0075, 0.0085], roughness: 0.3, metallic: 0 };
 // The detail pass: see tools/unity/detail. A sway below 0 swings the whole mesh about its origin, by that many radians in a full wind.
 out.linen = { ...out.cloth, sway: 0.16 }; out.stream = { ...out.film, roughness: 0.06, flow: 0.55 }; out.glaze = { ...out.film, color: [0.0195, 0.0225, 0.0255], roughness: 0.14 };
 for (const [k, from, reach] of [['hang_iron', 'grille', 0.16], ['hang_board', 'board', 0.16], ['hang_cloth', 'cloth', 0.16]] as const) out[k] = { ...out[from], castShadows: true, sway: -reach };

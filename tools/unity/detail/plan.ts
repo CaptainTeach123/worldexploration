@@ -55,9 +55,9 @@ export function detailed(): Detail {
 
   /** Low solid things that would vanish into a slope. */
   const LOWLY = new Set(['chattel', 'coldcamp', 'barrow', 'mortar']);
-  const woods = new Map<string, Placement[]>();
+  const woods = new Map<string, readonly Placement[]>();
   /** Whether a trunk or a rock of the wild wood stands there. */
-  const grown = (x: number, z: number, r: number): boolean => { if (Math.hypot(x, z) < 170) return false; const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = `${cx + i},${cz + j}`; let l = woods.get(k); if (!l) woods.set(k, (l = base.scatter(cx + i, cz + j))); if (l.some((t) => t.kind !== 'sapling' && Math.hypot(t.x - x, t.z - z) < ({ oak: 0.95, oldoak: 2, pine: 0.5, dead: 0.55, rock: 1.05 }[t.kind] ?? 0.5) * t.scale + r)) return true; } return false; };
+  const grown = (x: number, z: number, r: number): boolean => { if (Math.hypot(x, z) < 170) return false; const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = `${cx + i},${cz + j}`; const l = woods.get(k) ?? base.scatter(cx + i, cz + j); woods.set(k, l); if (l.some((t) => t.kind !== 'sapling' && Math.hypot(t.x - x, t.z - z) < ({ oak: 0.95, oldoak: 2, pine: 0.5, dead: 0.55, rock: 1.05 }[t.kind] ?? 0.5) * t.scale + r)) return true; } return false; };
   /** Sets a thing on the ground where it has room. `need` 0 lets small things of one scene stand close together. */
   const put = (kind: string, x: number, z: number, yaw: number, p?: Record<string, number>, o: { scale?: number; near?: number; steep?: number } = {}): boolean => {
     const k = DETAIL_KINDS[kind], R = k.room * (o.scale ?? 1); if (grown(x, z, R * 0.6)) return false;

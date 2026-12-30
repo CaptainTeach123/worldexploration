@@ -33,4 +33,8 @@
 - **Open doors cannot be entered.** Eighteen houses show a room behind an open door, and the whole house is still one solid. Nothing tells the player so.
 - **Shutters and doors do not move yet.** The server says which are open, and `NightWorld.HouseTold` passes it on. So far it only changes the light in the windows, since the shutters are part of the mesh of each house.
 - **Rooms behind panes are guessed.** The shader places floors by the usual storey height, so in grand houses a floor can lie up to 0.7 m too low.
-@@CLIP@@
+- **Small clipping that remains,** measured by `unity/Tools/ClipAudit`: 2 pairs of things through one another with 1.2 m of seam, 7 things that hang in the air by at most 7 cm, 5 that sink too far, wing tips of 16 statues and a few awnings and antlers that a head can touch, arches under the bridge where only a swimmer could come, and 180 solids that reach 15 to 37 cm past what is seen, half of them barricades, posts and house fronts.
+- **Twenty plants have their root in the edge of a thing.**
+- **About 110 square metres of masonry share a plane within a fifth of a millimetre,** over all houses together, and may flicker there.
+- **The lantern in the hand is brighter than the lamps of the streets.** `LampField` was lowered to 3.3 so that streets do not drown in amber. `Glow` still has 5.2 and says that both are the same.
+- **Crowns of trees cost overdraw.** Among the Nine Reproaches leaves would cover the picture about 22 times over. HDRP tests them in the depth pass and shades them once, but nobody has measured it.

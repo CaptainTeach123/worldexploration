@@ -415,7 +415,7 @@
    "vertexColour": true,
    "castShadows": false,
    "color": [0.0065,0.0075,0.0085],
-   "roughness": 0.2,
+   "roughness": 0.3,
    "metallic": 0
   },
   "linen": {

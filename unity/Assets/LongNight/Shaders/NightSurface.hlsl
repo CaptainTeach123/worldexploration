@@ -112,7 +112,8 @@ void NightWeather(FragInputs input, float3 p, float height, float porous, float 
     float up = saturate(face.y), wet = NightDrying(_LN_Weather.x + wetHere, height, up) * saturate(0.35 + up);
     float soak = wet * porous;
     s.baseColor *= lerp(1, 0.46, soak);
-    s.perceptualSmoothness = lerp(s.perceptualSmoothness, max(s.perceptualSmoothness, 0.62 + 0.16 * height), soak);
+    // Damp stone has a broad sheen. Smoother than this, the moon burns a white pool of several metres into the street.
+    s.perceptualSmoothness = lerp(s.perceptualSmoothness, max(s.perceptualSmoothness, 0.52 + 0.10 * height), soak);
 
     // Water gathers in the joints first, and then in shallow hollows that the noise describes.
     float2 hollow = NightNoise(p.xz * 0.045);

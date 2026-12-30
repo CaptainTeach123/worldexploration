@@ -25,6 +25,7 @@ import { build, REPLACED, STREWN } from './dressing/build';
 import { ANIMALS } from './detail/kit/animals';
 import { DETAIL_KINDS, isDetail } from './detail/solids';
 import { OPEN } from './detail/open';
+import type { Placement } from '@tln/game/world/types';
 import { placementId } from '@tln/game/world/worldMap';
 import { scene } from './prototypes';
 
@@ -41,7 +42,7 @@ function plain(l: Part[]): Part[] {
   const out: Part[] = [];
   for (const q of l) {
     const mat = q.mat.replace('!', ''), i = out.findIndex((o) => o.mat === mat); if (i < 0) { out.push({ ...q, mat }); continue; }
-    const o = out[i], n = o.attrs.position.a.length / 3; out[i] = { mat, attrs: Object.fromEntries(Object.entries(o.attrs).map(([k, v]) => [k, { a: Float32Array.from([...v.a, ...q.attrs[k].a]), n: v.n }])), index: [...Array.from(o.index), ...Array.from(q.index, (v) => v + n)] };
+    const o = out[i], n = o.attrs.position.a.length / 3; out[i] = { mat, attrs: Object.fromEntries(Object.entries(o.attrs).map(([k, v]) => [k, { a: Float32Array.from([...Array.from(v.a), ...Array.from(q.attrs[k].a)]), n: v.n }])), index: [...Array.from(o.index), ...Array.from(q.index, (v) => v + n)] };
   }
   return out;
 }

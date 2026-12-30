@@ -305,20 +305,20 @@ After an edit: `meshes.ts detail`, `materials.ts`, `world.ts`, `detail/life.ts`,
 
 | Place | Drawn | Sun or moon: before | after | Lamps, each frame: before | after | Once, when a lamp comes near | Draws | Layers of leaves |
 |---|---|---|---|---|---|---|---|---|
-| Saint Veyr's | 524 | 975 | 921 | 8,534 | 0 | 898 | 293 | 0.9 |
-| Paupers' field | 196 | 925 | 773 | 8,375 | 0 | 694 | 135 | 2.2 |
-| Burial garden | 783 | 1,324 | 1,156 | 6,899 | 0 | 130 | 226 | 2.7 |
-| Main street, north | 466 | 1,317 | 1,222 | 5,416 | 0 | 731 | 405 | 0.2 |
-| Main street, south | 400 | 1,364 | 1,315 | 5,335 | 0 | 736 | 366 | 0.2 |
-| West street | 350 | 1,493 | 1,470 | 4,935 | 0 | 705 | 375 | 0.1 |
-| East street | 464 | 1,515 | 1,515 | 4,001 | 0 | 572 | 390 | 0.4 |
-| The square | 656 | 1,871 | 1,821 | 2,967 | 0 | 424 | 262 | 0.0 |
-| Forest road | 665 | 2,141 | 604 | 2,142 | 0 | 646 | 133 | 9.0 |
-| Stones | 742 | 2,422 | 642 | 1,679 | 0 | 102 | 124 | 21.8 |
-| Last-Light Shrine | 243 | 511 | 226 | 3,560 | 0 | 49 | 112 | 2.3 |
-| Caravan camp | 684 | 1,850 | 532 | 1,671 | 0 | 214 | 149 | 5.8 |
-| Ruined chapel | 288 | 1,081 | 428 | 2,435 | 0 | 176 | 93 | 2.2 |
-| Toll bridge | 583 | 1,503 | 430 | 0 | 0 | 0 | 94 | 10.8 |
+| Saint Veyr's | 523 | 963 | 909 | 8,503 | 0 | 897 | 283 | 0.9 |
+| Paupers' field | 196 | 927 | 775 | 8,348 | 0 | 690 | 134 | 2.2 |
+| Burial garden | 782 | 1,321 | 1,153 | 6,891 | 0 | 129 | 223 | 2.7 |
+| Main street, north | 461 | 1,315 | 1,220 | 5,384 | 0 | 726 | 392 | 0.2 |
+| Main street, south | 399 | 1,364 | 1,315 | 5,340 | 0 | 736 | 364 | 0.2 |
+| West street | 352 | 1,496 | 1,473 | 4,947 | 0 | 707 | 376 | 0.1 |
+| East street | 464 | 1,516 | 1,516 | 4,022 | 0 | 575 | 395 | 0.4 |
+| The square | 657 | 1,869 | 1,819 | 2,963 | 0 | 423 | 266 | 0.0 |
+| Forest road | 667 | 2,141 | 603 | 2,148 | 0 | 646 | 135 | 9.0 |
+| Stones | 741 | 2,427 | 647 | 1,683 | 0 | 102 | 114 | 21.8 |
+| Last-Light Shrine | 247 | 516 | 231 | 3,552 | 0 | 54 | 128 | 2.3 |
+| Caravan camp | 686 | 1,851 | 533 | 1,673 | 0 | 214 | 169 | 5.8 |
+| Ruined chapel | 293 | 1,082 | 429 | 2,431 | 0 | 176 | 106 | 2.2 |
+| Toll bridge | 584 | 1,504 | 430 | 0 | 0 | 0 | 95 | 10.8 |
 
 The columns for lamps hold what stands still. What moves is added in every frame, and so is a copy of 42 squares of 512 texels. If all meshes and pictures lay in video memory at once, with targets and shadow maps, they would take about 1.7 GB. All of this is counted from the files. **None of it has been measured on a graphics card.**
 

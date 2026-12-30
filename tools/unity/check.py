@@ -45,10 +45,12 @@ print('largest distance from the ground in metres', {k: round(float(v), 3) for k
 P = json.loads((BASE / 'World/placements.json').read_text())['placements']; C = json.loads((BASE / 'World/colliders.json').read_text())['colliders']
 for p in P: say(p['mesh'] in names, f'placement without mesh {p["mesh"]}')
 # A collider must enclose the ground floor of its mesh, since upper floors lean out over the street: this fails when a turn or a mirror is wrong.
-box = {}
+box = {}; first = set()
 for c in C:
     p = P[c['placement']]
-    if p['kind'] != 'house': continue
+    # The first solid of a house is the house. Those after it follow posts and awnings that stand clear of the wall.
+    if p['kind'] != 'house' or c['placement'] in first: continue
+    first.add(c['placement'])
     head, lods = box.setdefault(p['mesh'], lnm.read(BASE / 'Art/Meshes/Buildings' / f'{p["mesh"]}.lnm')); a = np.radians(p['yaw']); q = lods[-1].p * p['scale']; q = np.column_stack([q[:, 0] * np.cos(a) + q[:, 2] * np.sin(a), q[:, 1], -q[:, 0] * np.sin(a) + q[:, 2] * np.cos(a)]) + p['position']; q = q[lods[-1].p[:, 1] < 2.2]
     a = np.radians(c['yaw']); d = q - c['centre']; x = d[:, 0] * np.cos(a) - d[:, 2] * np.sin(a); z = d[:, 0] * np.sin(a) + d[:, 2] * np.cos(a); s = np.array(c['size']) / 2
     share = ((np.abs(x) < s[0] + 0.7) & (np.abs(z) < s[2] + 0.9)).mean(); say(share > 0.93, f'{p["mesh"]} leaves its collider ({share:.2f})')
