@@ -48,6 +48,7 @@ namespace LongNight.Motion
             return All.TryGetValue(act, out Track? t) ? t : null;
         }
         public static IEnumerable<string> Names => All.Keys;
+        public static bool IsLifting(string name) => name == Pastime.Load || name == Pastime.Unpack || name == Pastime.Pack || name == "pour_cask";
         /// <summary>Whether both hands leave whatever hung from them.</summary>
         public static bool SetsDown(string act) => act == Pastime.Draw || act == Pastime.Pour || act == Pastime.Load || act == Pastime.Unpack || act == Pastime.Pack || act == Pastime.Shutter || act == Pastime.Knock;
 
@@ -64,10 +65,10 @@ namespace LongNight.Motion
         {
             // A long stroke across, a flick, and back without touching. The feet stand wide, and the back does the work.
             Blow b = New(Pastime.Sweep, 1.7f).Stance(-0.10f, 0.05f, -0.1f, 0.11f, -0.06f, 0.4f);
-            b.At(0).Still().Hips(0.018f, -0.030f, 0.005f).Hip(0.10f, 0.20f).Chest(0.30f, 0.34f, -0.04f).Head(0.42f, 0.15f).Right(0.12f, 0.70f, 0.17f).Aim(0.42f, -0.80f, 0.42f).Both(0.42f).Elbows(0.5f, 0.2f);
-            b.At(0.40f).Hips(-0.016f, -0.038f, 0.015f).Hip(0.12f, -0.08f).Chest(0.38f, -0.14f, 0.04f).Right(0.03f, 0.68f, 0.22f).Aim(-0.30f, -0.80f, 0.52f);
-            b.At(0.50f).Still().Chest(0.34f, -0.24f, 0.05f).Right(0.01f, 0.69f, 0.22f).Aim(-0.44f, -0.76f, 0.50f);
-            b.At(0.75f).Hips(0.004f, -0.024f, 0.005f).Hip(0.09f, 0.08f).Chest(0.26f, 0.08f).Right(0.07f, 0.73f, 0.19f).Aim(0.0f, -0.72f, 0.66f); b.Again(1, 0).Still();
+            b.At(0).Still().Hips(0.018f, -0.030f, 0.005f).Hip(0.10f, 0.20f).Chest(0.30f, 0.34f, -0.04f).Head(0.42f, 0.15f).Right(0.13f, 0.69f, 0.225f).Aim(0.40f, -0.82f, 0.40f).Both(0.42f).Elbows(0.5f, 0.2f);
+            b.At(0.40f).Hips(-0.016f, -0.038f, 0.015f).Hip(0.12f, -0.08f).Chest(0.38f, -0.14f, 0.04f).Right(0.05f, 0.67f, 0.27f).Aim(-0.30f, -0.84f, 0.44f);
+            b.At(0.50f).Still().Chest(0.34f, -0.24f, 0.05f).Right(0.04f, 0.68f, 0.27f).Aim(-0.42f, -0.80f, 0.42f);
+            b.At(0.75f).Hips(0.004f, -0.024f, 0.005f).Hip(0.09f, 0.08f).Chest(0.26f, 0.08f).Right(0.09f, 0.71f, 0.25f).Aim(0.0f, -0.78f, 0.60f); b.Again(1, 0).Still();
         }
         private static void Dig()
         {

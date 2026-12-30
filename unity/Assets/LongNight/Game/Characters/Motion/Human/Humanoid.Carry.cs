@@ -36,7 +36,8 @@ namespace LongNight.Motion
         /// <summary>Work of the town over a standing body. Returns whether there is any.</summary>
         private bool Labour(in ActorFrame f, string act, float walk)
         {
-            _work = _style.Paces.Length > 0 && _armed < 0.2f && !f.Talking ? Works.Of(act, f.Prop) ?? Pastimes.Named(act) : null; if (_work == null) return false; if (walk < 0.02f) _pastime = _work.Blow.Name; if (walk >= 1 || _pastime != _work.Blow.Name) return true;
+            _work = _style.Paces.Length > 0 && _armed < 0.2f && !f.Talking ? Works.Of(act, f.Prop) ?? Pastimes.Named(act) : null; if (_load >= Load.Arms && _load <= Load.Shoulder && !(_work != null && Works.IsLifting(_work.Blow.Name)) || _load == Load.Cart) _work = null; // Whoever has both arms full does nothing else with them.
+            if (_work == null) return false; if (walk < 0.02f) _pastime = _work.Blow.Name; if (walk >= 1 || _pastime != _work.Blow.Name) return true;
             float w = 1 - walk; Track t = _work; t.Sample(Turn.Repeat(f.ActTime * (0.94f + _seed * 0.12f) / t.Warn) * t.Warn, _v); bool tool = f.Weapon != null && Three(_v, Key.AimAt) != Vector3.Zero; _edge = -Vector3.UnitZ;
             Strike(_v, w, w, w, tool, tool || _v[Key.RightAt + 1] > 0 && f.Weapon == null, _v[Key.LeftAt + 1] > 0 || _v[Key.LeftHold] > 0.5f); _raiseLeft = _v[Key.RaiseAt] * w; _raiseRight = _v[Key.RaiseAt + 1] * w;
             if (t.Blow.Steps.Count > 0) { Footing(t, 0); _standsWide = w; } return true;
@@ -70,7 +71,7 @@ namespace LongNight.Motion
         private Quaternion Upper() => Quaternion.Normalize(_s.R[_chest] * Quaternion.Conjugate(_rest[_chest]));
         /// <summary>The middle of a crate that is pressed against the belly.</summary>
         private Vector3 Before() { Slice s = Outline(_s.Rig.Joints[_chest].Position.Y - 0.12f * _tall); return _s.P[_chest] + Vector3.Transform(new Vector3(0, -0.115f * _tall, Math.Max(s.Front, 0.06f * _tall) + (_load == Load.Arms ? 0.175f : 0.185f) / Scale), Upper()); }
-        private Vector3 OnShoulder() => _s.P[_ra] + Vector3.Transform(new Vector3(0.062f, 0.125f, -0.005f) * _tall, Upper());
+        private Vector3 OnShoulder() => _s.P[_ra] + Vector3.Transform(new Vector3(0.074f, 0.150f, -0.010f) * _tall, Upper());
 
         private void Bring(in ActorFrame f, bool limp)
         {
