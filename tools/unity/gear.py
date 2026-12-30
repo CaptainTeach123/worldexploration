@@ -204,7 +204,7 @@ def sheath(name, aim, edge, first, last, width, thick):
 def rings():
     # What holds an axe and a crossbow to the strap across the back: a loop round the haft, and one for the head to rest on.
     t = Thing(); t.tube('leather', [(0, 0.10, 0), (0, 0.125, 0), (0, 0.15, 0)], [0.026, 0.028, 0.026], 10, caps=False); t.tube('iron', [(math.cos(a) * 0.030, 0.36, math.sin(a) * 0.030) for a in np.linspace(0, TAU, 13)], 0.004, 5, across=(0, 1, 0), caps=False); t.tube('leather', [(0, 0.14, 0.0), (0, 0.25, 0.004), (0, 0.36, 0)], [0.012, 0.012, 0.012], 6, flat=0.3); t.save('axe_loop')
-    t = Thing(); t.tube('leather', [(0, 0.06, 0), (0, 0.085, 0), (0, 0.11, 0)], [0.037, 0.040, 0.037], 10, caps=False); t.tube('leather', [(0, 0.40, 0), (0, 0.42, 0), (0, 0.44, 0)], [0.036, 0.039, 0.036], 10, caps=False); t.save('bow_loop')
+    t = Thing(); t.tube('leather', [(0, 0.06, 0), (0, 0.085, 0), (0, 0.11, 0)], [0.037, 0.040, 0.037], 10, caps=False); t.save('bow_loop')
 
 
 def straps():

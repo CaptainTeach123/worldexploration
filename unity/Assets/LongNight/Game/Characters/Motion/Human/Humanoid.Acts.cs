@@ -120,7 +120,7 @@ namespace LongNight.Motion
                 }
             }
             if (act == "block") Guard(f, walk);
-            else if (_armed > 0.02f && f.Weapon != null && _low01 < 0.98f) Ready(f, walk);
+            else if (_armed > 0.02f && f.Weapon != null) Ready(f, walk);
             if (_armed < 0.98f && _drawn > 0.5f && f.Weapon != null && Arsenal.GripOf(f.Weapon)?.StowJoint == null) Burden(walk, (1 - _armed) * (act == "block" ? 0 : 1));
             if (_hop >= 0) Spring();
             else if (Labour(f, act, walk)) { }

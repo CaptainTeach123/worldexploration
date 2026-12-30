@@ -189,7 +189,7 @@ namespace LongNight.Motion
                     if (f.Loop < 0 || arm)
                     {
                         // A cape gives way to an arm on whichever side the arm comes, but is never drawn under it.
-                        Vector3 push = part.Push(p, f.Radius, outward); if (f.Loop >= 0 && Vector3.Dot(push, outward) < 0) push -= outward * (Vector3.Dot(push, outward) * 2);
+                        Vector3 push = part.Push(p, f.Loop >= 0 && arm ? f.Radius * 2 : f.Radius, outward); if (f.Loop >= 0 && Vector3.Dot(push, outward) < 0) push -= outward * (Vector3.Dot(push, outward) * 2);
                         Move(i, push); p = _at[i]; continue;
                     }
                     int cut = (i * _solids.Length + s) * 3; Move(i, Over(part, p, _room[cut], outward)); p = _at[i];

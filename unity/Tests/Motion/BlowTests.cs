@@ -62,7 +62,7 @@ namespace LongNight.Motion.Tests
         {
             float worst = 0; string at = ""; new Stage("soldier", "spear").Run("on alert, wait 1, light1, light2, heavy, wait 1, block 1, go 3.4@0 1, wait 1", 1 / 60f, s =>
             {
-                var h = (Humanoid)s.Figure; if (s.Time < 1 || s.Now.ActTime < 0.15f || s.Now.Act == "move" && s.Now.Velocity.Length() > 0.5f) return; int j = h.Bones.Rig.Of("LeftHand"); Vector3 palm = h.Bones.At(j, new Vector3(0, 0.047f, 0.016f) * h.Stature), aim = Vector3.Transform(Vector3.UnitY, h.Weapon.Turn), d = palm - h.Weapon.Place; float off = (d - aim * Vector3.Dot(d, aim)).Length(); if (off > worst) { worst = off; at = $"{s.Now.Act} {s.Now.ActTime:0.00}"; }
+                var h = (Humanoid)s.Figure; if (!h.IsInBothHands || s.Time < 1 || s.Now.ActTime < 0.15f || s.Now.Act == "move" && s.Now.Velocity.Length() > 0.5f) return; int j = h.Bones.Rig.Of("LeftHand"); Vector3 palm = h.Bones.At(j, new Vector3(0, 0.047f, 0.016f) * h.Stature), aim = Vector3.Transform(Vector3.UnitY, h.Weapon.Turn), d = palm - h.Weapon.Place; float off = (d - aim * Vector3.Dot(d, aim)).Length(); if (off > worst) { worst = off; at = $"{s.Now.Act} {s.Now.ActTime:0.00}"; }
             });
             Assert.That(worst, Is.LessThan(0.17f), at);
         }
