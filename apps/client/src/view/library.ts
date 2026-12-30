@@ -32,7 +32,7 @@ export class Library {
     if (SURF[key]) return surfaceMaterial(SURF[key], this.tex);
     if (key === 'terrain') return terrainMaterial(this.tex);
     if (key === 'stained' || key === 'pane') return paneMaterial(this.tex, key === 'stained');
-    if (key.startsWith('leaf_')) return foliageMaterial(key, this.tex, { sway: key === 'leaf_grass' ? 0.16 : key === 'leaf_fern' ? 0.09 : key === 'leaf_ivy' ? 0.05 : 0.2, cutoff: key === 'leaf_pine' ? 0.35 : 0.42, tint: key === 'leaf_oak' ? 0xccdf7e : key === 'leaf_grass' ? 0xb8b880 : 0xb4cc92 });
+    if (key.startsWith('leaf_')) return foliageMaterial(key, this.tex, { sway: ({ leaf_grass: 0.16, leaf_fern: 0.08, leaf_ivy: 0.05, leaf_litter: 0, leaf_bramble: 0.06, leaf_twig: 0.12 } as Record<string, number>)[key] ?? 0.2, cutoff: 0.4 });
     const flat = (o: THREE.MeshStandardMaterialParameters): THREE.Material => new THREE.MeshStandardNodeMaterial(o);
     if (key === 'wax') return flat({ color: 0xc9b891, roughness: 0.6, emissive: 0x3a1c08, emissiveIntensity: 0.6 });
     if (key === 'dark') return flat({ color: 0x050506, roughness: 0.9 });
