@@ -22,7 +22,7 @@ namespace LongNight.Detail
         [SerializeField] private int wallMarksAcross = 4;
         [SerializeField] private CritterLook critters = new CritterLook();
         /// <summary>Brings the candela of the exported lights to the exposure of the day.</summary>
-        [SerializeField] private float lampScale = 5;
+        [SerializeField] private float lampScale = 3;
 
         private DayLight _day = null!;
         private SmallLife _life = null!;

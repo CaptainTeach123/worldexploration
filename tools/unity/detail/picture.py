@@ -43,7 +43,7 @@ import OpenEXR
 from mathutils import Matrix, Quaternion, Vector
 
 OUT, NAME = os.path.abspath(sys.argv[1]), sys.argv[2]; os.makedirs(OUT, exist_ok=True); FX, FZ = map(float, sys.argv[3].split(',')); TURN = math.radians(float(sys.argv[4]) if len(sys.argv) > 4 else -45); DIST = float(sys.argv[5]) if len(sys.argv) > 5 else 18; TIMES = [float(a) for a in sys.argv[6:]] or [0.5, 3.5, 6.35, 9.5]
-SAMPLES = int(os.environ.get('SAMPLES', 12)); W, H = map(int, os.environ.get('SIZE', '1120x630').split('x')); LAMPS = float(os.environ.get('LAMPS', 5)); CUT = os.environ.get('CUT', '1') == '1'
+SAMPLES = int(os.environ.get('SAMPLES', 12)); W, H = map(int, os.environ.get('SIZE', '1120x630').split('x')); LAMPS = float(os.environ.get('LAMPS', 3)); CUT = os.environ.get('CUT', '1') == '1'
 bpy.ops.wm.read_factory_settings(use_empty=True); scene = bpy.context.scene; MATS = lnm.materials(); CAT = {c['name']: c for c in lnm.catalog()}
 to = lambda p: Vector((-p[0], -p[2], p[1])); spin = lambda deg: Quaternion((0, 0, 1), -math.radians(deg)); read = lambda f: json.loads((BASE / 'World' / f).read_text())
 made, images, meshes, knobs = {}, {}, {}, {}
