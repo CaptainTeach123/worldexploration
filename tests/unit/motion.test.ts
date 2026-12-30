@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { measureStride, type FootTrack } from '@nocturne/engine/animation/clip';
-import { attackLength, WEAPONS } from '@tln/game/combat/weapons';
-import { chopAt, swingTime } from '../../apps/client/src/characters/humanoid';
+import { attackFor, attackLength, WEAPONS } from '@tln/game/combat/weapons';
+import { landing, rowAt } from '../../apps/client/src/characters/strikes';
+import { GRIPS } from '../../apps/client/src/characters/gear';
 import { Hound } from '../../apps/client/src/characters/hound';
 import { Playback } from '../../apps/client/src/session';
 import { at, humanoid, library } from './rig';
@@ -42,6 +43,11 @@ describe('feet', () => {
   });
   it('stand still when guarding in any direction', async () => { for (const dir of [0, 1.57, -1.57, 2.4, Math.PI]) expect((await walk('guard', 1.5, { act: 'block', dir })).slide, `${dir}`).toBeLessThan(0.25); });
   it('stay out of the ground on a slope', async () => { const r = await walk('hunter', 3.4, { ground: (x, z) => 0.3 * x + 0.1 * z }); expect(r.low).toBeGreaterThan(-0.06); expect(r.slide).toBeLessThan(0.25); });
+  it('do not drag the body down after a slow frame, or when detail comes and goes', async () => {
+    const h = await humanoid('townsman'), s = { x: 0, y: 0, z: 0, yaw: 0, speed: 1.05, act: 'move', actT: 0, lantern: false, lod: 0 }; let low = 9;
+    for (let i = 0; i < 600; i++) { const gap = i % 150 === 149; s.z += gap ? 1.3 : 1.05 / 60; s.speed = i % 300 > 200 ? 0 : 1.05; if (!s.speed && !gap) s.z -= 1.05 / 60; s.lod = i % 90 > 60 ? 1 : 0; h.update(s, gap ? 0.1 : 1 / 60, () => 0); low = Math.min(low, h.rig.P[1] / h.rig.hipHeight); }
+    expect(low).toBeGreaterThan(0.8);
+  });
   it('step round when a standing body turns', async () => {
     const h = await humanoid('townsman'); let steps = 0, was = true; const s = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, act: 'move', actT: 0, lantern: false };
     for (let i = 0; i < 180; i++) { s.yaw = Math.min(2.4, i * 0.03); h.update(s, 1 / 60, () => 0); const down = h.feet.feet.every((f) => f.t >= 1); if (was && !down) steps++; was = down; }
@@ -87,9 +93,19 @@ describe('poses', () => {
     }
     expect(worst, where).toBeLessThan(18);
   });
+  it('keep blades out of the body that swings them, and out of the ground', async () => {
+    const seg = (p: THREE.Vector3, q: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3): number => { const l = new THREE.Line3(a, b), o = new THREE.Vector3(); let m = 9; for (let i = 0; i <= 10; i++) { const c = p.clone().lerp(q, i / 10); m = Math.min(m, l.closestPointToPoint(c, true, o).distanceTo(c)); } return m; };
+    for (const weapon of ['sword', 'knife', 'axe', 'spear'] as const) for (const act of ['light1', 'light2', 'heavy', 'block', 'dodge', 'move'] as const) {
+      const h = await humanoid('guard'), len = act === 'dodge' ? 0.42 : attackFor(weapon, act) ? attackLength(attackFor(weapon, act)!) : 0.8, s = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, act: 'move' as string, actT: 0, lantern: false, weapon, alert: true }, P = (j: string): THREE.Vector3 => new THREE.Vector3().fromArray(h.rig.P, h.rig.index[j] * 3);
+      for (let t = -0.6; t < len + 0.5; t += 1 / 60) {
+        const on = t >= 0 && t < len; s.act = on ? act : 'move'; s.actT = on ? t : 0; s.speed = act === 'move' ? 3.4 : on && act === 'dodge' ? 7 : 0; s.z += s.speed / 60; h.update(s, 1 / 60, () => 0); if (t < -0.3) continue;
+        const it = (h as unknown as { held: Map<string, THREE.Object3D> }).held.get(weapon)!, Y = new THREE.Vector3(0, 1, 0).applyQuaternion(it.quaternion), a = it.position.clone().addScaledVector(Y, 0.12), b = it.position.clone().addScaledVector(Y, GRIPS[weapon].tip), at = `${weapon} ${act} ${t.toFixed(2)}`;
+        expect(b.y, at).toBeGreaterThan(-0.05); expect(seg(a, b, P('Hips').lerp(P('neck'), 0.1), P('Hips').lerp(P('neck'), 0.85)), at).toBeGreaterThan(0.1); expect(seg(a, b, P('Head'), P('Head').add(new THREE.Vector3(0, 0.1, 0))), at).toBeGreaterThan(0.06);
+      }
+    }
+  });
   it('land a strike inside the window in which the server counts it', () => {
-    for (const [id, w] of Object.entries(WEAPONS)) for (const [a, clip] of [[w.light[0], 'slash'], [w.light[1], 'lslash'], [w.heavy, 'thrust']] as const) { const c = library.get(clip); expect(swingTime(c, a, a.windup), id).toBeLessThan(c.contact); expect(swingTime(c, a, a.windup + a.active), id).toBeGreaterThan(c.contact); }
-    for (const w of [WEAPONS.sword, WEAPONS.axe]) { const h = w.heavy, end = attackLength(h), hit = h.windup + h.active * 0.4; expect(chopAt(h.windup, hit, end)).toBeLessThan(3); expect(chopAt(h.windup + h.active, hit, end)).toBeGreaterThan(3); }
+    for (const [id, w] of Object.entries(WEAPONS)) for (const a of [...w.light, w.heavy]) { const k = (t: number): number => rowAt(t, landing(a), attackLength(a)); expect(k(0), id).toBe(0); expect(k(a.windup), id).toBeLessThan(3); expect(k(a.windup), id).toBeGreaterThan(1.25); expect(k(a.windup + a.active), id).toBeGreaterThan(3); }
   });
 });
 

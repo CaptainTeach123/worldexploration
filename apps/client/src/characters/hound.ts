@@ -74,13 +74,13 @@ export class Hound implements Actor {
 
     // Body.
     const beat = Math.sin(ph * 2 + 0.6), bound = Math.sin(ph + 0.9), breathe = Math.sin(this.t * 1.7) * 0.012; pose.q.fill(0); for (let i = 3; i < pose.q.length; i += 4) pose.q[i] = 1;
-    const y = 1.15 - C * 0.2 + (1 - gal) * beat * 0.018 * go * (0.4 + trot * 0.8) + gal * bound * 0.075 + breathe + B * 0.1; pose.hip[0] = 0; pose.hip[1] = y / 1.15 + (gB * 0.9) / (1.15 * S); pose.hip[2] = (-0.55 - coil * 0.12 + B * 0.16) / 1.15;
+    const y = 1.15 - C * 0.2 + (1 - gal) * beat * 0.018 * go * (0.4 + trot * 0.8) + gal * bound * 0.075 + breathe + B * 0.1; pose.hip[0] = 0; pose.hip[1] = y / 1.15 + (gB * 0.9) / (1.15 * S); pose.hip[2] = (-0.55 - coil * 0.14 + B * 0.3) / 1.15;
     const sway = Math.sin(ph) * go * (1 - gal), flex = Math.sin(ph - 0.5);
-    pose.twist(j.pelvis, this.slope + gal * flex * 0.26 - B * 0.18 + coil * 0.12, sway * 0.07, this.lean + sway * 0.03); pose.twist(j.spine, -gal * Math.sin(ph) * 0.3 + coil * 0.05, -sway * 0.07, 0); pose.twist(j.chest, -gal * Math.sin(ph + 0.5) * 0.2 - B * 0.05 + C * 0.06, -sway * 0.07, 0);
+    pose.twist(j.pelvis, this.slope + gal * flex * 0.26 - B * 0.3 + coil * 0.14, sway * 0.07, this.lean + sway * 0.03); pose.twist(j.spine, -gal * Math.sin(ph) * 0.3 + coil * 0.05, -sway * 0.07, 0); pose.twist(j.chest, -gal * Math.sin(ph + 0.5) * 0.2 - B * 0.05 + C * 0.06, -sway * 0.07, 0);
     // The head stays level and low, and fixed on its prey.
     const level = -(this.slope * 0.7 + gal * (flex * 0.26 - Math.sin(ph) * 0.3 - Math.sin(ph + 0.5) * 0.2)) * 0.8, shake = Math.sin(this.t * 21) * 0.11 * this.reel;
-    pose.twist(j.neck, level * 0.6 + 0.35 * C + 0.24 * go + gal * 0.22 - B * 0.7 + breathe * 2, 0.12 + (still ? Math.sin(this.t * 0.6) * 0.04 : 0) + sway * 0.05, shake); pose.twist(j.head, level * 0.4 - 0.22 * C - 0.14 * go + B * 0.45, 0.42, shake * 0.6); if (this.reel > 0.01) pose.twist(j.spine, 0, shake * 0.4, shake * 0.4);
-    pose.twist(j.tail1, -0.1 - gal * (0.75 - bound * 0.15) + C * 0.15, Math.sin(this.t * 1.3) * 0.12 + sway * 0.12, 0); pose.twist(j.tail2, -gal * 0.45, Math.sin(this.t * 1.3 - 0.8) * 0.2 + sway * 0.1, 0);
+    pose.twist(j.neck, level * 0.6 + 0.35 * C + 0.24 * go + gal * 0.22 + B * 0.4 + breathe * 2, 0.12 + (still ? Math.sin(this.t * 0.6) * 0.04 : 0) + sway * 0.05, shake); pose.twist(j.head, level * 0.4 - 0.22 * C - 0.14 * go - B * 0.35 - coil * 0.15, 0.42, shake * 0.6); if (this.reel > 0.01) pose.twist(j.spine, 0, shake * 0.4, shake * 0.4);
+    pose.twist(j.tail1, -0.1 + gal * (0.85 + bound * 0.15) + C * 0.15 + B * 0.95, Math.sin(this.t * 1.3) * 0.12 + sway * 0.12, 0); pose.twist(j.tail2, gal * 0.3 + B * 0.25, Math.sin(this.t * 1.3 - 0.8) * 0.2 + sway * 0.1, 0);
     rig.load(pose);
 
     // Paws.

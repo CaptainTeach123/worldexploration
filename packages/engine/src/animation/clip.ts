@@ -7,7 +7,7 @@ export interface Gait {
   /** Cycle fractions. The left foot lands at 0. */
   lOff: number; rOn: number; rOff: number;
 }
-export interface RawClip { n: number; fps: number; loop?: boolean; /** Three 16-bit numbers for each joint and frame. */ q: string; h: string; gait?: Gait; contact: number; apex: number }
+export interface RawClip { n: number; fps: number; loop?: boolean; /** Three 16-bit numbers for each joint and frame. */ q: string; h: string; gait?: Gait; }
 export interface MotionFile { version: number; joints: string[]; clips: Record<string, RawClip> }
 export interface JointDef { name: string; parent: number; pos: [number, number, number]; rot: [number, number, number, number] }
 type V3 = [number, number, number];
@@ -62,18 +62,10 @@ export function measureStride(left: FootTrack, right: FootTrack, fps: number, lo
   let rl = 0; while (rl < cycle && on(R, start + r + rl)) rl++;
   return { speed: Math.hypot(x, z), heading: Math.atan2(-x, -z), lOff: lOff / cycle, rOn: r / cycle, rOff: (r + rl) / cycle, start, cycle };
 }
-/** The moment at which the right hand moves fastest, and the moment before it at which the hand is furthest wound up. */
-export function contactTime(defs: readonly JointDef[], rot: Float32Array, hips: Float32Array, fps: number): { contact: number; apex: number } {
-  const [h] = track(defs, rot, hips, ['RightHand']); let best = 0, c = 0; const v = h.map((p, i) => (i ? Math.hypot(p[0] - h[i - 1][0], p[1] - h[i - 1][1], p[2] - h[i - 1][2]) : 0));
-  v.forEach((s, i) => { if (s > best) { best = s; c = i; } });
-  let a = c; while (a > 1 && v[a] > best * 0.22) a--;
-  return { contact: c / fps, apex: a / fps };
-}
-
 const b64 = (a: Int16Array): string => Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('base64');
 const r4 = (v: number): number => Math.round(v * 1e4) / 1e4;
 /** Largest component dropped, and its index kept in the low bits of the first two numbers. */
-export function encodeClip(rot: Float32Array, hips: Float32Array, J: number, from: number, fps: number, loop: boolean, gait: Gait | null, t: { contact: number; apex: number }): RawClip {
+export function encodeClip(rot: Float32Array, hips: Float32Array, J: number, from: number, fps: number, loop: boolean, gait: Gait | null): RawClip {
   const n0 = hips.length / 3, n = Math.max(2, Math.round(((n0 - 1) * fps) / from) + 1), q = new Int16Array(n * J * 3), h = new Int16Array(n * 3);
   for (let i = 0; i < n; i++) {
     const x = (i * (n0 - 1)) / (n - 1), f = Math.min(n0 - 2, Math.floor(x)), k = x - f;
@@ -85,7 +77,7 @@ export function encodeClip(rot: Float32Array, hips: Float32Array, J: number, fro
       for (let c = 0; c < 4; c++) if (c !== m) { let e = Math.round((o[c] * g / Math.SQRT1_2) * 32766); if (z < 2) e = (e & ~1) | ((m >> z) & 1); q[(i * J + j) * 3 + z++] = Math.max(-32768, Math.min(32767, e)); }
     }
   }
-  return { n, fps: ((n - 1) * from) / (n0 - 1), ...(loop ? { loop } : {}), q: b64(q), h: b64(h), ...(gait ? { gait: { speed: r4(gait.speed), heading: r4(gait.heading), lOff: r4(gait.lOff), rOn: r4(gait.rOn), rOff: r4(gait.rOff) } } : {}), contact: r4(t.contact), apex: r4(t.apex) };
+  return { n, fps: ((n - 1) * from) / (n0 - 1), ...(loop ? { loop } : {}), q: b64(q), h: b64(h), ...(gait ? { gait: { speed: r4(gait.speed), heading: r4(gait.heading), lOff: r4(gait.lOff), rOn: r4(gait.rOn), rOff: r4(gait.rOff) } } : {}) };
 }
 const words = (s: string): Int16Array => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new Int16Array(a.buffer); };
 export function decodeClip(r: RawClip, J: number): { rot: Float32Array; hips: Float32Array } {

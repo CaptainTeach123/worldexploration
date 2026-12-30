@@ -607,19 +607,20 @@ export class GameServer implements BeastWorld {
     if (n.goal) { left = dist2(n.goal.x, n.goal.z, n.x, n.z); if (left < 0.22 || (left < 0.6 && n.speed < 0.08 && n.stuck > 0.5)) { n.goal = null; n.stuck = 0; n.wait = 3 + this.rng() * 9; n.face = d.roam ? wrapAngle(n.yaw + (this.rng() - 0.5) * 0.8) : d.yaw; face = n.face; } else if (!to || near >= 2.4 && !talking) { face = Math.atan2(n.goal.x - n.x, n.goal.z - n.z); want = Math.min(pace, Math.sqrt(2 * 1.1 * Math.max(0, left - 0.14)) + 0.08); } }
     // Give way: slow behind someone, pass on the right, and move aside when somebody stands too close.
     const fx = Math.sin(n.yaw), fz = Math.cos(n.yaw);
-    const avoid = (x: number, z: number, body: number, yields: boolean): void => {
+    let quick = false; // A traveller does not wait, so people step smartly out of the way.
+    const avoid = (x: number, z: number, body: number, yields: boolean, hurry = false): void => {
       const dx = x - n.x, dz = z - n.z, l = Math.hypot(dx, dz); if (l > 1.9 || l < 1e-4) return;
       const ahead = (dx * fx + dz * fz) / l;
       if (want > 0 && ahead > 0.45 && left > l - 0.4) { want *= clamp((l - 0.7) / 0.7, 0, 1); face -= 0.75 * clamp((1.9 - l) / 1.1); }
-      if (yields && l < body) { const k = (body - l) * 2.4 / l; sx -= dx * k; sz -= dz * k; }
+      if (yields && l < body) { quick ||= hurry; const k = (body - l) * (hurry ? 4.5 : 2.4) / l; sx -= dx * k; sz -= dz * k; }
     };
     for (const o of this.npcs.dense) if (o !== n && !o.inside) avoid(o.x, o.z, 0.72, !!d.roam || !o.def.roam);
-    if (who && near < 2) for (const p of this.players.values()) if (p.hp > 0) avoid(p.b.x, p.b.z, 0.78, true);
+    if (who && near < 2) for (const p of this.players.values()) if (p.hp > 0) avoid(p.b.x, p.b.z, 0.78, true, true);
     // Turn first. The feet follow once the body faces the way it means to go.
     const err = wrapAngle(face - n.yaw), rate = Math.abs(err) < 0.02 ? 0 : clamp(err * 3.6, -2.5, 2.5); n.spin += (rate - n.spin) * Math.min(1, dt * 9); n.yaw = wrapAngle(n.yaw + n.spin * dt);
     want *= clamp((Math.cos(err) - 0.35) / 0.5, 0, 1);
     n.speed += clamp(want - n.speed, -2 * dt, 1.3 * dt); if (n.speed < 0.02 && want === 0) n.speed = 0;
-    const push = Math.hypot(sx, sz), cap = push > 0.55 ? 0.55 / push : 1, mx = (Math.sin(n.yaw) * n.speed + sx * cap) * dt, mz = (Math.cos(n.yaw) * n.speed + sz * cap) * dt;
+    const push = Math.hypot(sx, sz), most = quick ? 1.5 : 0.55, cap = push > most ? most / push : 1, mx = (Math.sin(n.yaw) * n.speed + sx * cap) * dt, mz = (Math.cos(n.yaw) * n.speed + sz * cap) * dt;
     if (mx || mz) {
       const x = n.x + mx, z = n.z + mz, was = this.obstacles.blocked(n.x, n.z, 0.3);
       if (was || !this.obstacles.blocked(x, z, 0.3)) { n.x = x; n.z = z; n.y = this.obstacles.ground(x, z); } else if (n.goal) { n.goal = null; n.wait = 0.6 + this.rng(); n.face = n.yaw; n.speed = 0; }

@@ -6,8 +6,6 @@ export interface Clip {
   name: string; frames: number; fps: number; duration: number; loop: boolean; rot: Float32Array; hips: Float32Array;
   /** How the feet meet the ground, for clips that hold one gait cycle. */
   gait: Gait | null;
-  /** Time at which the right hand moves fastest, which is the moment of contact, and the wound-up moment before it. */
-  contact: number; apex: number;
 }
 
 /** One sampled humanoid pose: a quaternion for each joint and a hip position in rest hip heights. */
@@ -73,7 +71,7 @@ export class MotionLibrary {
   readonly joints: string[];
   constructor(file: MotionFile) {
     this.joints = file.joints;
-    for (const [name, r] of Object.entries(file.clips)) { const { rot, hips } = decodeClip(r, this.joints.length); this.clips.set(name, { name, frames: r.n, fps: r.fps, duration: (r.n - 1) / r.fps, loop: !!r.loop, rot, hips, gait: r.gait ?? null, contact: r.contact, apex: r.apex }); }
+    for (const [name, r] of Object.entries(file.clips)) { const { rot, hips } = decodeClip(r, this.joints.length); this.clips.set(name, { name, frames: r.n, fps: r.fps, duration: (r.n - 1) / r.fps, loop: !!r.loop, rot, hips, gait: r.gait ?? null }); }
   }
   get(name: string): Clip { const c = this.clips.get(name); if (!c) throw new Error(`Unknown clip: ${name}`); return c; }
   /** Sample at `t` seconds. Clips that loop wrap around, and others hold their ends. */
