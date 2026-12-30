@@ -1,6 +1,6 @@
 # The new night: one plan over three designs
 
-> **Sections 10 and 11 at the end were added by the user later and win over everything before them:** being struck and dying, and who the small demons are.
+> **Sections 10, 11 and 12 at the end were added by the user later and win over everything before them:** being struck and dying, who the small demons are, and bodies that push and are pushed.
 
 Read this first, then `design-swarm.md` (S), `design-loot.md` (L) and `design-growth.md` (G). **Where this page differs, this page wins.** Whatever it does not mention stands as designed. `R/`, `S/`, `G/`, `T/`, `B/` are the paths used there.
 
@@ -221,7 +221,7 @@ Second wave / third wave won, careful bots, 150 fights each (step I: 100). In I 
 
 A healthy Professor beside friends then outweighs the loyalty to a choice already made. That is wanted, and it is why the choice is always shown: heads and eyes, the eye in the company list, the breath behind the chosen one.
 
-**How they push a company apart.** Bodies still never block players, because the predicted step knows only what stands still. Everything that moves a player is an announced blow:
+**How they push a company apart.** With their bodies first of all: see section 12, which replaces the old sentence that bodies never block players. Pressing moves a player and never harms. Besides that there are these announced blows:
 
 | Means | From | Numbers | The answer |
 |---|---|---|---|
@@ -437,3 +437,36 @@ Their words, in this order: **"I like the demon dog but not the tall one"** (the
 - **In the rules** the server says which kind of moment it is and to whom (an event with the pack, the moment and the player, no text). The client picks the line. Files are `taunt_<moment>_<n>` and `taunt_<moment>_<calling>_<n>` under `Art/Sound/Voice`. Until they are recorded the words are only shown. The list of lines is written by the builder of stage 2 into `tools/unity/taunts.txt` (about 60, short, plain, quiet, cruel without filth, in the voice of the game), and recorded afterwards.
 
 **Tests:** never two voices for one player at once, the pauses, no line twice, silence before the rush, every moment has at least four lines, every calling at least three of its own, a guest hears what concerns them.
+
+---
+
+## 12. Added by the user after the plan was approved: bodies
+
+In their words: **"one thing that is important to me is that hostile unit collision plays a major role in combat. I want them to use their bodies to swarm and push players while at the same time players can push them out of the way. I do not want the player to automatically take damage but instead I want them to only take damage when they take an actual attack."** It belongs to stage 2, which is not done without it, and wins over everything above (above all over "bodies never block players" in section 5). The numbers are a first proposal, to be turned by playing.
+
+**1. Touch never harms.** No foe, small, leader or great beast, takes health by being near, touching, pressing, surrounding or running into somebody. Harm comes only from an attack that was begun, announced by its pose and its mark, and that meets the player's body in its striking moment; once for each blow. Pressing neither staggers nor breaks a stroke, spell or herb. No harmful aura on a foe. Go through the five beasts for the same: whatever harms without a blow of its own is put right or named.
+
+**2. Bodies are solid, both ways.** Foe against player and foe against foe, with circles of their radius and a weight. Both give way by weight, over some steps, never in a jump. A foe in its lunge does not pass through anybody any more: today `KeepApart` leaves out lunges, and that exception goes. It stops against the body, and its blow is judged as before. Not solid: the fallen (dead foes, players who are down), decoys, a Murmur while it is gone out, townsfolk, and players among themselves, as today.
+
+| Body | Weight |
+|---|---|
+| Ribling | 0.5 |
+| Murmur | 0.7 |
+| Player: standing, walking / guarding / sprinting or in a dodge | 1 / 2 / 1.6 |
+| Leader | 3 |
+| Great beast | 8, a player goes round it |
+
+**3. They use it.** A turn to strike is still needed for a blow, so few strike at once. Those **without** a turn do not only circle: they press. Shoulder to shoulder they close a ring, lean on the chosen one, walk them away from their friends step by step, stand in the gap through which a friend would come, form a wedge between two players, and hold somebody in the place where the next blow falls. One small body that presses moves a standing player at about 0.4 m/s, two at 0.8, three or more at 1.3 and never more; against a guard half of that. It is seen and heard: they lean, claws scrape, cloth is brushed.
+
+**4. The player pushes back.** Everybody can, with every calling:
+- **Walking into them** shoves small ones aside: one costs about a quarter of the pace, two a half, three or more leave a third. Never nothing.
+- **Sprinting** shoulders the small ones away 0.8 m, and they stumble for 0.3 s. It costs a little breath for each body.
+- **A dodge** breaks through small bodies and throws them 1.5 m aside. It does not go through leaders and great beasts.
+- **Guarding** makes somebody a rock behind whom the Professor can stand. The soldier is the best at it.
+- **Heavy blows** throw small ones back along the blow, into those behind them, who stumble too.
+
+**5. Never a prison.** Whoever is ringed in always has a way out that works: somebody who has moved less than 0.5 m in 1.5 s although they wanted to gets a dodge that breaks through without costing breath. Nobody is pushed into a wall, through a gate, into deep water, off an edge or out of the world; between a wall and a pack it is the pack that gives way. Bodies never overlap for longer than a moment, and nobody is thrown about by two that share a place.
+
+**6. How it is built.** `PlayerStep` runs on the server and in the prediction and may read only the body, the command and what stands still. It gets one more input, the **crowd**: near foes with place, velocity, radius and weight, fixed for the step. The step works out the push and the slowing from it, in a fixed order by id, without garbage. The server gives it the true places. The client gives it the places of the last snapshot, carried on by their velocity to the time of the command, and keeps the crowd of each command for the replay in `Reconcile`. What remains of a difference is smoothed by the correction that exists. Foes within about 4 m of the own player are drawn at the predicted time and not in the past, otherwise one is pushed by something that seems to stand half a metre away. How the foes give way is decided by the server alone; the client may only show it early. An empty crowd gives exactly the old step, to the last bit, so recordings hold.
+
+**7. Tests.** Twelve bodies press on a player for a minute without a blow: no health lost. Every loss of health in a hundred nights has a blow with its mark behind it. Walk, sprint and dodge out of a full ring, from every side, with every calling, also with no breath. A ring against a wall, in the gate, on the bridge, in the reeds. Two players back to back, one guarding before the other. Same seed, same result. Over 0, 80 and 200 ms with loss: corrections stay small and nothing trembles; measure and tell. 24 foes and 4 players within the budget of section 9. The bots play with it: a pack that presses must part a careless company measurably more often than one that does not, and a careful one must be able to hold together.
