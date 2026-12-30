@@ -78,10 +78,10 @@ namespace LongNight.Play
         private void StepLamp(in ActorFrame f, float dt)
         {
             if (!f.lantern && _lamp == null) return;
-            _lamp ??= new Glow(_parent, Oil, 17, _isSelf);
             // Beside the hip and a little ahead, where the hand holds it.
-            Quaternion facing = Quaternion.Euler(0, f.yaw, 0);
-            _lamp.Position = Vector3.Lerp(_lamp.Position, f.position + facing * new Vector3(-0.42f, f.crouching ? 0.7f : 1.02f, 0.34f), f.lantern ? 1 - Mathf.Exp(-dt * 22) : 1);
+            Vector3 hand = f.position + Quaternion.Euler(0, f.yaw, 0) * new Vector3(-0.42f, f.crouching ? 0.7f : 1.02f, 0.34f);
+            _lamp ??= new Glow(_parent, Oil, 17, _isSelf) { Position = hand };
+            _lamp.Position = Vector3.Lerp(_lamp.Position, hand, 1 - Mathf.Exp(-dt * 22));
             _lamp.Step(f.lantern ? 24 : 0, 0.12f, dt);
         }
 

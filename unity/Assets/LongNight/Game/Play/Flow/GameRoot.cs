@@ -79,6 +79,9 @@ namespace LongNight.Play
             ShowTitle(null);
         }
 
+        /// <summary>A mixer forgets what it was told before its first frame.</summary>
+        private void Start() => _t.Settings.Apply();
+
         private IWorldView Bare()
         {
             Debug.LogWarning("[Long Night] This scene has no world, so a bare one of blocks stands in. Choose Long Night > Build Everything and open the scene that it makes.");
@@ -279,6 +282,8 @@ namespace LongNight.Play
         private void StepTitle(float dt)
         {
             _title?.Step(dt);
+            // Marks of the world that was left still have to fade.
+            _t.Veils.Step(dt);
             if (_t.Interface.IsPageOpen)
             {
                 if (_t.Input.ClosesPage) _t.Interface.Close();

@@ -71,7 +71,13 @@ namespace LongNight.Sound
         {
             change = default;
             // A piece that has played out is followed by a rest.
-            if (_playing != Piece.None && now >= _ends) { _playing = Piece.None; _restUntil = now + 30 + _random.NextDouble() * 40; }
+            if (_playing != Piece.None && now >= _ends)
+            {
+                _playing = Piece.None; _tier = 0; _ends = double.PositiveInfinity;
+                _restUntil = now + 30 + _random.NextDouble() * 40;
+                change = new ScoreChange { Piece = Piece.None, At = now, FadeOut = 6 };
+                return true;
+            }
             if (now < _busyUntil) return false;
 
             Piece wanted = Wanted(now, m);
