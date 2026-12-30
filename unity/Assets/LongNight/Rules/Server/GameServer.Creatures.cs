@@ -163,7 +163,7 @@ namespace LongNight.Rules
                 double near = CountCompany(b, _musters[i], out int hunters);
                 if (near > ActiveDistance) { b.Sleep(); continue; }
                 // Whoever joins later makes it stronger, but it never grows weaker again.
-                double full = b.Species.Health * Hunting.HealthFor(hunters);
+                double full = b.Species.HealthAgainst(hunters);
                 if (hunters > 0 && full > b.FullHealth) { b.Health *= full / b.FullHealth; b.FullHealth = full; }
                 b.Species.Live(b, Dt);
                 b.States.Tick(Dt);

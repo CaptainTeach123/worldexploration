@@ -6,11 +6,12 @@ namespace LongNight.Rules
     /// <summary>A drowner who keeps to the river. While she is wet, a blade only parts water. Salt and fire dry her.</summary>
     internal sealed class MarrowWidow : Species
     {
-        private const double DryFromSalt = 24, DryFromFire = 6;
+        private const double DryFromSalt = 24, DryFromFire = 6, WetFor = 24;
 
-        public MarrowWidow() : base(CreatureKind.Marrow, "The Marrow Widow", 1150, 0.7, 3.2, new Senses(44, 6.2, 1.4, 0.5))
+        public MarrowWidow() : base(CreatureKind.Marrow, "The Marrow Widow", 950, 0.7, 3.2, new Senses(44, 6.2, 1.4, 0.5))
         {
-            Walk = 2; Run = 5; Keep = 3.6; Spin = 3.2; Pace = new[] { 1.7, 1.35, 1 }; Footing = 9;
+            Company = new[] { 2.6, 5.1, 7.7 };
+            Walk = 2; Run = 5; Keep = 3.6; Spin = 3.2; Pace = new[] { 1.4, 1.1, 0.8 }; Footing = 9;
             Cry = Voice("marrow_cry", "groan", 1.5); HurtCry = Voice("marrow_hurt", "shriek", 0.75);
         }
 
@@ -23,11 +24,12 @@ namespace LongNight.Rules
         internal override void Live(Beast b, double dt)
         {
             if (!b.HasMet || b.States.Current == Fight.Leave || b.States.Current == Fight.Turn) return;
-            Ward? salt = b.World.WardNear(b.X, b.Z);
+            // Once dry, she steps over salt until the river has had her back for a while.
+            Ward? salt = b.World.Now > b.BareAgain ? b.World.WardNear(b.X, b.Z) : null;
             if (salt != null)
             {
                 b.World.Spend(salt.Value);
-                b.BareUntil = b.World.Now + DryFromSalt;
+                b.BareUntil = b.World.Now + DryFromSalt; b.BareAgain = b.BareUntil + WetFor;
                 Fight.Stun(b, Fight.Reel, 2.6, 1.3);
             }
             else if (b.World.FireNear(b.X, b.Z, 6) != null) b.BareUntil = Math.Max(b.BareUntil, b.World.Now + DryFromFire);

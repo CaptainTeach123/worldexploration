@@ -9,9 +9,10 @@ namespace LongNight.Rules
     /// </summary>
     internal sealed class HollowHound : Species
     {
-        public HollowHound() : base(CreatureKind.Hound, "The Hollow Hound", 1300, 0.55, 1.2, new Senses(46, 4.2, 1.5, 0.4))
+        public HollowHound() : base(CreatureKind.Hound, "The Hollow Hound", 1400, 0.55, 1.2, new Senses(46, 4.2, 1.5, 0.4))
         {
-            Walk = 3.1; Run = 6.6; Keep = 4.6; Spin = 6; Pace = new[] { 1.5, 1.1, 0.8 }; Footing = 11;
+            Company = new[] { 2.9, 6, 9 };
+            Walk = 3.1; Run = 6.6; Keep = 4.6; Spin = 6; Pace = new[] { 1.0, 0.75, 0.5 }; Footing = 11;
             Cry = Voice("hound_cry", "howl", 1); HurtCry = Voice("hound_hurt", "growl", 1.35);
         }
 
@@ -50,7 +51,7 @@ namespace LongNight.Rules
             b.Drive = GameMath.Clamp(b.Drive + Nerve(b, p) * dt);
             b.Timer -= dt;
             b.Kept = b.Drive == 0 ? b.Kept + dt : 0;
-            if (b.Kept > Hunting.Patience) return Fight.Leave;
+            if (b.Kept > Patience) return Fight.Leave;
             if (b.IsWatchedBy(p) && d < 30 && d > 12)
             {
                 b.Play("stare"); b.Speed = 0; b.Face(p, dt);

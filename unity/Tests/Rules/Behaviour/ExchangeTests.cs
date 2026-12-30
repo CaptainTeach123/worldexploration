@@ -48,6 +48,24 @@ namespace LongNight.Rules.Tests
         }
 
         [Test]
+        public void AWoundClosesSlowlyInAFightAndTheNextBlowUndoesTheRest()
+        {
+            (GameServer s, Bot a, Beast b) = Hunt.Meet(CreatureKind.Saint, 6);
+            b.States.Go(Fight.Close); b.Freeze();
+            ServerPlayer p = s.Player(a);
+            p.Health = 20; a.Send(new UseMessage(ItemId.Bandage)); s.Run(1);
+            Assert.That(p.Health, Is.EqualTo(20 + Survival.MendRate).Within(0.5));
+            Assert.That(a.Self.Mending, Is.GreaterThan(30));
+            s.Run(4.5);
+            Assert.That(p.Health, Is.EqualTo(65).Within(0.5));
+            p.Health = 60; s.Run(1.3); a.Send(new UseMessage(ItemId.Bandage)); s.Run(0.1); s.Hit(b, p, Moves.Get("marrow_cast"));
+            double low = p.Health; s.Run(1);
+            Assert.That(p.Health, Is.EqualTo(low));
+            a.Dev("hush"); s.Run(0.5); a.Dev("give bandage", 1); p.Health = 20; p.Body.Begin(ActionId.Move); a.Send(new UseMessage(ItemId.Bandage));
+            Assert.That(p.Health, Is.EqualTo(65), "in peace it closes at once");
+        }
+
+        [Test]
         public void AParryOpensTheBeastToOneTellingBlowOfWhoeverParried()
         {
             GameServer s = World.Server(Hunt.EndlessNight);

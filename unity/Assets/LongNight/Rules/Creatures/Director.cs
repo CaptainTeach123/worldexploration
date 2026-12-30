@@ -36,7 +36,7 @@ namespace LongNight.Rules
 
         public Director(GameServer world, Rng random) { _world = world; _random = random; }
 
-        /// <summary>Somebody has burnt or felled on the Warden's ground since dusk.</summary>
+        /// <summary>Somebody has burnt or felled on the Warden's ground since the last dawn.</summary>
         public bool WasOffended { get; set; }
         public IReadOnlyCollection<CreatureKind> Slain => _slain;
 
@@ -69,7 +69,7 @@ namespace LongNight.Rules
             }
             // A game that begins at night has had no dusk to decide in.
             if (phase == DayPhase.Night && (!_isDone || _hasHunted || _wasOutside)) return;
-            _isDone = false; _hasHunted = false; _wasOutside = false; WasOffended = false;
+            _isDone = false; _hasHunted = false; _wasOutside = false;
             _tonight = _random.Next() < Hunting.Odds[Math.Min(_silentNights, 2)];
             _wait = _world.Now + _random.Range(_world.Pace.HuntWaitLeast, _world.Pace.HuntWaitMost);
         }
@@ -79,7 +79,7 @@ namespace LongNight.Rules
             if (_stage != Stage.None && !_slain.Contains(_beast)) RememberWounds(_world.BeastOf(_beast));
             // Only nights that somebody spent on the road count.
             if (_hasHunted) _silentNights = 0; else if (_wasOutside) _silentNights = Math.Min(2, _silentNights + 1);
-            _hasHunted = _wasOutside = false;
+            _hasHunted = _wasOutside = WasOffended = false;
             FallSilent();
         }
 
@@ -100,7 +100,7 @@ namespace LongNight.Rules
         public void Force(Beast b)
         {
             _isDone = false; _tonight = _hasHunted = true; _stage = Stage.Hunt; _beast = b.Kind; _omens = Hunting.OmenCount; _returns = 0;
-            b.FullHealth = b.Species.Health * Hunting.HealthFor(_world.Players.Count);
+            b.FullHealth = b.Species.HealthAgainst(_world.Players.Count);
         }
 
         public void Step()
@@ -215,7 +215,7 @@ namespace LongNight.Rules
                 double x = q.X + StableMath.Sin(a) * d, z = q.Z + StableMath.Cos(a) * d;
                 if (_world.IsAnyoneWithin(x, z, Hunting.Clear + 1) || !b.CanStand(x, z)) continue;
                 if (b.Kind == CreatureKind.Warden && !b.Home.Contains(x, z)) continue;
-                b.FullHealth = b.Species.Health * Hunting.HealthFor(_world.CountNear(q.X, q.Z, GameServer.CompanyRadius));
+                b.FullHealth = b.Species.HealthAgainst(_world.CountNear(q.X, q.Z, GameServer.CompanyRadius));
                 b.Wake(x, z, health);
                 return true;
             }

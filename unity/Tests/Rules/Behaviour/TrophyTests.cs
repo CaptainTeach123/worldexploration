@@ -162,7 +162,7 @@ namespace LongNight.Rules.Tests
         public void KettleFeedsAllWhenOneEats()
         {
             Scene t = Wearing(TrophyId.HoundCook);
-            t.Q.Health = 30; t.Q.Food = 20; t.P.Food = 20; t.A.Dev("give stew", 1);
+            t.A.Dev("hush"); t.Q.Health = 30; t.Q.Food = 20; t.P.Food = 20; t.A.Dev("give stew", 1);
             int before = t.P.Pack[ItemId.Stew];
             t.A.Send(new UseMessage(ItemId.Stew)); t.S.Run(0.1);
             Assert.That(t.Q.Health, Is.GreaterThan(80)); Assert.That(t.Q.Food, Is.GreaterThan(90));
