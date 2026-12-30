@@ -67,10 +67,10 @@ namespace LongNight.Motion
 
         public void Forget() { _born = false; _fresh = true; _key = default; _feet.Forget(); Cloth.Forget(); _inertia.Forget(); _rightEase.Forget(); _leftEase.Forget(); foreach (Hinge h in _hinges) h.Forget(); }
 
-        public void Update(in ActorFrame f, float dt, IGround? ground)
+        public void Update(in ActorFrame told, float dt, IGround? ground)
         {
             if (dt <= 0) return;
-            _dt = dt; string act = string.IsNullOrEmpty(f.Act) || f.Act == "talk" ? "move" : f.Act;
+            ActorFrame f = told; TakeUp(ref f); _dt = dt; string act = string.IsNullOrEmpty(f.Act) || f.Act == "talk" ? "move" : f.Act;
             Vector3 step = f.Place - _place; float speed = Turn.Length(f.Velocity.X, f.Velocity.Z);
             // After a gap the body is simply somewhere else, and feet must not stretch across it.
             if (!_born || Turn.Length(step.X, step.Z) > 0.6f + speed * dt * 3) { Forget(); _born = true; step = Vector3.Zero; _speed = speed; _yaw = f.Yaw; _act = ""; _air = 0; }
@@ -98,9 +98,9 @@ namespace LongNight.Motion
             _body.Update();
             Hold(f, act, walk, dt); foreach (Hinge h in _hinges) h.Calm(_s, dt);
             Turnabout(f, act, dt);
-            if (!f.Far) { _body.Update(); Cloth.Update(f.Place, Turn.Yaw(Facing), dt, _air < 0.5f ? ground : null); } else for (int j = _s.Core; j < _s.P.Length; j++) _s.Follow(j);
+            if (!f.Far) { _body.Update(); Cloth.Simple = f.Plain; Cloth.Update(f.Place, Turn.Yaw(Facing), dt, _air < 0.5f ? ground : null); } else for (int j = _s.Core; j < _s.P.Length; j++) _s.Follow(j);
             bool limp = act == "dead" || act == "down"; float claws = _style.Beast != null ? 0.12f : 0.3f; if (_style.Beast != null && Blow != null && f.ActTime < Blow.Warn) claws = 0;
-            _rightFingers?.Update(_s, Weapon.Shown && !Weapon.Loose && _drawn > 0.5f || Tool.Shown ? 1 : limp ? 0.35f : claws, dt); _leftFingers?.Update(_s, _light > 0.3f || _shownBoth > 0.5f ? 1 : limp ? 0.35f : _guard > 0.5f || Blow != null && _style.Beast == null ? 0.65f : claws, dt);
+            _rightFingers?.Update(_s, Weapon.Shown && !Weapon.Loose && _drawn > 0.5f || PropName.Length > 0 && Prop.Shown && _load != Load.Left || Other.Shown && _load == Load.Pair ? 0.95f : limp ? 0.35f : claws, dt); _leftFingers?.Update(_s, _light > 0.3f || _shownBoth > 0.5f || Prop.Shown && (_load == Load.Left || _load == Load.Arms || _load == Load.Cart) ? 0.95f : limp ? 0.35f : _guard > 0.5f || Blow != null && _style.Beast == null ? 0.65f : claws, dt);
         }
 
         /// <summary>Notices that a new act has begun.</summary>
@@ -117,13 +117,16 @@ namespace LongNight.Motion
                 single = Math.Abs(_dodge) > 2.1f ? "spring" : "roll"; if (single == "spring") _hop = 0;
             }
             bool wasFlat = was == "down" || was == "drag" || was == "dead";
-            if (wasFlat && act == "move") single = "getup";
-            Single? next = _style.Beast == null ? Single.Of(single) : null;
-            if (next != null) { _single = next; _singleTime = single == "getup" ? 0 : f.ActTime; }
+            bool rises = wasFlat && act == "move"; Single? next = _style.Beast != null ? null : rises ? _onBack ? Single.SitUp : Single.GetUp : Single.IsFall(act) ? wasFlat ? _single : Fallen() : act == "drag" ? Single.DragFrom(_onBack) : Single.Of(single, _count);
+            if (next != null && next.Free && next != Single.Roll) _onBack = next.OnBack; if (wasFlat && !Single.IsFall(act) && act != "drag" && Arsenal.GripOf(f.Weapon)?.StowJoint != null) _drawn = 0; // Whoever has just been on the ground has put the weapon away, or it would swing through them on the way up.
+            if (next != null) { if (next != _single) _singleTime = rises ? 0 : f.ActTime; _single = next; }
             else if (_single != null && !(_single.Tail && act == "move")) _single = null;
-            if (act == "stagger") { _flinchSpeed += Away(_hurtFrom) * 9; _hurtFrom = -Vector3.UnitZ; }
+            if (act == "stagger") Stagger();
             if (act != "down" && act != "dead") _dropped = false;
         }
+
+        private bool _onBack;
+        private Single Fallen() => Single.FallFrom(_hurtFrom, _hurtHard, _count);
 
         private float _air;
         private void Airborne(in ActorFrame f, IGround? ground, float dt)
@@ -141,7 +144,7 @@ namespace LongNight.Motion
         /// Puts the body into a key pose. <paramref name="trunk"/> is its share of the back, head and arms, and
         /// <paramref name="hips"/> its share of the hips, which keep walking when the body does.
         /// </summary>
-        private void Strike(float[] v, float trunk, float hips, float arms, bool weapon)
+        private void Strike(float[] v, float trunk, float hips, float arms, bool weapon, bool rightArm = true, bool leftArm = true)
         {
             Vector3 hip = Three(v, Key.HipTurn), chest = Three(v, Key.ChestTurn), head = Three(v, Key.HeadTurn);
             if (hips > 0)
@@ -162,7 +165,8 @@ namespace LongNight.Motion
             }
             if (arms <= 0) return;
             Vector3 right = Three(v, Key.RightAt) * _tall, left = Three(v, Key.LeftAt) * _tall;
-            if (weapon) Wield(right, Turn.Unit(Three(v, Key.AimAt), Vector3.UnitZ), v[Key.ElbowAt], arms); else Hand(true, right, v[Key.ElbowAt], arms);
+            if (weapon) Wield(right, Turn.Unit(Three(v, Key.AimAt), Vector3.UnitZ), v[Key.ElbowAt], arms); else if (rightArm) Hand(true, right, v[Key.ElbowAt], arms);
+            if (!leftArm) return;
             float both = v[Key.LeftHold]; if (arms > 0.5f) _grips = both; if (both > 0.01f) _along = Turn.Mix(_along, v[Key.GripAt], arms);
             if (both < 1) Hand(false, left, v[Key.ElbowAt + 1], arms * (1 - both));
             _leftElbow = v[Key.ElbowAt + 1];

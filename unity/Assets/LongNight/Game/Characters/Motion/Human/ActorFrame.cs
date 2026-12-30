@@ -13,10 +13,14 @@ namespace LongNight.Motion
         public string Act;
         public float ActTime;
         public string? Weapon;
+        /// <summary>What somebody of the town carries, by the names of LongNight.Rules.TownProp.</summary>
+        public string? Prop;
         public bool Lantern, Alert, Talking, Crouching;
         public float Health;
         public Vector3 LookAt;
         public bool HasLookAt;
+        /// <summary>Too small on the screen for a sleeve to be seen in a coat: elbows, hands and weapons are no longer kept clear of the clothes, and cloth is worked out more simply.</summary>
+        public bool Plain;
         /// <summary>In the distance feet, hands and cloth are left out.</summary>
         public bool Far;
     }

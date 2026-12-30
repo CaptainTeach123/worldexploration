@@ -15,7 +15,7 @@ namespace LongNight.Editor.Characters
     /// <summary>Checks the imported models against the motion data, and makes prefabs, avatars and the library that the game loads.</summary>
     public static class PeopleStep
     {
-        [BuildStep(320, "Characters: people and beasts", Version = 1, Optional = true)]
+        [BuildStep(320, "Characters: people and beasts", Version = 2, Optional = true)]
         public static IEnumerator Run()
         {
             foreach (string folder in new[] { CharacterPaths.Prefabs, CharacterPaths.Avatars, Path.GetDirectoryName(CharacterPaths.Library)!.Replace('\\', '/') }) CharacterPaths.Make(folder);
@@ -29,7 +29,7 @@ namespace LongNight.Editor.Characters
                 catch (Exception e) when (e is IOException || e is InvalidDataException || e is ArgumentException) { failed.Add(k.Key); Debug.LogError($"[Long Night] {k.Key}: {e.Message}"); }
                 yield return (float)++done / (skeletons.Count + 1);
             }
-            foreach (string name in new List<string>(GearStep.Exported) { "crook", "hammer" }) library.gear.Add(new CharacterLibrary.Gear { name = name, mesh = CharacterPaths.Need<Mesh>(CharacterPaths.Meshes + name + ".asset"), materials = Array.ConvertAll(GearStep.Materials(name), m => CharacterMaterials.Of("gear_" + m)) });
+            foreach (string name in GearStep.All()) library.gear.Add(new CharacterLibrary.Gear { name = name, mesh = CharacterPaths.Need<Mesh>(CharacterPaths.Meshes + name + ".asset"), materials = Array.ConvertAll(GearStep.Materials(name), m => CharacterMaterials.Of("gear_" + m)) });
             library.name = "CharacterLibrary"; CharacterPaths.Keep(library, CharacterPaths.Library); AssetDatabase.SaveAssets();
             if (failed.Count > 0) throw new InvalidDataException($"no model for {string.Join(", ", failed)}. The errors above say why. Somebody else stands in for them");
         }

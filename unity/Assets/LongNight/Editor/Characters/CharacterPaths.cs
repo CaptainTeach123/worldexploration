@@ -7,7 +7,7 @@ namespace LongNight.Editor.Characters
 {
     internal static class CharacterPaths
     {
-        public const string Art = "Assets/LongNight/Art/", Models = Art + "Characters/", Clips = Models + "Motion/", Pictures = Art + "Textures/Characters/", Gear = Art + "Meshes/Gear/";
+        public const string Art = "Assets/LongNight/Art/", Models = Art + "Characters/", Clips = Models + "Motion/", Pictures = Art + "Textures/Characters/", Gear = Art + "Meshes/Gear/", TownGear = Models + "Gear/";
         public const string Built = "Assets/LongNight/Built/Characters/", Materials = Built + "Materials/", Meshes = Built + "Gear/", Avatars = Built + "Avatars/", Prefabs = Built + "Prefabs/", Library = Built + "Resources/LongNight/CharacterLibrary.asset";
         public const string Rigs = Models + "rigs.json", Motion = Models + "motion.bytes", AvatarFile = Models + "avatars.json";
 

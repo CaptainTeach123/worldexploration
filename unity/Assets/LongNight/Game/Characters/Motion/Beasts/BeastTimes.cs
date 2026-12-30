@@ -43,7 +43,7 @@ namespace LongNight.Motion
         private static Dictionary<string, Dictionary<string, Blow>> Build()
         {
             var all = new Dictionary<string, Dictionary<string, Blow>>();
-            void One(string kind, Action<Dictionary<string, Blow>> add) { var d = new Dictionary<string, Blow>(); add(d); all[kind] = d; }
+            void One(string kind, Action<Dictionary<string, Blow>> add) { var d = new Dictionary<string, Blow>(); add(d); foreach (Blow b in d.Values) { b.Lasts = 2.45f; b.Settle = 0.07f; } all[kind] = d; }
             One("warden", WardenActs.Add); One("marrow", MarrowActs.Add); One("saint", SaintActs.Add); One("voice", VoiceActs.Add);
             return all;
         }
@@ -54,9 +54,11 @@ namespace LongNight.Motion
         public static Track? Of(string kind, string act)
         {
             if (!Has(kind, act)) return null;
-            if (Tracks.TryGetValue((kind, act), out Track? t)) return t;
-            Vector3 v = BeastTimes.Of(act);
-            return Tracks[(kind, act)] = new Track(All[kind][act], v.X, v.Y, v.Z);
+            lock (Tracks)
+            {
+                if (Tracks.TryGetValue((kind, act), out Track? t)) return t;
+                Vector3 v = BeastTimes.Of(act); return Tracks[(kind, act)] = new Track(All[kind][act], v.X, v.Y, v.Z);
+            }
         }
 
         /// <summary>Forgets every length, after <see cref="BeastTimes.Source"/> has changed.</summary>

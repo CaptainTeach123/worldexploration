@@ -48,13 +48,16 @@ namespace LongNight.Characters
             GameObject body = UnityEngine.Object.Instantiate(m!.prefab!); body.name = $"{model} {seed}";
             var figure = Figures.Make(model, kind == "npc" ? number * 7 + seed : seed, _rigs, _clips); if (figure is Humanoid h) h.Trade = trade;
             if (m.dyes.Length > 0 && kind == "npc") foreach (SkinnedMeshRenderer r in body.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.sharedMaterial = m.dyes[number * 47 % 17 % m.dyes.Length];
-            BoneBinding? bones = BoneBinding.Make(body, figure.Bones, out string problem);
+            float scale = kind == "npc" ? Models.SizeOf(number) : 1; BoneBinding? bones = BoneBinding.Make(body, figure.Bones, out string problem); if (bones != null && scale < 1) bones.Bone(figure.Bones.Rig.Of("Head")).localScale = Vector3.one * 1.22f; // The head of a child is large for its body.
             if (bones == null) Tell($"{model} stands still, because {problem}. Select Assets/LongNight/Art/Characters/{model}.fbx, choose Reimport, and then Long Night > Build Everything.");
-            return new CharacterView(body, figure, bones, _ground, this, kind == "npc" && (number == 5 || number == 6) ? "spear" : "");
+            return new CharacterView(body, figure, bones, _ground, this, kind == "npc" && (number == 5 || number == 6) ? "spear" : "", scale, kind == "npc", seed);
         }
 
         internal bool TryGear(string name, out CharacterLibrary.Gear gear) => _gear.TryGetValue(name, out gear!);
         internal int Layer => _library.layer;
+        private Camera? _camera; private int _cameraFrame = -1;
+        /// <summary>The camera, looked up once in a frame for everybody.</summary>
+        internal Transform? Eye { get { if (_cameraFrame != Time.frameCount) { _cameraFrame = Time.frameCount; _camera = Camera.main; } return _camera != null ? _camera.transform : null; } }
         /// <summary>Says a thing once.</summary>
         internal void Tell(string what) { if (_told.Add(what)) Debug.LogError("[Long Night] " + what); }
     }
@@ -68,10 +71,16 @@ namespace LongNight.Characters
             if (kind == "player") return Style.Has(look) ? look : "soldier";
             if (kind != "npc") return kind;
             if (number == 1 || number == 5 || number == 6) return "guard";
+            if (IsChild(number)) return number % 2 == 0 ? "townsman" : "townswoman";
             return number == 2 || number == 9 || (number >= 20 && (number % 5 == 1 || number % 5 == 3)) ? "townswoman" : "townsman";
         }
 
-        /// <summary>What a townsperson does with their hands. The numbers are those of LongNight.Rules.People.</summary>
-        public static string TradeOf(int look) => look switch { 1 => "guard", 2 => "herbs", 3 => "smith", 4 => "inn", 5 => "guard", 6 => "guard", 7 => "priest", _ => "" };
+        /// <summary>Looks 60 to 65 are children. See LongNight.Rules.PersonInfo.</summary>
+        public static bool IsChild(int look) => look >= 60 && look <= 65;
+        /// <summary>Height against a grown person: from about five years to eleven.</summary>
+        public static float SizeOf(int look) => IsChild(look) ? 0.62f + 0.025f * (look - 60) : 1;
+
+        /// <summary>What a townsperson does with their hands when the rules name nothing. The numbers are those of LongNight.Rules.People.</summary>
+        public static string TradeOf(int look) => look switch { 1 => "guard", 5 => "guard", 6 => "guard", 7 => "priest", _ => "" };
     }
 }

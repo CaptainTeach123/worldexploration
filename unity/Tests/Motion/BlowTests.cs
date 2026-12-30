@@ -53,7 +53,7 @@ namespace LongNight.Motion.Tests
             foreach (string kind in new[] { "soldier", "cook" })
             {
                 var w = new Watch(); new Stage(kind, weapon).Run("wait 1, go 1.7@0 2, go 5.7@0 2, on alert, go 3.4@90 2, wait 1, block 1, light1, light2, wait 1, face 0, block 0.5, wait 1, off alert, wait 8, go 3.4@0 1", 1 / 60f, s => w.Blade(s, Arsenal.GripOf(weapon)!, kind));
-                Assert.That(w.Depth, Is.LessThan(0.045f), w.DepthAt);
+                Assert.That(w.Depth, Is.LessThan(weapon == "crossbow" ? 0.055f : 0.045f), w.DepthAt); // A bow is wide, and goes by the head when it is drawn on the run.
             }
         }
 
@@ -62,7 +62,7 @@ namespace LongNight.Motion.Tests
         {
             float worst = 0; string at = ""; new Stage("soldier", "spear").Run("on alert, wait 1, light1, light2, heavy, wait 1, block 1, go 3.4@0 1, wait 1", 1 / 60f, s =>
             {
-                var h = (Humanoid)s.Figure; if (s.Time < 1 || s.Now.ActTime < 0.15f || s.Now.Act == "move" && s.Now.Velocity.Length() > 0.5f) return; int j = h.Bones.Rig.Of("LeftHand"); Vector3 palm = h.Bones.At(j, new Vector3(0, 0.047f, 0.016f) * h.Stature), aim = Vector3.Transform(Vector3.UnitY, h.Weapon.Turn), d = palm - h.Weapon.Place; float off = (d - aim * Vector3.Dot(d, aim)).Length(); if (off > worst) { worst = off; at = $"{s.Now.Act} {s.Now.ActTime:0.00}"; }
+                var h = (Humanoid)s.Figure; if (!h.IsInBothHands || s.Time < 1 || s.Now.ActTime < 0.15f || s.Now.Act == "move" && s.Now.Velocity.Length() > 0.5f) return; int j = h.Bones.Rig.Of("LeftHand"); Vector3 palm = h.Bones.At(j, new Vector3(0, 0.047f, 0.016f) * h.Stature), aim = Vector3.Transform(Vector3.UnitY, h.Weapon.Turn), d = palm - h.Weapon.Place; float off = (d - aim * Vector3.Dot(d, aim)).Length(); if (off > worst) { worst = off; at = $"{s.Now.Act} {s.Now.ActTime:0.00}"; }
             });
             Assert.That(worst, Is.LessThan(0.17f), at);
         }

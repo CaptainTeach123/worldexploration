@@ -40,6 +40,9 @@
 - **A shorter day changes prices as well.** Everything that refills "each day" pays almost four times as much for an hour of play.
 - **Fog is brighter than wet stone.** With all of the sky in it, 20% of fog hid three quarters of a dark street. Between houses it may see only a third of the sky.
 - **Judge exposure in a street and in the open.** A curve tuned in the square left narrow streets black at noon.
+- **An automatic rig does not put its bones into the middle of a leg.** They lay up to 10 cm off. Cloth that was laid round the bones therefore stood off like a hoop skirt, in every pose, and looked like a fault of the cloth. Measure where the flesh is before building anything round a bone, and never let cloth keep further off than it is cut at rest.
+- **Look at a hat.** A chain with a stiff spring and a generous limit let the hats of all callings flap by 60 degrees in every blow, for one or two frames. No test asked about hats.
+- **A shared cache in a static dictionary fails when tests run side by side.** Fill it before use, or lock it.
 - **A tube flattened by `flat` gets narrower, not lower.** `lyingDown` in `tools/unity/detail/kit/index.ts` turns that round for things that lie on the ground.
 - **Test the picture against the picture.** Placing was checked with solids only, and one solid stood for every mesh of its kind. So nothing overlapped by the numbers, while 435 things could be walked into and 573 hung in the air on slopes. `unity/Tools/ClipAudit` measures the drawn surfaces instead.
 - **A pavement is a floor.** It was drawn 18 cm above the ground that the rules know, so every foot and barrel along a house front stood in stone.
@@ -49,3 +52,5 @@
 - **A static caster has to be marked.** With `alwaysDrawDynamicShadows`, HDRP leaves everything that is not `staticShadowCaster` out of the cached shadow map and draws it in every frame. `RenderMeshInstanced` cannot be marked, so plants need a rendering layer of their own.
 - **An on-demand shadow takes its place only when asked.** `EnableShadows` alone does not register a light in the cache of HDRP, and switching the shadow off does not give the place back. Use `RequestShadowMapRendering` and `ForceEvictLight`.
 - **Shapes that share a plane flicker only when they are different things.** Counting the overlapping faces of one block as flicker hid the real cases.
+- **Measure under Mono, not only .NET.** The operators of `Vector3` and `Quaternion` in `System.Numerics` were about ten times slower there. Write the innermost loops in single numbers.
+- **Moving a weapon on the back can switch on a rule meant for the hip.** The axe hung lower, the rule that keeps blades off the legs began to act on it, and tilted it into the body. The audit found this. The picture that was looked at, a person standing still, did not show it.

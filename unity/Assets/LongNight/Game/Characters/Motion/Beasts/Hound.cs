@@ -45,7 +45,7 @@ namespace LongNight.Motion
             Vector3 way = f.Velocity; if (speed < 0.05f && Turn.Length(move.X, move.Z) / dt > 0.3f) { way = move / dt; speed = Turn.Length(way.X, way.Z); }
             _place = f.Place; _yaw = f.Yaw; Facing = f.Yaw; _speed = Turn.Damp(_speed, speed, speed > 9 ? 40 : 9, dt); float c = Turn.Cos(f.Yaw), s = Turn.Sin(f.Yaw), v = _speed;
 
-            Track? track = HoundActs.Of(act); Blow = track; bool runs = act == "hound_course" && track != null && f.ActTime > track.Warn && f.ActTime < track.Warn + track.Active; if (track != null) { track.Sample(f.ActTime, _v); Tremble(track, f.ActTime); } else Array.Clear(_v, 0, _v.Length);
+            Track? track = HoundActs.Of(act); Blow = track; bool runs = act == "hound_course" && track != null && f.ActTime > track.Warn && f.ActTime < track.Warn + track.Active; if (track != null) { track.Sample(f.ActTime, _v); Tremble(track, f.ActTime); Pant(track, f.ActTime, act == "dead"); } else Array.Clear(_v, 0, _v.Length);
             Vector3 body = At(Key.HipsAt), pelvis = At(Key.HipTurn), chest = At(Key.ChestTurn), head = At(Key.HeadTurn), neck = At(Key.RightAt), tail = At(Key.LeftAt);
 
             // Gait: how long each paw stays down, and how far the body goes in one stride.
@@ -73,6 +73,9 @@ namespace LongNight.Motion
         private Vector3 At(int i) => new Vector3(_v[i], _v[i + 1], _v[i + 2]);
         private void Set(int j, float x, float y, float z) => _pose.Q[j] = Turn.Euler(x, y, z);
         private void Tremble(Track t, float time) { float k = t.Blow.Strain * Turn.Smooth(0.4f, 0.95f, time / t.Warn) * (time < t.Warn ? 1 : 0) * 0.012f; _v[Key.HipsAt] += Turn.Sin(_t * 61) * k * 0.4f; _v[Key.ChestTurn + 2] += Turn.Sin(_t * 53) * k; _v[Key.HeadTurn] += Turn.Sin(_t * 57) * k * 2; }
+
+        /// <summary>After a blow it stands over its missed bite with heaving ribs.</summary>
+        private void Pant(Track t, float time, bool dead) { float k = dead ? 0 : Turn.Smooth(0.15f, 0.6f, time - t.Hit), beat = Turn.Sin(_t * 11); _v[Key.ChestTurn] += beat * 0.035f * k; _v[Key.HipsAt + 1] += beat * 0.006f * k; _v[Key.RightAt] += Turn.Sin(_t * 11 - 0.9f) * 0.045f * k; _v[Key.LeftAt + 2] += k; }
 
         private void Flinch(in ActorFrame f, float dt)
         {
@@ -121,6 +124,7 @@ namespace LongNight.Motion
                 l.Lift = Turn.Damp(l.Lift, lift, 40, dt); float len = (l.Fore ? _s.Span(l.Up, l.Mid) + _s.Span(l.Mid, l.Paw) : _s.Span(l.Up, l.Mid) + _s.Span(l.Mid, l.Foot) + l.Shin.Length() * 0.94f) * 0.985f, dx = l.At.X - _s.P[l.Up].X, dz = l.At.Y - _s.P[l.Up].Z; if (l.Lift < 0.02f) need = Math.Max(need, _s.P[l.Up].Y - 0.026f - ground(l.At.X, l.At.Y) - (float)Math.Sqrt(Math.Max(0.04f, len * len - dx * dx - dz * dz)));
             }
             need = Turn.Clamp(need, 0, 0.32f) * (1 - limp); int n = Math.Max(1, (int)Math.Ceiling(dt / 0.006f)); float q = dt / n, w = need > _drop ? 50 : 16; for (int i = 0; i < n; i++) { _dropSpeed += ((need - _drop) * w * w - _dropSpeed * 2 * w) * q; _drop += _dropSpeed * q; } _s.Shift(new Vector3(0, -_drop, 0));
+            if (limp > 0) _s.Shift(new Vector3(0, -Lowest() * limp, 0)); // The carcass lies on its flank, and the legs lie wherever that leaves them.
             foreach (Leg l in _legs)
             {
                 var to = new Vector3(l.At.X, 0.026f + ground(l.At.X, l.At.Y) + l.Lift, l.At.Y); if (limp > 0) to = Vector3.Lerp(to, Slack(l), limp); Vector3 root = _s.P[l.Up];
@@ -130,8 +134,23 @@ namespace LongNight.Motion
                 _s.Orient(l.Foot, hock); _s.Reach(l.Up, l.Mid, l.Foot, to + Vector3.Transform(l.Shin, hock), new Vector3(0, 0, 1)); _s.Orient(l.Foot, hock);
             }
             foreach (Hinge h in _hinges) h.Calm(_s, dt);
-            if (limp > 0) { float low = 9; foreach (int j in new[] { _pelvis, _chest, _head }) low = Math.Min(low, _s.P[j].Y - 0.13f); _s.Shift(new Vector3(0, -low * limp, 0)); }
+            Trail(_tail1, _s.P[_tail2] - _s.P[_tail1], 0.06f, ground); Trail(_tail2, Vector3.Transform(new Vector3(0.03f, -0.52f, -0.10f), _s.R[_tail2]), 0.03f, ground);
         }
+        /// <summary>A tail that would go through the ground is laid along it.</summary>
+        private void Trail(int joint, Vector3 bone, float above, Func<float, float, float> ground)
+        {
+            Vector3 from = _s.P[joint], end = from + bone; float low = ground(end.X, end.Z) + above; if (end.Y >= low) return; float length = bone.Length(), y = Turn.Clamp((low - from.Y) / length, -1), flat = (float)Math.Sqrt(1 - y * y); Vector3 away = Turn.Unit(new Vector3(bone.X, 0, bone.Z - 0.05f), -Vector3.UnitZ);
+            _s.Rotate(joint, Turn.Arc(bone, away * flat + new Vector3(0, y, 0)));
+        }
+
+        /// <summary>Boxes round the parts of the trunk: from the joint to the lowest and to the highest corner at rest.</summary>
+        private static readonly (Vector3 Low, Vector3 High)[] Flesh = { (new Vector3(-0.15f, -0.13f, -0.09f), new Vector3(0.13f, 0.19f, 0.32f)), (new Vector3(-0.21f, -0.27f, -0.10f), new Vector3(0.14f, 0.17f, 0.40f)), (new Vector3(-0.05f, -0.17f, -0.07f), new Vector3(0.20f, 0.14f, 0.28f)) };
+        private float Lowest()
+        {
+            float low = 9; for (int i = 0; i < 3; i++) { int j = i == 0 ? _pelvis : i == 1 ? _chest : _head; Vector3 up = Vector3.Transform(Vector3.UnitY, Quaternion.Conjugate(_s.R[j])), a = Flesh[i].Low * up, b = Flesh[i].High * up; low = Math.Min(low, _s.P[j].Y + (Math.Min(a.X, b.X) + Math.Min(a.Y, b.Y) + Math.Min(a.Z, b.Z)) * 0.82f); }
+            return low;
+        }
+
         /// <summary>Where a paw hangs when nothing holds the leg: as at rest against the trunk, a little drawn in, and never below the ground.</summary>
         private Vector3 Slack(Leg l) { int trunk = l.Fore ? _chest : _pelvis; Vector3 p = _s.At(trunk, (_rest[l.Paw] - _rest[trunk]) * new Vector3(1, 0.86f, 1) + new Vector3(0, 0, l.Fore ? 0.12f : 0.18f)); p.Y = Math.Max(p.Y, 0.03f); return p; }
     }

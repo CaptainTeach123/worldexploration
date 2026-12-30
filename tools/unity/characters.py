@@ -146,12 +146,12 @@ def tpose(joints):
 # --- What the motion system in Game/Characters/Motion reads, already in Unity space ---------------------------------------
 
 def shape(d, P, J, W):
-    """Outline of the body from knee to neck: height, half width, and reach ahead and behind. Hands are kept outside it."""
+    """Outline of the body from knee to neck: height, half width, reach ahead and behind, and the furthest that anything stands out behind. Hands are kept outside it."""
     names = [j['name'] for j in d['joints']]; arm = np.array([bool(re.search('Arm|Hand|Rag|Sleeve', n)) for n in names]); of = (arm[J] * W).sum(1); at = {j['name']: j['p'] for j in d['joints']}; tall = d['height']; out = []
     low, high = (at['LeftLeg'][1] + at['RightLeg'][1]) / 2, at['neck'][1] - 0.01 * tall
     for i in range(9):
         y = low + (high - low) * i / 8; m = (np.abs(P[:, 1] - y) < 0.02 * tall) & (of < 0.25); x, z = P[m, 0] - at['Hips'][0], P[m, 2]
-        out.append([round(float(v), 4) for v in (y, np.percentile(np.abs(x), 92), np.percentile(z, 95), np.percentile(z, 5))] if m.sum() > 8 else [*([round(float(y), 4)] + out[-1][1:])] if out else [round(float(y), 4), 0.12 * tall, 0.08 * tall, -0.08 * tall])
+        out.append([round(float(v), 4) for v in (y, np.percentile(np.abs(x), 92), np.percentile(z, 95), np.percentile(z, 5), z[np.abs(x) < 0.09 * tall].min() if (np.abs(x) < 0.09 * tall).any() else z.min())] if m.sum() > 8 else [*([round(float(y), 4)] + out[-1][1:])] if out else [round(float(y), 4), 0.12 * tall, 0.08 * tall, -0.08 * tall, -0.09 * tall])
     return out
 
 
@@ -172,11 +172,25 @@ def limbs(name, d, P, J, W):
     return out
 
 
+def legs(name, d, P, J, W):
+    """
+    Where both thighs and both shins really lie. The automatic rig puts its bones up to 10 cm away from the middle of
+    the leg, and cloth that was laid round the bones stood off like a hoop skirt. Offset x and z from the bone, and radius.
+    """
+    names = [j['name'] for j in d['joints']]; at = {j['name']: np.array(j['p']) for j in d['joints']}; own = J[np.arange(len(J)), W.argmax(1)]; out = []
+    for up, down, usual in (('UpLeg', 'Leg', 0.052), ('Leg', 'Foot', 0.040)):
+        for side in ('Left', 'Right'):
+            a, b = at[side + up], at[side + down]; v = b - a; q = P[own == names.index(side + up)] - a; t = q @ v / (v @ v); m = (t > 0.2) & (t < 0.95); q = (q - t[:, None] * v)[m][:, [0, 2]]
+            if len(q) < 40 or name in ('voice', 'marrow', 'saint'): out.append([0.0, 0.0, round(usual * d['height'], 4)]); continue
+            lo, hi = np.percentile(q, [4, 96], axis=0); c = (lo + hi) / 2; r = np.percentile(np.linalg.norm(q - c, axis=1), 85); out.append([round(float(-c[0]), 4) + 0.0, round(float(c[1]), 4) + 0.0, round(float(np.clip(r, 0.6 * usual * d['height'], 1.6 * usual * d['height'])), 4)])
+    return out
+
+
 def rig(name, d, chains):
     index = {j['name']: i for i, j in enumerate(d['joints'])}; r = lambda v, k=5: round(float(v), k) + 0.0
     joints = [[j['name'], index[j['parent']] if j['parent'] else -1, *(r(v) for v in (-j['p'][0], j['p'][1], j['p'][2])), *(r(v, 6) for v in (j['q'][0], -j['q'][1], -j['q'][2], j['q'][3]))] for j in d['joints']]
     out = {'height': r(d['height'], 4), 'joints': joints}
-    if name != 'hound': out['shape'] = shape(d, d['P'], d['J'], d['W']); out['foot'] = foot(d, d['P'], d['J'], d['W']); out['limbs'] = limbs(name, d, d['P'], d['J'], d['W'])
+    if name != 'hound': out['shape'] = shape(d, d['P'], d['J'], d['W']); out['foot'] = foot(d, d['P'], d['J'], d['W']); out['limbs'] = limbs(name, d, d['P'], d['J'], d['W']); out['legs'] = legs(name, d, d['P'], d['J'], d['W'])
     out['chains'] = [dict(c, joints=[index[n] for n in c['joints']], tip=[r(-c['tip'][0]), r(c['tip'][1]), r(c['tip'][2])]) for c in chains]
     return out
 

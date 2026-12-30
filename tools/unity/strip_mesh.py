@@ -31,6 +31,11 @@ for g in ('sword', 'knife', 'axe', 'spear', 'crossbow', 'lantern'):
     _, lods = lnm.read(BASE / f'Art/Meshes/Gear/{g}.lnm'); l = lods[0]; C = np.ones((l.i.size, 3))
     for p in l.parts: C[p['indexStart']:p['indexStart'] + p['indexCount']] = {'steel': (0.75, 0.8, 0.9), 'iron': (0.25, 0.26, 0.28), 'timber': (0.3, 0.2, 0.12)}.get(p['material'], (0.2, 0.17, 0.14) if g != 'lantern' or 'glass' not in p['material'] and 'flame' not in p['material'] else (5, 3, 1))
     write(g, l.p, l.i, np.zeros((l.i.size, 2)), C, np.zeros((len(l.p), 4)), np.tile([1.0, 0, 0, 0], (len(l.p), 1)), None)
+TONE = {'steel': (0.75, 0.8, 0.9), 'iron': (0.25, 0.26, 0.28), 'timber': (0.3, 0.2, 0.12), 'leather': (0.17, 0.10, 0.07), 'cloth': (0.42, 0.38, 0.31), 'straw': (0.42, 0.31, 0.15), 'page': (0.75, 0.70, 0.58), 'leaf': (0.10, 0.16, 0.07), 'water': (0.10, 0.13, 0.15), 'flame': (5, 3, 1)}
+for g in sorted((BASE / 'Art/Characters/Gear').glob('*.lnm')):
+    _, lods = lnm.read(g); l = lods[0]; C = l.c[l.i.ravel(), :3].copy()
+    for p in l.parts: C[p['indexStart']:p['indexStart'] + p['indexCount']] *= TONE.get(p['material'], (0.3, 0.3, 0.3))
+    write(g.stem, l.p, l.i, np.zeros((l.i.size, 2)), C, np.zeros((len(l.p), 4)), np.tile([1.0, 0, 0, 0], (len(l.p), 1)), None)
 P, F, r = [], [], 0.018
 for y in np.linspace(-1.22, 1.05, 12): P += [[math.cos(a) * r, y, math.sin(a) * r] for a in np.arange(6) * math.pi / 3]
 for i in range(11): F += [[i * 6 + k, i * 6 + 6 + k, i * 6 + (k + 1) % 6] for k in range(6)] + [[i * 6 + (k + 1) % 6, i * 6 + 6 + k, i * 6 + 6 + (k + 1) % 6] for k in range(6)]

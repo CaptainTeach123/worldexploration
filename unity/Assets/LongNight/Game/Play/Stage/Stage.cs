@@ -136,8 +136,8 @@ namespace LongNight.Play
             else if (e.Kind == EntityKind.Npc && (at - eye).sqrMagnitude < 4.5f * 4.5f) look = eye;
             a.Show(new ActorFrame
             {
-                position = at, yaw = Space.Yaw(r.Pose.Yaw), velocity = Space.Point(r.VelocityX, 0, r.VelocityZ), act = act, actTime = Math.Max(0, now - r.ActBegan), weapon = e.Weapon,
-                lantern = e.Kind == EntityKind.Player && e.Light > 0, crouching = crouching, talking = talking, alert = e.Kind == EntityKind.Player && isAlert, health = (float)(e.Health ?? 1), lookAt = look,
+                position = at, yaw = Space.Yaw(r.Pose.Yaw), velocity = Space.Point(r.VelocityX, 0, r.VelocityZ), act = act, actTime = Math.Max(0, now - r.ActBegan), weapon = e.Weapon, prop = e.Prop,
+                lantern = e.Kind == EntityKind.Player && e.Light > 0 || e.Prop == TownProp.WatchLight, crouching = crouching, talking = talking, alert = e.Kind == EntityKind.Player && isAlert, health = (float)(e.Health ?? 1), lookAt = look,
             }, this, dt);
         }
 

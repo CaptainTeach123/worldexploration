@@ -31,7 +31,12 @@ const EXTRA = {
   idle: { as: 'idle_soldier', loop: true }, stand: { as: 'idle_loose', loop: true }, stand2: { as: 'idle_shift', loop: true }, run: { gait: true }, jog3: { as: 'jog_loose', gait: true }, sprint: { as: 'sprint_hard', loop: true },
   elder: { as: 'walk_elder', loop: true }, ponder: { as: 'walk_ponder', gait: true }, carry: { as: 'walk_carry', gait: true }, spearwalk: { as: 'walk_spear', loop: true }, swordback: { as: 'walk_back_sword', gait: true }, frank: { as: 'walk_monster', gait: true }, wander: { loop: true },
   slash: {}, heavy: {}, thrust: {}, shoot: {}, stomp: {}, gather: {},
+  // Falls by the side from which the blow came, two ways up, and three ways to pick something up.
+  fallback2: { as: 'fall_back', from: 12, to: 60, inPlace: true }, fallback: { as: 'fall_open', from: 40, to: 104, inPlace: true }, knockdown: { as: 'fall_thrown', from: 6, to: 66, inPlace: true }, fallfwd: { as: 'fall_shot', from: 4, to: 65, inPlace: true }, fallbelly: { as: 'fall_belly', from: 10, to: 84, inPlace: true }, fallslow: { as: 'fall_turn', from: 24, to: 112, inPlace: true },
+  getup1: { as: 'getup_back', from: 84, to: 178, inPlace: true }, collect: { as: 'gather_squat', from: 18, to: 140 }, pull: { as: 'gather_pull', from: 20, to: 128 }, bend: { as: 'pick_up', from: 18, to: 112 },
 };
+// TLN_EVERY=1 adds every other clip whole, only to look at them before choosing.
+if (process.env.TLN_EVERY) for (const f of readdirSync(SOURCE)) { const n = /^anim\.(\w+)\.glb$/.exec(f)?.[1]; if (n && !(n in EXTRA)) (EXTRA as Record<string, unknown>)[n] = { as: `raw_${n}` }; }
 /** Distance covered by the hips of each clip before it is put on the spot, in hip heights, and its length in seconds. */
 const travelled: Record<string, { x: number; z: number; s: number }> = {};
 interface Raw { rot: Float32Array; hips: Float32Array; loop: boolean; gait: Gait | null }

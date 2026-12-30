@@ -1,8 +1,9 @@
 {
  "weapon in head": [0.01, 0], "weapon in trunk": [0.01, 0], "weapon in coat": [0.02, 0.01], "weapon in legs": [0.02, 0.005], "weapon in arms": [0.03, 0.01], "weapon in the ground": [0.03, 0.01],
  "weapon put away in head": [0.01, 0], "weapon put away in trunk": [0.02, 0.01], "weapon put away in coat": [0.03, 0.02], "weapon put away in legs": [0.02, 0.01], "weapon put away in arms": [0.03, 0.01],
+ "load in head": [0.02, 0], "load in trunk": [0.03, 0.02], "load in coat": [0.04, 0.05], "load in legs": [0.03, 0.02], "load in arms": [0.05, 0.05], "load in the ground": [0.03, 0.02],
  "lantern in*": [0.02, 0.005],
  "arm*": [0.03, 0.01], "leg*": [0.03, 0.01], "coat in leg*": [0.03, 0.02], "cape or hair*": [0.04, 0.02], "upper arm*": [0.05, 0.02], "head in collar": [0.03, 0.01], "coat in trunk": [0.04, 0.02], "sleeve*": [0.04, 0.02],
- "feet in the ground": [0.025, 0.01], "feet above the ground": [1.0, 1.0], "hem in the ground": [0.03, 0.01], "body in the ground": [0.03, 0.02], "cloth stretched": [2.5, 0.05],
+ "feet in the ground": [0.025, 0.01], "feet above the ground": [1.0, 1.0], "hem in the ground": [0.10, 0.03], "hat or cape in the ground": [0.16, 0.03], "body in the ground": [0.03, 0.02], "cloth stretched": [2.5, 0.05],
  "by design": {"saint": ["hem in the ground"], "warden": ["feet in the ground", "body in the ground"], "marrow": ["feet in the ground", "body in the ground", "hem in the ground"], "voice": ["feet in the ground"]}
 }

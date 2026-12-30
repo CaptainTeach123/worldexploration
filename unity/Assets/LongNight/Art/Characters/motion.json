@@ -2,6 +2,12 @@
  "version": 1,
  "fps": 30,
  "clips": {
+  "pick_up": {
+   "file": "Motion/pick_up.fbx",
+   "seconds": 3.1333,
+   "loop": false,
+   "usedByBrowser": false
+  },
   "block": {
    "file": "Motion/block.fbx",
    "seconds": 0.7333,
@@ -15,6 +21,12 @@
    "usedByBrowser": false,
    "gait": {"speed":0.161,"heading":-0.1039,"leftOff":0.6667,"rightOn":0.4333,"rightOff":1.2},
    "travel": 0.1692
+  },
+  "gather_squat": {
+   "file": "Motion/gather_squat.fbx",
+   "seconds": 4.0667,
+   "loop": false,
+   "usedByBrowser": false
   },
   "crouch": {
    "file": "Motion/crouch.fbx",
@@ -37,6 +49,36 @@
    "loop": false,
    "usedByBrowser": true
   },
+  "fall_open": {
+   "file": "Motion/fall_open.fbx",
+   "seconds": 2.1333,
+   "loop": false,
+   "usedByBrowser": false
+  },
+  "fall_back": {
+   "file": "Motion/fall_back.fbx",
+   "seconds": 1.6,
+   "loop": false,
+   "usedByBrowser": false
+  },
+  "fall_belly": {
+   "file": "Motion/fall_belly.fbx",
+   "seconds": 2.4667,
+   "loop": false,
+   "usedByBrowser": false
+  },
+  "fall_shot": {
+   "file": "Motion/fall_shot.fbx",
+   "seconds": 2.0333,
+   "loop": false,
+   "usedByBrowser": false
+  },
+  "fall_turn": {
+   "file": "Motion/fall_turn.fbx",
+   "seconds": 2.9333,
+   "loop": false,
+   "usedByBrowser": false
+  },
   "sprint": {
    "file": "Motion/sprint.fbx",
    "seconds": 0.5333,
@@ -56,6 +98,12 @@
   "gather": {
    "file": "Motion/gather.fbx",
    "seconds": 7.1,
+   "loop": false,
+   "usedByBrowser": false
+  },
+  "getup_back": {
+   "file": "Motion/getup_back.fbx",
+   "seconds": 3.1333,
    "loop": false,
    "usedByBrowser": false
   },
@@ -116,6 +164,12 @@
    "loop": false,
    "usedByBrowser": true
   },
+  "fall_thrown": {
+   "file": "Motion/fall_thrown.fbx",
+   "seconds": 2,
+   "loop": false,
+   "usedByBrowser": false
+  },
   "lslash": {
    "file": "Motion/lslash.fbx",
    "seconds": 1.0667,
@@ -145,6 +199,12 @@
    "usedByBrowser": false,
    "gait": {"speed":0.6491,"heading":0.0008,"leftOff":0.625,"rightOn":0.5208,"rightOff":1.125},
    "travel": 0.0001
+  },
+  "gather_pull": {
+   "file": "Motion/gather_pull.fbx",
+   "seconds": 3.6,
+   "loop": false,
+   "usedByBrowser": false
   },
   "ready": {
    "file": "Motion/ready.fbx",

@@ -116,7 +116,8 @@ namespace LongNight.Motion
         /// <summary>Feet on the ground, or the body on it when it rolls or lies.</summary>
         private void Stand(in ActorFrame f, IGround? ground, Vector2 own, float walk, float dt)
         {
-            bool lies = _single is { Free: true }, free = lies || _hop is > 0.12f and < 0.8f || _air > 0.5f;
+            bool lies = _single is { Free: true }, free = lies || _hop is > 0.05f and < 0.56f || _air > 0.5f;
+            _rising = Turn.Clamp(_rising + (lies ? 9 : -dt / 1.3f)); if (_rising > 0 && !lies && !_style.Glide) OffTheFloor(); // On the way up nothing goes through the floor either.
             _sure = Turn.Clamp(_sure + (lies ? -dt / 0.1f : dt / 0.18f)); bool strikes = Blow != null && _style.Beast == null;
             if (!_style.Glide && !f.Far && (_sure > 0 || !lies))
             {
@@ -140,7 +141,11 @@ namespace LongNight.Motion
             if (lies) { Joint head = _rig.Joints[_head]; low = Math.Min(low, _s.At(_head, _s.RestLocal(_head, new Vector3(head.Position.X, _rig.Height, head.Position.Z))).Y - 0.01f * _tall); }
             _s.Shift(new Vector3(0, -low * (1 - _sure), 0));
         }
-        private float _sure = 1;
+        private float _sure = 1, _rising;
+        private void OffTheFloor()
+        {
+            float low = 0; foreach ((int j, float r) in Lowest()) low = Math.Min(low, _s.P[j].Y - r * _tall); if (low < 0) _s.Shift(new Vector3(0, -low * Turn.Smooth(0, 0.25f, _rising), 0));
+        }
 
         private (int, float)[]? _lowest;
         private (int, float)[] Lowest() => _lowest ??= new[] { (_hips, 0.07f), (_chest, 0.07f), (_head, 0.03f), (_lh, 0.02f), (_rh, 0.02f), (_lf, 0.03f), (_rf, 0.03f), (_la, 0.05f), (_ra, 0.05f), (_ll, 0.04f), (_rl, 0.04f) };
@@ -151,6 +156,15 @@ namespace LongNight.Motion
             float k = Turn.Smooth(0.1f, 2.5f, _speed), sway = Turn.Sin(_clock * 0.9f), dead = _act == "dead" ? 1 : 0; _hang = Turn.Damp(_hang, 1 - dead, 2.2f, dt);
             float low = Math.Min(_feet.Sole(_feet.Left), _feet.Sole(_feet.Right));
             _s.Rotate(_lu, Turn.Vector(new Vector3((0.10f + 0.32f * k) * _hang, 0, 0))); _s.Rotate(_ru, Turn.Vector(new Vector3((0.18f + 0.45f * k + sway * 0.03f) * _hang, 0, 0))); _s.Rotate(_ll, Turn.Vector(new Vector3((0.12f + 0.3f * k + sway * 0.04f) * _hang, 0, 0))); _s.Rotate(_rl, Turn.Vector(new Vector3((0.22f + 0.45f * k) * _hang, 0, 0)));
+            if (_hang < 0.98f)
+            {
+                // What held it up is gone. The legs were never used to carrying anything, and fold under the robe.
+                float fold = 1 - _hang; for (int i = 0; i < 2; i++)
+                {
+                    int up = i == 0 ? _lu : _ru, mid = i == 0 ? _ll : _rl, end = i == 0 ? _feet.Left.Ankle : _feet.Right.Ankle; Vector3 to = new Vector3(_s.P[up].X * 1.25f, 0.045f * _tall, _s.P[up].Z - (0.10f + 0.16f * fold) * _tall); _s.Reach(up, mid, end, Vector3.Lerp(_s.P[end], to, fold), new Vector3(0, 0.2f, 1), 1 - fold); _s.Rotate(end, Turn.Vector(new Vector3(1.1f * fold, 0, 0)));
+                }
+                low = 0;
+            }
             _s.Shift(new Vector3(0, (0.055f * _tall + Turn.Sin(_clock * 1.1f) * 0.008f * _tall) * _hang - Math.Min(0, low) * (1 - _hang), 0));
         }
         private float _hang = 1;

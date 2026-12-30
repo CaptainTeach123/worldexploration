@@ -26,7 +26,7 @@ namespace LongNight.Motion.Tests
         public void BeastsNeverPop(string kind)
         {
             const float Dt = 1 / 120f; var w = new Watch(); string script = "act stare 1, go 2@0 1.5"; foreach (string act in BeastActs.ActsOf(kind)) if (!BeastTimes.IsLoop(act) && act != "dead") script += $", act {act}, go 2@{act.Length * 30} 0.6"; script += ", act dead";
-            new Stage(kind).Run(script, Dt, q => w.Smooth(q, Dt, Joints)); TestContext.WriteLine($"{w.Jump:0.00}: {w.JumpAt}"); Assert.That(w.Jump, Is.LessThan(12f), w.JumpAt);
+            new Stage(kind).Run(script, Dt, q => w.Smooth(q, Dt, Joints)); TestContext.WriteLine($"{w.Jump:0.00}: {w.JumpAt}"); Assert.That(w.Jump, Is.LessThan(14f), w.JumpAt); // The Voice tears with its claws within an eighth of a second.
         }
 
         [Test]

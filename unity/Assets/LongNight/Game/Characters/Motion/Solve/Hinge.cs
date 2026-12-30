@@ -23,7 +23,7 @@ namespace LongNight.Motion
             Quaternion frame = s.R[_frame], back = Quaternion.Conjugate(frame); Vector3 aim = Turn.Unit(Vector3.Transform(s.P[_end] - s.P[_up], back), Vector3.UnitZ), bend = Vector3.Transform(s.P[_mid] - s.P[_up], back); bend -= aim * Vector3.Dot(bend, aim);
             if (!_seen) { _seen = true; _aim = aim; _bend = Turn.Unit(bend, Vector3.UnitX); return; }
             Vector3 before = Vector3.Transform(_bend, Turn.Arc(_aim, aim)); before = Turn.Unit(before - aim * Vector3.Dot(before, aim), bend); Vector3 now = Turn.Unit(bend, before); _aim = aim;
-            float round = (float)Math.Atan2(Vector3.Dot(Vector3.Cross(before, now), aim), Vector3.Dot(before, now)), most = Quickest * dt;
+            float round = (float)Math.Atan2(Vector3.Dot(Vector3.Cross(before, now), aim), Vector3.Dot(before, now)), most = Quickest * Math.Min(1, 2.2f / s.Rig.Height) * dt; // The knee of a giant is no quicker through the air than that of a man.
             if (Math.Abs(round) <= most) { _bend = now; return; }
             _bend = Vector3.Transform(before, Turn.Vector(aim * (Math.Sign(round) * most))); s.Reach(_up, _mid, _end, s.P[_end], Vector3.Transform(_bend, frame), 0);
         }

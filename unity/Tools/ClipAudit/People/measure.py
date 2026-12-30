@@ -150,7 +150,7 @@ class Figure:
             if len(v) >= 5: some = rng.permutation(len(v))[:140]; self.tests.append((name, v, use, v[some], len(v) / len(some)))
         cloth = np.isin(self.vpart, [ID[p] for p in ('coat', 'cape', 'hair', 'hat', 'sleeve L', 'sleeve R')]); f = self.F[cloth[self.F].all(1)]; e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1), axis=0) if len(f) else np.zeros((0, 2), int); l = np.linalg.norm(self.P[e[:, 0]] - self.P[e[:, 1]], axis=1); self.edges = e[l > 0.012 * self.size]; self.long = l[l > 0.012 * self.size]
         self.soles = [np.flatnonzero(np.isin(self.vpart, [ID[f'foot {s}']])) for s in 'LR'] if self.kind != 'hound' else [np.flatnonzero(np.isin(self.vpart, [ID[p]])) for p in ('foot L', 'foot R', 'hand L', 'hand R')]; self.soles = [k for k in self.soles if len(k)] or [np.array([int(self.P[:, 1].argmin())])]; self.hem = np.flatnonzero(self.vpart == ID['coat'])
-        self.rest = np.flatnonzero(~np.isin(self.vpart, [ID['foot L'], ID['foot R'], ID['coat']]))
+        self.rest = np.flatnonzero(~np.isin(self.vpart, [ID['foot L'], ID['foot R'], ID['coat'], ID['hat'], ID['cape'], ID['hair']])); self.loose = np.flatnonzero(np.isin(self.vpart, [ID['hat'], ID['cape'], ID['hair']]))
         self.solid = np.flatnonzero(~self.glining & ~np.isin(self.gpart, [ID['hand L'], ID['hand R']]))
 
 
@@ -191,6 +191,9 @@ def frames(fig, run, weapon, lantern, programme, every=1, body=3, which=None):
             g = run[field][f]; Q = follow(gear.points, g[:3], g[3:]); grip = matrices(p[hand], q[hand])[None]; held = np.linalg.norm(grip[0, :, :3] @ palm + grip[0, :, 3] - g[:3]) < 0.10 * fig.size; state = label if held or label == 'lantern' else 'weapon put away'
             if label == 'weapon' and flags & 8: state = 'weapon on the ground'
             skip = np.linalg.norm(Q - g[:3], axis=1) < 0.10 * fig.size if held else np.zeros(len(Q), bool)
+            if programme == 'work' and label == 'weapon':
+                state = 'load'  # Hands lie on it in many places, and none of those is a mistake.
+                for h in (hl, hr): skip |= np.linalg.norm(Q - (matrices(p[h], q[h])[None][0, :, :3] @ palm + p[h]), axis=1) < 0.12 * fig.size
             d, who = depths(Q, skip, V, fig.F, fig.start, fig.C, fig.R, fig.A, use, fig.tpart)
             for name, parts in (('head', ('head', 'hat', 'hair')), ('trunk', ('trunk', 'cape')), ('coat', ('coat',)), ('legs', ('thigh L', 'thigh R', 'shin L', 'shin R', 'foot L', 'foot R')), ('arms', ('arm L', 'arm R', 'forearm L', 'forearm R', 'sleeve L', 'sleeve R'))):
                 m = np.isin(who, [ID[x] for x in parts]); put(f'{state} in {name}', np.where(m, d, 0), who, Q, gear.step ** 2)
@@ -203,6 +206,7 @@ def frames(fig, run, weapon, lantern, programme, every=1, body=3, which=None):
         soles = [low(V[k]) for k in fig.soles]; under = max(-float(h.min()) for h in soles); k = int(np.argmin([h.min() for h in soles])); i = fig.soles[k][int(np.argmin(soles[k]))]
         if under > 0.004: found['feet in the ground'] = (under, 0, *V[i])
         elif under < -0.012 and not flags & 1: found['feet above the ground'] = (-under, 0, *V[i])
-        for name, v in (('hem in the ground', fig.hem), ('body in the ground', fig.rest)):
+        for name, v in (('hem in the ground', fig.hem), ('body in the ground', fig.rest), ('hat or cape in the ground', fig.loose)):
+            if not len(v): continue
             if len(v): h = low(V[v]); put(name, -h, None, V[v], fig.varea[v])
         yield f, found

@@ -43,11 +43,18 @@ namespace LongNight.Motion
             P[0] = p.Hip * Rig.HipHeight; R[0] = Q[0]; Solve(1, Core);
         }
 
-        public void Shift(Vector3 by) { for (int i = 0; i < Core; i++) P[i] += by; }
+        public void Shift(Vector3 by) { float x = by.X, y = by.Y, z = by.Z; for (int i = 0; i < Core; i++) { ref Vector3 p = ref P[i]; p.X += x; p.Y += y; p.Z += z; } }
 
         private void Solve(int from, int to)
         {
-            for (int j = from; j < to; j++) { int a = _parent[j]; P[j] = P[a] + Vector3.Transform(_offset[j], R[a]); R[j] = Quaternion.Normalize(R[a] * Q[j]); }
+            // Written out in single numbers, because Mono neither inlines nor vectorises the operators, and this is the innermost loop of all.
+            for (int j = from; j < to; j++)
+            {
+                int a = _parent[j]; ref Quaternion r = ref R[a]; ref Quaternion q = ref Q[j]; ref Vector3 o = ref _offset[j]; ref Vector3 at = ref P[a]; ref Vector3 p = ref P[j]; ref Quaternion own = ref R[j];
+                float X = r.X, Y = r.Y, Z = r.Z, W = r.W, ox = o.X, oy = o.Y, oz = o.Z, tx = 2 * (Y * oz - Z * oy), ty = 2 * (Z * ox - X * oz), tz = 2 * (X * oy - Y * ox);
+                p.X = at.X + ox + W * tx + Y * tz - Z * ty; p.Y = at.Y + oy + W * ty + Z * tx - X * tz; p.Z = at.Z + oz + W * tz + X * ty - Y * tx;
+                float x = q.X, y = q.Y, z = q.Z, w = q.W, rx = W * x + X * w + Y * z - Z * y, ry = W * y + Y * w + Z * x - X * z, rz = W * z + Z * w + X * y - Y * x, rw = W * w - X * x - Y * y - Z * z, n = 1 / (float)Math.Sqrt(rx * rx + ry * ry + rz * rz + rw * rw); own.X = rx * n; own.Y = ry * n; own.Z = rz * n; own.W = rw * n;
+            }
         }
 
         /// <summary>Gives a joint a turn in the space of the character, and carries its limb along.</summary>

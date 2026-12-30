@@ -79,6 +79,34 @@ namespace LongNight.Motion
         /// <summary>Goes back to an earlier key.</summary>
         public Key Again(float time, int key) { var k = new Key(Keys[key], time); Keys.Add(k); return k; }
         public Blow Foot(float time, bool left, float x, float z, float turn = 0) { Steps.Add(new Footwork(time, left, new Vector2(x, z), turn)); return this; }
+        /// <summary>Until when the last pose is held.</summary>
+        public float Lasts = 2.72f;
+        /// <summary>
+        /// Share of the way into the last pose by which the body swings past it before it settles there. Nothing that
+        /// is heavy stops dead.
+        /// </summary>
+        public float Settle = 0.1f;
+
+        /// <summary>
+        /// Puts the whole body behind a blow that was written for the arms. The hips go <paramref name="back"/> while it
+        /// is raised, and then <paramref name="drive"/> ahead and <paramref name="drop"/> down with it. The hands go
+        /// along, so that the arms keep their shape, and the leading foot steps further out to catch the weight.
+        /// The lengths were taken from recorded blows, where the hips cross a quarter of the height of the body.
+        /// </summary>
+        /// <param name="twist">Widens the turn of hips and chest away from the target and past it.</param>
+        public Blow Weight(float drop, float drive, float back = 0, float twist = 0)
+        {
+            foreach (Key k in Keys)
+            {
+                float t = k.Time, raised = Turn.Smooth(0.1f, 0.6f, t) * Turn.Smooth(0.95f, 0.8f, t), down = Turn.Smooth(0.8f, 1.3f, t) * (1 - 0.75f * Turn.Smooth(2.4f, 3, t)), wide = 1 + twist * Math.Max(raised, Turn.Smooth(1.6f, 2, t) * Turn.Smooth(3, 2.4f, t));
+                var by = new Vector3(0, -drop * down + 0.12f * drop * raised, drive * down - back * raised);
+                foreach (int c in new[] { Key.HipsAt, Key.RightAt, Key.LeftAt }) { k.V[c] += by.X; k.V[c + 1] += by.Y; k.V[c + 2] += by.Z; }
+                k.V[Key.HipTurn + 1] *= wide; k.V[Key.ChestTurn + 1] *= wide;
+            }
+            for (int i = 0; i < Steps.Count; i++) { Footwork f = Steps[i]; if (f.Time < 0.25f) continue; float z = f.To.Y > 0.1f ? f.To.Y + drive * 1.15f : f.To.Y < 0 ? f.To.Y - drive * 0.3f : f.To.Y; Steps[i] = new Footwork(f.Time, f.Left, new Vector2(f.To.X * (1 + drive * 1.2f), z), f.Turn); }
+            return this;
+        }
+
         public Blow Stance(float leftX, float leftZ, float leftTurn, float rightX, float rightZ, float rightTurn) => Foot(-1, true, leftX, leftZ, leftTurn).Foot(-1, false, rightX, rightZ, rightTurn);
     }
 
@@ -91,11 +119,11 @@ namespace LongNight.Motion
 
         public Track(Blow blow, float warn, float active, float recover)
         {
-            Blow = blow; Warn = warn; Active = active; Recover = recover; int n = blow.Keys.Count; _time = new float[n]; _value = new float[n][]; _slope = new float[n][];
-            for (int i = 0; i < n; i++) { _time[i] = Seconds(blow.Keys[i].Time); if (i > 0 && _time[i] <= _time[i - 1]) _time[i] = _time[i - 1] + 1e-3f; _value[i] = blow.Keys[i].V; _slope[i] = new float[Key.Channels]; }
+            Blow = blow; Warn = warn; Active = active; Recover = recover; List<Key> keys = Settled(blow); int n = keys.Count; _time = new float[n]; _value = new float[n][]; _slope = new float[n][];
+            for (int i = 0; i < n; i++) { _time[i] = Seconds(keys[i].Time); if (i > 0 && _time[i] <= _time[i - 1]) _time[i] = _time[i - 1] + 1e-3f; _value[i] = keys[i].V; _slope[i] = new float[Key.Channels]; }
             for (int i = 1; i < n - 1; i++)
             {
-                if (blow.Keys[i].IsStill) continue;
+                if (keys[i].IsStill) continue;
                 float h0 = _time[i] - _time[i - 1], h1 = _time[i + 1] - _time[i];
                 for (int c = 0; c < Key.Channels; c++)
                 {
@@ -106,8 +134,25 @@ namespace LongNight.Motion
             }
         }
 
+        /// <summary>
+        /// The end of a blow is held. It swings a little past its last pose, comes back to it, and stays there until the
+        /// recovery is nearly over. The way home falls into the time after the blow, when nothing else has begun.
+        /// </summary>
+        private static List<Key> Settled(Blow blow)
+        {
+            var keys = new List<Key>(blow.Keys); int end = -1; for (int i = 1; i < keys.Count - 1; i++) if (keys[i].IsStill && keys[i].Time >= 1.75f && keys[i].Time <= 2.45f) end = i;
+            if (end < 0 || blow.Settle <= 0) return keys;
+            Key at = keys[end], from = keys[end - 1], home = keys[end + 1]; bool last = end + 2 == keys.Count; var past = new Key(at, at.Time) { IsStill = true };
+            for (int c = 0; c < Key.LeftHold; c++) past.V[c] += (at.V[c] - from.V[c]) * blow.Settle * (at.Time - from.Time < 0.45f ? 2 : 1);
+            keys[end] = past; keys.Insert(end + 1, new Key(at, at.Time + 0.2f) { IsStill = true }); if (!last) return keys;
+            var held = new Key(at, Math.Max(at.Time + 0.3f, blow.Lasts)) { IsStill = true }; for (int c = 0; c < Key.LeftHold; c++) held.V[c] += (home.V[c] - at.V[c]) * 0.06f;
+            keys.Insert(end + 2, held); keys[keys.Count - 1] = new Key(home, blow.Lasts + 0.75f) { IsStill = home.IsStill }; return keys;
+        }
+
         public float Length => Warn + Active + Recover;
-        public float Seconds(float part) => part < 0 ? 0 : part <= 1 ? part * Warn : part <= 2 ? Warn + (part - 1) * Active : Warn + Active + (part - 2) * Recover;
+        public float Seconds(float part) => part < 0 ? 0 : part <= 1 ? part * Warn : part <= 2 ? Warn + (part - 1) * Active : part <= 3 ? Warn + Active + (part - 2) * Recover : Length + (part - 3) * Tail;
+        /// <summary>Seconds for each part beyond the recovery.</summary>
+        private const float Tail = 0.4f;
         /// <summary>Seconds until the weapon meets its target.</summary>
         public float Hit => Seconds(Blow.Lands);
 

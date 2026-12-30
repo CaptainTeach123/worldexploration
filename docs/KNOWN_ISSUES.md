@@ -26,7 +26,7 @@
 - **Nobody has opened the project in Unity yet.** `unity/README.md` says what was checked outside.
 - **Light, fog and exposure are guesses.** Begin with `tools/unity/detail/day.ts`.
 - **The lantern and camp fires still draw their shadows in every frame,** six pictures each, because they move or stand among people who do. The street lamps no longer do.
-- **What townsfolk do with their hands and what they carry is not drawn yet,** and neither are laid-out stalls, the hand cart and the smaller size of children. The rules send all of it.
+- **Laid-out stalls are not drawn.** The rules send them.
 - **The new lines of townsfolk have no recordings,** so they are read and not heard.
 - **Snapshots in the square are large,** about 60 KiB a second for each guest at noon.
 - **Townsfolk do not flee,** shelter from a storm, or react to a fallen traveller in the street.
@@ -38,3 +38,5 @@
 - **About 110 square metres of masonry share a plane within a fifth of a millimetre,** over all houses together, and may flicker there.
 - **The lantern in the hand is brighter than the lamps of the streets.** `LampField` was lowered to 3.3 so that streets do not drown in amber. `Glow` still has 5.2 and says that both are the same.
 - **Crowns of trees cost overdraw.** Among the Nine Reproaches leaves would cover the picture about 22 times over. HDRP tests them in the depth pass and shades them once, but nobody has measured it.
+- **People still clip.** The audit in `unity/Tools/ClipAudit/People` fails: 242 findings above its limits. Weapons and lanterns are inside a body far more rarely than before, but a weapon can still pass through a trunk or head for a few frames when one act breaks off another. Forearms sink into coats, and the spear carrier's left upper arm into the chest.
+- **The new motion has only been seen in still pictures** from our own renderer, never moving and never in Unity. The cost on the main thread is an estimate.

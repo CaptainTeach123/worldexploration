@@ -15,6 +15,10 @@
 
 **Motion.** `tools/import-models.ts` cuts each clip with its `CUTS` table and stores stride and gait phase, so an import must include every clip in that table. Sword, knife, axe and spear blows are not clips. They are rows of key poses in `characters/strikes.ts`, timed to the server's active window. Twenty more library clips were bought for 60 credits.
 
+**Motion of the Unity version** uses ten more recordings from the same library, on the same rig: falls (`fallback`, `fallback2`, `knockdown`, `fallfwd`, `fallbelly`, `fallslow`), rising from the back (`getup1`), and gathering (`collect`, `pull`, `bend`). The recorded cleave (`attack`), hammer blow (`hammer`), thrust and `slam` are not played. Their hips, feet and sinking were measured, and the key poses were written after them. The other recordings of that order were looked at and left out: parries and blocks with empty raised hands, dodges that hardly move, spins that turn the back to the enemy, and reloads of a gun.
+
+**Tools and leather of the town** are built by code in `tools/unity/gear.py`.
+
 **Textures.** Surfaces are painted relief first in `tools/surfaces.ts`, dressed stone and hewn timber in `tools/bake-masonry.ts`, and leaves in `tools/bake-textures.ts`.
 
 **The Hound** has no humanoid rig. `autoSkin` binds its mesh to a skeleton defined in `characters/hound.ts`, and its gaits are procedural.

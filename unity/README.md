@@ -214,6 +214,7 @@ A server without a screen, for a world that stays open:
 | `dressing/` | What the plague left: kit, plan, decals, flowers, and `Rules/World/Dressing.Table.cs` |
 | `detail/` | What people left behind, and the light of the day: see "The day and the detail" |
 | `motion.ts`, then `characters.py` | `Art/Characters`: people, the hound and their motion as FBX |
+| `gear.py` | `Art/Characters/Gear`: tools and burdens of the town, scabbards and straps. Run it after `characters.py`, since the straps are fitted to the clothes |
 | `textures.ts`, then `materials.ts` | `Art/Textures` and `Art/materials.json` |
 | `../../unity/Tools/ClipAudit/audit.py` | Nothing. Measures clipping between all that is drawn and fails above its limits. Run it after every change to placements, meshes or solids |
 | `check.py` | Nothing. Reads every file back and fails when something is wrong |
@@ -336,12 +337,27 @@ Nothing here uses the Animator of Unity. A motion system in plain C# works out e
 | `Editor/Characters` | Import rules, materials, weapons, prefabs, and the gallery |
 
 - **The server's act and time are the truth.** A new act shows at once. Only the gap to the old motion is eased, in place and in speed.
-- **Blows** are key poses in the order warning, landing, recovery. Their lengths come from `Weapons` and `Moves` in the rules, so a changed number there moves the animation with it. Lengths are shares of body height.
+- **Blows** are key poses in the order warning, landing, recovery. `Blow.Weight` puts the hips behind them: back, then ahead and down. The end is held, a little past its last pose first, and the way home falls into the time after the blow. Hips lead, the head and an empty hand come last (`Overlap`). Their lengths come from `Weapons` and `Moves` in the rules, so a changed number there moves the animation with it. Lengths are shares of body height.
+- **Falls** depend on the side and the strength of the blow (`Human/Falls.cs`), and so does the way up. A stagger is a layer over whatever else the body does (`Reel`). `Hurt` may come shortly before the act or shortly after it.
+- **The town** is drawn as the rules send it. `Works` in `Human/Burdens.cs` holds a movement for every `Pastime`, and `Burdens` says how each `TownProp` is carried. Their meshes, and the leather in which weapons hang, come from `tools/unity/gear.py`. Children (looks 60 to 65) are grown models at 62 to 75%, with larger heads.
 - **Feet** are held where they land, and follow the ground of `IWorldView.Surface`.
 - **`CharacterView.Struck(from, strength)`** makes a body give way to the side from which it was hit. Without it the view guesses from the health that is lost.
 - **To look at everything:** build, then choose Long Night > Characters > Gallery and press Play.
 
-Tests, with the real skeletons and clips: feet that carry weight stand still, blows land while the server counts them, no blade passes through its owner, nothing jumps, and no garbage is made.
+**Cost.** Everybody is worked out on all cores by `View/MotionCrew.cs`, with ordinary C# in a job of Unity and without Burst. Beyond 32 m from the camera sleeves are no longer kept out of coats, beyond 45 m people are worked out in every second frame, beyond 75 m they lose feet and cloth, and whoever is not seen only changes place.
+
+| Microseconds for one frame, one core of a shared server | Before, Mono | Now, Mono | Now, .NET 8 |
+|---|---|---|---|
+| Player in a coat, sword | 908 | 140 | 68 |
+| Townswoman | 786 | 103 | 52 |
+| Townsman | 219 | 70 | 22 |
+| The Widow | 1665 | 208 | 113 |
+| The Warden | 58 | 52 | 12 |
+| Thirty people and the Widow together | 16,400 | 2,850 | 1,230 |
+
+Mono here is 6.8 from Ubuntu, a near relative of the one in Unity. Its operators on `Vector3` and `Quaternion` are slow, so the innermost loops (`Solver.Solve`, `Cloth`, `Turn.Blend`) are written out in single numbers. Shared among eight threads, and with about 1,500 bones to set, the main thread should need 0.8 to 1.2 ms for the last row. **That is an estimate. Nothing has been measured in Unity.**
+
+Tests, with the real skeletons and clips: feet that carry weight stand still, blows land while the server counts them, no blade passes through its owner, nothing jumps, every act and prop of the rules is drawn, and no garbage is made.
 
     dotnet test unity/Tests/Motion
 
@@ -349,6 +365,10 @@ Film strips, without Unity. The first command is needed once, and after every ch
 
     python tools/unity/strip_mesh.py /tmp/strips
     echo "soldier sword | on alert, wait 1, heavy, wait 1 | 1:2.3:9 | iso 40" | dotnet run -c Release --project unity/Tests/Motion/Strips /tmp/strips /tmp/strips/out.ppm
+
+A recorded clip as it lies in the file: `Strips --clip <motion.bytes> /tmp/strips out.ppm`, with rows like `hunter fall_back | | 0:9:10 | near 30`. `Strips --read <motion.bytes> hunter <clip> 10` prints it in the numbers of a key pose, which is how the weight of the heavy blows was taken over. `TLN_EVERY=1` makes `motion.ts` add every raw clip under `raw_<name>`, to look at before choosing.
+
+How deep anything lies in anything else is measured by `unity/Tools/ClipAudit/People`.
 
 The exporter needs `<name>.rig.glb` of `soldier`, `merchant`, `farmer`, `cook`, `marrow` and `saint` as well. `tools/unity/cloth.py` says which clothes swing.
 

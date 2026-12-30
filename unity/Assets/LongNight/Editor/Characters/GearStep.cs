@@ -19,11 +19,19 @@ namespace LongNight.Editor.Characters
     {
         public static readonly string[] Exported = { "sword", "knife", "axe", "spear", "crossbow", "lantern" };
 
-        [BuildStep(310, "Characters: weapons and lamps", Version = 1, Optional = true)]
+        /// <summary>Everything that can be held or worn: weapons, whatever tools/unity/gear.py has made, and what is turned here.</summary>
+        public static List<string> All()
+        {
+            var all = new List<string>(Exported); if (Directory.Exists(CharacterPaths.TownGear)) foreach (string f in Directory.GetFiles(CharacterPaths.TownGear, "*.lnm")) all.Add(Path.GetFileNameWithoutExtension(f));
+            all.Sort(StringComparer.Ordinal); all.Add("crook"); all.Add("hammer"); return all;
+        }
+        private static string FileOf(string name) => name == "crook" || name == "hammer" ? "" : (Array.IndexOf(Exported, name) >= 0 ? CharacterPaths.Gear : CharacterPaths.TownGear) + name + ".lnm";
+
+        [BuildStep(310, "Characters: weapons, tools and lamps", Version = 2, Optional = true)]
         public static IEnumerator Run()
         {
-            CharacterPaths.Make(CharacterPaths.Meshes); int done = 0;
-            foreach (string name in Exported) { Mesh m = Read(CharacterPaths.Gear + name + ".lnm", out _); m.name = name; CharacterPaths.Keep(m, CharacterPaths.Meshes + name + ".asset"); yield return ++done / 8f; }
+            CharacterPaths.Make(CharacterPaths.Meshes); int done = 0; List<string> all = All();
+            foreach (string name in all) { string file = FileOf(name); if (file.Length == 0) continue; Mesh m = Read(file, out _); m.name = name; CharacterPaths.Keep(m, CharacterPaths.Meshes + name + ".asset"); yield return (float)++done / all.Count; }
             CharacterPaths.Keep(Crook(), CharacterPaths.Meshes + "crook.asset"); CharacterPaths.Keep(Hammer(), CharacterPaths.Meshes + "hammer.asset");
         }
 
@@ -31,7 +39,7 @@ namespace LongNight.Editor.Characters
         public static string[] Materials(string name)
         {
             if (name == "crook") return new[] { "timber", "horn", "iron", "wax" }; if (name == "hammer") return new[] { "timber", "iron" };
-            Read(CharacterPaths.Gear + name + ".lnm", out string[] all, false); for (int i = 0; i < all.Length; i++) if (!CharacterMaterials.Plain.ContainsKey(all[i]) && all[i] != "glass" && all[i] != "flame") all[i] = all[i] == "pane" ? "glass" : "iron"; return all;
+            Read(FileOf(name), out string[] all, false); for (int i = 0; i < all.Length; i++) if (!CharacterMaterials.Plain.ContainsKey(all[i]) && all[i] != "glass" && all[i] != "flame") all[i] = all[i] == "pane" ? "glass" : "iron"; return all;
         }
 
         // --- The format of World/FORMAT.md ---------------------------------------------------------------------------
@@ -44,18 +52,18 @@ namespace LongNight.Editor.Characters
             int length = BitConverter.ToInt32(d, 0), at = 4 + length; JsonValue head = JsonValue.Parse(Encoding.UTF8.GetString(d, 4, length)) ?? throw new InvalidDataException($"The header of {path} is damaged."), lod = head["lods"]!.Items[0];
             float N(JsonValue? v) => (float)v!.AsNumber!.Value; Vector3 V3(JsonValue v) => new Vector3(N(v.Items[0]), N(v.Items[1]), N(v.Items[2])); int n = (int)N(lod["vertices"]), count = (int)N(lod["indices"]); IReadOnlyList<JsonValue> parts = lod["parts"]!.Items;
             materials = new string[parts.Count]; for (int i = 0; i < materials.Length; i++) materials[i] = parts[i]["material"]!.AsText!; if (!build) return null!;
-            uint[][] q = new uint[7][]; for (int i = 0; i < 7; i++) q[i] = Array(d, ref at, n, 2); for (int i = 0; i < 4; i++) Array(d, ref at, n, 1); uint[] index = Array(d, ref at, count, 4); Vector3 min = V3(head["boundsMin"]!), size = V3(head["boundsSize"]!); var p = new Vector3[n]; var nor = new Vector3[n]; var uv = new Vector2[n];
+            uint[][] q = new uint[7][]; for (int i = 0; i < 7; i++) q[i] = Planes(d, ref at, n, 2); uint[][] tint = new uint[4][]; for (int i = 0; i < 4; i++) tint[i] = Planes(d, ref at, n, 1); uint[] index = Planes(d, ref at, count, 4); float most = N(head["colorMax"]); Vector3 min = V3(head["boundsMin"]!), size = V3(head["boundsSize"]!); var p = new Vector3[n]; var nor = new Vector3[n]; var uv = new Vector2[n]; var colours = new Color[n];
             for (int i = 0; i < n; i++)
             {
-                p[i] = min + Vector3.Scale(new Vector3(q[0][i], q[1][i], q[2][i]) / 65535f, size); float u = q[3][i] / 65535f * 2 - 1, v = q[4][i] / 65535f * 2 - 1, w = 1 - Mathf.Abs(u) - Mathf.Abs(v), t = Mathf.Max(-w, 0); nor[i] = new Vector3(u + (u >= 0 ? -t : t), v + (v >= 0 ? -t : t), w).normalized;
+                p[i] = min + Vector3.Scale(new Vector3(q[0][i], q[1][i], q[2][i]) / 65535f, size); float u = q[3][i] / 65535f * 2 - 1, v = q[4][i] / 65535f * 2 - 1, w = 1 - Mathf.Abs(u) - Mathf.Abs(v), t = Mathf.Max(-w, 0); nor[i] = new Vector3(u + (u >= 0 ? -t : t), v + (v >= 0 ? -t : t), w).normalized; float T(int k) { float c = tint[k][i] / 255f; return c * c * most; } colours[i] = new Color(T(0), T(1), T(2), 0);
             }
             foreach (JsonValue part in parts) { int first = (int)N(part["vertexStart"]), end = first + (int)N(part["vertexCount"]); JsonValue a = part["uvMin"]!, b = part["uvSize"]!; for (int i = first; i < end; i++) uv[i] = new Vector2(N(a.Items[0]) + q[5][i] / 65535f * N(b.Items[0]), N(a.Items[1]) + q[6][i] / 65535f * N(b.Items[1])); }
-            var m = new Mesh { vertices = p, normals = nor, uv = uv, subMeshCount = parts.Count };
+            var m = new Mesh { vertices = p, normals = nor, uv = uv, colors = colours, subMeshCount = parts.Count };
             for (int k = 0; k < parts.Count; k++) { int first = (int)N(parts[k]["indexStart"]), many = (int)N(parts[k]["indexCount"]); var tri = new int[many]; for (int i = 0; i < many; i++) tri[i] = (int)index[first + i]; m.SetTriangles(tri, k); }
             m.RecalculateTangents(); m.RecalculateBounds(); return m;
         }
 
-        private static uint[] Array(byte[] d, ref int at, int n, int width)
+        private static uint[] Planes(byte[] d, ref int at, int n, int width)
         {
             var v = new uint[n]; uint sum = 0, mask = width == 4 ? 0xFFFFFFFF : (1u << (8 * width)) - 1;
             for (int i = 0; i < n; i++) { uint x = 0; for (int b = 0; b < width; b++) x |= (uint)d[at + n * b + i] << (8 * b); v[i] = sum = unchecked(sum + x) & mask; } at += n * width; return v;

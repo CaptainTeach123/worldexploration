@@ -11,7 +11,11 @@ _f, _r, _g = {}, {}, {}
 
 
 def figure(work, kind): return _f.setdefault(kind, None) or _f.__setitem__(kind, M.Figure(Path(work) / 'mesh', kind)) or _f[kind]
+def mesh_of(name): return {'buckets': 'bucket', 'pole': 'lamp_pole'}.get(name, name)
+
+
 def gear(work, name, fig=None):
+    name = mesh_of(name)
     """Weapons are drawn as large as whoever holds them, as CharacterView does. The lantern keeps its size."""
     size = 1.0 if fig is None else fig.stature / 1.86; key = name, round(size, 3)
     if key not in _g: _g[key] = M.Gear(Path(work) / 'mesh', name, scale=size, step=0.018 * max(1, size))

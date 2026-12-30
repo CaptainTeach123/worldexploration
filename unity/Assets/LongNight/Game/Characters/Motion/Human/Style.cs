@@ -50,22 +50,4 @@ namespace LongNight.Motion
         }
         public static bool Has(string kind) => All.ContainsKey(kind);
     }
-
-    /// <summary>A movement that plays once.</summary>
-    internal sealed class Single
-    {
-        public readonly string Clip; public readonly float From, To, Seconds, Ease;
-        /// <summary>Stays in its last pose, finishes after its act has ended, or leaves the ground.</summary>
-        public readonly bool Hold, Tail, Free;
-        public Single(string clip, float from, float to, float seconds, float ease, bool hold = false, bool tail = false, bool free = false) { Clip = clip; From = from; To = to; Seconds = seconds; Ease = ease; Hold = hold; Tail = tail; Free = free; }
-
-        public static Single? Of(string act) => act switch
-        {
-            "roll" => Roll, "down" => Down, "dead" => Down, "drag" => Drag, "getup" => GetUp, "gather" => Gather, "kneel" => Kneel, "revive" => Kneel, "cook" => Kneel, _ => null,
-        };
-        public static readonly Single Roll = new Single("roll", 0.48f, 1.53f, 0.56f, 0.1f, tail: true, free: true);
-        private static readonly Single Down = new Single("fall", 0.1f, 3.23f, 1.7f, 0.18f, hold: true, free: true), Drag = new Single("fall", 0.1f, 1.9f, 0.6f, 0.12f, hold: true, free: true);
-        public static readonly Single GetUp = new Single("kneel", 1.66f, 0, 1.25f, 0.45f, tail: true);
-        private static readonly Single Kneel = new Single("kneel", 0, 1.66f, 0.8f, 0.3f, hold: true), Gather = new Single("gather", 0.4f, 7, 5.2f, 0.35f, tail: true);
-    }
 }
