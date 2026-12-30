@@ -35,7 +35,7 @@ const validate = (d: Document, name: string): string => {
  * instead. `hem` is the lowest height that belongs to cloth, and `leg` is how close to a bone counts as flesh.
  */
 interface Gown { hem: number; leg: number; soft: number; wide: number }
-const GOWNS: Record<string, Gown> = { townswoman: { hem: 0.03, leg: 0.06, soft: 0.02, wide: 0.2 }, hunter: { hem: 0.5, leg: 0.07, soft: 0.07, wide: 0.17 } };
+const GOWNS: Record<string, Gown> = { townswoman: { hem: 0.03, leg: 0.06, soft: 0.02, wide: 0.2 }, hunter: { hem: 0.5, leg: 0.07, soft: 0.07, wide: 0.17 }, soldier: { hem: 0.45, leg: 0.075, soft: 0.07, wide: 0.19 }, merchant: { hem: 0.5, leg: 0.075, soft: 0.07, wide: 0.18 }, farmer: { hem: 0.42, leg: 0.075, soft: 0.07, wide: 0.19 }, cook: { hem: 0.3, leg: 0.075, soft: 0.04, wide: 0.22 } };
 function drape(d: Document, g: Gown): number {
   const skin = d.getRoot().listSkins()[0], joints = skin.listJoints(), names = joints.map((j) => j.getName()), world = joints.map((j) => new THREE.Matrix4().fromArray(j.getWorldMatrix())), ibm = skin.getInverseBindMatrices()!, bind = joints.map((_, i) => world[i].clone().multiply(new THREE.Matrix4().fromArray(ibm.getElement(i, []) as unknown as number[])));
   const at = (n: string): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(world[names.indexOf(n)]), J = (n: string): number => names.indexOf(n), hip = at('Hips').y, bones = ['Left', 'Right'].flatMap((s) => [[at(`${s}UpLeg`), at(`${s}Leg`)], [at(`${s}Leg`), at(`${s}Foot`)], [at(`${s}Foot`), at(`${s}ToeBase`)], [at(`${s}ToeBase`), at(`${s}ToeBase`).add(new THREE.Vector3(0, 0, 0.09))]]).map(([a, b]) => new THREE.Line3(a, b)), mid = at('Hips').x, dir = Math.sign(at('LeftUpLeg').x - mid); let count = 0;

@@ -46,6 +46,7 @@ const work = async (): Promise<void> => {
   }
   await page.close();
 };
-await Promise.all([work(), work()].slice(0, Math.min(2, queue.length)));
+// Counted before any of them takes a shot from the queue.
+const workers = Math.min(2, queue.length); await Promise.all(Array.from({ length: workers }, work));
 if (errors.length) { console.error(`${errors.length} console errors:\n${[...new Set(errors)].slice(0, 6).join('\n---\n')}`); failed++; }
 await browser.close(); await vite.close(); process.exit(failed ? 1 : 0);

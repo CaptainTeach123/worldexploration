@@ -31,18 +31,20 @@ export interface ActorState { x: number; y: number; z: number; yaw: number; spee
   lod?: number }
 export interface Actor { readonly root: THREE.Object3D; update(s: ActorState, dt: number, ground: ((x: number, z: number) => number) | null): void; /** World position of a carried light, if any. */ lamp(out: THREE.Vector3): boolean; /** Forget the last frame, after time out of sight. */ wake(): void; dispose(): void }
 
-const MODELS = ['hunter', 'townsman', 'townswoman', 'guard', 'voice', 'warden', 'hound'] as const;
+const MODELS = ['soldier', 'merchant', 'farmer', 'cook', 'hunter', 'townsman', 'townswoman', 'guard', 'voice', 'warden', 'hound'] as const;
 type Model = (typeof MODELS)[number];
 const MAN: GaitDef[] = [{ clip: 'walk', at: 0.62 }, { clip: 'stride', at: 1.45 }, { clip: 'jog', at: 3.1, stride: 0.82 }, { clip: 'sprint', at: 5.5 }];
 /** A long skirt allows shorter steps, and more of them. */
 const WOMAN: GaitDef[] = [{ clip: 'walkw', at: 1.0, stride: 0.86 }, { clip: 'walkw', at: 1.7, stride: 0.95 }, { clip: 'jog', at: 3.1, stride: 0.6 }, { clip: 'jog', at: 5.5, stride: 0.68 }];
 export const STYLES: Record<Exclude<Model, 'hound'>, HumanoidStyle> = {
+  soldier: { height: 1.88, gaits: MAN, stand: ['stand', 'stand2'], girth: [0.12, 0.105, 0.125], tone: 1.25 }, merchant: { height: 1.94, gaits: MAN, stand: ['stand', 'stand2'], girth: [0.112, 0.1, 0.12], tone: 1.1 },
+  farmer: { height: 1.9, gaits: MAN, stand: ['stand', 'stand2'], girth: [0.115, 0.1, 0.125], tone: 0.9 }, cook: { height: 1.7, gaits: WOMAN, stand: ['stand'], girth: [0.125, 0.12, 0.15], hem: 0.7, tone: 1.0 },
   hunter: { height: 1.82, gaits: MAN, stand: ['stand', 'stand2'], girth: [0.112, 0.098, 0.12], tone: 1.75 }, townsman: { height: 1.76, gaits: MAN, stand: ['stand', 'stand2'], girth: [0.105, 0.092, 0.1], tone: 0.42 }, townswoman: { height: 1.66, gaits: WOMAN, stand: ['stand'], girth: [0.1, 0.09, 0.15], hem: 0.8, tone: 0.55 },
   guard: { height: 1.84, gaits: MAN, stand: ['stand', 'stand2'], girth: [0.112, 0.1, 0.112], tone: 0.8 }, voice: { height: 2.35, gaits: [], stand: ['stand'], girth: [0.09, 0.08, 0.11], glide: true, tone: 0.75 }, warden: { height: 5.6, gaits: [{ clip: 'orc', at: 0.5 }, { clip: 'orc', at: 1 }], stand: ['stand'], girth: [0.14, 0.11, 0.14], heavy: true, tone: 1.1 },
 };
 
-/** Each calling is known by its outline: mail and helmet, hood and purse, tunic, apron. */
-const CALLING = { soldier: 'guard', merchant: 'hunter', farmer: 'townsman', cook: 'townswoman' } as const;
+/** Each calling is known by its outline from above: wide hat and cape, tall hat, feathered brim, cap and apron. */
+const CALLING = { soldier: 'soldier', merchant: 'merchant', farmer: 'farmer', cook: 'cook' } as const;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 /**

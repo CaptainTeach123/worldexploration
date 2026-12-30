@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import type { WeaponId, Weather } from '@tln/shared/protocol';
+import type { ClassId, WeaponId, Weather } from '@tln/shared/protocol';
 import { makeRng } from '@tln/shared/math';
 import type { WorldMap } from '@tln/game/world/worldMap';
 import type { Cast } from './characters/cast';
@@ -7,7 +7,7 @@ import type { Stage } from './view/stage';
 import { leaveOverhead, placeOverhead, ZOOM } from './view/overhead';
 import { buildThing } from './view/things';
 
-export interface Shot { cam: [number, number, number]; look: [number, number, number]; t: number; weather: Weather; wet?: number; fov?: number; /** Heights are relative to the ground under each point. */ ground?: boolean; gate?: boolean; actors?: { kind: string; look?: number; at: [number, number]; yaw: number; act: string; t: number; speed?: number; lantern?: boolean; weapon?: WeaponId }[]; fire?: [number, number]; /** Light carried at the camera, as in play. */ lantern?: boolean; /** Lightning at the moment of the picture. */ flash?: number; /** Seen from above, with this point in the middle. Needs ?iso. */ iso?: { at: [number, number]; yaw?: number; zoom?: number } }
+export interface Shot { cam: [number, number, number]; look: [number, number, number]; t: number; weather: Weather; wet?: number; fov?: number; /** Heights are relative to the ground under each point. */ ground?: boolean; gate?: boolean; actors?: { kind: string; cls?: ClassId; look?: number; at: [number, number]; yaw: number; act: string; t: number; speed?: number; lantern?: boolean; weapon?: WeaponId }[]; fire?: [number, number]; /** Light carried at the camera, as in play. */ lantern?: boolean; /** Lightning at the moment of the picture. */ flash?: number; /** Seen from above, with this point in the middle. Needs ?iso. */ iso?: { at: [number, number]; yaw?: number; zoom?: number } }
 const DUSK = 25 / 45, NIGHT = 30 / 45;
 
 /** Repeatable compositions for visual regression tests and review. */
@@ -42,7 +42,8 @@ export function shots(map: WorldMap): Record<string, Shot> {
     near_people: { cam: [2.2, 1.65, -14.7], look: [2.2, 1.35, -17], t: D, weather: 'overcast', ground: true, fov: 46, actors: [{ kind: 'player', at: [1, -16.8], yaw: 0.15, act: 'move', t: 0, weapon: 'sword' }, { kind: 'npc', look: 5, at: [1.9, -17], yaw: 0, act: 'move', t: 0 }, { kind: 'npc', look: 21, at: [2.7, -16.9], yaw: 0, act: 'move', t: 0 }, { kind: 'npc', look: 20, at: [3.5, -17], yaw: -0.2, act: 'move', t: 0 }] },
     ...Object.fromEntries(Object.entries({
       iso_square: { at: [-6, -16], t: 0.36, weather: 'overcast' }, iso_street: { at: [1, -74], t: N, weather: 'mist', wet: 0.8 }, iso_church: { at: [0, 44], t: N, weather: 'clear' }, iso_road: { at: at(1246), t: 0.36, weather: 'overcast' }, iso_night: { at: at(1250), t: N, weather: 'mist', wet: 0.7, fire: at(1253, 1.6) }, iso_rain: { at: [-8, -6], t: N, weather: 'storm', wet: 1 }, iso_gate: { at: [0, -128], t: T, weather: 'overcast' },
-    } as const).map(([k, v]) => [k, { cam: [0, 0, 0], look: [0, 0, 1], t: v.t, weather: v.weather, wet: 'wet' in v ? v.wet : 0.4, fire: 'fire' in v ? v.fire : undefined, iso: { at: v.at as [number, number] }, actors: [{ kind: 'player', at: v.at as [number, number], yaw: 2.4, act: 'move', t: 0, weapon: 'sword', lantern: v.t > 0.6 }, { kind: k === 'iso_road' || k === 'iso_night' ? 'hound' : 'npc', look: 22, at: [v.at[0] + 4.5, v.at[1] + 2.5], yaw: 4, act: k.includes('night') ? 'stare' : 'move', t: 1 }] } satisfies Shot])),
+    } as const).map(([k, v]) => [k, { cam: [0, 0, 0], look: [0, 0, 1], t: v.t, weather: v.weather, wet: 'wet' in v ? v.wet : 0.4, fire: 'fire' in v ? v.fire : undefined, iso: { at: v.at as [number, number] }, actors: [{ kind: 'player', cls: 'soldier', at: v.at as [number, number], yaw: 2.4, act: 'move', t: 0, weapon: 'sword', lantern: v.t > 0.6 }, { kind: k === 'iso_road' || k === 'iso_night' ? 'hound' : 'npc', look: 22, at: [v.at[0] + 4.5, v.at[1] + 2.5], yaw: 4, act: k.includes('night') ? 'stare' : 'move', t: 1 }] } satisfies Shot])),
+    iso_company: { cam: [0, 0, 0], look: [0, 0, 1], t: N, weather: 'clear', wet: 0.8, iso: { at: [-6, -16], zoom: 12 }, actors: [{ kind: 'player', cls: 'soldier', at: [-7.6, -16.6], yaw: 3.6, act: 'move', t: 0, weapon: 'sword', lantern: true }, { kind: 'player', cls: 'merchant', at: [-6.3, -15.2], yaw: 3.9, act: 'move', t: 0, weapon: 'knife' }, { kind: 'player', cls: 'farmer', at: [-5, -16.6], yaw: 4.2, act: 'move', t: 0, weapon: 'axe', lantern: true }, { kind: 'player', cls: 'cook', at: [-6.1, -17.7], yaw: 3.7, act: 'move', t: 0, weapon: 'knife' }] },
     moonlit_field: { cam: [-60, 7, -300], look: [0, 22, -40], t: 0.86, weather: 'clear', ground: true },
   };
 }
@@ -59,7 +60,7 @@ export async function compose(stage: Stage, cast: Cast, s: Shot, frames = 2): Pr
   for (let i = 0; i < 600 && stage.world.pending > 0; i++) { await new Promise((r) => setTimeout(r, 25)); stage.update(sky, f, 0, true); }
   await stage.assets.ready();
   const cast_ = (s.actors ?? []).map((a) => {
-    const o = cast.spawn(a.kind, a.look), y0 = stage.map.height(a.at[0], a.at[1]), st = { x: a.at[0], y: y0, z: a.at[1], yaw: a.yaw, speed: a.speed ?? 0, act: a.act, actT: a.t, lantern: !!a.lantern, weapon: a.weapon };
+    const o = cast.spawn(a.kind, a.look, a.cls), y0 = stage.map.height(a.at[0], a.at[1]), st = { x: a.at[0], y: y0, z: a.at[1], yaw: a.yaw, speed: a.speed ?? 0, act: a.act, actT: a.t, lantern: !!a.lantern, weapon: a.weapon };
     stage.renderer.scene.add(o.root); for (let i = 0; i < 40; i++) o.update(st, 1 / 30, (x, z) => stage.map.height(x, z));
     const p = new THREE.Vector3(), l = o.lamp(p) ? stage.pool.add({ x: p.x, y: p.y, z: p.z, intensity: 24, radius: 15, priority: 40, air: 0.35, flicker: 0 }) : null;
     return () => { o.dispose(); if (l) stage.pool.remove(l); };
