@@ -43,7 +43,46 @@ One day and night last 12 minutes: dawn 0:45, day 5:15, dusk 1:15, night 4:45. T
 - **The wild keeps hours too.** Birds, crows, deer, rats, moths and frogs each have their time, and all of them fall silent before a beast comes.
 - **Beasts stay rare.** At most one in a night and about every second night. A fight that has begun does not end because the sun rises: the beast fights on, weaker, and leaves if it can.
 - **Survival fits the shorter day.** A full lantern lasts one night and a little more, a camp of five pieces of wood lasts one night, a full belly lasts two days, a cooked meal holds hunger off for a whole day. Shops, haggling and traders' purses follow the new day.
-- Durations stay configuration.
+- Durations stay configuration. `Rules/Config/DayCycle.cs` holds the day, and `Rules/Time/Pace.cs` derives everything else from it.
+
+| Belongs to the day | Browser, 45 min | Unity, 12 min | Relation |
+|---|---|---|---|
+| Full lantern | 13:00 | 5:42 | 1.2 nights |
+| Piece of wood in dry weather | 1:52 | 0:57 | five last a night |
+| Full belly | 52:00 | 24:00 | two days |
+| Broth, pottage, stew hold off hunger | 4, 8, 16 min | 6, 12, 24 min | half a day, one, two |
+| Ring of salt | 7:00 | 2:22 | half a night |
+| Tripwire | 15:00 | 6:00 | dusk and night |
+| Gathered things grow back | 20:00 | 12:00 | one day |
+| Weather lasts | 2:30 to 7:00 | 1:26 to 3:00 | about five changes a day |
+| Ground gets wet, dries | 33 s, 167 s | 20 s, 80 s | wet stone dries in a third of a day |
+| Bell at dusk | every 14 s | every 10.7 s | seven strokes in a dusk |
+| Trader's purse of 160 coin | full each day | a third each day | the same income for each hour of play |
+| Insult to a trader | that day | that day and the next | |
+| First sign of a beast | none | 7 to 79 s after dusk begins | the beast follows 48 to 80 s later, in the first half of the night |
+
+What belongs to a fight does not follow the day: warnings, dodges, silver on an edge, bandages, the 60 seconds of the fallen, and the powers of trophies. The Candle Crown still burns once in a night.
+
+**Sunrise on a fight.** A beast that has shown itself fights on for up to 45 s of sun. Its blows do three quarters of their harm, it bears a third more from yours, and it leaves as soon as nobody is within 16 m.
+
+**The hours of the town** (`Rules/Town/Residents.cs`). Forty-five people have a home, a trade and a timetable, written as shares of dawn, day, dusk and night.
+
+| When | What |
+|---|---|
+| Dawn | Lamplighters finish putting out the lamps, guards change, traders open shutters and shops, sweepers and water carriers come out, stalls are laid out |
+| Day | Market, carters, an argument at the fountain, mourners, Brother Osric preaches, children play until four fifths of the day, graves are dug |
+| Dusk | Stalls are packed, four lamplighters walk 26 lamps in order, windows light one by one, shutters close, guards change, everybody goes home, the night watch comes out |
+| Night | Two watchmen call the hours. The guild closes at half the night, the smithy at 0.55, the apothecary at 0.62 and the tavern at 0.78. The dead cart goes round from 0.62 |
+
+A lamp that nobody reaches stays dark until the next dusk. About one house in six never opens its shutters again. People tell each piece of news once: which beast has fallen, and who has died. After that they talk by turns of the hour, the weather, the player's calling and their usual lines.
+
+**Measured with bots** (`JourneyTests`, 12 journeys with a fire from dusk to dawn, 3 with each calling):
+
+- The road takes 35.6 minutes without a stop and sees three nightfalls. Whoever camps through every dusk and night arrives after 66 to 73 minutes and 5 or 6 nights.
+- 31 of 70 nights brought a beast, 2 or 3 on each journey.
+- A journey burns 40 to 52 pieces of wood. A pack holds 12, and 15 to 30 finds beside the road make up the rest. No oil flask is needed by a camper, one by somebody who walks through.
+- The kit and a shopping trip feed every calling, but a soldier is weak with hunger for the last 5 to 7 minutes. The cook needs two pots of stew for the whole way.
+- Whoever dallies on the first day can always reach the gate, a camp's worth of firewood at the Last-Light Shrine, or the first trees before dark. The firewood at the shrine is new and was put there for this.
 
 ## Detail
 
@@ -78,6 +117,8 @@ Whoever took part, standing or fallen, receives a trophy of their own, made for 
 A fallen traveller can be raised by a companion for 60 seconds. After that, or after 5 seconds when nobody is left to help, the character is dead: name, trophies, coin and pack are gone, and a grave stands where they fell. The world goes on. The player may come back at once as someone new, with any calling, and meets the living company on the road, away from any fight.
 
 ## Survival
+
+These are the numbers of the browser version. Those of the Unity version are in the table above.
 
 - **Fire** costs 3 wood and burns 112 s per piece. A full pack lasts from dusk to dawn in dry weather. Rain burns it 1.5 times faster and a storm 2.2 times.
 - **Lantern** oil lasts 13 minutes, a little less than one night.

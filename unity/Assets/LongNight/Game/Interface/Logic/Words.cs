@@ -76,7 +76,7 @@ namespace LongNight.Interface
 
         public static string Terms(Deal deal)
         {
-            if (deal.Sour) return "They have taken offence. Prices are up until tomorrow.";
+            if (deal.Sour) return "They have taken offence. Prices are up, and stay up tomorrow.";
             string better = $"{Better[Math.Min(deal.Won, 3)]} better terms, buying and selling.";
             if (deal.Done) return better + " They will not move again today.";
             return deal.Won > 0 ? better + " Push again and you may lose it all." : "Better terms, if they like you. Worse, if they do not.";

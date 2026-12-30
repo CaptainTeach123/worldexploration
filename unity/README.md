@@ -77,12 +77,14 @@ Run the tests with .NET 8 or newer:
 
     npx tsx tools/unity/record-rules.ts
 
+The day of twelve minutes and the new town made parts of the recordings void. They are not thrown away but played with the old numbers: `Pace.Browser` holds the lengths of time of the browser version, and `Tests/Rules/Support/BrowserTown.cs` its townsfolk. Retired are only the comparison of the default day, of the seconds for which a meal lasts, and of the words on the oil flask.
+
 The recordings were made without beasts, and leave out clues, folklore, death and strokes that are cut short, because all of those were designed anew here. The older recordings of the three first creatures (`answers`, `falling`, `rarities`) are retired for the same reason. The new behaviour has tests of its own in `Tests/Rules/Behaviour`.
 
 | Compared | Tolerance |
 |---|---|
 | Random numbers, mathematics, tables, prices, terrain, trees, solids, message checks | None |
-| Whole nights without beasts, town, trade, cooking and expedition: all state every tenth tick | None. Both sides use the same simple physics for these runs |
+| Whole nights without beasts, the old town, trade, cooking and expedition: all state every tenth tick | None. Both sides use the same simple physics for these runs |
 | Messages and saves of those runs | 1e-9 |
 | Movement through the real physics (Rapier) | 0.35 m after 8 s in open country, 0.8 m among walls, 0.1 m in height. Two exceptions: the bridge rail, where Rapier loses a third of its speed, and one fall down a cliff |
 | The whole road on foot | 2% in time |
@@ -149,6 +151,25 @@ A server without a screen, for a world that stays open:
 | `preview.py` | Pictures of the exported files, to be looked at after every change |
 
 The raw exports are not in the repository: `<name>.rig.glb`, `anim.<clip>.glb`, `hound.low.glb` and `props/<name>.low.glb`, as for `npm run import-models`. `world.ts` and `materials.ts` work without them. The exporters read private tables out of the source of the browser game, so that it needs no change. They stop with a message when such a table has moved.
+
+## The day, the town and the wild
+
+| Part | Where | For whoever draws it |
+|---|---|---|
+| Length of the day | `Rules/Config/DayCycle.cs` | `ClientSession.Cycle`. Never write a number of minutes anywhere else |
+| What follows from it | `Rules/Time/Pace.cs` | `GameServer.Pace`. Derived from the cycle of the server |
+| People | `Rules/Town` | `EntityState.Animation` is "move", "talk" or one of `Pastime`, and `Prop` one of `TownProp`. Both may name something that has no picture yet. A child has `PersonInfo.IsChild` and `Look` 60 to 65 |
+| Lamps, doors, shutters, windows, smoke, stalls, shops | `Rules/Town/TownState.cs` | `ClientSession.Town`. The numbers are those of `TownPlan.Of(map)`, whose placements have the same `Id` as `placements.json`. A world view that has a method `SetTown(TownState, TownPlan)` is told of every change |
+| The dead cart | `HandCart` | Whoever holds the prop "handcart" pulls it. Call `HandCart.Follow` once a frame |
+| Small animals | `Rules/Wild/WildLife.cs` | `Session/Scene/Wilds.cs` keeps it running. Draw every `Animal` that `IsVisible`, and play `Calls` |
+
+- **A timetable** is a list of duties, and a duty a list of stops, each with a place, an act and perhaps a chore such as lighting a lamp. Hours are shares of dawn, day, dusk or night.
+- **Doors.** `HouseDoor` works out where the mesh has its door. `tools/unity/doors.py` reads the meshes again, and a test compares them. People vanish 2.4 m behind the threshold, never in the street.
+- **Nobody is simulated while nobody can see the town.** When somebody comes within 200 m of the wall, everybody is put where the hour wants them.
+- **Cost.** Measured on a shared server CPU: 0.4 ms for a tick in the square by day, and nothing on the road. The town's lamps and doors take about 100 bytes a second. Snapshots take 60 KiB a second in the square at noon, because each of about 28 people is sent 15 times a second as JSON. Solo play sends nothing.
+- **To add somebody,** write them into `Residents.cs`. `TownTests` then watches a whole day for people who touch, clip, jump, vanish or wait for ever.
+
+Lines that townsfolk say are in `Rules/Town/TownTalk.cs`. Their recordings would be named `say_town_{subject}_{number}`. None exist yet, so these lines are silent.
 
 ## The project and the world
 
