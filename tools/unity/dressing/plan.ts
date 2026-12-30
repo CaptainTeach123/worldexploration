@@ -156,7 +156,7 @@ export function dress(): Dressing {
   put('carriage', -3.1, -70.2, 0.05); mark('drag', -0.6, -72.4, 1.4, 4.6, 0.8); mark('pool', 0.4, -70.7, 2.3); mark('spatter', -0.2, -73.2, 2.6); mark('claws', 1.5, -71.2, 1.5); mark('papers', -0.7, -75.6, 2.6); mark('damp', 2, -73.6, 4.2);
   statue(3.0, -73.8, -HP, 0); vigil(2.6, -75.5, -HP); put('rail', 3.3, -69.7, HP, { len: 3.4 }); mark('moss', 2.6, -70.6, 3); mark('leaves', 3.1, -75.4, 2.4);
   put('cistern', 3.15, -53.2); mark('water', 0.9, -52.2, 3.2); mark('moss', 2.4, -51.4, 3.4); for (const [z, a, k] of [[-56.6, 0, 1], [-52.4, 0.7, 1], [-49.6, 2.2, 1.1]] as const) put('cage', -3.1, z, a, undefined, k); statue(-2.95, -45.4, HP, 1); vigil(-2.5, -43.8, HP); put('chainrow', -3, -47.4, HP, { len: 2 });
-  put('deadcart', 3.1, -43, Math.PI + 0.1, { n: 3 }); mark('drag', 1, -39.8, 1.5, 6.6, 0.3); mark('strawwet', 2.6, -43, 3.4); lay('slabs', 0, -37.6, 0, { n: 3 }); statue(3.05, -31.4, -HP, 2); statue(-3.05, -30.4, HP, 4); mark('petals', 0, -34, 3.4); lay('rosette', 0, -48, 0, { r: 1.5 }, 1, 0.02);
+  put('deadcart', 3.1, -43, Math.PI + 0.1, { n: 3 }); mark('drag', 1, -39.8, 1.5, 6.6, 0.3); mark('strawwet', 2.6, -43, 3.4); lay('slabs', 0, -37.6, 0, { n: 3 }); statue(3.05, -31.4, -HP, 2); statue(-3.05, -30.4, HP, 4); mark('petals', 0, -34, 3.4); lay('rosette', 0, -48, 0, { r: 1.5 }, 1, 0.035);
 
   // --- The square ----------------------------------------------------------------------------------------------------
   // The fountain stands in a ring of mourners. Chains join them in pairs and leave the four ways open.
@@ -176,7 +176,7 @@ export function dress(): Dressing {
 
   // --- The cathedral: the dead who could not be buried in time wait in the aisles ---------------------------------------
   const nave = (kind: string, x: number, z: number, a: number, p?: Record<string, number>): boolean => { const n = solid.length, ok = put(kind, x, z, a, p); if (ok && solid.length > n) solid[n].y += 0.06; return ok; };
-  lay('rosette', 0, 59, 0, { r: 1.35 }, 1, 0.03); for (let i = 0; i < 4; i++) lay('slabs', 0, 36.4 + i * 5.6, 0, { n: 2 }, 1, 0.02);
+  lay('rosette', 0, 59, 0, { r: 1.35 }, 1, 0.05); for (let i = 0; i < 4; i++) lay('slabs', 0, 36.4 + i * 5.6, 0, { n: 2 }, 1, 0.055);
   for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const z = 37 + i * 6; if (i % 3 === 2) { if (nave('kneeler', s * 9.3, z, -s * HP)) glow(s * 9.1, z, 0.7); } else nave(i % 2 ? 'coffins' : 'bier', s * 8.8, z, q() * 0.3, i % 2 ? { n: 3 } : undefined); }
   for (const [n, x, z, w, l, a] of [['drag', 0.2, 38, 1.7, 7, 0.05], ['drag', 0.6, 45, 1.5, 6, -0.12], ['pool', 2.6, 49, 2.4, 2.4, 1], ['petals', -0.4, 43, 3, 3, 0], ['papers', -1.6, 53, 2.6, 2.6, 2], ['wax', -5, 40, 1.6, 1.6, 0], ['wax', 5, 52, 1.8, 1.8, 1], ['straw', 6.8, 40, 3, 3, 1], ['spatter', -2.2, 46.5, 2.4, 2.4, 0]] as const) mark(n, x, z, w, l, a);
 

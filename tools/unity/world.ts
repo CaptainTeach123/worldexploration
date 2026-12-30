@@ -87,7 +87,7 @@ const fixed = items, colliders: Record<string, unknown>[] = [];
  * churches have a floor exactly at the height of the land, which flickers, so they stand 2 cm higher.
  */
 const LOOSE = new Set(['wagon', 'ruinwall', 'shrine', 'log', 'stone', 'well', 'tent', 'crates', 'barrel', 'sacks', 'cross', 'grave', 'tomb', 'bench', 'woodpile', 'm_clutter']), FLOORED = new Set(['gatehouse', 'church', 'archway', 'bridge']);
-const seat = (p: Placement): number => (FLOORED.has(p.kind) ? p.y + 0.02 : LOOSE.has(p.kind) && Math.hypot(p.x, p.z) > 122 ? Math.min(p.y, under(p, (x, z) => map.height(x, z))[0] - 0.01) : p.y);
+const seat = (p: Placement): number => (FLOORED.has(p.kind) || (p.kind === 'house' && Math.hypot(p.x, p.z) > 122) ? p.y + 0.02 : LOOSE.has(p.kind) && Math.hypot(p.x, p.z) > 122 ? Math.min(p.y, under(p, (x, z) => map.height(x, z))[0] - 0.01) : p.y);
 const placements = fixed.map((p, i) => {
   const mesh = name.get(p)!; if (!known.has(mesh) && !mesh.startsWith('m_')) throw new Error(`No mesh for ${mesh}`);
   for (const c of fitted(p, mesh)) colliders.push({ placement: i, ...collider(c) });

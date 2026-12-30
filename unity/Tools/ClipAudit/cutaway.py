@@ -2,6 +2,7 @@
 import math
 import numpy as np
 import scene as S
+from solids import away
 
 # Game/World/Cutaway.cs: metres opened round the line of sight, outside and under a roof, and the height above which a church is lifted off.
 RADIUS, INDOORS, CEILING = 3.1, 5.2, 4.4
@@ -9,7 +10,13 @@ RADIUS, INDOORS, CEILING = 3.1, 5.2, 4.4
 
 def places(s):
     """200 points where people walk: streets, churches, bridge, road, abbey."""
-    out = []; add = lambda name, x, z: out.append((name, x, z)); W = s.w
+    out = []; W = s.w
+    def add(name, x, z):
+        # Where nobody can stand, the nearest place where somebody can.
+        for r in (0, 0.5, 1, 1.5, 2):
+            for a in np.linspace(0, 6.2832, 9)[:-1]:
+                u, v = x + math.sin(a) * r, z + math.cos(a) * r
+                if all(c[9] - c[8] < 0.8 or away(c, u, v) > 0.37 for c in s.solids if abs(c[2] - u) < 30 and abs(c[3] - v) < 30): out.append((name, u, v)); return
     for z in np.linspace(-122, -28, 40): add('main street', 1.0 if int(z) % 2 else -1.2, z)
     for x in np.linspace(28, 98, 16): add('side street', x, -3.0); add('side street', -x, -3.0)
     for a in np.linspace(0, 2 * math.pi, 16, endpoint=False): add('square', math.sin(a) * 15, -3 + math.cos(a) * 15)
@@ -21,7 +28,8 @@ def places(s):
     for k in np.linspace(-26, 26, 12): add('bridge', b['position'][0] + math.sin(a) * k, b['position'][2] + math.cos(a) * k)
     for p in s.road[np.linspace(20, len(s.road) - 30, 48).astype(int)]: add('road', p[0], p[2])
     ax, _, az = W['abbey']['centre']
-    for k in range(200 - len(out)): t = k * 2.4; r = 6 + k * 1.5; add('abbey', ax + math.sin(t) * r * 0.6, az + 22 + math.cos(t) * r * 0.5)
+    k = 0
+    while len(out) < 200: k += 1; t = k * 2.4; r = 6 + (k * 1.5) % 26; add('abbey', ax + math.sin(t) * r * 0.6, az + 22 + math.cos(t) * r * 0.5)
     return out
 
 

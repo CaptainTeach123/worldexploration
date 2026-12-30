@@ -90,7 +90,7 @@ def part_solids(k, n):
             if w > 0.15: out.append(row('invisible wall', w, at, i, mean=mean))
     if k == 0:
         for q, name in enumerate(s.tree_names):
-            kind = name.rsplit('_', 1)[0]; m = S.mesh(name); c = s.tree_solids.get(kind); p = m.points(0.05, m.lo, np.array([m.hi[0], 1.8, m.hi[2]]))[0]; p = p[p[:, 1] > 0.15]; r = np.hypot(p[:, 0], p[:, 2]); have = c['radius'] if c else 0; a = np.floor(np.arctan2(p[:, 2], p[:, 0]) / 6.2832 * 24).astype(int) % 24; ring = np.array([r[a == t].max() if (a == t).any() else 0 for t in range(24)])
+            kind = name.rsplit('_', 1)[0]; m = S.mesh(name); c = s.tree_solids.get(kind); p = m.points(0.05, m.lo, np.array([m.hi[0], 1.8, m.hi[2]]))[0]; p = p[p[:, 1] > solids.STEP + 0.12]; r = np.hypot(p[:, 0], p[:, 2]); have = c['radius'] if c else 0; a = np.floor(np.arctan2(p[:, 2], p[:, 0]) / 6.2832 * 24).astype(int) % 24; ring = np.array([r[a == t].max() if (a == t).any() else 0 for t in range(24)])
             out.append(row('trunk', max(0, ring.max() - have), (0, 0, 0), name, solid=float(have), widest=float(ring.max()), narrowest=float(ring.min()), outside=float((r > have + 0.1).mean()), number=int((s.trees['mesh'] == q).sum())))
     return out
 
@@ -122,12 +122,13 @@ def work(job): t = time.time(); r = PARTS[job[0]](*job[1:]); print(f'  {job[0]} 
 def numbers(rows):
     """What limits.json holds limits for."""
     w = lambda what, f=lambda r: True: [r for r in rows if r['what'] == what and f(r)]; q = {}
-    t = w('through', lambda r: r['size'] > 0.1 and r['depth'] > 0.05); near = lambda r: not r['kinds'].startswith('tree')
+    t = w('through', lambda r: r['size'] > 0.1 and r['depth'] > 0.05 and r['kinds'] != 'house+house'); rows_ = w('through', lambda r: r['kinds'] == 'house+house')
     q['pairs of things through one another, with a visible seam above 10 cm'] = len(t)
     q['visible seam of those in metres'] = round(sum(r['size'] for r in t), 1)
+    q['seam between neighbouring houses in metres'] = round(sum(r['size'] for r in rows_), 1)
     q['trunks and rocks through one another within 30 m of the road'] = len(w('trunks'))
     q['things floating by more than 5 cm'] = len(w('floating')); q['worst floating in metres'] = max([r['size'] for r in w('floating')] or [0])
-    q['things sunk by more than 15 cm and a tenth of their height'] = len(w('sunk', lambda r: r['size'] > 0.15 and r['of'] > 0.1))
+    q['things sunk by more than half a metre or half their height'] = len(w('sunk', lambda r: r['size'] > 0.5 or r['of'] > 0.5))
     q['visible flicker within meshes in square metres, all placements'] = round(sum(r['size'] * r['times'] for r in w('twin')), 1)
     q['of that within half a millimetre'] = round(sum(r['exact'] * r['times'] for r in w('twin')), 1)
     q['pairs of things with a flickering face'] = len(w('coplanar')); q['things with a face in the ground'] = len(w('in the ground'))

@@ -15,6 +15,7 @@ from solids import away
 OUT = S.ROOT / 'tools/unity/dressing/fitted.json'
 LOW, HIGH, CELL, WASTE = 0.42, 1.8, 0.04, 0.14
 MORE = {'house', 'church', 'wall', 'gatehouse', 'forge', 'cottage', 'archway', 'yardgate'}
+USUAL = {'house': 1, 'wall': 1, 'gatehouse': 2, 'archway': 2, 'yardgate': 2, 'forge': 5, 'cottage': 5}
 SKIP = {'bridge', 'footing', 'garland', 'banner', 'm_gargoyle', 'gutter', 'wheelway', 'slabs', 'plaza', 'rosette', 'court', 'mend', 'bed', 'terrace', 'lamp', 'portcullis'}
 
 
@@ -34,11 +35,12 @@ def cover(o, depth=2, taken=None):
             if not p.any() or not q.any(): continue
             e = waste(p, 0, 0) + (waste(q, c, 0) if axis == 0 else waste(q, 0, c))
             if best is None or e < best[0]: best = (e, axis, c)
-    if best is None or (all_ - best[0]) * CELL ** 2 < 0.04 or (depth < 5 and best[0] > 0.8 * all_):
+    if best is None or all_ * CELL ** 2 < 0.05: return [(x0, x1, z0, z1)]
+    if best[0] > 0.8 * all_:
         # A row of buttresses: no single cut saves much, so cut near the middle where the depth changes.
         t = w if w.shape[1] >= w.shape[0] else w.T; deep = t.shape[0] - t[::-1].argmax(0) - t.argmax(0); at = np.flatnonzero(np.abs(np.diff(deep.astype(int))) * CELL > WASTE) + 1; at = at[(at > 1) & (at < len(deep) - 1)]
-        if depth < 4 or not len(at) or all_ * CELL ** 2 < 2: return [(x0, x1, z0, z1)]
-        best = (0, 1 if w.shape[1] >= w.shape[0] else 0, int(at[np.abs(at - len(deep) / 2).argmin()]))
+        if len(at) and depth > 3 and all_ * CELL ** 2 > 2: best = (0, 1 if w.shape[1] >= w.shape[0] else 0, int(at[np.abs(at - len(deep) / 2).argmin()]))
+        elif all_ * CELL ** 2 < 0.2: return [(x0, x1, z0, z1)]
     _, axis, c = best; p, q = np.zeros_like(o), np.zeros_like(o)
     if axis == 0: p[z0:z0 + c], q[z0 + c:z1] = o[z0:z0 + c], o[z0 + c:z1]
     else: p[:, x0:x0 + c], q[:, x0 + c:x1] = o[:, x0:x0 + c], o[:, x0 + c:x1]
@@ -49,13 +51,13 @@ def shapes(name, k=1.0):
     m = S.mesh(name); low = min(LOW / k, max(0.12, m.hi[1] * 0.6)); p, i, _ = m.points(0.025, m.lo, np.array([m.hi[0], HIGH / k, m.hi[2]])); hard = p[(p[:, 1] > low)]
     if len(hard) < 20: return None
     # A twig, a chain or a hem that hangs over does not stop anybody: keep what fills a few cells.
-    o0 = hard[:, [0, 2]].min(0) - 2 * CELL; key = np.floor((hard[:, [0, 2]] - o0) / CELL).astype(int); g = np.zeros((key[:, 1].max() + 3, key[:, 0].max() + 3), bool); g[key[:, 1], key[:, 0]] = True; g = ndimage.binary_fill_holes(ndimage.binary_closing(g, iterations=2)); lab, n = ndimage.label(g, np.ones((3, 3))); size = ndimage.sum(g, lab, range(1, n + 1)); parts = [j + 1 for j in range(n) if size[j] * CELL ** 2 > 0.012]; out = []
+    o0 = hard[:, [0, 2]].min(0) - 2 * CELL; key = np.floor((hard[:, [0, 2]] - o0) / CELL).astype(int); g = np.zeros((key[:, 1].max() + 3, key[:, 0].max() + 3), bool); g[key[:, 1], key[:, 0]] = True; g = ndimage.binary_fill_holes(ndimage.binary_closing(g, iterations=2)); lab, n = ndimage.label(g, np.ones((3, 3))); size = ndimage.sum(g, lab, range(1, n + 1)); high = np.array([np.ptp(hard[lab[key[:, 1], key[:, 0]] == j + 1][:, 1]) if size[j] * CELL ** 2 <= 0.012 else 9 for j in range(n)]); parts = [j + 1 for j in range(n) if high[j] > 0.8]; out = []
     r = np.hypot(hard[:, 0], hard[:, 2])
     if len(parts) == 1:
         a = np.floor(np.arctan2(hard[:, 2], hard[:, 0]) / 6.2832 * 16).astype(int) % 16; ring = np.array([r[a == t].max() if (a == t).any() else 0 for t in range(16)])
         if ring.min() > 0.05 and np.ptp(ring) < 0.16: return [['cyl', 0, 0, round(float(np.median(ring) + 0.02), 2), round(float(min(m.hi[1], 6)), 2)]]
     for j in parts:
-        for x0, x1, z0, z1 in cover(lab == j):
+        for x0, x1, z0, z1 in cover(lab == j, 3):
             a, b = o0 + np.array([x0, z0]) * CELL, o0 + np.array([x1, z1]) * CELL; q = p[((p[:, [0, 2]] >= a) & (p[:, [0, 2]] <= b)).all(1)]; c = (a + b) / 2; h = np.maximum((b - a) / 2 - CELL * 0.25, 0.05); top = float(np.percentile(q[:, 1], 99.5)) + 0.02; top = float(min(m.hi[1], 6)) if top > HIGH / k - 0.1 else top; out.append(['box', *(round(float(v), 2) for v in (*c, *h, max(top, LOW / k + 0.03 if k < 1 else top)))])
     if name.startswith('crosses'):
         # A mound is stepped onto, not walked through.
@@ -92,10 +94,11 @@ if __name__ == '__main__':
     for n, l in sorted(items.items()):
         i = l[0]; k = float(np.median([j.k[0] for j in l]))
         if i.kind in SKIP: continue
-        if i.kind == 'tower': fit[n] = dict(list=[['cyl', 0, 0, 4.62, 14]]); continue
+        if i.kind == 'tower': fit[n] = dict(list=[['cyl', 0, 0, round(i.shape['r'] + 0.48, 2), 14]]); continue
+        if i.kind == 'church' and i.shape.get('ruin'): fit[n] = dict(list=more(i, [])); continue
         if i.kind in MORE:
             # Measured against the usual solids of the building, without what an earlier run added.
-            mine = own.get(i.index, []); mine = mine[: len(mine) - len(before.get(n, {}).get('list', []))]; v = more(i, mine)
+            mine = own.get(i.index, []); mine = mine[: USUAL.get(i.kind, len(mine) - len(before.get(n, {}).get('list', [])))]; v = more(i, mine)
             if v: fit[n] = dict(more=True, list=v)
             continue
         if n in before or (own.get(i.index) and (solids.juts(s, i, own[i.index])[0] > 0.15 or solids.clips(s, i)['deep'] > 0.15)) or not own.get(i.index):

@@ -53,4 +53,6 @@ def on_ground(s, i, gap=0.003, step=0.05):
     """Faces of an item that look up and lie in the ground."""
     m = i.mesh; k = m.hard & (m.n[:, 1] > 0.98) & (m.tri[:, :, 1].min(1) < 1); 
     if not k.any(): return 0.0, None
-    p, n, _, w = i.points(step, which=k); d = np.abs(p[:, 1] - s.ground.height(p[:, 0], p[:, 2])); f = d < gap; return float(w[f].sum()), p[f].mean(0) if f.any() else None
+    p, n, _, w = i.points(step, which=k); h = s.ground.height(p[:, 0], p[:, 2]); f = np.abs(p[:, 1] - h) < gap; q = np.flatnonzero(f)
+    # On a slope the two only cross, which does not flicker.
+    rise = np.hypot(s.ground.height(p[q, 0] + 0.2, p[q, 2]) - h[q], s.ground.height(p[q, 0], p[q, 2] + 0.2) - h[q]) / 0.2; f[q[rise > 0.02]] = False; return float(w[f].sum()), p[f].mean(0) if f.any() else None

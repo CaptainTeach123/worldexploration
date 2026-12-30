@@ -98,7 +98,7 @@ export const MOURNING: Record<string, Build> = {
   /** Foundations under a building on a slope: walls that go down from the floor to wherever the ground is. `bays` adds the feet of buttresses. */
   footing: (b, r, pl) => {
     const { w, d, h, bays = 0, bay = 0 } = pl.p as Record<string, number>; b.grimeBase = 0; stone(b, 0.8);
-    b.mat('rubble', 0.9).box(0, -h, 0, w, h - 0.012, d); for (let i = 0; i <= bays && bays; i++) for (const s of [-1, 1]) b.mat('rubble', 0.85 + r() * 0.1).box(s * (w / 2 + 0.62), -h, d / 2 - i * bay - 0.55, 1.9, h - 0.012, 1.1);
+    b.mat('rubble', 0.9).box(0, -h, 0, w, h - 0.012, d); for (let i = 0; i <= bays && bays; i++) for (const s of [-1, 1]) b.mat('rubble', 0.85 + r() * 0.1).box(s * (w / 2 + 0.66), -h, d / 2 - i * bay - 0.55, 2.3, h - 0.03 - i * 0.004, 1.5);
     b.grimeBase = null;
   },
   rail: (b, r, pl) => { const L = pl.p!.len, n = Math.max(1, Math.round(L / 0.95)); b.grimeBase = 0; for (let i = 0; i < n; i++) block(b, r, 1).box(-L / 2 + ((i + 0.5) * L) / n, -0.1, 0, L / n - 0.012, 0.3 + r() * 0.02, 0.3, 0.045); b.uvShift = [0, 0]; b.grimeBase = null; b.push().move(0, 0.18, 0); pickets(b, r, -L / 2 + 0.05, L / 2 - 0.05, pl.p!.h ?? 1.45); b.pop(); },

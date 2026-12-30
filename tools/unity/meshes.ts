@@ -44,13 +44,21 @@ const read = (b: MeshBuilder): Part[] => [...b.build()].map(([mat, g]) => ({ mat
  * 18 cm above the ground of the rules, so feet and barrels sank into it: here it rises 5 cm. And relief that lies on a
  * wall shared its plane with the wall here and there, which flickers: here it stands 3 mm clear.
  */
-const RELIEF = new Set(['block', 'board']), LEVEL = 0.2;
+const RELIEF = new Set(['block', 'board']), LAYERS = new Set(['block', 'board', 'dressed', 'hewn', 'rubble']), LEVEL = 0.2;
+/** Which piece of a mesh each vertex belongs to: pieces share corners within themselves only. */
+function pieces(q: Part): Int32Array {
+  const v = q.attrs.position.a, n = v.length / 3, up = new Int32Array(n), at = new Map<string, number>(), top = (i: number): number => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (let i = 0; i < n; i++) { const k = `${Math.round(v[i * 3] * 5000)},${Math.round(v[i * 3 + 1] * 5000)},${Math.round(v[i * 3 + 2] * 5000)}`, f = at.get(k); if (f === undefined) at.set(k, i); up[i] = f ?? i; }
+  for (let i = 0; i < q.index.length; i += 3) { const a = top(q.index[i]); up[top(q.index[i + 1])] = a; up[top(q.index[i + 2])] = a; }
+  for (let i = 0; i < n; i++) up[i] = top(i); return up;
+}
 function mend(parts: Part[], p?: Placement): Part[] {
   for (const q of parts) {
-    const v = q.attrs.position.a as Float32Array, n = q.attrs.normal.a, proud = RELIEF.has(q.mat);
+    const v = q.attrs.position.a as Float32Array, n = q.attrs.normal.a, proud = RELIEF.has(q.mat) ? 0.003 : 0, piece = LAYERS.has(q.mat) ? pieces(q) : null;
     for (let i = 0; i < v.length; i += 3) {
       if (p?.kind === 'house' && v[i + 2] > p.p!.d / 2 + 0.12 && v[i + 1] > 0 && v[i + 1] < LEVEL) v[i + 1] *= 0.28;
-      if (proud) for (let k = 0; k < 3; k++) v[i + k] += n[i + k] * 0.003;
+      // Pieces that overlap in one plane get planes of their own, less than a millimetre apart.
+      if (piece) { const out = proud + (((piece[i / 3] * 2654435761) >>> 0) % 5) * 0.0007; for (let k = 0; k < 3; k++) v[i + k] += n[i + k] * out; }
     }
   }
   return parts;

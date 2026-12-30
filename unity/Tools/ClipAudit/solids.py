@@ -73,6 +73,9 @@ def juts(s, i, own, body=HEIGHT):
         if p is None: p, _, _, _ = i.points(0.06 if i.kind != 'church' else 0.12, i.lo - 0.01, np.array([i.hi[0] + 0.01, i.p[1] + body + 0.3, i.hi[2] + 0.01])); p = p[p[:, 1] > i.p[1] + 0.1]
         if not len(p): return (9.0, 9.0, i.p)
         d, _ = cKDTree(p[:, [0, 2]]).query(q); o = d > 0.12
+        for e in own:
+            if e is not c and e[9] - i.p[1] > STEP: d[away(e, q[:, 0], q[:, 1]) <= 0] = 0
+        o = d > 0.12
         # Outlines that run through the inside of a thing are no surprise to anybody.
         if o.any(): x = np.column_stack([q[o, 0], np.full(o.sum(), i.p[1] + 0.9), q[o, 1]]); d[np.flatnonzero(o)[S.inside(i, x) > 0]] = 0
         if d.max() > worst[0]: worst = (float(d.max()), float(d.mean()), np.array([q[d.argmax(), 0], i.p[1], q[d.argmax(), 1]]))

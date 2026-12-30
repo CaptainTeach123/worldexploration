@@ -16,6 +16,8 @@ def pair(a, b, which=None):
     step = float(np.clip(float(np.prod(np.sort(hi - lo)[1:])) ** 0.5 / 60, STEP, 0.2)); p, n, _, w = a.points(step, lo - 0.1, hi + 0.1, which)
     if not len(p): return None
     d = S.inside(b, p); m = d > DEEP
+    # No masonry is three metres thick. Such a depth means a ray slipped through a joint of a big building.
+    if b.kind in ('church', 'gatehouse', 'house') and a.kind not in ('house', 'wall'): m &= d < 3
     # What stands on a floor or a pavement goes a little way into it. Between two kinds of paving the same thing shows.
     if not (a.kind in PAVING and b.kind in PAVING): m &= p[:, 1] > max(a.p[1], b.p[1]) + 0.1
     if w[m].sum() < 0.004: return None
