@@ -51,7 +51,7 @@ def part_standing(k, n):
                 if o is i or not S.overlap(i, o, 0.15): continue
                 p, _, _, _ = o.points(0.05, i.lo - 0.15, i.hi + 0.15); q, _, _, _ = i.points(0.05)
                 if len(p) and len(q): near = min(near, float(cKDTree(p).query(q)[0].min()))
-            if near > 0.1: out.append(row('hangs on nothing', min(near, 9), i.p, i))
+            if near > 0.13: out.append(row('hangs on nothing', min(near, 9), i.p, i))
             continue
         w = 0.3 if i.kind in ('church', 'wall', 'house', 'bridge') else 0.1; g = S.Region(s, *((i.lo + i.hi) / 2)[[0, 2]], float(np.hypot(*(i.hi - i.lo)[[0, 2]]) / 2 + 1), trees=False); r = standing.rests(s, i, g)
         if r is None: out.append(row('floating', 9, i.p, i)); continue

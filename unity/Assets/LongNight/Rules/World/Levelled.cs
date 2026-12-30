@@ -22,7 +22,7 @@ namespace LongNight.Rules
         private static readonly Pad[] s_pads =
         {
             // The hermit's cottage.
-            new Pad(338.0341, -1055.8227, -2.0007, 27.2029, 4.7, 4.2, 4),
+            new Pad(338.0341, -1055.8227, -2.0007, 27.2029, 7.5, 7, 4.5),
             // The ruined chapel.
             new Pad(33.807, -2899.3931, -0.2557, 41.0662, 6.4, 15.2, 5),
         };

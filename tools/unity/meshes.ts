@@ -83,8 +83,8 @@ function mend(parts: Part[], p?: Placement): Part[] {
     for (let i = 0; i < v.length; i += 3) {
       for (const s of party) if (Math.sign(v[i]) === s.side && v[i + 1] < s.top) v[i] = s.side * Math.min(Math.abs(v[i]), p!.p!.w / 2 + 0.006);
       if (p?.kind === 'house' && v[i + 2] > p.p!.d / 2 + 0.12 && v[i + 1] > 0 && v[i + 1] < LEVEL) v[i + 1] *= 0.28;
-      // Pieces that overlap in one plane get planes of their own, half a millimetre apart.
-      if (piece) { const out = proud + (((piece[i / 3] * 2654435761) >>> 0) % 17) * 0.0006; for (let k = 0; k < 3; k++) v[i + k] += n[i + k] * out; }
+      // Pieces that overlap in one plane get planes of their own, a millimetre apart.
+      if (piece) { const out = proud + (((piece[i / 3] * 2654435761) >>> 0) % 13) * 0.0009; for (let k = 0; k < 3; k++) v[i + k] += n[i + k] * out; }
     }
   }
   return parts;

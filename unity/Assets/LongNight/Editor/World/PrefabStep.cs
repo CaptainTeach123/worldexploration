@@ -63,22 +63,26 @@ namespace LongNight.Editor.World
                 {
                     LnmModel.Level level = model.levels[i];
                     var renderers = new List<Renderer>();
-                    Add(level.solid, level.solidMaterials, true);
-                    Add(level.flat, level.flatMaterials, false);
+                    // A crown up close has thirty thousand triangles, and a shadow on the ground tells nobody. So the next level
+                    // throws it. Its trunk is thinner than the one that is seen, and never darkens it.
+                    LnmModel.Level? shade = tree && i == 0 && mesh.kind != "rock" && model.levels.Length > 1 && model.levels[1].solid != null ? model.levels[1] : null;
+                    Add(level.solid, level.solidMaterials, shade == null ? ShadowCastingMode.On : ShadowCastingMode.Off, $"LOD{i}");
+                    if (shade != null) Add(shade.solid, shade.solidMaterials, ShadowCastingMode.ShadowsOnly, $"LOD{i} shadow");
+                    Add(level.flat, level.flatMaterials, ShadowCastingMode.Off, $"LOD{i} relief");
                     // The browser game changed trees early to spare weak cards. This one looks from above, at whole crowns.
                     float until = mesh.lods[i].until * (tree && i < model.levels.Length - 1 ? 1.7f : 1);
                     float height = Mathf.Min(largest / (2 * until * Mathf.Tan(HalfLens * Mathf.Deg2Rad)), last * 0.95f);
                     levels.Add(new LOD(last = height, renderers.ToArray()) { fadeTransitionWidth = 0.12f });
 
-                    void Add(Mesh? part, string[] names, bool shadows)
+                    void Add(Mesh? part, string[] names, ShadowCastingMode shadows, string title)
                     {
                         if (part == null) return;
-                        var o = new GameObject(shadows ? $"LOD{i}" : $"LOD{i} relief") { layer = layer };
+                        var o = new GameObject(title) { layer = layer };
                         o.transform.SetParent(root.transform, false);
                         o.AddComponent<MeshFilter>().sharedMesh = part;
                         MeshRenderer r = o.AddComponent<MeshRenderer>();
                         r.sharedMaterials = names.Select(n => MaterialStep.Get(materials, n, tint) ?? throw new InvalidOperationException($"{mesh.name} needs the material {n}, which is not in {Paths.Materials}. Run Long Night > Build Everything again.")).ToArray();
-                        r.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                        r.shadowCastingMode = shadows;
                         // What stands still is drawn once into the shadow maps of the lamps. The portcullis goes up and down.
                         r.staticShadowCaster = mesh.kind != "portcullis";
                         r.lightProbeUsage = LightProbeUsage.Off;

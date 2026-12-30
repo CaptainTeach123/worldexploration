@@ -103,6 +103,7 @@
   {"kind":"candle","position":[-9.1,24.7,67],"color":[1,0.55,0.2],"intensity":6,"radius":7,"flicker":0.2,"always":true},
   {"kind":"candle","position":[98.75,24.62,-0.9],"color":[1,0.55,0.2],"intensity":6,"radius":7,"flicker":0.2,"always":true},
   {"kind":"candle","position":[-98.75,24.62,-0.9],"color":[1,0.55,0.2],"intensity":6,"radius":7,"flicker":0.2,"always":true},
+  {"kind":"candle","position":[-27.9358,24.5,34.6442],"color":[1,0.55,0.2],"intensity":6,"radius":7,"flicker":0.2,"always":true},
   {"kind":"candle","position":[-37.0917,24.5,64.2833],"color":[1,0.55,0.2],"intensity":6,"radius":7,"flicker":0.2,"always":true},
   {"kind":"candle","position":[-39.3618,24.5,60.6067],"color":[1,0.55,0.2],"intensity":6,"radius":7,"flicker":0.2,"always":true},
   {"kind":"candle","position":[-45.0571,26,64.6236],"color":[1,0.55,0.2],"intensity":7.8,"radius":7,"flicker":0.2,"always":true},

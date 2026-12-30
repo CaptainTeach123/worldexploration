@@ -48,7 +48,9 @@ def cover(o, depth=2, taken=None):
 
 
 def shapes(name, k=1.0):
-    m = S.mesh(name); low = min(LOW / k, max(0.12, m.hi[1] * 0.6)); p, i, _ = m.points(0.025, m.lo, np.array([m.hi[0], HIGH / k, m.hi[2]])); hard = p[(p[:, 1] > low)]; at = np.unique(np.floor(hard[:, [0, 2]] / 0.12).astype(int), axis=0, return_inverse=True)[1].ravel(); deep = np.full(at.max() + 1 if len(at) else 0, 9.0); np.minimum.at(deep, at, hard[:, 1]); hard = hard[deep[at] < 1.3 / k]
+    m = S.mesh(name); low = min(LOW / k, max(0.12, m.hi[1] * 0.6)); p, i, _ = m.points(0.025, m.lo, np.array([m.hi[0], HIGH / k, m.hi[2]])); hard = p[(p[:, 1] > low)]
+    # The rays round the head of a saint droop past a body without stopping it.
+    if name.startswith('statue'): at = np.unique(np.floor(hard[:, [0, 2]] / 0.12).astype(int), axis=0, return_inverse=True)[1].ravel(); deep = np.full(at.max() + 1 if len(at) else 0, 9.0); np.minimum.at(deep, at, hard[:, 1]); hard = hard[deep[at] < 1.55 / k]
     if len(hard) < 20: return None
     # A twig, a chain or a hem that hangs over does not stop anybody: keep what fills a few cells.
     o0 = hard[:, [0, 2]].min(0) - 2 * CELL; key = np.floor((hard[:, [0, 2]] - o0) / CELL).astype(int); g = np.zeros((key[:, 1].max() + 3, key[:, 0].max() + 3), bool); g[key[:, 1], key[:, 0]] = True; g = ndimage.binary_fill_holes(ndimage.binary_closing(g, iterations=2)); lab, n = ndimage.label(g, np.ones((3, 3))); size = ndimage.sum(g, lab, range(1, n + 1)); high = np.array([np.ptp(hard[lab[key[:, 1], key[:, 0]] == j + 1][:, 1]) if size[j] * CELL ** 2 <= 0.012 else 9 for j in range(n)]); parts = [j + 1 for j in range(n) if high[j] > 0.8]; out = []

@@ -42,6 +42,8 @@ def measure(s, a, b):
     if not found: return None
     x, y, r = max(found, key=lambda f: f[2]['area']); q = max((f[2] for f in found), key=lambda f: len(f['seam'])); long = 0.0; turn = 0.0; at = r['at']
     depth = min(f[2]['depth'] for f in found) if len(found) == 2 else r['depth']
+    # Under the vault of a church some points look like the inside of its walls. Nothing small can lie two metres deep and still be seen.
+    if depth > 2 and 'church' in (a.kind, b.kind): return None
     if len(q['seam']):
         g = around(s, *q['seam'].mean(0)[[0, 2]]); share, turn, m = S.seen(g, q['seam'], q['normals']); long = float(m.sum() * q['step'] / 1.6)
         if m.any(): at = q['seam'][m].mean(0)

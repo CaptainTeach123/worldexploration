@@ -7,7 +7,7 @@ import type { WorldMap } from '@tln/game/world/worldMap';
  */
 export const LEVELLED: { x: number; z: number; yaw: number; y: number; hx: number; hz: number; soft: number }[] = [
   // The hermit's cottage.
-  { x: 338.0341, z: -1055.8227, yaw: -2.0007, y: 27.2029, hx: 4.7, hz: 4.2, soft: 4 },
+  { x: 338.0341, z: -1055.8227, yaw: -2.0007, y: 27.2029, hx: 7.5, hz: 7, soft: 4.5 },
   // The ruined chapel.
   { x: 33.807, z: -2899.3931, yaw: -0.2557, y: 41.0662, hx: 6.4, hz: 15.2, soft: 5 },
 ];

@@ -49,7 +49,7 @@ export function detailed(): Detail {
   const rest = (p: Placement, r: number): Placement => {
     const e = Math.max(0.45, r * 0.8), gx = (ground(p.x + e, p.z) - ground(p.x - e, p.z)) / (2 * e), gz = (ground(p.x, p.z + e) - ground(p.x, p.z - e)) / (2 * e), y = ground(p.x, p.z);
     let low = 0; for (let i = 0; i < 8; i++) { const dx = Math.sin(i * 0.7854) * e, dz = Math.cos(i * 0.7854) * e; low = Math.min(low, ground(p.x + dx, p.z + dz) - y - gx * dx - gz * dz); }
-    if (Math.hypot(gx, gz) > 0.01) lean.set(p, [gx, gz]); p.y = y + low + paved(p.x, p.z) + 0.008; return p;
+    if (Math.hypot(gx, gz) > 0.01) lean.set(p, [gx, gz]); p.y = y + Math.max(low, -0.08) + paved(p.x, p.z) + 0.008; return p;
   };
   const add = (p: Placement, into: Placement[]): void => { into.push(p); count[p.kind] = (count[p.kind] ?? 0) + 1; };
 
@@ -64,7 +64,7 @@ export function detailed(): Detail {
     const pl: Placement = { kind, x, y: ground(x, z), z, yaw, scale: o.scale ?? 1, seed: seed(), p }, own = solidsFor(pl);
     if (tilt(x, z, Math.max(0.3, R * 0.8)) > (o.steep ?? 0.16) + R * 0.1 || crowded(x, z, R * (o.near ?? 1))) return false;
     if (own.length) { if (!own.every((c) => free(c, 0.08) && !onStep(c))) return false; const ring = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ground(x + Math.sin(i * 0.7854) * R * 0.9, z + Math.cos(i * 0.7854) * R * 0.9)), [a, b] = under(pl, ground), lo = Math.min(a, ...ring), hi = Math.max(b, ...ring); if (hi - lo > (LOWLY.has(kind) ? 0.14 : 0.3)) return false; if (hi - lo > 0.01) pl.y = Math.min(pl.y, lo - 0.02); own.forEach(block); add(pl, d.solid); }
-    else { for (let i = 0; i < 9; i++) { const a = (i / 8) * TAU, e = i < 8 ? R * 0.85 : 0; if (hit(x + Math.sin(a) * e, z + Math.cos(a) * e, 0.05)) return false; } if (inWay(x, z, R * 0.6)) return false; add(rest(pl, R), d.flat); }
+    else { for (let i = 0; i < 9; i++) { const a = (i / 8) * TAU, e = i < 8 ? R * 0.85 : 0; if (hit(x + Math.sin(a) * e, z + Math.cos(a) * e, kind === 'clutch' ? 0.12 : 0.05)) return false; } if (inWay(x, z, R * 0.6)) return false; add(rest(pl, R), d.flat); }
     keepFree(x, z, R); return true;
   };
   /** Hangs a thing on a wall or in the air. */

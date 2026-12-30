@@ -219,7 +219,7 @@ What people left behind in the Unity version, place by place. Made by `tools/uni
 
 Behind every door in the city lives one household: a trade, a family, mourners, the sick, people who fled, the poor, or the careful. What stands before the house, what is painted on it and how it is kept all follow from that. Streets, roofs and the road add the rest. In all:
 
-- **Placed:** 332 candles, 291 cobwebs, 243 offerings, 212 bones, 187 something dropped, 184 shoes, 128 nests, 116 toys, 98 rubble, 93 dead vermin, 64 brackets, 37 tools, 33 abandoned household goods, 33 trade signs, 32 baskets, 31 hanging lanterns, cages, herbs and hams, 26 drains, 23 hitching posts, 20 crutches and wax limbs, 19 trade table, 18 rain pipes, 11 barrow, 10 washing lines, 8 an interrupted meal, 5 notice boards, 2 mask and bag, 2 unfinished coffin, 2 hook and oil can, 2 mason's corner, 2 ring of salt, 2 ladders, 1 scaffold, 1 cold camp.
-- **On walls:** 272 run, 119 lichen, 112 rise, 49 moss, 47 splash, 39 crack, 27 lime, 24 tally, 15 bill, 9 cross, 9 hands, 4 wax.
-- **Moving by themselves:** 276 eddy, 179 moth, 102 drip, 75 fly, 57 smoke, 18 runnel, 11 candle.
+- **Placed:** 303 offerings, 298 cobwebs, 254 candles, 180 bones, 173 shoes, 170 something dropped, 143 nests, 136 dead vermin, 102 rubble, 100 toys, 48 brackets, 33 baskets, 32 abandoned household goods, 32 tools, 32 drains, 25 hanging lanterns, cages, herbs and hams, 23 trade signs, 22 hitching posts, 22 rain pipes, 20 crutches and wax limbs, 17 trade table, 12 barrow, 11 washing lines, 8 an interrupted meal, 4 notice boards, 3 ladders, 2 mask and bag, 2 unfinished coffin, 2 hook and oil can, 2 mason's corner, 2 ring of salt, 1 scaffold, 1 cold camp.
+- **On walls:** 274 run, 122 rise, 109 lichen, 55 splash, 48 moss, 35 crack, 29 lime, 20 bill, 18 tally, 18 cross, 18 hands, 7 wax.
+- **Moving by themselves:** 271 eddy, 169 moth, 99 drip, 72 fly, 57 smoke, 22 runnel, 11 candle.
 - **Rooms to look into:** 18 doors stand open, and every lit window shows a shallow room behind its glass.

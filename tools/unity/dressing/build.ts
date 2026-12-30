@@ -15,10 +15,10 @@ Object.assign(TILES, { marble: 1.7, grille: 1.2, soil: 3.1, film: 1, leaf_bloom:
 /** Those of the detail pass: cloth that the wind moves, silk, running water, and things that swing from a hinge. */
 Object.assign(TILES, { linen: 1, web: 1, stream: 1, glaze: 1, hang_iron: 1.2, hang_board: 1.1, hang_cloth: 1, hang_wax: 1, hang_flame: 1, hang_leaf: 1 });
 
-/** A clump of white flowers with what grows between them. */
+/** A few white flowers in the dark leaves that grow between them. */
 function flowers(b: MeshBuilder, p: Placement): void {
   const r = makeRng(900 + (p.p?.v ?? 0) * 13), lod = b.close ? 0 : 1, n = 4;
-  for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + r(), d = i ? range(r, 0.16, 0.42) : 0; b.push().move(Math.sin(a) * d, 0, Math.cos(a) * d).rotY(r() * 6.283).scale(range(r, 0.55, 0.95)); buildTuft(b, i === 3 && r() < 0.5 ? 'ivy' : 'bloom', 1 + ((i + (p.p?.v ?? 0)) % 4), lod); b.pop(); }
+  for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + r(), d = i ? range(r, 0.16, 0.42) : 0; b.push().move(Math.sin(a) * d, 0, Math.cos(a) * d).rotY(r() * 6.283).scale(range(r, 0.55, 0.95)); buildTuft(b, i < 2 ? 'bloom' : r() < 0.6 ? 'ivy' : 'fern', 1 + ((i + (p.p?.v ?? 0)) % 4), lod); b.pop(); }
 }
 
 /** Iron chain across a street with lanterns, and a few black ribbons. It hangs where the browser game has coloured pennants, and has its lights at the same places. */

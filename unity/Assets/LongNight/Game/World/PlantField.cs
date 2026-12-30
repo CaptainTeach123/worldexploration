@@ -211,36 +211,39 @@ namespace LongNight.World
                 GeometryUtility.CalculateFrustumPlanes(camera, _view);
                 for (int i = 0; i < _view.Length; i++) _view[i].distance += Margin;
             }
+            // First the cells that are near enough to throw a shadow, so that they stand together in the list.
+            Collect(focus, camera != null, -Cell, ShadeReach);
+            foreach (Look look in _looks) look.Shaded = look.Shade.Length > 0 ? look.Count : 0;
+            Collect(focus, camera != null, ShadeReach, Reach);
+        }
+
+        /// <summary>Adds the plants of all cells between two distances.</summary>
+        private void Collect(Vector3 focus, bool culls, float from, float to)
+        {
             TileGrid grid = _library.grid;
-            int reach = Mathf.CeilToInt(Reach / Cell);
-            int mx = Mathf.FloorToInt(focus.x / Cell), mz = Mathf.FloorToInt(focus.z / Cell);
-            // Twice over the cells: first those near enough to throw a shadow, so that they stand together in the list.
-            for (int pass = 0; pass < 2; pass++)
-            {
+            int reach = Mathf.CeilToInt(to / Cell), mx = Mathf.FloorToInt(focus.x / Cell), mz = Mathf.FloorToInt(focus.z / Cell);
             for (int i = -reach; i <= reach; i++)
             {
                 for (int j = -reach; j <= reach; j++)
                 {
                     var key = new Vector2Int(mx + i, mz + j);
                     float x = (key.x + 0.5f) * Cell, z = (key.y + 0.5f) * Cell, distance = Mathf.Sqrt((x - focus.x) * (x - focus.x) + (z - focus.z) * (z - focus.z)) - Cell * 0.71f;
-                    if (distance > Reach || distance <= ShadeReach != (pass == 0) || !grid.Contains(x, z)) continue;
+                    if (distance <= from || distance > to || !grid.Contains(x, z)) continue;
                     if (!_tiles.TryGetValue(grid.Index(grid.Column(x), grid.Row(z)), out Task<Tile>? task) || !task.IsCompleted || task.IsFaulted || !task.Result.Runs.TryGetValue(key, out Run[]? runs)) continue;
                     Bounds box = task.Result.Boxes[key];
-                    if (camera != null && !GeometryUtility.TestPlanesAABB(_view, box)) continue;
+                    if (culls && !GeometryUtility.TestPlanesAABB(_view, box)) continue;
                     _drawn.Encapsulate(box);
-                    Matrix4x4[] from = task.Result.Matrices[key];
+                    Matrix4x4[] matrices = task.Result.Matrices[key];
                     foreach (Run run in runs)
                     {
                         PlantKind kind = KindOf(run.Look);
                         if (distance > kind.until) continue;
                         Look look = _looks[run.Look + (distance > kind.nearUntil ? _count : 0)];
                         if (look.Count + run.Count > look.Matrices.Length) Array.Resize(ref look.Matrices, Mathf.NextPowerOfTwo(look.Count + run.Count));
-                        Array.Copy(from, run.First, look.Matrices, look.Count, run.Count);
+                        Array.Copy(matrices, run.First, look.Matrices, look.Count, run.Count);
                         look.Count += run.Count;
-                        if (pass == 0) look.Shaded = look.Count;
                     }
                 }
-            }
             }
         }
 

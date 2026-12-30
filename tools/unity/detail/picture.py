@@ -28,7 +28,7 @@ def finish(file, minute, rgb, P, eye, floor, lights, albedo=None):
     ux, uy, uz = -P[..., 0], P[..., 2], -P[..., 1]; far = (np.abs(P).sum(-1) < 1e-6); D = np.stack([ux - eye[0], uy - eye[1], uz - eye[2]], -1); L = np.linalg.norm(D, axis=-1); L[far] = 120; D /= np.maximum(L, 1e-3)[..., None]; sigma = 1 / v['fogMetres']; optical = sigma * L * 0.8; gy = floor
     # Sheets of ground mist as MistField lays them: wisps with bare ground between them, 2.6 m high and thickest at the foot.
     sheets = min(1, v['mist'] * 0.72); low = np.zeros(L.shape); steps = 7; reach = np.maximum(0.08, -D[..., 1]); enter = np.maximum(0, (eye[1] - (gy + 2.25)) / reach); long = np.clip(L - enter, 0, 40)
-    for q_ in range(steps): s_ = enter + long * (q_ + 0.5) / steps; mx, my, mz = eye[0] + D[..., 0] * s_, eye[1] + D[..., 1] * s_, eye[2] + D[..., 2] * s_; w_ = 0.62 * noise(mx + minute * 3, mz, 0.05) + 0.38 * noise(mx, mz + minute * 5, 0.16); mask = np.clip((w_ - 0.40) / 0.28, 0, 1); mask = mask * mask * (3 - 2 * mask); low += sheets / 2.6 * mask * np.clip((gy + 2.25 - my) / 1.95, 0, 1) * (my > gy - 1.5) * long / steps
+    for q_ in range(steps): s_ = enter + long * (q_ + 0.5) / steps; mx, my, mz = eye[0] + D[..., 0] * s_, eye[1] + D[..., 1] * s_, eye[2] + D[..., 2] * s_; w_ = 0.62 * noise(mx + minute * 3, mz, 0.05) + 0.38 * noise(mx, mz + minute * 5, 0.16); mask = np.clip((w_ - 0.47) / 0.27, 0, 1); mask = mask * mask * (3 - 2 * mask); low += sheets / 2.6 * mask * np.clip((gy + 2.25 - my) / 1.95, 0, 1) * (my > gy - 1.5) * long / steps
     tr = np.exp(-(optical + low)); key_dir = np.array(q); cosang = (D * key_dir).sum(-1); ph = 0.25 / math.pi * (1 - 0.3 ** 2) / (1.09 - 0.6 * cosang) ** 1.5; amb = np.array(v['skyMiddle']) * v['skyNits']; inscatter = np.array(v['fogColor']) * (amb * 0.34 + np.array(tint) * (E * ph * 0.8 * min(1, 2.2 * math.sin(math.radians(lit[1]))))[..., None]); rgb = rgb * tr[..., None] + inscatter * (1 - tr[..., None])
     for row in lights:
         I0 = row[6]
@@ -132,8 +132,9 @@ def material(name):
         if d['kind'] == 'unlit': e = N.new('ShaderNodeEmission'); e.inputs[0].default_value = (*c, 1); L.new(knob(t, 'flame'), e.inputs[1]); last = e.outputs[0]
         elif name == 'ember': L.new(times(t, (1, 0.22, 0.04), calc(t, 'MULTIPLY', knob(t, 'flame'), 0.35)), b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1
     if not d.get('doubleSided') and d['kind'] not in ('beam', 'unlit'):
-        # Seen from behind these faces vanish in the game.
-        g = N.new('ShaderNodeNewGeometry'); lp = N.new('ShaderNodeLightPath'); mix = N.new('ShaderNodeMixShader'); L.new(calc(t, 'MULTIPLY', g.outputs['Backfacing'], lp.outputs['Is Camera Ray']), mix.inputs[0]); L.new(last, mix.inputs[1]); L.new(N.new('ShaderNodeBsdfTransparent').outputs[0], mix.inputs[2]); last = mix.outputs[0]
+        # Seen from behind these faces vanish in the game, but for the feet of walls that were cut.
+        g = N.new('ShaderNodeNewGeometry'); lp = N.new('ShaderNodeLightPath'); z_ = N.new('ShaderNodeSeparateXYZ'); L.new(g.outputs['Position'], z_.inputs[0]); oi = N.new('ShaderNodeObjectInfo'); foot = calc(t, 'MULTIPLY', calc(t, 'GREATER_THAN', oi.outputs['Object Index'], 0.5), calc(t, 'LESS_THAN', z_.outputs[2], at[1] + 0.6)); inner = N.new('ShaderNodeBsdfDiffuse'); inner.inputs[0].default_value = (0.012, 0.011, 0.010, 1); hide = N.new('ShaderNodeMixShader'); L.new(calc(t, 'MULTIPLY', g.outputs['Backfacing'], foot), hide.inputs[0]); L.new(last, hide.inputs[1]); L.new(inner.outputs[0], hide.inputs[2]); last = hide.outputs[0]
+        mix = N.new('ShaderNodeMixShader'); L.new(calc(t, 'MULTIPLY', calc(t, 'MULTIPLY', g.outputs['Backfacing'], calc(t, 'SUBTRACT', 1, foot)), lp.outputs['Is Camera Ray']), mix.inputs[0]); L.new(last, mix.inputs[1]); L.new(N.new('ShaderNodeBsdfTransparent').outputs[0], mix.inputs[2]); last = mix.outputs[0]
     L.new(last, out.inputs[0]); return m
 
 
@@ -153,10 +154,19 @@ def mesh(name, level):
     return meshes[key]
 
 
+HOMES = [(h['position'], math.radians(h['yaw']), h['size']) for h in json.loads((BASE / 'World/detail.json').read_text())['homes']]
+def housed(x, z, rim):
+    """1 where a point lies under a house or within `rim` metres of one, and 2 when that house shows the camera its back."""
+    for p, a, s in HOMES:
+        dx, dz = x - p[0], z - p[2]
+        if abs(dx) + abs(dz) < 20 and abs(dx * math.cos(a) - dz * math.sin(a)) < s[0] / 2 + rim and abs(dx * math.sin(a) + dz * math.cos(a)) < s[1] / 2 + rim: return 2 if -(math.sin(a) * math.sin(TURN) + math.cos(a) * math.cos(TURN)) > 0.25 else 1
+    return 0
+
+
 def place(me, p=(0, 0, 0), yaw=0, s=(1, 1, 1), tilt=None):
     o = bpy.data.objects.new(me.name, me); q = spin(yaw)
     if tilt: q = Vector((0, 0, 1)).rotation_difference(to((tilt[0], 1, tilt[1])).normalized()) @ q
-    o.matrix_world = Matrix.LocRotScale(to(p), q, Vector((s[0], s[2], s[1]))); bpy.context.collection.objects.link(o); return o
+    o.matrix_world = Matrix.LocRotScale(to(p), q, Vector((s[0], s[2], s[1]))); bpy.context.collection.objects.link(o); o.pass_index = housed(p[0], p[2], 1.5) if abs(p[0]) < 127 and abs(p[2]) < 127 else 0; return o
 
 
 # --- The place ---------------------------------------------------------------------------------------------------------
@@ -166,7 +176,7 @@ def tile(x, z):
     if k not in cache: cache[k] = (np.frombuffer((BASE / 'World' / f'Terrain/height_{k[0]}_{k[1]:02}.bytes').read_bytes(), '<u2').reshape(S + 1, S + 1) / 65535 * T['heightSpan'] + T['heightBase'], np.asarray(Image.open(BASE / 'World' / f'Terrain/ground_{k[0]}_{k[1]:02}.png')) / 255)
     return k, cache[k]
 def height(x, z): k, (h, _) = tile(x, z); return h[int(z - oz - k[1] * S), int(x - ox - k[0] * S)]
-floor = height(FX, FZ); PITCH = math.radians(42); at = (FX, floor + 1.0, FZ); back = (math.sin(TURN) * math.cos(PITCH), math.sin(PITCH), math.cos(TURN) * math.cos(PITCH)); eye = tuple(at[i] + back[i] * DIST for i in range(3)); R = DIST * 1.5 + 4
+floor = height(FX, FZ); bridge = w['bridge']; floor = bridge['position'][1] if math.hypot(FX - bridge['position'][0], FZ - bridge['position'][2]) < 24 and abs((FX - bridge['position'][0]) * math.cos(math.radians(bridge['yaw'])) - (FZ - bridge['position'][2]) * math.sin(math.radians(bridge['yaw']))) < 3.6 else floor; PITCH = math.radians(42); at = (FX, floor + 1.0, FZ); back = (math.sin(TURN) * math.cos(PITCH), math.sin(PITCH), math.cos(TURN) * math.cos(PITCH)); eye = tuple(at[i] + back[i] * DIST for i in range(3)); R = DIST * 1.5 + 4
 c = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); bpy.context.collection.objects.link(c); scene.camera = c; c.location = to(eye); c.rotation_euler = (to(at) - to(eye)).to_track_quat('-Z', 'Y').to_euler(); c.data.sensor_fit = 'VERTICAL'; c.data.angle = math.radians(26); c.data.clip_end = 900; bpy.context.view_layer.update(); view = c.matrix_world.inverted()
 half = math.tan(math.radians(13)); wide = half * W / H
 def seen(p, r):
@@ -181,7 +191,7 @@ way = np.array([list(p[::2]) for p in w['road']['points']]); fine = np.concatena
 dist, at_ = cKDTree(way).query(np.column_stack([X.ravel(), Z.ravel()])); i0 = np.clip(at_, 1, len(way) - 2); best = np.full(len(at_), 99.0)
 for a_, b_ in ((i0 - 1, i0), (i0, i0 + 1)):
     P_, Q_ = way[a_], way[b_]; d_ = Q_ - P_; f_ = np.column_stack([X.ravel(), Z.ravel()]) - P_; k_ = np.clip((f_ * d_).sum(1) / (d_ ** 2).sum(1), 0, 1); r_ = f_ - d_ * k_[:, None]; s_ = np.sign(d_[:, 0] * f_[:, 1] - d_[:, 1] * f_[:, 0]) * np.hypot(r_[:, 0], r_[:, 1]); best = np.where(np.abs(s_) < np.abs(best), s_, best)
-a = me.attributes.new('Way', 'FLOAT', 'POINT'); a.data.foreach_set('value', np.clip(best, -8, 8).astype('f4'))
+dark_ = me.attributes.new('Under', 'FLOAT', 'POINT'); dark_.data.foreach_set('value', np.array([float(housed(u_, v_, -0.3) > 0) for u_, v_ in zip(X.ravel(), Z.ravel())], 'f4')); a = me.attributes.new('Way', 'FLOAT', 'POINT'); a.data.foreach_set('value', np.clip(best, -8, 8).astype('f4'))
 m = bpy.data.materials.new('ground'); m.use_nodes = True; t = m.node_tree; bs = t.nodes['Principled BSDF']; uv = t.nodes.new('ShaderNodeUVMap').outputs[0]; vc = t.nodes.new('ShaderNodeVertexColor'); vc.layer_name = 'Col'; sep = t.nodes.new('ShaderNodeSeparateColor'); t.links.new(vc.outputs[0], sep.inputs[0]); cur = nrm = rgh = None
 for l, ch in zip(MATS['terrain']['layers'][:4], [None, 1, 0, 2]):
     s = times(t, uv, 1 / l['tile']); tx = []
@@ -196,12 +206,14 @@ sr = t.nodes.new('ShaderNodeSeparateColor'); t.links.new(rgh, sr.inputs[0]); rel
 damp = calc(t, 'MULTIPLY', ramp(calc(t, 'ADD', calc(t, 'MULTIPLY', patch[0], 0.7), calc(t, 'MULTIPLY', close[1], 0.3)), 0.52, 0.68), calc(t, 'ADD', calc(t, 'MULTIPLY', bare, 0.65), 0.35)); tone = calc(t, 'ADD', 0.62, calc(t, 'MULTIPLY', ramp(calc(t, 'ADD', calc(t, 'MULTIPLY', broad[0], 0.4), calc(t, 'MULTIPLY', close[0], 0.6)), 0.38, 0.74), 0.8))
 wv = t.nodes.new('ShaderNodeAttribute'); wv.attribute_name = 'Way'; lane = calc(t, 'ABSOLUTE', calc(t, 'ADD', wv.outputs['Fac'], calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', close[0], 0.55), 0.6))); rut = calc(t, 'MULTIPLY', calc(t, 'MULTIPLY', ramp(calc(t, 'ABSOLUTE', calc(t, 'SUBTRACT', lane, 0.80)), 0.30, 0.06), mud), calc(t, 'MULTIPLY', ramp(patch[1], 0.40, 0.58), bare))
 hue = blend(t, ramp(broad[1], 0.42, 0.70), (1.10, 1.0, 0.86), (0.92, 1.0, 1.05)); cur = times(t, times(t, grade(t, cur, (0.80, 0.34, 0.60, 0.9)), hue), calc(t, 'MULTIPLY', tone, calc(t, 'SUBTRACT', 1, calc(t, 'MULTIPLY', calc(t, 'MAXIMUM', damp, rut), 0.5))))
-g_ = t.nodes.new('ShaderNodeNewGeometry'); n_ = t.nodes.new('ShaderNodeSeparateXYZ'); t.links.new(g_.outputs['Normal'], n_.inputs[0]); up = n_.outputs[2]; soak = calc(t, 'ADD', calc(t, 'ADD', knob(t, 'wet'), calc(t, 'MULTIPLY', damp, 0.22)), calc(t, 'ADD', calc(t, 'MULTIPLY', mud, 0.12), calc(t, 'MULTIPLY', cobble, 0.1))); half = calc(t, 'MULTIPLY', relief, 0.5)
-dry = t.nodes.new('ShaderNodeMapRange'); dry.interpolation_type = 'SMOOTHSTEP'; t.links.new(soak, dry.inputs[0]); t.links.new(half, dry.inputs[1]); t.links.new(calc(t, 'ADD', half, 0.5), dry.inputs[2]); wet = dry.outputs[0]; cur = times(t, cur, calc(t, 'SUBTRACT', 1, calc(t, 'MULTIPLY', wet, 0.46))); rough = calc(t, 'SUBTRACT', 1, sr.outputs[0]); rough = calc(t, 'ADD', calc(t, 'MULTIPLY', rough, calc(t, 'SUBTRACT', 1, wet)), calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', 0.38, calc(t, 'MULTIPLY', relief, 0.16)), wet))
-hollow = speck(0.045); level = calc(t, 'MULTIPLY', calc(t, 'ADD', calc(t, 'MULTIPLY', hollow[0], 0.75), calc(t, 'MULTIPLY', hollow[1], 0.35)), calc(t, 'MULTIPLY', calc(t, 'ADD', 0.62, calc(t, 'MULTIPLY', calc(t, 'MAXIMUM', mud, cobble), 0.38)), ramp(up, 0.93, 0.99))); level = calc(t, 'ADD', level, calc(t, 'ADD', calc(t, 'MULTIPLY', rut, 0.20), calc(t, 'MULTIPLY', damp, 0.07)))
-water = calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', calc(t, 'SUBTRACT', calc(t, 'ADD', level, calc(t, 'MULTIPLY', wet, 0.62)), 0.94), calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', relief, 0.5), 0.3)), 7); water.node.use_clamp = True; cur = times(t, cur, calc(t, 'SUBTRACT', 1, calc(t, 'MULTIPLY', water, 0.58))); rough = calc(t, 'ADD', calc(t, 'MULTIPLY', rough, calc(t, 'SUBTRACT', 1, water)), calc(t, 'MULTIPLY', water, 0.06))
+ud = t.nodes.new('ShaderNodeAttribute'); ud.attribute_name = 'Under'; bk = t.nodes.new('ShaderNodeTexBrick'); bk.inputs['Scale'].default_value = 1; bk.inputs['Brick Width'].default_value = 2.7; bk.inputs['Row Height'].default_value = 0.22; bk.inputs['Mortar Size'].default_value = 0.008; bk.inputs['Color1'].default_value = (0.019, 0.014, 0.010, 1); bk.inputs['Color2'].default_value = (0.049, 0.036, 0.026, 1); bk.inputs['Mortar'].default_value = (0.005, 0.004, 0.003, 1); t.links.new(uv, bk.inputs['Vector']); cur = blend(t, ud.outputs['Fac'], cur, bk.outputs['Color'])
+g_ = t.nodes.new('ShaderNodeNewGeometry'); n_ = t.nodes.new('ShaderNodeSeparateXYZ'); t.links.new(g_.outputs['Normal'], n_.inputs[0]); up = n_.outputs[2]; soak = calc(t, 'ADD', calc(t, 'ADD', knob(t, 'wet'), calc(t, 'MULTIPLY', damp, 0.22)), calc(t, 'ADD', calc(t, 'MULTIPLY', mud, 0.12), calc(t, 'MULTIPLY', cobble, 0.1))); joint = calc(t, 'MULTIPLY', relief, 0.5)
+dry = t.nodes.new('ShaderNodeMapRange'); dry.interpolation_type = 'SMOOTHSTEP'; t.links.new(soak, dry.inputs[0]); t.links.new(joint, dry.inputs[1]); t.links.new(calc(t, 'ADD', joint, 0.5), dry.inputs[2]); wet = dry.outputs[0]; cur = times(t, cur, calc(t, 'SUBTRACT', 1, calc(t, 'MULTIPLY', wet, 0.46))); rough = calc(t, 'SUBTRACT', 1, sr.outputs[0]); rough = calc(t, 'ADD', calc(t, 'MULTIPLY', rough, calc(t, 'SUBTRACT', 1, wet)), calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', 0.38, calc(t, 'MULTIPLY', relief, 0.16)), wet))
+hollow = speck(0.045); level = calc(t, 'MULTIPLY', calc(t, 'ADD', calc(t, 'MULTIPLY', hollow[0], 0.75), calc(t, 'MULTIPLY', hollow[1], 0.35)), calc(t, 'MULTIPLY', calc(t, 'ADD', 0.62, calc(t, 'MULTIPLY', calc(t, 'MAXIMUM', calc(t, 'MULTIPLY', mud, 0.5), cobble), 0.38)), ramp(up, 0.93, 0.99))); level = calc(t, 'ADD', level, calc(t, 'ADD', calc(t, 'MULTIPLY', rut, 0.22), calc(t, 'MULTIPLY', damp, 0.07)))
+water = calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', calc(t, 'SUBTRACT', calc(t, 'ADD', level, calc(t, 'MULTIPLY', wet, 0.62)), calc(t, 'SUBTRACT', 0.98, calc(t, 'MULTIPLY', cobble, 0.04))), calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', relief, 0.5), 0.3)), 7); water.node.use_clamp = True; cur = times(t, cur, calc(t, 'SUBTRACT', 1, calc(t, 'MULTIPLY', water, 0.58))); rough = calc(t, 'ADD', calc(t, 'MULTIPLY', rough, calc(t, 'SUBTRACT', 1, water)), calc(t, 'MULTIPLY', water, 0.06))
 cur, rough = weather(t, cur, rough, 0.0); t.links.new(cur, bs.inputs['Base Color']); t.links.new(rough, bs.inputs['Roughness']); nm = t.nodes.new('ShaderNodeNormalMap'); t.links.new(nrm, nm.inputs[1]); t.links.new(calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', 1, water), 1.2), nm.inputs[0]); t.links.new(nm.outputs[0], bs.inputs['Normal']); me.materials.append(m); place(me)
 for p in read('placements.json')['placements']:
+    if CUT and p['kind'] in ('garland', 'washing') and (p['position'][0] - FX) * math.sin(TURN) + (p['position'][2] - FZ) * math.cos(TURN) > 1.2: continue
     size = CAT[p['mesh']]['size']; r = max(size) * p['scale'] * 0.7; mid = (p['position'][0], p['position'][1] + size[1] / 2, p['position'][2])
     if not seen(mid, r + (min(9, size[1]) if size[1] > 2 else 0.4)): continue
     k = lod(p['mesh'], max(0, near(p['position']) - max(size) / 2))
@@ -240,7 +252,11 @@ if CUT:
     V, F = to(eye), to(at); ax = F - V
     for m in [m for m in bpy.data.materials if m.use_nodes and m.name not in ('ground', 'marks')]:
         t = m.node_tree; o = next(q for q in t.nodes if q.type == 'OUTPUT_MATERIAL'); src = o.inputs[0].links[0].from_socket; g = t.nodes.new('ShaderNodeNewGeometry'); s = times(t, g.outputs['Position'], tuple(V), 'SUBTRACT'); dt = t.nodes.new('ShaderNodeVectorMath'); dt.operation = 'DOT_PRODUCT'; t.links.new(s, dt.inputs[0]); dt.inputs[1].default_value = ax / ax.dot(ax); pr = t.nodes.new('ShaderNodeVectorMath'); pr.operation = 'SCALE'; pr.inputs[0].default_value = ax; t.links.new(dt.outputs['Value'], pr.inputs['Scale']); df = t.nodes.new('ShaderNodeVectorMath'); df.operation = 'DISTANCE'; t.links.new(s, df.inputs[0]); t.links.new(pr.outputs[0], df.inputs[1]); sz = t.nodes.new('ShaderNodeSeparateXYZ'); t.links.new(g.outputs['Position'], sz.inputs[0]); acc = t.nodes.new('ShaderNodeLightPath').outputs['Is Camera Ray']
-        for k in (calc(t, 'LESS_THAN', df.outputs['Value'], 2.6), calc(t, 'LESS_THAN', dt.outputs['Value'], 0.95), calc(t, 'GREATER_THAN', sz.outputs[2], at[1] + 1.4)): acc = calc(t, 'MULTIPLY', acc, k)
+        # The tube round the line of sight, and houses on the side of the camera as a plan: the sums of NightCutaway.
+        al = dt.outputs['Value']; clip = lambda a: calc(t, 'MINIMUM', calc(t, 'MAXIMUM', a, 0), 1); ry = calc(t, 'SUBTRACT', sz.outputs[2], at[1]); rad = calc(t, 'MULTIPLY', 3.1, calc(t, 'ADD', 0.45, calc(t, 'MULTIPLY', clip(al), 0.55)))
+        tube = calc(t, 'MULTIPLY', calc(t, 'MULTIPLY', clip(calc(t, 'DIVIDE', calc(t, 'SUBTRACT', rad, df.outputs['Value']), calc(t, 'MULTIPLY', rad, 0.38))), clip(calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', 0.965, al), 22))), clip(calc(t, 'MULTIPLY', calc(t, 'ADD', ry, 0.45), 2.2)))
+        ahead = calc(t, 'ADD', calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', sz.outputs[0], -at[0]), -math.sin(TURN)), calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', sz.outputs[1], -at[2]), -math.cos(TURN))); oi = t.nodes.new('ShaderNodeObjectInfo'); plan = calc(t, 'MULTIPLY', calc(t, 'MULTIPLY', clip(calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', ahead, calc(t, 'SUBTRACT', 1.2, calc(t, 'MULTIPLY', calc(t, 'GREATER_THAN', oi.outputs['Object Index'], 1.5), 17.2))), 0.8)), calc(t, 'GREATER_THAN', oi.outputs['Object Index'], 0.5)), clip(calc(t, 'MULTIPLY', calc(t, 'ADD', ry, 0.1), 1.8)))
+        acc = calc(t, 'MULTIPLY', acc, calc(t, 'GREATER_THAN', calc(t, 'MAXIMUM', tube, plan), 0.5))
         mx = t.nodes.new('ShaderNodeMixShader'); t.links.new(acc, mx.inputs[0]); t.links.new(src, mx.inputs[1]); t.links.new(t.nodes.new('ShaderNodeBsdfTransparent').outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], o.inputs[0])
 print(count, 'objects', len(lamps), 'lamps', flush=True)
 

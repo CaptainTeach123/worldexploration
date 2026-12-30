@@ -6,7 +6,8 @@
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Cutaway: what stands between the camera and the player opens softly, and a roof is lifted while the player is under
-// it. Only passes that the camera sees are cut, so shadows, reflections and bounced light stay whole.
+// it. In the city, houses between the camera and the player are drawn as a plan: their walls end at the hip of the player, so
+// that a narrow street lies open from every side and no eaves or rafters hang in the air. Only passes that the camera sees are cut, so shadows, reflections and bounced light stay whole.
 // ---------------------------------------------------------------------------------------------------------------------
 void NightCutaway(FragInputs input, PositionInputs posInput)
 {
@@ -24,12 +25,22 @@ void NightCutaway(FragInputs input, PositionInputs posInput)
         // The foot of a wall stays, so that it can still be seen where the wall is.
         float cut = saturate((radius - away) / (radius * 0.38) + ragged) * saturate((0.965 - along) * 22) * saturate((p.y - _LN_CutFocus.y + 0.45) * 2.2) * _LN_CutCamera.w;
 
+        // How far towards the camera from the player, and whether a house stands here or leans out over the place.
+        // Those that show the camera their back stand on its side of the street, and open along their whole length.
+        float2 towards = normalize(_LN_CutCamera.xz - _LN_CutFocus.xz + 1e-4), front;
+        float house = NightHouse(p, front), from = lerp(1.2, -16, smoothstep(0.1, 0.4, -dot(front, towards)));
+        float ahead = dot(p.xz - _LN_CutFocus.xz, towards), plan = saturate((ahead - from) * 0.8 + ragged) * house * _LN_CutCamera.w;
+        cut = max(cut, plan * saturate((p.y - _LN_CutFocus.y + 0.1) * 1.8));
+        // A chain across the street goes as a whole, or half of it would hang there without an end.
+        if (min(front.x, front.y) > 0.9) cut = max(cut, saturate((ahead - 0.5) * 0.7) * saturate((p.y - _LN_CutFocus.y - 2.6) * 2) * _LN_CutCamera.w);
+
         float2 q = p.xz - _LN_Roof.xz;
         float2 inside = _LN_RoofBox.xy - abs(float2(q.x * _LN_RoofBox.w - q.y * _LN_RoofBox.z, q.x * _LN_RoofBox.z + q.y * _LN_RoofBox.w));
         float lift = saturate(min(inside.x, inside.y) * 2 + 1) * saturate((p.y - _LN_Roof.y) * 1.4 + ragged) * _LN_Roof.w;
         clip(1 - max(cut, lift) - 0.001 - 0.998 * InterleavedGradientNoise(posInput.positionSS.xy, _FrameCount & 7));
         // Behind a hole in the near wall lies the far one. Higher up its back would hang in the air as a black scrap.
         if (away < radius * 1.15 && along < 1.02 && p.y < _LN_CutFocus.y + 0.35) shell = false;
+        if (plan > 0.5 && p.y < _LN_CutFocus.y + 0.6) shell = false;
     }
 #endif
     if (shell) clip(-1);
@@ -94,7 +105,8 @@ float NightSnow(float3 p)
 }
 
 /// Rain, standing water and snow, in this order. `height` is the relief of the material, 0 in the joints and 1 on top.
-void NightWeather(FragInputs input, float3 p, float height, float porous, float puddles, float wetHere, float deeper, inout SurfaceData s, inout float3 normalTS)
+/// `deeper` lowers the ground and `dry` is how much has to come together before water stands.
+void NightWeather(FragInputs input, float3 p, float height, float porous, float puddles, float wetHere, float deeper, float dry, inout SurfaceData s, inout float3 normalTS)
 {
     float3 face = input.tangentToWorld[2];
     float up = saturate(face.y), wet = NightDrying(_LN_Weather.x + wetHere, height, up) * saturate(0.35 + up);
@@ -105,7 +117,7 @@ void NightWeather(FragInputs input, float3 p, float height, float porous, float 
     // Water gathers in the joints first, and then in shallow hollows that the noise describes.
     float2 hollow = NightNoise(p.xz * 0.045);
     float level = (hollow.r * 0.75 + hollow.g * 0.35) * puddles * smoothstep(0.93, 0.99, up) + deeper;
-    float depth = level + wet * 0.62 - lerp(0.92, 0.94, step(0.0001, deeper));
+    float depth = level + wet * 0.62 - dry;
     float water = saturate((depth - (height - 0.5) * 0.3) * 7) * step(0.01, puddles);
     s.baseColor *= lerp(1, 0.42, water);
     s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.94, water);
@@ -213,6 +225,10 @@ void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, in
     float dull = o.mask.z;
     NightGrade(float4(lerp(0.80, 0.62, cobble), lerp(0.34, 0.5, max(cobble, rock)), lerp(0.60, 0.3, cobble), lerp(0.90, 0.84, cobble)), o.base, dull);
     s.baseColor = o.base * tone * (1 - 0.5 * max(damp, rut)) * lerp(float3(1.10, 1.0, 0.86), float3(0.92, 1.0, 1.05), max(cobble, smoothstep(0.42, 0.70, broad.y)));
+    // Below a house lie the boards of its dark rooms, seen only where its walls are cut.
+    float under = NightCellar(p), board = floor(at.x * 4.5), plank = at.y / 2.7 + NightHash(float2(board, 3)), joint = max(abs(frac(at.x * 4.5) - 0.5) * 2, abs(frac(plank) - 0.5) * 2.02);
+    s.baseColor = lerp(s.baseColor, float3(0.034, 0.025, 0.018) * (0.55 + 0.9 * NightHash(float2(board, floor(plank)))) * (1 - 0.8 * smoothstep(0.90, 0.99, joint)), under);
+    dull = lerp(dull, 0.3, under);
     s.metallic = 0;
     s.perceptualSmoothness = dull;
     s.ambientOcclusion = o.mask.y * lerp(0.42, 1, w.a);
@@ -236,7 +252,7 @@ void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, in
     // Moss creeps along the joints of old paving.
     float moss = cobble * saturate((broad.y + close.x * 0.5 - 0.72) * 4) * saturate(1.15 - relief * 1.1);
     s.baseColor = lerp(s.baseColor, float3(0.030, 0.042, 0.020), moss * 0.8);
-    NightWeather(input, p, relief, lerp(0.7, 1, cobble), lerp(0.62, 1, max(mud, cobble)), mud * 0.12 + cobble * 0.1 + damp * 0.22, rut * 0.20 + damp * 0.07, s, normalTS);
+    NightWeather(input, p, relief, lerp(0.7, 1, cobble), lerp(0.62, 1, max(mud * 0.5, cobble)) * (1 - under), mud * 0.12 + cobble * 0.1 + damp * 0.22, rut * 0.22 + damp * 0.07, lerp(0.98, 0.94, cobble), s, normalTS);
 }
 
 void NightGlow(FragInputs input, float2 uv, SurfaceData s, inout BuiltinData b) { }
@@ -293,7 +309,7 @@ void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, in
     // Streaks where water runs down walls.
     float run = saturate((NightNoise(float2((p.x + p.z) * 0.9, p.y * 0.05)).r - 0.52) * 4) * (1 - saturate(abs(n.y) * 2)) * _Porous;
     s.baseColor *= 1 - 0.28 * run;
-    NightWeather(input, p, s.ambientOcclusion, _Porous, _Puddles, run * 0.25, 0, s, normalTS);
+    NightWeather(input, p, s.ambientOcclusion, _Porous, _Puddles, run * 0.25, 0, 0.92, s, normalTS);
 }
 
 void NightGlow(FragInputs input, float2 uv, SurfaceData s, inout BuiltinData b)

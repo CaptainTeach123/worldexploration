@@ -27,13 +27,23 @@ def rests(s, i, g):
     gap = p[:, 1] - np.maximum(0, f[:, 1]) * i.k[1] - floor; return p, gap, floor - i.p[1]
 
 
+def pieces(m):
+    """Which block each triangle belongs to. The faces of one block may cover one another in their own plane, with the same picture, and nothing flickers."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    if not hasattr(m, '_piece'):
+        _, v = np.unique(np.round(m.tri.reshape(-1, 3) * 5000).astype('i8'), axis=0, return_inverse=True); v = v.reshape(-1, 3); n = v.max() + 1; a, b = np.concatenate([v[:, 0], v[:, 1]]), np.concatenate([v[:, 1], v[:, 2]])
+        m._piece = connected_components(coo_matrix((np.ones(len(a)), (a, b)), shape=(n, n)), directed=False)[1][v[:, 0]]
+    return m._piece
+
+
 def twin(m, step=0.1, gap=0.003):
     """Within one mesh: area where two faces that look the same way lie within `gap` of one another, by pair of materials."""
-    keep = m.hard & (m.n[:, 1] > -0.3); p, i, a = m.points(step, which=keep); n = m.n[i]; o = p + n * (gap + 2e-4); at = np.zeros(len(p)); left = np.arange(len(p)); hit = np.full(len(p), -1); c = m.body; ids = np.flatnonzero(m.hard)
+    keep = m.hard & (m.n[:, 1] > -0.3); p, i, a = m.points(step, which=keep); n = m.n[i]; o = p + n * (gap + 2e-4); at = np.zeros(len(p)); left = np.arange(len(p)); hit = np.full(len(p), -1); c = m.body; ids = np.flatnonzero(m.hard); piece = pieces(m)
     for _ in range(5):
         j, t = c.hit(o[left] + -n[left] * at[left, None], -n[left], 2 * gap + 4e-4); t = t + at[left]; ok = (j >= 0) & (t < 2 * gap + 4e-4); left, j, t = left[ok], j[ok], t[ok]
         if not len(left): break
-        j = ids[j]; same = (j != i[left]) & ((m.n[j] * n[left]).sum(1) > 0.9995); hit[left[same]] = j[same]; at[left] = t + 2e-5; left = left[~same]
+        j = ids[j]; same = (j != i[left]) & ((m.n[j] * n[left]).sum(1) > 0.9995) & ~((piece[j] == piece[i[left]]) & (m.mat[j] == m.mat[i[left]])); hit[left[same]] = j[same]; at[left] = t + 2e-5; left = left[~same]
     k = hit >= 0; return p[k], n[k], i[k], hit[k], a[k]
 
 

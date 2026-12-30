@@ -205,7 +205,7 @@ A server without a screen, for a world that stays open:
 
 ## Making the art and world files
 
-`tools/unity/export.sh <folder of raw exports>` makes everything in `World` and `Art` again, in about 20 minutes. It needs Node, and Python with `pip install bpy numpy pillow ufbx`. `World/FORMAT.md` describes the files.
+`tools/unity/export.sh <folder of raw exports>` makes everything in `World` and `Art` again, in about 20 minutes. It needs Node, and Python with `pip install bpy numpy pillow ufbx scipy embreex`. `World/FORMAT.md` describes the files.
 
 | Script | Makes |
 |---|---|
@@ -265,9 +265,15 @@ Lines that townsfolk say are in `Rules/Town/TownTalk.cs`. Their recordings would
 
 **Shaders follow the package.** `Editor/World/HdrpTemplate.cs` copies Lit.shader, LitData.hlsl and LitProperties.hlsl of the installed HDRP and adds a few lines. The step "Shaders" does so again when the package differs, and says so when it no longer fits. To make the copies outside Unity: `LONG_NIGHT_HDRP=<package folder> LONG_NIGHT_WRITE=1 dotnet test unity/Tests/World`.
 
-**Quality levels** (`NightQuality.Set`): Low, Medium, High and Ray traced. High is meant for an RTX 3080 at 1440p: DLSS Quality, shadows of 4096 texels, seven lamps with shadows. Where DLSS is missing, HDRP falls back to STP. Ray traced adds reflections and bounced light and needs Direct3D 12.
+**Quality levels** (`NightQuality.Set`): Low, Medium, High and Ray traced. High is meant for an RTX 3080 at 1440p: DLSS Quality, shadows of 4096 texels, seven lamps with cached shadows, 1.4 million cells of fog. Where DLSS is missing, HDRP falls back to STP. Ray traced adds reflections and bounced light and needs Direct3D 12.
 
 **Numbers to turn first** if the picture is too dark, too bright or too foggy: `tools/unity/detail/day.ts` (light, exposure, fog and grade for twelve moments of the day), `Brightness` in `LampField.cs`, `Grades` in `MaterialStep.cs`.
+
+**Shadows of lamps are cached.** `LampField` asks HDRP to draw what stands still (`staticShadowCaster`, set in `PrefabStep` and `GroundStreamer`) once, when a lamp comes among the nearest seven. In every frame HDRP copies that and adds what moves. The atlas for it holds 64 squares of 512 texels, and seven lamps need 42. Whatever is moved by a script at run time must not be a static caster, or its shadow stays behind.
+
+**The cutaway** (`NightCutaway` in `NightSurface.hlsl`) opens a tube round the line of sight. In the city it also draws houses as a plan: those that show the camera their back, and all that stand nearer to it than the player, end at the hip of the player, with dark boards inside. Chains and washing go as a whole. `TownWindows` tells the shader where houses stand and which way they look. `python unity/Tools/ClipAudit/audit.py --only cutaway` measures what still hides the player.
+
+**The ground** varies over 2 to 17 metres in the shader: dark wet earth, dry humps, pools in the hollows, and two ruts along the road, which `Terrain/way_*.png` places. Two buildings of the browser game stood on a slope. The land under them is levelled in `tools/unity/dressing/level.ts` and `Rules/World/Levelled.cs`, for the played world only.
 
 **Dressing.** `tools/unity/dressing/plan.ts` lays about 800 solid things and 3,000 flat ones over the world of the browser game, which it does not change. After an edit: `npx tsx tools/unity/meshes.ts dressing`, `world.ts`, `dressing/rules.ts`, then both test projects. `new WorldMap()` is the dressed world. `WorldMap.Bare()` is the one that the recordings were made in.
 
@@ -284,27 +290,20 @@ Lines that townsfolk say are in `Rules/Town/TownTalk.cs`. Their recordings would
 | No steps | At 60 frames a second an edge moves by about a tenth of a pixel in each frame |
 | No shimmer | The roll of the light follows the pole of its path, so texels slide along one axis. The soft edge (2.1 to 2.6 degrees) is wider than two texels |
 | Cascades | Two, with wide borders. Their length changes only with the zoom, in steps of ten metres |
-| Cost | They cannot be cached, so both are drawn in every frame: 1.0 to 3.1 million triangles in all. An estimate for an RTX 3080 is 1.2 to 2.0 ms, against 0.3 ms for a still light |
+| Cost | They cannot be cached, so both are drawn in every frame: see the table of the budget below. Crowns of near trees throw the shadow of their next level, and plants that of their lighter mesh |
 | If that is too much | Medium quality halves the texels. Then take the second cascade away, or raise the size below which props throw no shadow |
 
 **Windows, lamps and chimneys follow the rules.** `NightWorld.SetTown` takes what the server tells about each house and lamp. Until it speaks, and on the title page, they keep the hours of `day.json`. A picture of the city with one texel for each metre holds the light of every house, so all panes share one material. Behind lit panes the shader draws a shallow room with floor, shelf, table, a flame and sometimes a person. Eighteen doors stand open on modelled rooms.
 
 **The detail** is laid over the dressing by `tools/unity/detail/plan.ts`. `stories.ts` holds 69 scenes made by hand, and `docs/DETAIL_CATALOGUE.md` lists them. The rest follows from rules: who lives behind a door, what gathers round a statue or a gallows, what the road collects. Everything is tested for room, steps before doors stay free, and `Tests/Day` checks that three metres of every street and of the road stay open.
 
-After an edit: `meshes.ts detail`, `materials.ts`, `world.ts`, `detail/life.ts`, `dressing/rules.ts`.
+After an edit: `meshes.ts detail`, `materials.ts`, `world.ts`, `detail/life.ts`, `dressing/rules.ts`, `detail/litter.py`. When a mesh of a solid thing is new, also `unity/Tools/ClipAudit/fit.py` before the rules, and `world.ts` after them.
 
 **Small motion costs almost nothing.** `SmallLife.shader` works out smoke, drips, moths, flies, leaves, motes and mist from the clock: one draw call for each kind, no particle system, no garbage. Hanging things swing in the vertex shader (`_Sway` below 0). Crows, rats, bats, deer and frogs come from `WildLife` in the rules, and `Critters` draws them from rigid parts.
 
-| Estimate at the widest zoom (`detail/budget.py`) | Densest place | Of it detail |
-|---|---|---|
-| Triangles in view | 740,000 (the square) | up to 20,000 |
-| Mesh and material pairs in view | 408 (main street) | up to 113 |
-| Meshes in memory | 582 MB | 19 MB |
-| Pictures added | | 6 MB |
+@@BUDGET@@
 
-That leaves room for about three times as many triangles at 60 frames a second and 1440p on an RTX 3080. **None of it has been measured on a graphics card.**
-
-**Pictures.** `python tools/unity/detail/picture.py <folder> <name> x,z [turn] [distance] [minutes ...]` draws a place at the camera of the game, by default at four times of day. It keeps the light in `.npz` files, so that `picture.py <folder> again <files>` tries another exposure or fog within seconds.
+**Pictures.** `python tools/unity/detail/picture.py <folder> <name> x,z [turn] [distance] [minutes ...]` does the sums of the shaders for ground, water, mist and cutaway again, and draws a place at the camera of the game, by default at four times of day. It keeps the light in `.npz` files, so that `picture.py <folder> again <files>` tries another exposure or fog within seconds.
 
 ## People and beasts in motion
 

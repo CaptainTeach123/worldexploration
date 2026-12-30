@@ -40,7 +40,7 @@ const gone = (p: Placement): boolean => {
  * leaned on them, one of each two loose things that stood in one another, and three ruined walls with an oak in them.
  */
 const LATE: [kind: string, x: number, z: number][] = [['house', -41.5, 105.1], ['house', 41.3, 105.5], ['woodpile', -45.2, 99.3], ['m_clutter', 4.7, -43.5], ['crates', 4.7, -42], ['m_clutter', 46.5, 0.3], ['crates', 74.2, 0.3], ['m_clutter', 40.8, -6.3], ['m_clutter', -4.7, -84.3], ['bench', 10.2, 99.3], ['bench', 4.7, -92.7], ['bench', -64.3, 0.3], ['barrel', -48.5, 0.3], ['grave', 48, 60.1],
-  ['m_clutter', -45, -33.3], ['barrel', 4.4, -86], ['m_clutter', -4.7, -73.5], ['m_clutter', 4.7, -35.7], ['ruinwall', -292.6, -715.9], ['ruinwall', -269.1, -1519.8], ['ruinwall', 29.3, -3385.5]];
+  ['m_clutter', -45, -33.3], ['barrel', 4.4, -86], ['m_clutter', -4.7, -73.5], ['m_clutter', 4.7, -35.7], ['m_clutter', 26.2, -27.3], ['ruinwall', -292.6, -715.9], ['ruinwall', -269.1, -1519.8], ['ruinwall', 29.3, -3385.5]];
 /** Ground that a thing covers where that is more than its solids: x0, x1, z0, z1. */
 const COVERS: Record<string, [number, number, number, number]> = { crosses: [-0.45, 0.45, -0.4, 1.9], deadcart: [-1, 1, -1.2, 2.45], fallen: [-1.4, 1.2, -1.9, 2.2], lychlamp: [-0.35, 0.35, -0.35, 0.35], barricade: [-1.4, 1.4, -0.6, 0.65], coffins: [-0.8, 0.8, -1.1, 1.2], tent: [-1.3, 1.3, -1.5, 1.5], wagon: [-2, 2, -2, 3], statue: [-0.8, 0.8, -0.8, 0.8] };
 const TURNED = new Set(['coffins', 'deadcart', 'fallen', 'barricade']);
@@ -75,7 +75,7 @@ function settle(d: Dressing, again: (now: WorldMap, solid: Placement[]) => void)
       const clear = [c[0], 0, c[1]].every((lx) => [c[2], 0, c[3]].every((lz) => { const [x, z] = toWorld(p.x, p.z, q.yaw, lx * p.scale, lz * p.scale); return (base.terrain.road.nearest(x, z)?.d ?? 99) > 2.8 && !spots.some((o) => (o.x !== p.x || o.z !== p.z) && Math.hypot(o.x - x, o.z - z) < o.r + 0.15); }));
       if (clear && f - e < b - a - 0.03) { [a, b, yaw] = [e, f, q.yaw]; if (b - a < max * 0.6) break; }
     }
-    return b - a > max ? [] : [{ ...p, yaw, y: Math.min(p.y, a - 0.03) }];
+    return b - a > max ? [] : [{ ...p, yaw, y: Math.min(p.y, a - (p.kind === 'statue' ? 0.06 : 0.03)) }];
   });
   const flat = d.flat.map((p) => (p.kind === 'court' && Math.hypot(p.x, p.z) > 118 ? { ...p, y: p.y - 0.1 } : p));
   const removed = [...d.removed, ...late.map(placementId)], now = level(new WorldMap({ version: 1, placements: [], removed })); again(now, solid);
@@ -132,10 +132,10 @@ export function dress(): Dressing {
     for (let s = 4; s < len; s += 8) { for (const e of [-1, 1]) lay('gutter', ax + ux * s - uz * half * e, az + uz * s + ux * half * e, yaw, { len: 8, red: q() < 0.35 ? 1 : 0 }); if (!way) continue;
       // The wheel stones end where a rosette or a row of slabs lies in the street.
       const own = make('wheelway', ax + ux * s, az + uz * s, yaw, { len: 8 }); let from = s - 4;
-      for (const [a, b] of [...INLAID, [s + 4, s + 4]]) { const to = Math.min(s + 4, Math.max(from, a)), len = Math.round((to - from) * 10) / 10; if (len > 0.8) flat.push({ ...own, x: ax + ux * (from + len / 2), z: az + uz * (from + len / 2), p: { len } }); if (a < s + 4) from = Math.max(from, b); }
+      for (const [a, b] of [...INLAID, [s + 4, s + 4]]) { const to = Math.min(s + 4, Math.max(from, a)), len = Math.round((to - from) * 10) / 10; if (len > 0.8) flat.push({ ...own, x: ax + ux * (from + len / 2), z: az + uz * (from + len / 2), p: { len } }); from = Math.max(from, Math.min(b, s + 4), to); }
     }
-    for (let s = 7; s < len - 3; s += range(q, 9, 17)) { const o = (q() < 0.5 ? -1 : 1) * half * range(q, 0.5, 0.62); lay('mend', ax + ux * s - uz * o, az + uz * s + ux * o, q() * 6, { r: q() < 0.5 ? 0.7 : 0.95 }); }
-    for (let s = 2; s < len; s += range(q, 3.2, 5.6)) { const o = range(q, -half, half) * 0.8; mark(pick(q, ['damp', 'damp', 'water', 'water', 'moss', 'fewleaves', 'leaves', 'straw', 'papers', 'spatter', 'ruts'] as MarkName[]), ax + ux * s - uz * o, az + uz * s + ux * o, range(q, 1.4, 3.4)); }
+    for (let s = 7; s < len - 3; s += range(q, 9, 17)) { const o = (q() < 0.5 ? -1 : 1) * half * range(q, 0.5, 0.62); const turn = q() * 6, r = q() < 0.5 ? 0.7 : 0.95; if (!way || !INLAID.some(([a, b]) => s > a - 1 && s < b + 1)) lay('mend', ax + ux * s - uz * o, az + uz * s + ux * o, turn, { r }); }
+    for (let s = 2; s < len; s += range(q, 3.2, 5.6)) { const o = range(q, -half, half) * 0.8; mark(pick(q, ['damp', 'damp', 'water', 'water', 'moss', 'fewleaves', 'leaves', 'straw', 'papers', 'spatter', 'fewleaves'] as MarkName[]), ax + ux * s - uz * o, az + uz * s + ux * o, range(q, 1.4, 3.4)); }
   };
 
   // --- Gravehaven: every front ---------------------------------------------------------------------------------------
@@ -176,12 +176,12 @@ export function dress(): Dressing {
   mark('drag', -5.4, -14.4, 1.6, 7, 1.1); mark('pool', -7.7, -13.2, 2.4); mark('papers', -3.8, -13.6, 2.8); mark('leaves', -12.4, -18.4, 3.2); mark('damp', -5, -17, 5); mark('moss', -8.8, -17.2, 4); mark('straw', -10.8, -13.8, 3); mark('water', -2.2, -12.9, 3.2);
   // West side: the biers wait for a priest. East side: what the sick had touched was burned.
   for (let i = 0; i < 3; i++) put('bier', -23.4 + i * 2.1, 6.4, 0.05 - i * 0.06); put('coffins', -24, 3.4, 0.3, { n: 4 }); if (put('kneeler', -21.3, 9.4, Math.PI)) glow(-21.3, 9.2, 0.7, 1.4); mark('petals', -21, 6, 3.4); mark('strawwet', -21.6, 6.6, 5, 3.6, 0.1);
-  mark('burnt', 20, 1.2, 6.4); mark('burnt', 21.4, 3, 4); if (put('brazier', 20.4, 1.4)) lights.push({ x: 20.4, y: t.cityY + 1.7, z: 1.4, r: 1, g: 0.5, b: 0.16, intensity: 24, radius: 13, kind: 'torch' }); put('deadcart', 22.4, 5.6, 2.4, { n: 2 }); put('coffins', 23.6, 0.4, 0.5, { n: 3 }); put('barricade', 18.6, 4.6, 0.9, { w: 2.5 }); put('carriage', 14.6, -21.8, 1.9); mark('ruts', 7, -23.6, 2, 5, 1.7);
+  mark('burnt', 20, 1.2, 6.4); mark('burnt', 21.4, 3, 4); if (put('brazier', 20.4, 1.4)) lights.push({ x: 20.4, y: t.cityY + 1.7, z: 1.4, r: 1, g: 0.5, b: 0.16, intensity: 24, radius: 13, kind: 'torch' }); put('deadcart', 22.4, 5.6, 2.4, { n: 2 }); put('coffins', 23.6, 0.4, 0.5, { n: 3 }); put('barricade', 18.6, 4.6, 0.9, { w: 2.5 }); put('carriage', 14.6, -21.8, 1.9);
   lay('rosette', 0, 14.6, 0, { r: 2.7 }); for (const s of [-1, 1]) { put('rail', s * 10.6, 20.4, 0, { len: 6 }); lay('slabs', s * 4.2, 16.6, 0, { n: 3 }); put('urn', s * 7, 19.2); vigil(s * 6.9, 23.6, Math.PI); mark('petals', s * 2, 18.4, 3); put('bed', s * 10.6, 22.6, 0, { w: 5, d: 1.4 }); }
-  dirt(46, () => { const a = q() * TAU, d = range(q, 5, 24); return [Math.sin(a) * d, -3 + Math.cos(a) * d]; }, ['damp', 'damp', 'water', 'water', 'moss', 'moss', 'fewleaves', 'leaves', 'straw', 'papers', 'spatter', 'ruts'], 1.8, 4.4);
+  dirt(46, () => { const a = q() * TAU, d = range(q, 5, 24); return [Math.sin(a) * d, -3 + Math.cos(a) * d]; }, ['damp', 'damp', 'water', 'water', 'moss', 'moss', 'fewleaves', 'leaves', 'straw', 'papers', 'spatter', 'fewleaves'], 1.8, 4.4);
 
   // --- The cathedral: the dead who could not be buried in time wait in the aisles ---------------------------------------
-  const nave = (kind: string, x: number, z: number, a: number, p?: Record<string, number>): boolean => { const n = solid.length, ok = put(kind, x, z, a, p); if (ok && solid.length > n) solid[n].y += 0.06; return ok; };
+  const nave = (kind: string, x: number, z: number, a: number, p?: Record<string, number>): boolean => { const n = solid.length, ok = put(kind, x, z, a, p); if (ok && solid.length > n) solid[n].y += 0.045; return ok; };
   lay('rosette', 0, 59, 0, { r: 1.35 }, 1, 0.05); for (let i = 0; i < 4; i++) lay('slabs', 0, 36.4 + i * 5.6, 0, { n: 2 }, 1, 0.055);
   for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const z = 37 + i * 6; if (i % 3 === 2) { if (nave('kneeler', s * 9.3, z, -s * HP)) glow(s * 9.1, z, 0.7); } else nave(i % 2 ? 'coffins' : 'bier', s * 8.8, z, q() * 0.3, i % 2 ? { n: 3 } : undefined); }
   for (const [n, x, z, w, l, a] of [['drag', 0.2, 38, 1.7, 7, 0.05], ['drag', 0.6, 45, 1.5, 6, -0.12], ['pool', 2.6, 49, 2.4, 2.4, 1], ['petals', -0.4, 43, 3, 3, 0], ['papers', -1.6, 53, 2.6, 2.6, 2], ['wax', -5, 40, 1.6, 1.6, 0], ['wax', 5, 52, 1.8, 1.8, 1], ['straw', 6.8, 40, 3, 3, 1], ['spatter', -2.2, 46.5, 2.4, 2.4, 0]] as const) mark(n, x, z, w, l, a);
@@ -190,7 +190,7 @@ export function dress(): Dressing {
   for (const s of [-1, 1]) { street(s * 28, -3, s * 98, -3, 2, false); grove(s * 102.6, -3, HP, 5, 2.6, 0.8, 0.8); statue(s * 100, -3, -s * HP, s > 0 ? 3 : 0, 1.15); vigil(s * 99, -0.9, -s * HP); }
   for (const [k, x, z, a, n] of [['coffins', 43.6, -5.1, HP, 3], ['coffins', 57, -0.9, HP, 4], ['bier', 70.6, -5.2, HP, 0], ['coffins', 84.6, -0.9, HP, 3], ['deadcart', -44.4, -5.2, HP, 2], ['deadcart', -57.4, -0.85, -HP, 4], ['deadcart', -81.6, -0.85, HP, 0]] as const) put(k, x, z, a, n || k === 'deadcart' ? { n } : undefined);
   put('cage', 65.6, -0.9); put('censer', 78, -5); put('wheelpole', -63.2, -5.1); put('censer', -50.6, -0.9);
-  mark('straw', 57.6, -2.6, 4, 2.6, HP); mark('drag', 49, -3.2, 1.5, 7, HP); mark('pool', 53.4, -3.6, 2); mark('strawwet', -57, -2.7, 4.6, 3, HP); mark('drag', -52, -3.1, 1.5, 6, HP); mark('ruts', -61, -3, 2, 8, HP); mark('ruts', -75, -3, 2, 8, HP);
+  mark('straw', 57.6, -2.6, 4, 2.6, HP); mark('drag', 49, -3.2, 1.5, 7, HP); mark('pool', 53.4, -3.6, 2); mark('strawwet', -57, -2.7, 4.6, 3, HP); mark('drag', -52, -3.1, 1.5, 6, HP);
 
   // --- Burial ground, paupers' field, cloister garth and physic garden ----------------------------------------------------
   statue(36.5, 50.6, Math.PI, 3, 1.35); for (let i = 0; i < 24; i++) { const x = range(q, 24, 54), z = range(q, 33, 76), k = q(); if (k < 0.3) statue(x, z, range(q, -0.2, 0.2), Math.floor(q() * 5), 0.8); else if (k < 0.75) put('bed', x, z, 0, { w: 0.9, d: 1.5 }); else if (put('kneeler', x, z, 0, undefined, 0.6)) glow(x, z, 0.5); }
@@ -233,12 +233,13 @@ export function dress(): Dressing {
     if (Math.abs(s - t.bridge.s) < 30) continue;
     const { z } = t.road.at(s), wood = z < -620 && z > -4400, side = q() < 0.5 ? -1 : 1, k = q(), along = HP + range(q, -0.12, 0.12);
     if (wood && q() < 0.36) { const b = t.road.beside(s, side * range(q, 3.3, 4.3)); lay('roots', b.x, b.z, b.yaw + range(q, -0.5, 0.5), { l: pick(q, [2.8, 3.8]) }); }
-    if (k < 0.3) trace('ruts', s, side * range(q, 0.1, 0.8), 2, range(q, 6, 9), along); else if (k < 0.5) trace(wood ? 'leaves' : 'fewleaves', s, side * range(q, 1.6, 3.4), range(q, 1.8, 3)); else if (k < 0.62) trace('moss', s, side * range(q, 0.4, 3), range(q, 2, 3.6)); else if (k < 0.76) trace('water', s, side * range(q, 0.3, 2.2), range(q, 1.8, 3.6)); else if (k < 0.84) trace('damp', s, side * range(q, 0, 2), range(q, 2.4, 4)); else if (k < 0.89) trace('claws', s, side * range(q, 0.4, 2), range(q, 1.2, 1.9)); else if (k < 0.93) { trace('drag', s, side * range(q, 0.3, 1.6), 1.4, range(q, 4, 7), along + side * 0.4); trace('pool', s + 2.5, side * 1.4, 1.7); } else trace('papers', s, side * 1.6, 2.4);
+    // The shader draws the ruts of the road itself, all along it, from Terrain/way_*.png.
+    if (k < 0.3) { range(q, 0.1, 0.8); range(q, 6, 9); } else if (k < 0.5) trace(wood ? 'leaves' : 'fewleaves', s, side * range(q, 1.6, 3.4), range(q, 1.8, 3)); else if (k < 0.62) trace('moss', s, side * range(q, 0.4, 3), range(q, 2, 3.6)); else if (k < 0.76) trace('water', s, side * range(q, 0.3, 2.2), range(q, 1.8, 3.6)); else if (k < 0.84) trace('damp', s, side * range(q, 0, 2), range(q, 2.4, 4)); else if (k < 0.89) trace('claws', s, side * range(q, 0.4, 2), range(q, 1.2, 1.9)); else if (k < 0.93) { trace('drag', s, side * range(q, 0.3, 1.6), 1.4, range(q, 4, 7), along + side * 0.4); trace('pool', s + 2.5, side * 1.4, 1.7); } else trace('papers', s, side * 1.6, 2.4);
   }
 
   // --- Saint Veyr's -------------------------------------------------------------------------------------------------------
   const ax = t.abbey.x, az = t.abbey.z; lay('court', ax, az + 14, 0, { w: 7, d: 9 });
-  for (const s of [-1, 1]) { lay('slabs', ax + s * 3.6, az + 33.6, 0, { n: 3 }); put('rail', ax + s * 7.6, az + 26, HP, { len: 5.4 }); put('bed', ax + s * 9.2, az + 29.6, 0, { w: 1.7, d: 6 }); put('urn', ax + s * 4.6, az + 37); }
+  for (const s of [-1, 1]) { put('rail', ax + s * 7.6, az + 26, HP, { len: 5.4 }); put('bed', ax + s * 9.2, az + 26.4, 0, { w: 1.7, d: 5 }); put('urn', ax + s * 4.6, az + 37); }
   for (const [x, z, a, k, c] of [[-5.6, 22.6, HP, 0, 1.15], [5.4, 22.4, -HP, 2, 1.15], [-5.8, 29.2, HP, 3, 1.15], [5.8, 30, -HP, 1, 1.15], [19.4, 31.6, Math.PI, 3, 1.3], [-12.6, 24.6, 0.8, 4, 1]] as const) statue(ax + x, az + z, a, k, c);
   grove(ax - 13.6, az + 30.6, 0, 6, 3, 0.65, 0.7); put('lowwall', ax + 12.6, az + 36, 0, { len: 5.6 }); put('cage', ax - 9.4, az + 20.6); put('coffins', ax - 15.8, az + 11.6, 0.4, { n: 3 }); put('coffins', ax - 13.6, az + 8.8, 1.8, { n: 2 }); put('bier', ax + 9.4, az + 9.6, 0.2); put('censer', ax + 4.6, az + 17.4); put('fallen', ax + 13, az + 24.4, -0.8);
   for (const [x, z, a] of [[-4.4, 12.4, 0], [7.6, 12.4, 0], [14.8, 21.8, -0.4]] as const) vigil(ax + x, az + z, a);
@@ -247,7 +248,7 @@ export function dress(): Dressing {
     // Whatever is laid over the dressing later finds room among the things as they stand now.
     cells.clear();
     for (const p of [...now.settlements, ...things]) {
-      for (const c of solidsFor(p)) block(c);
+      for (const c of solidsFor(p)) { block(c); if (p.kind === 'church' && c.t === 'box') block({ ...c, hx: c.hx + 0.45, hz: c.hz + 0.45 }); }
       // A mound of earth or a fallen shaft reaches past its solid.
       const k = COVERS[p.kind]; if (!k) continue; const wide = p.kind === 'crosses' ? ((p.p!.n ?? 1) - 1) * 0.525 : 0, [x, z] = toWorld(p.x, p.z, p.yaw, ((k[0] + k[1]) / 2) * p.scale, ((k[2] + k[3]) / 2) * p.scale); block({ t: 'box', x, y: p.y + 0.2, z, hx: ((k[1] - k[0]) / 2 + wide) * p.scale, hy: 0.2, hz: ((k[3] - k[2]) / 2) * p.scale, yaw: p.yaw });
     }

@@ -39,7 +39,7 @@ namespace LongNight.Editor.World
             return t;
         }
 
-        /// <summary>Wisps that repeat without a seam in every direction, denser near the ground.</summary>
+        /// <summary>Wisps that repeat without a seam in every direction, denser near the ground, with bare air between them.</summary>
         private static Texture3D Clouds()
         {
             const int n = 64, high = 32;
@@ -53,7 +53,7 @@ namespace LongNight.Editor.World
                     {
                         float sum = 0, weight = 0.5f;
                         for (int octave = 0, cells = 4; octave < 4; octave++, cells *= 2) { sum += weight * Value(x / (float)n * cells, y / (float)high * Math.Max(1, cells / 2), z / (float)n * cells, cells, Math.Max(1, cells / 2), octave); weight *= 0.5f; }
-                        byte a = (byte)Mathf.RoundToInt(Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.40f, 0.68f, sum)) * 255);
+                        byte a = (byte)Mathf.RoundToInt(Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.47f, 0.74f, sum)) * 255);
                         pixels[(z * high + y) * n + x] = new Color32(255, 255, 255, a);
                     }
                 }
