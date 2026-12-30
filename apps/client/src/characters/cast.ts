@@ -1,7 +1,9 @@
 import * as THREE from 'three/webgpu';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { dot, float, materialColor, materialMetalness, materialRoughness, mix, normalView, positionView, positionViewDirection, smoothstep, texture, uv, vec3 } from 'three/tsl';
 import type { Assets } from '@nocturne/engine/assets/assets';
 import { MotionLibrary, type MotionFile } from '@nocturne/engine/animation/motion';
+import { env, noiseTexture } from '@nocturne/engine/renderer/env';
 import { MeshBuilder } from '@nocturne/engine/renderer/meshBuilder';
 import type { WeaponId } from '@tln/shared/protocol';
 import { lanternHead } from '../kit/house';
@@ -20,6 +22,30 @@ export const STYLES: Record<Exclude<Model, 'hound'>, HumanoidStyle> = {
   guard: { height: 1.84, walk: 'walk', run: 'run', sprint: 'sprint', tone: 0.8 }, voice: { height: 2.35, walk: 'mummy', run: 'frank', sprint: 'run', tone: 0.75 }, warden: { height: 5.6, walk: 'orc', run: 'orc', sprint: 'orc', tone: 1.1 },
 };
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type N = any;
+/**
+ * Wool, skin and iron from one baked texture. The colour tells them apart: skin is warm and light, armour is
+ * grey. Cloth catches light on its nap at glancing angles, skin lets some through, and both show a weave or
+ * pores up close that the texture is too coarse to hold.
+ */
+function livingMaterial(src: THREE.MeshStandardMaterial, kind: 'cloth' | 'hide' | 'bark'): THREE.MeshPhysicalNodeMaterial {
+  const m = new THREE.MeshPhysicalNodeMaterial();
+  Object.assign(m, { name: src.name, map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap, metalness: src.metalness, roughness: src.roughness, side: src.side }); m.normalScale.copy(src.normalScale).multiplyScalar(1.15); m.color.copy(src.color);
+  const raw: N = src.map ? texture(src.map, uv()).rgb : vec3(0.3), top: N = raw.r.max(raw.g).max(raw.b), low: N = raw.r.min(raw.g).min(raw.b), sat: N = top.sub(low).div(top.max(0.02));
+  const skin: N = kind === 'cloth' ? smoothstep(0.16, 0.3, raw.r).mul(smoothstep(0.2, 0.34, sat)).mul(smoothstep(0.78, 0.6, sat)).mul(smoothstep(0, 0.05, raw.r.sub(raw.g))).mul(smoothstep(-0.01, 0.03, raw.g.sub(raw.b))) : float(0);
+  const near: N = smoothstep(7, 1.5, positionView.z.abs()), weave: N = texture(noiseTexture(), uv().mul(kind === 'cloth' ? 9 : 6)).b.sub(0.5).mul(near).toVar();
+  m.colorNode = (materialColor as N).mul(weave.mul(mix(0.7, 0.2, skin)).add(1)).mul(mix(vec3(1), vec3(1.03, 0.99, 0.97), skin));
+  const iron: N = (materialMetalness as N).mul(smoothstep(0.25, 0.1, sat)).toVar(); if (kind === 'cloth') m.metalnessNode = iron;
+  m.roughnessNode = mix(materialRoughness as N, (materialRoughness as N).mul(0.62), skin).sub(iron.mul(0.55)).add(weave.mul(0.35)).clamp(0.2, 1);
+  const nap: N = float(1).sub(skin).mul(float(1).sub(iron.mul(1.6)).max(0));
+  m.sheen = 1; m.sheenNode = (kind === 'bark' ? vec3(0.05, 0.06, 0.03) : mix(vec3(top), raw, 0.6).mul(0.55).add(0.02)).mul(nap); m.sheenRoughnessNode = float(kind === 'hide' ? 0.4 : 0.55);
+  // Blood under the skin reddens the line where light gives out.
+  const lit: N = dot(normalView, positionViewDirection as N).clamp(0, 1);
+  m.emissiveNode = raw.mul(vec3(1, 0.32, 0.2)).mul((env.ambUp as N).mul(0.35)).mul(skin).mul(float(1).sub(lit).pow(2));
+  return m;
+}
+
 /** Loads every character once and hands out posed instances. */
 export class Cast {
   private readonly models = new Map<Model, THREE.Object3D>();
@@ -33,20 +59,20 @@ export class Cast {
       g.scene.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
         o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
-        const mat = o.material as THREE.MeshStandardMaterial; mat.metalness = m === 'guard' ? 0.45 : 0.08; mat.roughness = Math.max(0.75, mat.roughness); mat.envMapIntensity = 0.5; mat.side = THREE.FrontSide;
+        const mat = o.material as THREE.MeshStandardMaterial; mat.metalness = m === 'guard' ? 0.45 : 0.08; mat.roughness = Math.max(0.8, mat.roughness); mat.side = THREE.FrontSide;
         if (m !== 'hound') mat.color.setScalar(STYLES[m].tone);
         if (m === 'hound') { mat.metalness = 0; mat.roughness = 0.9; mat.color.setScalar(0.5); }
-        this.track(mat);
+        const living = livingMaterial(mat, m === 'hound' ? 'hide' : m === 'warden' ? 'bark' : 'cloth'); o.material = living; this.track(living);
       });
       this.models.set(m, g.scene);
     })]);
     this.motion = new MotionLibrary(file, SkeletonUtils.clone(this.models.get('hunter')!));
     for (const w of ['sword', 'spear', 'axe', 'crossbow', 'lantern'] as const) this.gear.set(w, this.buildGear(w));
   }
-  private readonly skins: { m: THREE.MeshStandardMaterial; r: number; c: THREE.Color }[] = [];
+  private readonly skins: { m: { roughness: number; color: THREE.Color }; r: number; c: THREE.Color }[] = [];
   /** Rain soaks into cloth and hide: darker, and shining. */
   soak(wet: number): void { for (const s of this.skins) { s.m.roughness = s.r * (1 - wet * 0.5); s.m.color.copy(s.c).multiplyScalar(1 - wet * 0.32); } }
-  private track(m: THREE.MeshStandardMaterial): void { this.skins.push({ m, r: m.roughness, c: m.color.clone() }); }
+  private track(m: { roughness: number; color: THREE.Color }): void { this.skins.push({ m, r: m.roughness, c: m.color.clone() }); }
   spawn(kind: string, look = 0): Actor {
     if (kind === 'hound') return new Hound(this.models.get('hound')!);
     const m = (kind === 'npc' ? (look === 5 || look === 6 || look === 1 ? 'guard' : [2, 9].includes(look) || (look >= 20 && look % 5 === 1) || (look >= 20 && look % 5 === 3) ? 'townswoman' : 'townsman') : kind === 'player' ? 'hunter' : kind) as Exclude<Model, 'hound'>;

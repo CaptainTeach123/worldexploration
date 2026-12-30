@@ -1,17 +1,17 @@
 import * as THREE from 'three/webgpu';
 import { cameraViewMatrix, float, mix, positionWorld, positionLocal, sin, smoothstep, texture, uv, varying, vec2, vec3, vertexColor } from 'three/tsl';
 import { Assets } from '@nocturne/engine/assets/assets';
-import { env, noiseTexture } from '@nocturne/engine/renderer/env';
-import { foliageMaterial, paneMaterial, ripples, skyMirror, surfaceMaterial, terrainMaterial, type SurfaceDef } from '@nocturne/engine/renderer/materials';
+import { env, features, noiseTexture } from '@nocturne/engine/renderer/env';
+import { foliageMaterial, paneMaterial, ripples, surfaceMaterial, terrainMaterial, wetGloss, type SurfaceDef } from '@nocturne/engine/renderer/materials';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 
 const SURF: Record<string, SurfaceDef> = {
-  ashlar: { tex: 'ashlar', tile: 4, moss: 0.55, porous: 0.75, normal: 1.1 }, rubble: { tex: 'rubble', tile: 3, moss: 0.75, porous: 0.75, normal: 1.1 },
-  cobble: { tex: 'cobble', tile: 2.6, puddles: 1, porous: 0.85, normal: 1.15 }, flag: { tex: 'flag', tile: 3.6, porous: 0.2, rough: 0.8 },
-  slate: { tex: 'slate', tile: 2.8, moss: 0.45, porous: 0.9 }, timber: { tex: 'timber', tile: 1.5, porous: 0.6 }, plaster: { tex: 'plaster', tile: 5.5, porous: 0.5 },
-  bark: { tex: 'bark', tile: 1.7, moss: 0.95, porous: 0.8, normal: 1.3 }, rock: { tex: 'rock', tile: 4, moss: 0.95, porous: 0.8 },
+  ashlar: { tex: 'ashlar', grain: 'rock', tile: 4, moss: 0.55, porous: 0.75, normal: 1.1 }, rubble: { tex: 'rubble', grain: 'rock', tile: 3, moss: 0.75, porous: 0.75, normal: 1.1 },
+  cobble: { tex: 'cobble', grain: 'rock', tile: 2.6, puddles: 1, porous: 0.85, normal: 1.15 }, flag: { tex: 'flag', grain: 'rock', tile: 3.6, porous: 0.2, rough: 0.8 },
+  slate: { tex: 'slate', grain: 'rock', tile: 2.8, moss: 0.45, porous: 0.9 }, timber: { tex: 'timber', tile: 1.5, porous: 0.6 }, plaster: { tex: 'plaster', tile: 5.5, porous: 0.5, loose: true },
+  bark: { tex: 'bark', tile: 1.7, moss: 0.95, porous: 0.8, normal: 1.3 }, rock: { tex: 'rock', tile: 4, moss: 0.95, porous: 0.8, loose: true },
   iron: { tex: 'iron', tile: 1.2, metal: 0.75, porous: 0.4 }, steel: { tex: 'iron', tile: 1.2, metal: 1, rough: 0.55, porous: 0.2, tint: 0xffffff },
   cloth: { tex: 'cloth', tile: 1, porous: 0.6, doubleSided: true }, leather: { tex: 'leather', tile: 0.8, porous: 0.4, tint: 0x8a6a4c }, thatch: { tex: 'grass', tile: 1.1, porous: 0.7, tint: 0xc8a878, doubleSided: true },
 };
@@ -47,7 +47,7 @@ export class Library {
     if (key === 'water') return this.water();
     throw new Error(`Unknown material: ${key}`);
   }
-  /** River: two trains of waves carried by the current, foam in the shallows, sky on top and rain rings when it falls. */
+  /** River: two trains of waves carried by the current, foam in the shallows and rain rings when it falls. */
   private water(): THREE.Material {
     const m = new THREE.MeshStandardNodeMaterial({ transparent: true }), nz = noiseTexture(), p: N = positionWorld.xz, t: N = env.time, edge: N = uv().y.sub(0.5).abs().mul(2);
     const h = (o: N): N => { const q: N = p.add(o); return texture(nz, vec2(q.x.mul(0.07).sub(t.mul(0.045)), q.y.mul(0.17).add(t.mul(0.004)))).r.add(texture(nz, vec2(q.x.mul(0.23).sub(t.mul(0.09)), q.y.mul(0.31).sub(t.mul(0.012)))).b.mul(0.5)).add(texture(nz, q.mul(0.9).sub(vec2(t.mul(0.16), 0))).b.mul(0.13)); };
@@ -55,7 +55,8 @@ export class Library {
     const foam: N = smoothstep(0.5, 0.95, edge.add(a.sub(0.75).mul(1.5))).mul(smoothstep(0.42, 0.7, texture(nz, vec2(p.x.mul(0.33).sub(t.mul(0.11)), p.y.mul(0.6))).b)).mul(0.75);
     m.colorNode = mix(mix(vec3(0.008, 0.017, 0.016), vec3(0.03, 0.036, 0.024), edge), vec3(0.42, 0.45, 0.44), foam); m.roughnessNode = mix(0.09, 0.8, foam); m.metalnessNode = float(0);
     const n: N = vec3(dx.mul(1.5).add(rain.x), 1, dz.mul(1.5).add(rain.y)).normalize();
-    m.normalNode = n.transformDirection(cameraViewMatrix); m.emissiveNode = skyMirror(float(0.8).add(dx.add(dz).mul(1.6)).clamp(0.25, 1.3).mul(float(1).sub(foam))).add(vec3(0.004, 0.008, 0.007).mul(mix(1, 0.1, env.night as N)));
+    m.normalNode = n.transformDirection(cameraViewMatrix); m.emissiveNode = vec3(0.004, 0.008, 0.007).mul(mix(1, 0.1, env.night as N));
+    if (features.reflect) m.mrtNode = wetGloss(float(1).sub(foam), n);
     m.opacityNode = smoothstep(1, 0.86, edge).mul(0.2).add(0.78);
     return m;
   }

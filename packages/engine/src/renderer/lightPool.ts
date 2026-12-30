@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { uniformArray } from 'three/tsl';
+import { env } from './env';
 
 export interface LightSource { x: number; y: number; z: number; r: number; g: number; b: number; intensity: number; radius: number; flicker: number; phase: number; on: boolean; priority?: number; /** Strength of the glow in fog. Lights held close to the camera need less. */ air?: number }
 
@@ -64,6 +65,9 @@ export class LightPool {
     }
     const p = this.posU.array as THREE.Vector4[], c = this.colU.array as THREE.Vector4[], weight = (i: number): number => (i < this.count ? (c[i].x * (0.4 + 0.6 * c[i].w)) / (30 + (p[i].x - cam.x) ** 2 + (p[i].z - cam.z) ** 2) : 0);
     this.rank.length = 0; for (let i = 0; i < this.count; i++) this.rank.push(i); this.rank.sort((a, b) => weight(b) - weight(a));
+    // Light that the surroundings throw on, as if every lamp stood in a room with pale walls.
+    let r = 0, g = 0, b = 0; for (let i = 0; i < this.count; i++) { const f = c[i].w > 0 ? Math.min(1, 0.4 + c[i].w) / (55 + (p[i].x - cam.x) ** 2 + (p[i].z - cam.z) ** 2) : 0; r += c[i].x * f; g += c[i].y * f; b += c[i].z * f; }
+    (env.ambLamp.value as THREE.Color).setRGB(r * 0.02, g * 0.021, b * 0.024);
     for (let k = 0; k < 4; k++) { const i = this.rank[k] ?? 0; (this.nearPos.array as THREE.Vector4[])[k].copy(p[i]); (this.nearCol.array as THREE.Vector4[])[k].copy(c[i]).multiplyScalar(k < this.count ? 1 : 0); }
   }
   /** Apply immediately, without fades. Used when the camera cuts. */

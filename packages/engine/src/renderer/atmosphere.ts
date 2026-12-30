@@ -3,6 +3,7 @@ import { cameraPosition, dot, exp, float, fog, max, mix, normalize, positionWorl
 import { clamp, lerp, smoothstep as sstep } from '@tln/shared/math';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { env, features, noiseTexture } from './env';
+import { skyEnvironment, softShadowFilter } from './skylight';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -30,20 +31,21 @@ export interface AtmosphereInput {
   cold: number;
 }
 interface Key { top: number; hor: number; sun: number; sunI: number; amb: number; ground: number; ambI: number; fog: number }
-const DAY: Key = { top: 0x66798a, hor: 0x99a2a4, sun: 0xffd49a, sunI: 5.4, amb: 0xadafa8, ground: 0x75664e, ambI: 1.75, fog: 0.0034 };
-const DUSK: Key = { top: 0x363f5a, hor: 0x7a7480, sun: 0xffac70, sunI: 2.7, amb: 0x7c7e92, ground: 0x43362e, ambI: 0.95, fog: 0.0052 };
-const NIGHT: Key = { top: 0x06080d, hor: 0x151b20, sun: 0xa6bccf, sunI: 0.6, amb: 0x465463, ground: 0x23221f, ambI: 1.6, fog: 0.007 };
+/** `ground` is the reflectance of the ground, which throws light back up at walls and under eaves. */
+const DAY: Key = { top: 0x66798a, hor: 0x99a2a4, sun: 0xffd49a, sunI: 6.6, amb: 0xadafa8, ground: 0x70685a, ambI: 2.35, fog: 0.0034 };
+const DUSK: Key = { top: 0x363f5a, hor: 0x7a7480, sun: 0xffac70, sunI: 2.7, amb: 0x7c7e92, ground: 0x5a4a3e, ambI: 2.0, fog: 0.0052 };
+const NIGHT: Key = { top: 0x06080d, hor: 0x151b20, sun: 0xa6bccf, sunI: 0.6, amb: 0x465463, ground: 0x23221f, ambI: 2.05, fog: 0.007 };
 
 /** Sky dome, sun or moon, ambient light and analytic height fog, all driven by one description of the weather. */
 export class Atmosphere {
   readonly key = new THREE.DirectionalLight(0xffffff, 3);
-  readonly fill = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
   readonly dome: THREE.Mesh;
   exposure = 1;
   /** Brief brightening from lightning, 0..1. */
   flash = 0;
   private readonly a = new THREE.Color();
   private readonly b = new THREE.Color();
+  private readonly c = new THREE.Color();
   private readonly right = new THREE.Vector3();
   private readonly up = new THREE.Vector3();
 
@@ -56,6 +58,7 @@ export class Atmosphere {
     s.mapSize.set(shadowMap, shadowMap);
     Object.assign(s.camera, { left: -range, right: range, top: range, bottom: -range, near: 1, far: 320 });
     s.bias = -0.0004; s.normalBias = 0.05; s.radius = 2.2;
+    if (features.softShadow) (s as unknown as { filterNode: unknown }).filterNode = softShadowFilter;
     // Cloud shadows sweep over the land, and a canopy breaks the light into moving dapples. Both live
     // in the light itself, so every material receives them.
     const nz = noiseTexture(), w: N = positionWorld, sd: N = env.sunDir, at: N = w.xz.sub(sd.xz.div(sd.y.max(0.2)).mul(w.y)), tm: N = env.time;
@@ -67,7 +70,7 @@ export class Atmosphere {
       this.csm = new CSMShadowNode(this.key, { cascades, maxFar: cascadeFar, mode: 'practical', lightMargin: 160 }); this.csm.fade = true;
       (s as unknown as { shadowNode: unknown }).shadowNode = this.csm;
     }
-    scene.add(this.key, this.key.target, this.fill);
+    scene.add(this.key, this.key.target); scene.environmentNode = skyEnvironment();
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), this.skyMaterial());
     this.dome.frustumCulled = false; this.dome.renderOrder = -10; this.dome.scale.setScalar(1800);
     this.bolt.frustumCulled = false; this.bolt.visible = false; scene.add(this.dome, this.bolt);
@@ -117,7 +120,8 @@ export class Atmosphere {
     const y0: N = exp(cameraPosition.y.sub(env.fogBase as N).mul(k).negate().clamp(-4, 3));
     // Keep the slope away from zero, where the integral divides by it.
     const dy: N = mix(float(-1), float(1), step(0, dir.y)).mul(dir.y.abs().max(0.004)).mul(k), slope: N = float(1).sub(exp(dy.mul(len).negate().clamp(-20, 6))).div(dy);
-    const haze: N = y0.mul(slope).mul(env.fogDensity as N);
+    // The first few metres stay clear, so that whatever stands close keeps its darkest darks and the layers behind it read as layers.
+    const thick: N = y0.mul(slope).mul(env.fogDensity as N), haze: N = thick.mul(thick).div(thick.add(0.16));
     let f: N = float(1).sub(exp(haze.negate()));
     if (!features.volumetric) {
       // Cheap stand-in for the volumetric pass: mist painted on whatever lies behind it.
@@ -126,7 +130,9 @@ export class Atmosphere {
     }
     // Distance takes the colour of the sky behind it, so hills and towers sink into the right part of the horizon.
     const far: N = this.skyColour(vec3(dir.x, dir.y.max(0.02), dir.z).normalize()), s: N = max(dot(dir, env.sunDir as N), 0);
-    return fog(far.add((env.sunColor as N).mul(s.pow(4)).mul(0.07)).add(vec3(0.3, 0.36, 0.55).mul(env.flash as N).mul(0.09)), f.clamp(0, 1));
+    // Air close by is lit from fewer sides than air far off: near veils are dark and cool, distant ones pale.
+    const veil: N = mix(vec3(0.55, 0.6, 0.66), vec3(1), smoothstep(8, 170, len).max(mix(0.35, 0, env.canopy as N)));
+    return fog(far.mul(veil).add((env.sunColor as N).mul(s.pow(4)).mul(0.07)).add(vec3(0.3, 0.36, 0.55).mul(env.flash as N).mul(0.09)), f.clamp(0, 1));
   }
 
   /** Call when the camera's lens or aspect changes. */
@@ -152,11 +158,14 @@ export class Atmosphere {
     const n = clamp(i.night), d = clamp(i.dusk), kd = (1 - d);
     const mixKey = (k: keyof Key): number => lerp(lerp(DAY[k], NIGHT[k], n), DUSK[k], d);
     const col = (k: 'top' | 'hor' | 'sun' | 'amb' | 'ground', out: THREE.Color): THREE.Color => out.setHex(DAY[k]).lerp(this.b.setHex(NIGHT[k]), n).lerp(this.b.setHex(DUSK[k]), d);
-    const gloom = Math.max(i.cloud * 0.5, i.rain * 0.75), u = env;
+    const gloom = Math.max(i.cloud * 0.5, i.rain * 0.75), overcast = clamp(sstep(0.4, 1, i.cloud) * 0.8 + i.mist * 0.35 + i.rain * 0.3), u = env;
     this.flash = Math.max(0, this.flash - (dt > 50 ? 0 : dt) * 3.2); this.bolt.visible = this.flash > 0.45;
     u.time.value = time; u.wind.value = 0.28 + i.rain * 0.45 + i.storm * 0.8; u.night.value = n; u.cloud.value = i.cloud;
     col('top', u.skyTop.value).multiplyScalar(1 - gloom * 0.42);
     col('hor', u.horizon.value).lerp(this.a.setHex(n > 0.5 ? 0x10161c : 0x7c868b), gloom * 0.85 * (0.35 + 0.65 * kd));
+    // A low sun reddens the horizon and itself, also on mornings that are past twilight.
+    const low = (1 - n) * (1 - d) * (1 - sstep(0.08, 0.5, i.sun)) * (i.sun > 0 ? 1 : 0) * (1 - i.rain * 0.8);
+    u.horizon.value.lerp(this.a.setHex(0xc0a184), low * 0.6);
     if (this.flash > 0) { this.a.setRGB(0.5, 0.58, 0.75); u.horizon.value.lerp(this.a, this.flash * 0.16); u.skyTop.value.lerp(this.a, this.flash * 0.12); }
 
     // The key light is the sun by day and the moon by night. They swap while both are faint.
@@ -164,15 +173,21 @@ export class Atmosphere {
     const ce = Math.sqrt(1 - Math.min(0.95, e * 0.88) ** 2);
     u.sunDir.value.set(Math.cos(az) * ce, Math.min(0.95, e * 0.88), Math.sin(az) * ce).normalize();
     // Cloud and rain filter the warmth out of the light.
-    col('sun', this.key.color).lerp(this.a.setHex(n > 0.5 ? 0x8d9aa8 : 0xb9c0c4), clamp(gloom * 1.15 - 0.22) * (1 - d * 0.55));
+    col('sun', this.key.color).lerp(this.a.setHex(n > 0.5 ? 0x8d9aa8 : 0xb9c0c4), clamp(Math.max(gloom * 1.15 - 0.22, overcast * 0.72)) * (1 - d * 0.88) * (1 - low * 0.75)).lerp(this.a.setHex(0xffa45e), low * 0.55);
     const swap = moon ? sstep(0.0, 0.16, -i.sun + 0.02) : sstep(0.0, 0.1, i.sun);
-    this.key.intensity = (mixKey('sunI') * (1 - gloom * 0.55) * (0.12 + 0.88 * swap) + this.flash * 2.2) * (1 - i.indoor * 0.35);
+    this.key.intensity = (mixKey('sunI') * (1 - gloom * 0.4) * (1 - overcast * 0.45) * (0.12 + 0.88 * swap) + this.flash * 2.2) * (1 - i.indoor * 0.35);
     u.key.value.copy(this.key.color).multiplyScalar(this.key.intensity);
     u.sunColor.value.copy(this.key.color).multiplyScalar(Math.min(1.4, this.key.intensity * 0.5));
-    col('amb', this.fill.color); col('ground', this.fill.groundColor);
-    this.fill.intensity = mixKey('ambI') * (1 + gloom * 0.12) * (1 - i.indoor * 0.35) + this.flash * 0.7;
+    // Ambient light: a cool zenith, a horizon that is warm towards the sun and blue away from it, and light thrown back by the ground.
+    const lum = (c: THREE.Color): number => c.r * 0.3 + c.g * 0.59 + c.b * 0.11, tinted = (out: THREE.Color, hue: THREE.Color, k: number): THREE.Color => { const l = lum(out); this.c.copy(hue).multiplyScalar(l / Math.max(1e-4, lum(hue))); return out.lerp(this.c, k); };
+    const ambient = (mixKey('ambI') * (1 + overcast * 0.6) * (1 - i.indoor * 0.35) + this.flash * 0.7) / Math.PI, clear = 1 - overcast;
+    tinted(col('amb', u.ambUp.value).multiplyScalar(ambient), u.skyTop.value, 0.32);
+    tinted(u.ambSun.value.copy(u.ambUp.value), this.key.color, 0.55 * (0.4 + 0.6 * clear)).multiplyScalar(1 + 0.5 * clear * (1 - n));
+    tinted(u.ambAway.value.copy(u.ambUp.value), u.skyTop.value, 0.35).multiplyScalar(0.62);
+    col('ground', u.ambGround.value).multiply(this.c.copy(this.key.color).multiplyScalar((this.key.intensity * u.sunDir.value.y * 0.75) / Math.PI).add(u.ambUp.value));
+    u.penumbra.value = lerp(0.018, 0.075, overcast);
 
-    u.fogDensity.value = mixKey('fog') * i.regional * (1 + i.mist * 1.25 + i.rain * 0.7) * (1 - i.indoor * 0.8);
+    u.fogDensity.value = mixKey('fog') * i.regional * (1 + i.mist * 0.95 + i.rain * 0.7) * (1 - i.indoor * 0.8);
     u.fogBase.value = lerp(u.fogBase.value, i.baseY, 1 - Math.exp(-dt * 1.5));
     // Fog breathes over minutes, so that no two looks down the same road are alike.
     const breath = 1 + 0.3 * Math.sin(time * 0.021) * Math.sin(time * 0.0077 + 2);
@@ -182,7 +197,7 @@ export class Atmosphere {
     // Broken cloud throws distinct shadows. A clear sky has none, and full overcast has only one.
     u.cloudShadow.value = clamp(1 - Math.abs(i.cloud - 0.45) * 2.1) * (1 - i.indoor) * 0.85; u.canopy.value = i.forest * 0.62 * (1 - i.indoor);
     u.windows.value = lerp(0.16, 2.0, clamp(n + d * 0.85));
-    this.exposure = lerp(this.exposure, lerp(lerp(1.42, 1.6, n), 1.4, d) * (1 + i.indoor * lerp(0.7, 0.15, n)), 1 - Math.exp(-dt * 1.2));
+    this.exposure = lerp(this.exposure, lerp(lerp(1.42, 1.6, n), 1.4, d) * (1 + i.indoor * lerp(0.7, 0.15, n)) * (1 + 0.5 * (1 - i.indoor) * (1 - n * 0.6) * clamp(1 - (u.shelter.value as number) * 1.15)), 1 - Math.exp(-dt * 1.2));
 
     // Snap the shadow frustum to whole texels, so that shadows do not crawl as the camera moves.
     const s = this.key.shadow, texel = (this.range * 2) / s.mapSize.x, dir = u.sunDir.value;
