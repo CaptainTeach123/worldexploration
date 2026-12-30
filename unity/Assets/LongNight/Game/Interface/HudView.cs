@@ -24,6 +24,8 @@ namespace LongNight.Interface
         public float bossHealth;
         /// <summary>What the player should know about the beast now, such as that it is laid bare.</summary>
         public string bossWord;
+        /// <summary>Where beasts are, for those who can read their tracks: places on the screen, from -1 to 1.</summary>
+        public IReadOnlyList<Vector2>? tracks;
         public float dt;
     }
 
@@ -43,6 +45,7 @@ namespace LongNight.Interface
         private readonly List<Slot> _slots = new List<Slot>();
         private readonly List<(Label Label, float Until)> _notes = new List<(Label, float)>();
         private readonly List<Mate> _mates = new List<Mate>();
+        private readonly List<Icon> _tracks = new List<Icon>();
         private readonly List<Label> _riteLabels = new List<Label>();
         private float _now, _sayUntil, _questUntil, _omenUntil;
         private int _stage = -1, _purseShown = -1, _armShown = -1, _ritesShown = -1;
@@ -159,6 +162,7 @@ namespace LongNight.Interface
             StepQuest(f.snapshot.Quest);
             StepParty(f.snapshot, self);
             StepRites(self);
+            StepTracks(f.tracks);
 
             _prompt.Show(f.prompt != null && !IsSpeaking);
             if (f.prompt != null) { _promptText.Say(f.prompt); _promptKey.Say(KeyName(PlayAction.Interact)); }
@@ -251,6 +255,20 @@ namespace LongNight.Interface
             }
             for (; n < _mates.Count; n++) _mates[n].Root.Show(false);
             _middle.Say(self.Health > 0 ? "" : Words.Fallen(self, hasHelp));
+        }
+
+        /// <summary>A mark at the edge of the picture, on the side where something moves.</summary>
+        private void StepTracks(IReadOnlyList<Vector2>? tracks)
+        {
+            int n = tracks?.Count ?? 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (i == _tracks.Count) { var icon = new Icon("hound", 58) { Tone = new Color(0.78f, 0.84f, 0.92f, 0.75f) }; icon.style.position = Position.Absolute; icon.style.marginLeft = icon.style.marginTop = -29; _tracks.Add(icon); _root.Add(icon); }
+                _tracks[i].Show(true);
+                _tracks[i].style.left = Length.Percent(50 + tracks![i].x * 44);
+                _tracks[i].style.top = Length.Percent(50 - tracks[i].y * 40);
+            }
+            for (int i = n; i < _tracks.Count; i++) _tracks[i].Show(false);
         }
 
         private void StepRites(SelfState self)

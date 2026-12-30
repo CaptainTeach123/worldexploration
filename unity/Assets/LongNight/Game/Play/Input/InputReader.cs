@@ -28,6 +28,7 @@ namespace LongNight.Play
         private readonly Profile _profile;
         private InputActionRebindingExtensions.RebindingOperation? _rebinding;
         private bool _running, _kneeling;
+        private Vector2 _lastPointer;
         private float _rumbleLow, _rumbleHigh, _rumbleUntil;
 
         public InputReader(Profile profile)
@@ -51,9 +52,9 @@ namespace LongNight.Play
             _anyPad = _map.AddAction("Any on the gamepad", InputActionType.PassThrough);
             foreach (string path in new[] { "<Gamepad>/buttonSouth", "<Gamepad>/buttonEast", "<Gamepad>/buttonWest", "<Gamepad>/buttonNorth", "<Gamepad>/start", "<Gamepad>/select", "<Gamepad>/leftStick", "<Gamepad>/rightStick", "<Gamepad>/dpad", "<Gamepad>/leftTrigger", "<Gamepad>/rightTrigger", "<Gamepad>/leftShoulder", "<Gamepad>/rightShoulder" }) _anyPad.AddBinding(path);
             _anyKey = _map.AddAction("Any on the desk", InputActionType.PassThrough);
-            foreach (string path in new[] { "<Keyboard>/anyKey", "<Mouse>/leftButton", "<Mouse>/rightButton", "<Mouse>/delta" }) _anyKey.AddBinding(path);
-            _anyPad.performed += c => { if (c.ReadValueAsObject() is Vector2 v ? v.sqrMagnitude > 0.2f : true) Take(true); };
-            _anyKey.performed += c => { if (c.ReadValueAsObject() is Vector2 v ? v.sqrMagnitude > 16 : true) Take(false); };
+            foreach (string path in new[] { "<Keyboard>/anyKey", "<Mouse>/leftButton", "<Mouse>/rightButton" }) _anyKey.AddBinding(path);
+            _anyPad.performed += c => { if (c.control.IsActuated(0.4f)) Take(true); };
+            _anyKey.performed += c => { if (c.control.IsActuated(0.4f)) Take(false); };
             string? saved = profile[SaveKey];
             if (!string.IsNullOrEmpty(saved)) _map.LoadBindingOverridesFromJson(saved);
             _map.Enable();
@@ -76,6 +77,10 @@ namespace LongNight.Play
             int i = (int)action;
             return _rebinding == null && (_keys[i].WasPressedThisFrame() || (_pads[i].WasPressedThisFrame() && Fits(i)));
         }
+
+        /// <summary>What closes a page and what turns it. A gamepad uses the same buttons as every other game.</summary>
+        public bool ClosesPage => _rebinding == null && (Pressed(PlayAction.Pause) || Pressed(PlayAction.Journal) || (Gamepad && _pads[(int)PlayAction.Dodge].WasPressedThisFrame()));
+        public int TurnsPage => _rebinding != null ? 0 : Gamepad ? (_pads[(int)PlayAction.Light].WasPressedThisFrame() ? 1 : _shoulder.WasPressedThisFrame() ? -1 : 0) : Pressed(PlayAction.TurnRight) ? 1 : Pressed(PlayAction.TurnLeft) ? -1 : 0;
 
         private bool Fits(int i) => Bindings.All[i].WithShoulder ? _shoulder.IsPressed() : !_contested[i] || !_shoulder.IsPressed();
 
@@ -176,6 +181,10 @@ namespace LongNight.Play
 
         public void Step()
         {
+            Vector2 pointer = Pointer;
+            // Moving the mouse is enough to go back to it, but a table that shakes is not.
+            if (Gamepad && (pointer - _lastPointer).sqrMagnitude > 64) Take(false);
+            _lastPointer = pointer;
             if (_rumbleUntil <= 0 || Time.unscaledTime < _rumbleUntil) return;
             _rumbleUntil = _rumbleLow = _rumbleHigh = 0;
             UnityEngine.InputSystem.Gamepad.current?.ResetHaptics();

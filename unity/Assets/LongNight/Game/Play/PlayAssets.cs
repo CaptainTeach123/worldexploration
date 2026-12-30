@@ -21,6 +21,8 @@ namespace LongNight.Play
         public struct NamedPrefab { public string name; public GameObject prefab; }
 
         public SoundLibrary? sounds;
+        /// <summary>Made in the editor, because only there it is given the shaders and fonts that a finished game needs.</summary>
+        public UnityEngine.UIElements.PanelSettings? panel;
         public List<NamedMaterial> materials = new List<NamedMaterial>();
         /// <summary>Small things by the names of the mesh catalogue, such as "fire" or "gather_wood_1".</summary>
         public List<NamedPrefab> things = new List<NamedPrefab>();

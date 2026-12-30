@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using LongNight.Contracts;
 using LongNight.Interface;
 using LongNight.Session;
 using LongNight.Sound;
@@ -14,7 +15,7 @@ namespace LongNight.Play
     /// <summary>What the player can change, kept in the profile and applied at once.</summary>
     internal sealed class Settings
     {
-        private static readonly string[] Upscaling = { "Off", "DLSS, best quality", "DLSS, balanced", "DLSS, fastest" };
+        private static readonly string[] Upscaling = { "Off", "Best quality", "Balanced", "Fastest" };
         private static readonly int[] Frames = { 0, 60, 90, 120, 144, -1 };
         private static readonly string[] FrameWords = { "With the screen", "60 a second", "90 a second", "120 a second", "144 a second", "No limit" };
         private static readonly string[] Windows = { "Whole screen", "Borderless window", "Window" };
@@ -25,11 +26,12 @@ namespace LongNight.Play
         private readonly OverheadCamera _camera;
         private readonly InputReader _input;
         private readonly InterfaceRoot _interface;
+        private readonly IWorldView _world;
         private readonly List<Vector2Int> _sizes = new List<Vector2Int>();
 
-        public Settings(Profile profile, SoundBoard sound, OverheadCamera camera, InputReader input, InterfaceRoot ui)
+        public Settings(Profile profile, SoundBoard sound, OverheadCamera camera, InputReader input, InterfaceRoot ui, IWorldView world)
         {
-            _profile = profile; _sound = sound; _camera = camera; _input = input; _interface = ui;
+            _profile = profile; _sound = sound; _camera = camera; _input = input; _interface = ui; _world = world;
             foreach (Resolution r in Screen.resolutions) { var size = new Vector2Int(r.width, r.height); if (r.height >= 720 && !_sizes.Contains(size)) _sizes.Add(size); }
             if (_sizes.Count == 0) _sizes.Add(new Vector2Int(Screen.width, Screen.height));
             List();
@@ -38,7 +40,8 @@ namespace LongNight.Play
 
         /// <summary>Blood may be thinned for those who would rather not see it.</summary>
         public float Blood => (float)_profile.Number("blood", 1);
-        public bool ShowsMeasure { get; set; }
+        public bool ShowsMeasure { get; private set; }
+        public void ToggleMeasure() { Set("measure", ShowsMeasure ? 0 : 1); Save(); }
 
         private int Whole(string key, int otherwise) => (int)Math.Round(_profile.Number(key, otherwise));
         private void Set(string key, double value) { _profile.SetNumber(key, value); Apply(); }
@@ -54,7 +57,7 @@ namespace LongNight.Play
             const string graphics = "Picture", sound = "Sound", play = "Play", keys = "Keys";
             string[] qualities = QualitySettings.names;
             Choice(graphics, "Detail", "detail", qualities, QualitySettings.GetQualityLevel(), "The highest is meant for a card like the RTX 3080.");
-            Choice(graphics, "Upscaling", "dlss", Upscaling, 1, HasDlss ? "Draws fewer points and lets the card work out the rest." : "This card or driver does not offer DLSS, so the picture is only smoothed.");
+            Choice(graphics, "Upscaling", "dlss", Upscaling, 1, HasDlss ? "DLSS draws fewer points and lets the card work out the rest." : "This card or driver does not offer DLSS. Another method that is a little softer stands in for it.");
             _interface.Options.Add(new ChoiceOption(graphics, "Size", SizeWords, SizeIndex, i => { _profile.SetNumber("width", _sizes[i].x); _profile.SetNumber("height", _sizes[i].y); ApplyScreen(); }));
             Choice(graphics, "Window", "window", Windows, 1, "", ApplyScreen);
             Choice(graphics, "Pictures", "frames", FrameWords, 0);
@@ -108,7 +111,7 @@ namespace LongNight.Play
         public void Apply()
         {
             int detail = Whole("detail", -1);
-            if (detail >= 0 && detail < QualitySettings.count && detail != QualitySettings.GetQualityLevel()) QualitySettings.SetQualityLevel(detail, true);
+            if (detail >= 0 && detail < QualitySettings.count) WorldExtras.SetQuality(_world, detail);
             int frames = Frames[Mathf.Clamp(Whole("frames", 0), 0, Frames.Length - 1)];
             QualitySettings.vSyncCount = frames == 0 ? 1 : 0;
             Application.targetFrameRate = frames <= 0 ? -1 : frames;
@@ -124,10 +127,9 @@ namespace LongNight.Play
         private void ApplyUpscaling(int choice)
         {
             HDAdditionalCameraData data = _camera.GetComponent<HDAdditionalCameraData>();
-            bool on = choice > 0 && HasDlss;
-            data.allowDynamicResolution = on;
-            data.allowDeepLearningSuperSampling = on;
-            data.deepLearningSuperSamplingUseCustomQualitySettings = on;
+            data.allowDynamicResolution = choice > 0;
+            data.allowDeepLearningSuperSampling = choice > 0;
+            data.deepLearningSuperSamplingUseCustomQualitySettings = choice > 0;
             // The numbers of UnityEngine.NVIDIA.DLSSQuality: 0 fastest, 1 balanced, 2 best quality.
             data.deepLearningSuperSamplingQuality = choice == 1 ? 2u : choice == 2 ? 1u : 0u;
             data.deepLearningSuperSamplingUseOptimalSettings = true;

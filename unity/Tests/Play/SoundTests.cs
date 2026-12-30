@@ -228,6 +228,16 @@ namespace LongNight.Play.Tests
         }
 
         [Test]
+        public void WhatBeginsAlsoEnds()
+        {
+            Run(400, new MoodFacts { Place = "road" });
+            ScoreChange first = _changes[0], second = _changes[1];
+            Assert.That((first.Piece, second.Piece), Is.EqualTo((Piece.Explore, Piece.None)));
+            Assert.That(second.At - first.At, Is.EqualTo(PieceInfo.Of(Piece.Explore).Length * 2).Within(0.1));
+            Assert.That(second.FadeOut, Is.GreaterThan(3));
+        }
+
+        [Test]
         public void ExplorationRests()
         {
             double playing = 0;

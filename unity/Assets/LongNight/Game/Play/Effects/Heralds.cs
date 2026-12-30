@@ -35,7 +35,6 @@ namespace LongNight.Play
             for (int i = 0; i < all.Count; i++)
             {
                 TelegraphState t = all[i];
-                string style = Style(t.Move.Veil);
                 // What the player does now reaches the server later by a whole round trip. The mark runs ahead by the same,
                 // so that a dodge that looks in time is in time.
                 double now = session.Snapshot.TimeMs + session.SinceSnapshot * 1000 + System.Math.Min(200, session.Ping);
@@ -43,7 +42,7 @@ namespace LongNight.Play
                 {
                     if (!Veils.TryPart(t, n, now, out VeilPart p)) continue;
                     float height = Height(p);
-                    TelegraphShape shape = VeilView.ToShape(p, p.IsPath ? style + "+path" : style, height);
+                    TelegraphShape shape = VeilView.ToShape(p, Style(t.Move.Veil, p.IsPath), height);
                     _view.Show(p.Id, shape);
                     if (!_known.TryGetValue(p.Id, out State? s)) _known[p.Id] = s = new State { Move = t.Move };
                     s.Seen = frame; s.Part = p;
@@ -70,18 +69,10 @@ namespace LongNight.Play
 
         private float Height(in VeilPart p) => _stage.World.Surface(Space.Point(p.X, _stage.Ear.y, p.Z), out _);
 
-        private static string Style(Rules.Veil veil)
-        {
-            switch (veil)
-            {
-                case Rules.Veil.Frost: return "frost";
-                case Rules.Veil.Candle: return "candle";
-                case Rules.Veil.Water: return "water";
-                case Rules.Veil.Leaves: return "leaves";
-                case Rules.Veil.Roots: return "roots";
-                default: return "shadow";
-            }
-        }
+        /// <summary>In the order of the server's veils, and again for ground that something will run over.</summary>
+        private static readonly string[] Styles = { "shadow", "frost", "candle", "water", "leaves", "roots" }, Paths = { "shadow+path", "frost+path", "candle+path", "water+path", "leaves+path", "roots+path" };
+
+        private static string Style(Rules.Veil veil, bool path = false) => (path ? Paths : Styles)[(int)veil];
 
         /// <summary>A random point of the ground inside a shape.</summary>
         private static bool Inside(in VeilPart p, in TelegraphShape s, out Vector3 at)

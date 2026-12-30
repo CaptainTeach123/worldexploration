@@ -38,6 +38,22 @@ namespace LongNight.Play
         public float Wetness { get; private set; }
         public Actor? Self { get; private set; }
 
+        private string _pastime = "";
+        private float _pastimeLeft, _pastimeAge;
+
+        /// <summary>Shows the player at some small work that the simulation does not know, until it is done or they move.</summary>
+        public void Busy(string act, float seconds) { _pastime = act; _pastimeLeft = seconds; _pastimeAge = 0; }
+
+        /// <summary>What the hands do while the body only stands.</summary>
+        private string Pastime(SelfState self, Body b, float dt)
+        {
+            if (self.Cooking != null && b.Speed < 0.4) { if (_pastime != "cook") Busy("cook", 1); _pastimeLeft = 0.3f; }
+            _pastimeLeft -= dt; _pastimeAge += dt;
+            if (_pastimeLeft > 0 && b.Speed < 0.6) return _pastime;
+            _pastime = ""; _pastimeLeft = 0;
+            return "";
+        }
+
         public Actor? Find(int id, int selfId) => id == selfId ? Self : _actors.TryGetValue(id, out Actor? a) ? a : null;
 
         /// <summary>Shakes the view by how near something is.</summary>
@@ -93,11 +109,11 @@ namespace LongNight.Play
             Self ??= new Actor(_factory.Create("player", self.Body.Calling.Name(), session.Id), EntityKind.Player, _root, _assets.Material("trail"), true);
             bool up = self.Health > 0;
             Vector3 at = Space.Point(session.View);
-            string act = up ? b.Action == ActionId.Move ? "" : b.Action.Name() : "down";
+            string hands = up && b.Action == ActionId.Move ? Pastime(self, b, dt) : "", act = up ? b.Action == ActionId.Move ? hands : b.Action.Name() : "down";
             Self.Show(new ActorFrame
             {
                 position = at, yaw = Space.Yaw(session.View.Yaw), velocity = up ? Space.Point(b.VelocityX, b.Grounded ? 0 : b.VelocityY, b.VelocityZ) : Vector3.zero,
-                act = act, actTime = up ? b.ActionTime : self.Body.ActionTime, weapon = b.Weapon, lantern = self.LanternLit && up, crouching = b.Action == ActionId.Move && (b.Held & Buttons.Crouch) != 0,
+                act = act, actTime = hands.Length > 0 ? _pastimeAge : up ? b.ActionTime : self.Body.ActionTime, weapon = b.Weapon, lantern = self.LanternLit && up, crouching = b.Action == ActionId.Move && (b.Held & Buttons.Crouch) != 0,
                 alert = isAlert, health = (float)(self.Health / 100), lookAt = at + Vector3.up * 1.5f + Space.Heading(aim) * 6,
             }, this, dt);
             if (self.LanternLit && up) Sound.Loop(-10, "lamp_loop", at + Vector3.up, 1);
@@ -139,7 +155,7 @@ namespace LongNight.Play
             {
                 _actors.Remove(r.Id);
                 if (r.Id != _slain) a.Dispose();
-                else _fallen.Add(new Fallen { Actor = a, Frame = new ActorFrame { position = a.Position, yaw = Space.Yaw(r.Pose.Yaw), act = "slain", lookAt = a.Position + Vector3.down, alert = false } });
+                else _fallen.Add(new Fallen { Actor = a, Frame = new ActorFrame { position = a.Position, yaw = Space.Yaw(r.Pose.Yaw), act = "dead", lookAt = a.Position + Vector3.down, alert = false } });
             }
             if (_props.TryGetValue(r.Id, out Prop? p)) { p.Dispose(); _props.Remove(r.Id); }
         }

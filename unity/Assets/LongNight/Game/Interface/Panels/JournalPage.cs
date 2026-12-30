@@ -76,7 +76,7 @@ namespace LongNight.Interface
         private string KeyOf(SnapshotMessage s)
         {
             SelfState self = s.Self;
-            string key = s_tab + "/" + (int)Math.Ceiling(self.Health) + "/" + (int)Math.Ceiling(self.Food) + "/" + (int)Math.Ceiling(self.Sated / 60.0) + "/" + self.Body.Weapon + "/" + s.Quest.Stage + "/" + _context.Lessons().Count + "/";
+            string key = s_tab + "/" + (int)Math.Ceiling(self.Health) + "/" + (int)Math.Ceiling(self.Food) + "/" + (int)Math.Ceiling(self.Sated / 60.0) + "/" + self.Body.Weapon + "/" + s.Quest.Stage + (s.Quest.Target is GroundPoint to ? Words.Way(to, self.Body.X, self.Body.Z) : "") + "/" + _context.Lessons().Count + "/";
             foreach (KeyValuePair<ItemId, int> i in self.Pack) key += i.Value + ",";
             foreach (OwnedTrophy t in self.Trophies) key += "t" + (int)t.Id + t.Degree;
             foreach (TrophyId t in self.Worn) key += "w" + (int)t;
@@ -87,7 +87,7 @@ namespace LongNight.Interface
         private void Pack(SnapshotMessage s)
         {
             SelfState self = s.Self;
-            VisualElement left = Ui.Box("column", Ui.Text(s.Quest.Title, "heading fell"), Ui.Text(s.Quest.Text, "epithet"), Ui.Text("Pack", "heading fell"), Ui.Text(Words.State(self), "epithet"));
+            VisualElement left = Ui.Box("column", Ui.Text(s.Quest.Title, "heading fell"), Ui.Text(s.Quest.Target is GroundPoint to ? $"{s.Quest.Text} {Words.Way(to, self.Body.X, self.Body.Z)}" : s.Quest.Text, "epithet"), Ui.Text("Pack", "heading fell"), Ui.Text(Words.State(self), "epithet"));
             IReadOnlyList<PartyMember> near = _context.Near();
             foreach (KeyValuePair<ItemId, int> i in self.Pack) if (i.Value > 0) left.Add(Carried(i.Key, i.Value, near));
 

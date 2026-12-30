@@ -1,0 +1,5 @@
+<linker>
+  <!-- Found by name while the game runs. See WorldExtras. -->
+  <assembly fullname="LongNight.World" preserve="all" ignoreIfMissing="1"/>
+  <assembly fullname="LongNight.Characters" preserve="all" ignoreIfMissing="1"/>
+</linker>

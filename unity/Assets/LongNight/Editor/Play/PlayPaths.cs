@@ -8,7 +8,7 @@ namespace LongNight.Editor.Play
     internal static class PlayPaths
     {
         public const string Sounds = "Assets/LongNight/Art/Sound", Prefabs = "Assets/LongNight/Built/Prefabs", Built = "Assets/LongNight/Built/Play";
-        public const string Library = Built + "/Sounds.asset", Mixer = Built + "/Night.mixer", Assets = Built + "/Resources/LongNight/PlayAssets.asset", Materials = Built + "/Materials", Pictures = Built + "/Pictures";
+        public const string Library = Built + "/Sounds.asset", Mixer = Built + "/Night.mixer", Assets = Built + "/Resources/LongNight/PlayAssets.asset", Panel = Built + "/Panel.asset", Theme = "Assets/LongNight/Game/Interface/Resources/LongNight/Interface/Night.tss", Materials = Built + "/Materials", Pictures = Built + "/Pictures";
 
         public static void Make(string folder)
         {
