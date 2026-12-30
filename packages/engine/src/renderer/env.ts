@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { fbm2 } from '@tln/shared/math';
-import { uniform } from 'three/tsl';
+import { renderGroup, uniform } from 'three/tsl';
 
 /** Uniforms shared by every material. The atmosphere system writes them once per frame. */
 export const env = {
@@ -32,14 +32,28 @@ export const env = {
   /** Strength of drifting cloud shadows, and of light broken up by a canopy overhead. */
   cloudShadow: uniform(0),
   canopy: uniform(0),
+  /** Average radiance of the overhead sky, of the horizon towards and away from the sun, and of the lit ground. */
+  ambUp: uniform(new THREE.Color(0.2, 0.22, 0.25)),
+  ambSun: uniform(new THREE.Color(0.2, 0.18, 0.16)),
+  ambAway: uniform(new THREE.Color(0.12, 0.14, 0.17)),
+  ambGround: uniform(new THREE.Color(0.08, 0.07, 0.06)),
+  /** Average glow of the lamps around the camera, which walls and puddles in the lamplight throw on. */
+  ambLamp: uniform(new THREE.Color(0, 0, 0)),
+  /** Share of open sky around the player. Things without baked visibility, such as people, use this. */
+  shelter: uniform(1),
+  /** Width of a shadow's edge in metres for each metre between the caster and the surface. */
+  penumbra: uniform(0.02),
   indoor: uniform(0),
   cloud: uniform(0.6),
   /** Position of the local player, used to bend undergrowth. */
   focus: uniform(new THREE.Vector3()),
 };
 
+// One block for the whole frame. Kept per object, these values would go stale on plain imported materials, which three only refreshes when it sees them change.
+for (const u of Object.values(env)) (u as unknown as { setGroup(g: unknown): void }).setGroup(renderGroup);
+
 /** Shading features that are compiled in or out. Set once, before any material is built. */
-export const features = { parallax: false, detail: false, volumetric: false, volumeSteps: 12 };
+export const features = { parallax: false, detail: false, volumetric: false, volumeSteps: 12, reliefSteps: 0, softShadow: false, reflect: false };
 
 let noiseTex: THREE.DataTexture | null = null;
 /** Tileable noise: R is fbm, G a second fbm, B fine detail. Far cheaper than evaluating noise per pixel. */

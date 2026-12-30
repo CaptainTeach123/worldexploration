@@ -8,8 +8,10 @@ import { QUALITY, type Preset, type Quality } from '@nocturne/engine/renderer/qu
 import { clamp, smoothstep } from '@tln/shared/math';
 import type { Weather } from '@tln/shared/protocol';
 import { daylightAt, sunHeight } from '@tln/game/sim/clock';
+import { CHUNK } from '@tln/game/world/types';
 import type { WorldMap } from '@tln/game/world/worldMap';
 import { Library } from './library';
+import { OpenSky } from './openSky';
 import { WorldView } from './worldView';
 
 export interface SkyState { t: number; duskAt: number; nightAt: number; weather: Weather; wet: number; gate: boolean }
@@ -35,7 +37,7 @@ export class Stage {
 
   constructor(canvas: HTMLCanvasElement, readonly map: WorldMap, preset: Preset, o: { webgl?: boolean } = {}) {
     this.quality = QUALITY[preset]; const q = this.quality;
-    Object.assign(features, { parallax: q.parallax, detail: q.detail, volumetric: q.volumeSteps > 0, volumeSteps: q.volumeSteps });
+    Object.assign(features, { parallax: q.parallax, detail: q.detail, volumetric: q.volumeSteps > 0, volumeSteps: q.volumeSteps, reliefSteps: q.reliefSteps, softShadow: q.softShadow, reflect: q.reflect });
     this.assets = new Assets('assets/', preset === 'low' ? 2 : preset === 'medium' ? 4 : 8, q.textureMax);
     this.lib = new Library(this.assets);
     this.renderer = new NocturneRenderer(canvas, this.quality, o.webgl);
@@ -62,6 +64,7 @@ export class Stage {
     const night = clamp(1 - light - dusk * 0.35), region = this.map.region(focus.x, focus.z), cam = this.renderer.camera;
     if (n.storm > 0.5 && (this.bolt -= dt) < 0) { this.bolt = 6 + Math.random() * 16; this.onThunder(this.sky.strike(cam.position)); }
     env.wet.value = s.wet; (env.focus.value as THREE.Vector3).copy(focus);
+    this.shelter(focus, cut ? 1 : 1 - Math.exp(-dt * 1.5));
     const inside = this.indoor(focus), { terrain } = this.map, forest = clamp(this.map.forest(focus.x, focus.z) * 1.15 - 0.1) * (region === 'gravehaven' || region === 'abbey' ? 0 : 1);
     // Rain turns to snow as the road climbs towards the abbey.
     const cold = smoothstep(84, 104, focus.y), wetSky = Math.max(n.rain, 0), above = terrain.height(focus.x, focus.z);
@@ -71,6 +74,15 @@ export class Stage {
     this.world.update(focus, { dt: cut ? 100 : dt, lampsLit: light < 0.62 || n.rain > 0.5, rain: wetSky * (1 - inside) * (1 - cold), snow: (wetSky + 0.16) * cold * (1 - inside), leaves: forest * (0.45 + n.storm * 0.5) * (1 - cold), flies: forest * clamp(dusk + night * 0.6) * (n.rain > 0.2 ? 0 : 1) * (1 - cold), time: this.time, gateOpen: s.gate, day: s.t < s.duskAt - 0.01 && s.t > 0.02, budget: cut ? 1000 : 6 });
     if (cut) this.pool.settle(cam.position, this.look, this.time); else this.pool.update(cam.position, this.look, this.time, dt);
   }
+  /** Share of open sky around the player, for people and loose props, which carry no baked value. */
+  private shelter(p: THREE.Vector3, k: number): void {
+    const cx = Math.floor(p.x / CHUNK), cz = Math.floor(p.z / CHUNK), key = `${cx},${cz}`;
+    if (key !== this.openKey) { this.openKey = key; this.open = new OpenSky(cx * CHUNK, cz * CHUNK, [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => this.map.colliders(cx + i, cz + j)))); }
+    const v = Math.max(0.25, this.open!.see(p.x, p.y + 1, p.z, 0, 1, 0)) * (1 - 0.3 * this.map.forest(p.x, p.z));
+    env.shelter.value += (v - (env.shelter.value as number)) * k;
+  }
+  private open: OpenSky | null = null;
+  private openKey = '';
   /** 1 inside a roofed church. */
   indoor(p: THREE.Vector3): number {
     for (const c of this.map.settlements) if (c.kind === 'church' && !(c.p?.ruin)) { const dx = p.x - c.x, dz = p.z - c.z, s = Math.sin(c.yaw), k = Math.cos(c.yaw), lx = dx * k - dz * s, lz = dx * s + dz * k, half = (c.p!.naveW / 2 + c.p!.aisleW); if (Math.abs(lx) < half && lz < 0 && lz > -(c.p!.bays * 6 + 8)) return smoothstep(0, 5, -lz); }
