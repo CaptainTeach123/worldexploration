@@ -70,7 +70,7 @@ namespace LongNight.Rules
             SelfState self = ReadBelongings(v, Whole(v, "id"), Long(v, "ack"), body);
             self.Health = Number(v, "hp"); self.Oil = Number(v, "oil"); self.LanternLit = Flag(v, "lantern"); self.Food = Number(v, "food"); self.Cooking = v["cooking"]?.AsNumber;
             self.Owed = Number(v, "owed"); self.Mending = Number(v, "mend"); self.TimeLeft = v["ebb"]?.AsNumber;
-            self.IsSpared = Flag(v, "spared"); self.IsOverlooked = Flag(v, "lost"); self.IsUnderPact = Flag(v, "pact");
+            self.IsSpared = Flag(v, "spared"); self.IsOverlooked = Flag(v, "lost"); self.IsUnderPact = Flag(v, "pact"); self.IsResting = Flag(v, "rest");
             return self;
         }
 
@@ -148,6 +148,7 @@ namespace LongNight.Rules
                     if (!Names.Creatures.TryParse(Text(v, "k"), out CreatureKind coming)) return null;
                     GroundPoint? sign = v["x"]?.AsNumber is double x && v["z"]?.AsNumber is double z ? new GroundPoint(x, z) : (GroundPoint?)null;
                     return new OmenEvent(coming, Whole(v, "n"), Text(v, "text"), sign, Whole(v, "to"));
+                case "counsel": return new CounselEvent(Text(v, "title"), Text(v, "text"), Whole(v, "to"));
                 case "trophy": return Names.Trophies.TryParse(Text(v, "id"), out TrophyId trophy) ? new TrophyEvent(trophy, Whole(v, "degree"), Whole(v, "to")) : null;
                 default: return null;
             }

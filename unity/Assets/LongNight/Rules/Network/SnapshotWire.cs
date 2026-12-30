@@ -82,7 +82,7 @@ namespace LongNight.Rules
         public static ulong TraitsOf(SelfState s)
         {
             Body b = s.Body;
-            return (ulong)b.Action | (ulong)b.Weapon << 4 | (ulong)b.Calling << 7 | (ulong)b.Boons << 9 | Bit(b.Grounded, 11) | Bit(b.Hungry, 12) | Bit(s.LanternLit, 13) | Bit(s.IsSpared, 14) | Bit(s.IsOverlooked, 15) | Bit(s.IsUnderPact, 16);
+            return (ulong)b.Action | (ulong)b.Weapon << 4 | (ulong)b.Calling << 7 | (ulong)b.Boons << 9 | Bit(b.Grounded, 11) | Bit(b.Hungry, 12) | Bit(s.LanternLit, 13) | Bit(s.IsSpared, 14) | Bit(s.IsOverlooked, 15) | Bit(s.IsUnderPact, 16) | Bit(s.IsResting, 17);
         }
 
         private static ulong Bit(bool b, int at) => b ? 1ul << at : 0;
@@ -309,7 +309,7 @@ namespace LongNight.Rules
         private SelfState Self(SelfState kept) => new SelfState(_id, _acknowledged, SnapshotWire.BodyOf(_numbers, _traits, _held), kept.Weapons, kept.Pack)
         {
             Health = _numbers[12], Oil = _numbers[13], Food = _numbers[14], Owed = _numbers[15], Mending = _numbers[16], Cooking = Maybe(_numbers[17]), TimeLeft = Maybe(_numbers[18]),
-            LanternLit = Has(13), IsSpared = Has(14), IsOverlooked = Has(15), IsUnderPact = Has(16), Sated = kept.Sated, Trophies = kept.Trophies, Worn = kept.Worn, Rites = kept.Rites, Tracks = kept.Tracks,
+            LanternLit = Has(13), IsSpared = Has(14), IsOverlooked = Has(15), IsUnderPact = Has(16), IsResting = Has(17), Sated = kept.Sated, Trophies = kept.Trophies, Worn = kept.Worn, Rites = kept.Rites, Tracks = kept.Tracks,
         };
 
         private bool Has(int bit) => (_traits >> bit & 1) != 0;

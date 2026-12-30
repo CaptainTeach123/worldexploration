@@ -49,6 +49,7 @@ namespace LongNight.Play
         private string Pastime(SelfState self, Body b, float dt)
         {
             if (self.Cooking != null && b.Speed < 0.4) { if (_pastime != "cook") Busy("cook", 1); _pastimeLeft = 0.3f; }
+            if (self.IsResting) { if (_pastime != "kneel") Busy("kneel", 1); _pastimeLeft = 0.3f; }
             _pastimeLeft -= dt; _pastimeAge += dt;
             if (_pastimeLeft > 0 && b.Speed < 0.6) return _pastime;
             _pastime = ""; _pastimeLeft = 0;

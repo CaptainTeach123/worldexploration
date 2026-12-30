@@ -122,7 +122,7 @@ namespace LongNight.Rules
                 Cooking = p.Cooking == null ? (double?)null : GameMath.RoundTo(p.CookingTime / Hunger.CookTime),
                 Owed = GameMath.RoundTo(p.Owed.Amount, 10), Mending = GameMath.RoundTo(p.Mending, 10), TimeLeft = p.IsUp ? (double?)null : GameMath.RoundTo(Math.Max(0, TimeLeft(p)), 10),
                 Trophies = c.Owned, Worn = c.Worn, Rites = _charms.RitesOf(p), Tracks = _charms.TracksFor(p),
-                IsSpared = c.Grace > 0 || c.CrownUntil > Now, IsOverlooked = c.IsOverlooked, IsUnderPact = c.PactUntil > Now,
+                IsSpared = c.Grace > 0 || c.CrownUntil > Now, IsOverlooked = c.IsOverlooked, IsUnderPact = c.PactUntil > Now, IsResting = p.IsResting,
             };
         }
 
@@ -165,7 +165,7 @@ namespace LongNight.Rules
         {
             Body b = p.Body;
             EntityState e = At(p.Id, EntityKind.Player, b.X, b.Y, b.Z, b.Yaw, 100);
-            e.Animation = b.Action == ActionId.Move && (p.Held & Buttons.Crouch) != 0 ? "crouch" : b.Action.Name();
+            e.Animation = b.Action == ActionId.Move && ((p.Held & Buttons.Crouch) != 0 || p.IsResting) ? "crouch" : b.Action.Name();
             e.AnimationTime = GameMath.RoundTo(b.ActionTime); e.Speed = GameMath.RoundTo(b.Speed); e.Health = GameMath.RoundTo(p.Health / 100);
             e.Light = p.LanternLit ? 1 : 0; e.Name = p.Name; e.Weapon = b.Weapon; e.Look = p.Id; e.Calling = p.CallingId;
             return e;

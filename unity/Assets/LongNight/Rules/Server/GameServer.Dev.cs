@@ -19,6 +19,7 @@ namespace LongNight.Rules
                 case "stage": Stage = (int)GameMath.Clamp(a, 0, Expedition.StageCount - 1); break;
                 case "god": p.Health = 1e6; break;
                 case "summon": if (Names.Creatures.TryParse(subject, out CreatureKind kind)) Summon(p, BeastOf(kind), a, b == 0 ? 12 : b); break;
+                case "meet": if (Names.Creatures.TryParse(subject, out CreatureKind first)) { Summon(p, BeastOf(first), a, b == 0 ? 12 : b, true); } break;
                 case "hush": Director.FallSilent(); foreach (Beast q in _beasts) if (!q.Asleep) q.Sleep(); break;
                 case "trophy": if (Names.Creatures.TryParse(subject, out CreatureKind giver)) GiveTrophy(p, giver); break;
                 case "fall": Fall(p); break;
@@ -33,10 +34,10 @@ namespace LongNight.Rules
         }
 
         /// <summary>Wakes a beast close to a player, already on their trail. Any other goes to sleep.</summary>
-        private void Summon(ServerPlayer p, Beast beast, double direction, double distance)
+        private void Summon(ServerPlayer p, Beast beast, double direction, double distance, bool gently = false)
         {
             foreach (Beast other in _beasts) if (!other.Asleep) other.Sleep();
-            Director.Force(beast);
+            Director.Force(beast, gently);
             beast.Home = new Territory(beast.Home.Id, beast.Kind, p.Body.X, p.Body.Z, 400);
             beast.Wake(p.Body.X + StableMath.Sin(direction) * distance, p.Body.Z + StableMath.Cos(direction) * distance);
             beast.Hidden = false; beast.Target = p.Id; beast.Drive = 0.95;

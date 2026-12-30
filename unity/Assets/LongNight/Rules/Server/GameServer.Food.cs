@@ -14,12 +14,12 @@ namespace LongNight.Rules
         {
             // Nobody grows hungry while their place is only being held for them.
             if (!p.IsHere) return;
-            if (p.Sated > 0) p.Sated = Math.Max(0, p.Sated - Dt);
-            else p.Food = Math.Max(0, p.Food - _pace.HungerDrain * Dt * (speed > RunningSpeed ? Hunger.Sprint : 1) * (p.CallingId == CallingId.Farmer ? Hunger.Farmer : 1));
+            if (p.Sated > 0) p.Sated = Math.Max(0, p.Sated - _dayDt * (p.IsResting ? RestHunger : 1));
+            else p.Food = Math.Max(0, p.Food - _pace.HungerDrain * _dayDt * (p.IsResting ? RestHunger : 1) * (speed > RunningSpeed ? Hunger.Sprint : 1) * (p.CallingId == CallingId.Farmer ? Hunger.Farmer : 1));
             bool wasHungry = p.Body.Hungry;
             p.Body.Hungry = p.Food < Hunger.Weak;
             if (p.Body.Hungry && !wasHungry) Toast(p, "You are weak with hunger.");
-            if (p.Food == 0 && p.Health > Hunger.StarveFloor) p.Health = Math.Max(Hunger.StarveFloor, p.Health - _pace.StarveRate * Dt);
+            if (p.Food == 0 && p.Health > Hunger.StarveFloor) p.Health = Math.Max(Hunger.StarveFloor, p.Health - _pace.StarveRate * _dayDt);
             if (p.Cooking != null) StepPot(p, p.Cooking.Value, speed);
         }
 

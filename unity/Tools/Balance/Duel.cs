@@ -26,7 +26,7 @@ namespace LongNight.Balance
         private static double PlaceOf(CreatureKind k) => k == CreatureKind.Hound ? 1700 : k == CreatureKind.Marrow ? 2900 : k == CreatureKind.Warden ? 3560 : k == CreatureKind.Voice ? 4300 : 6100;
 
         /// <summary>One night with one beast. The same seed gives the same night.</summary>
-        public static Outcome Fight(CreatureKind kind, IReadOnlyList<CallingId> team, Temper temper, int seed, double limit = 900)
+        public static Outcome Fight(CreatureKind kind, IReadOnlyList<CallingId> team, Temper temper, int seed, double limit = 900, bool isFirst = false)
         {
             WorldMap map = _map ??= new WorldMap();
             var random = new Random(seed * 31 + 7);
@@ -40,7 +40,7 @@ namespace LongNight.Balance
             }
             for (int i = 0; i < 60; i++) s.Tick();
             foreach (Fighter f in bots) f.Prepare(kind);
-            bots[0].Dev($"summon {kind.Name()}", random.NextDouble() * 6.283, 24);
+            bots[0].Dev($"{(isFirst ? "meet" : "summon")} {kind.Name()}", random.NextDouble() * 6.283, 24);
             Beast b = s.BeastOf(kind);
 
             var outcome = new Outcome();

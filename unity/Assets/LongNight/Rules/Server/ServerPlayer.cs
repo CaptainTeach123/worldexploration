@@ -64,6 +64,12 @@ namespace LongNight.Rules
         public string? FoeBlow { get; set; }
         /// <summary>Dawns seen alive and present.</summary>
         public int Dawns { get; set; }
+        /// <summary>Beasts met so far. The first is met more gently, and the first few with advice.</summary>
+        public int Encounters { get; set; }
+        /// <summary>A fire has kept their first hunt away for a night. It will not do so again.</summary>
+        public bool WasSheltered { get; set; }
+        /// <summary>They have been told in this fight that they may run.</summary>
+        public bool WasToldToRun { get; set; }
         public CharmState Charm { get; set; } = new CharmState();
         /// <summary>A trader dealt with from afar, and from where. Zero for none.</summary>
         public int FarTrader { get; set; }
@@ -76,6 +82,10 @@ namespace LongNight.Rules
         public double NextUse { get; set; }
         public RecipeId? Cooking { get; set; }
         public double CookingTime { get; set; }
+
+        /// <summary>Waits for the morning by a fire. See GameServer.Rest.cs.</summary>
+        public bool IsResting { get; set; }
+        public double StillFor { get; set; }
 
         public double NextNoise { get; set; }
         public Region? Region { get; set; }

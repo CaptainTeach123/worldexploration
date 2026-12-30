@@ -9,7 +9,7 @@ namespace LongNight.Rules
     {
         private static void WriteFate(CharacterSave c, JsonWriter w)
         {
-            w.Field("dawns", c.Dawns);
+            w.Field("dawns", c.Dawns); w.Field("met", c.Encounters); w.Field("sheltered", c.WasSheltered);
             w.Name("trophies").BeginObject();
             foreach (KeyValuePair<TrophyId, int> t in c.Charm.Owned) w.Field(t.Key.Name(), t.Value);
             w.EndObject();
@@ -32,7 +32,10 @@ namespace LongNight.Rules
         private static void ReadFate(JsonValue v, CharacterSave c)
         {
             c.Dawns = Math.Max(0, Whole(v["dawns"], 0));
+            c.WasSheltered = v["sheltered"]?.AsBool ?? false;
             foreach (OwnedTrophy t in ReadTrophies(v["trophies"])) c.Charm.Owned[t.Id] = t.Degree;
+            // Whoever holds a trophy has met something, also in a save from before this was counted.
+            c.Encounters = Math.Max(c.Charm.Owned.Count, Whole(v["met"], 0));
             foreach (JsonValue id in v["worn"]?.Items ?? Array.Empty<JsonValue>()) if (Names.Trophies.TryParse(id.AsText, out TrophyId worn)) c.Charm.Worn.Add(worn);
             foreach (KeyValuePair<string, JsonValue> f in FieldsOf(v, "waits")) if (Names.Trophies.TryParse(f.Key, out TrophyId waiting)) c.Charm.Waits[waiting] = Math.Max(0, f.Value.AsNumber ?? 0);
             c.Charm.CrownSpent = v["crowned"]?.AsBool ?? false; c.Charm.Grace = GameMath.Clamp(Number(v, "grace", 0), 0, 100); c.Charm.Trader = v["trader"]?.AsText ?? "";

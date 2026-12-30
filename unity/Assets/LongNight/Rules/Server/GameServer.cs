@@ -100,9 +100,10 @@ namespace LongNight.Rules
             FinishJoins();
             Now += Dt;
             TickCount++;
-            Clock.Advance(Dt);
+            StepRest();
+            Clock.Advance(_dayDt);
             if (Clock.Phase != _lastPhase) { _lastPhase = Clock.Phase; BeginPhase(Clock.Phase); }
-            _weather.Advance(Dt, _random);
+            _weather.Advance(_dayDt, _random);
             TollBells();
             if (TickCount % 10 == 0) FocusOnPlayers(6);
             ForgetOldNoises();

@@ -146,6 +146,15 @@ namespace LongNight.Rules
         public int To { get; }
     }
 
+    /// <summary>Plain advice for somebody who has not met a beast before. See <see cref="Counsel"/> for the words in braces.</summary>
+    public sealed class CounselEvent : GameEvent
+    {
+        internal CounselEvent(string title, string text, int to) { Title = title; Text = text; To = to; }
+        public string Title { get; }
+        public string Text { get; }
+        public int To { get; }
+    }
+
     /// <summary>A trophy comes into somebody's hands. Its name and history are in <see cref="Trophies"/>.</summary>
     public sealed class TrophyEvent : GameEvent
     {

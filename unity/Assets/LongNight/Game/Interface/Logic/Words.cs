@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using LongNight.Rules;
+using LongNight.Session;
 
 namespace LongNight.Interface
 {
@@ -125,6 +126,17 @@ namespace LongNight.Interface
                 next.Add(pressed);
             }
             return next.ToArray();
+        }
+
+        /// <summary>Writes the player's own keys into advice from the rules, where the names of actions stand in braces.</summary>
+        public static string WithKeys(string text, Func<PlayAction, string> keyName)
+        {
+            foreach (PlayAction action in (PlayAction[])Enum.GetValues(typeof(PlayAction)))
+            {
+                string mark = "{" + action + "}";
+                if (text.Contains(mark)) text = text.Replace(mark, keyName(action));
+            }
+            return text;
         }
 
         /// <summary>How long a line stays, by its length.</summary>

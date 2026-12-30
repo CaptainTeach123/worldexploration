@@ -8,7 +8,7 @@ namespace LongNight.Balance
 {
     /// <summary>
     /// Tables of fights between bots and beasts.
-    ///   dotnet run -c Release -- [rounds] [names of beasts] [alone] [two] [four] [careless] [practised] [escape]
+    ///   dotnet run -c Release -- [rounds] [names of beasts] [alone] [two] [four] [careless] [practised] [escape] [first] [warned]
     /// Without names it plays all. Run it after any change to moves, beasts, weapons, callings or trophies.
     /// </summary>
     internal static class Program
@@ -19,7 +19,7 @@ namespace LongNight.Balance
             if (rounds == 0) rounds = 60;
             List<CreatureKind> beasts = Names.Creatures.All.Where(k => args.Contains(k.Name())).ToList();
             if (beasts.Count == 0) beasts = Names.Creatures.All.ToList();
-            string[] sets = { "alone", "two", "four", "careless", "practised", "escape" };
+            string[] sets = { "alone", "two", "four", "careless", "practised", "escape", "first", "warned" };
             bool Wants(string set) => args.Contains(set) || !args.Intersect(sets).Any();
 
             CallingId[][] single = Names.Callings.All.Select(c => new[] { c }).ToArray();
@@ -30,10 +30,20 @@ namespace LongNight.Balance
             if (Wants("four")) Table("Careful, first attempt, four together", Temper.Careful, full, beasts, rounds);
             if (Wants("practised")) Table("Practised, alone", Temper.Practised, single, beasts, rounds);
             if (Wants("careless")) Table("Careless, without the lore, alone", Temper.Careless, new[] { single[0], single[3] }, beasts, rounds);
+            if (Wants("first"))
+            {
+                Table("The first beast that they ever meet, careless", Temper.Careless, single, beasts, rounds, true);
+                Table("The first beast that they ever meet, careful", Temper.Careful, single, beasts, rounds, true);
+            }
+            if (Wants("warned"))
+            {
+                Table("A later beast, careless, runs when badly hurt", Temper.Warned, single, beasts, rounds);
+                Table("A later beast, careless, brought what the advice named, runs when badly hurt", Temper.Advised, single, beasts, rounds);
+            }
             if (Wants("escape")) Table("Careful, and runs when hurt with no bandage left, alone", Temper.Wary, single, beasts, rounds);
         }
 
-        private static void Table(string title, Temper temper, CallingId[][] teams, List<CreatureKind> beasts, int rounds)
+        private static void Table(string title, Temper temper, CallingId[][] teams, List<CreatureKind> beasts, int rounds, bool isFirst = false)
         {
             Console.WriteLine($"\n{title} ({rounds} fights each)\n{"",-8}{"",-32}{"won",6}{"ran",6}{"away",6}{"s won",7}{"s all",7}{"left",6}{"dead",6}{"falls",7}{"lost hp",9}{"ripostes",10}  hits by move");
             var all = new List<Outcome>();
@@ -43,7 +53,7 @@ namespace LongNight.Balance
                 foreach (CallingId[] team in teams)
                 {
                     var outcomes = new Outcome[rounds];
-                    Parallel.For(0, rounds, i => outcomes[i] = Duel.Fight(k, team, temper, (i + 1) * 7919 + (int)k));
+                    Parallel.For(0, rounds, i => outcomes[i] = Duel.Fight(k, team, temper, (i + 1) * 7919 + (int)k, isFirst: isFirst));
                     Print(k.Name(), string.Join("+", team.Select(c => c.Name())), outcomes);
                     ofBeast.AddRange(outcomes);
                 }

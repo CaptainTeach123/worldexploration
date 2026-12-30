@@ -51,7 +51,8 @@ namespace LongNight.Rules
         {
             Tell(new BeastEvent(deed, beast.Kind, beast.Id, beast.Manner, GameMath.RoundTo(beast.X), GameMath.RoundTo(beast.Z)), beast.X, beast.Z);
             // Written down at once, so that closing the game does not undo it.
-            if (deed == BeastDeed.Meet) SaveWorld();
+            if (deed == BeastDeed.Meet) { ExplainFight(beast); SaveWorld(); }
+            else if (deed == BeastDeed.BreakOff || deed == BeastDeed.Slain) CountMeeting(beast, deed);
         }
 
         internal Beast BeastOf(CreatureKind kind)
@@ -163,7 +164,7 @@ namespace LongNight.Rules
                 double near = CountCompany(b, _musters[i], out int hunters);
                 if (near > ActiveDistance) { b.Sleep(); continue; }
                 // Whoever joins later makes it stronger, but it never grows weaker again.
-                double full = b.Species.HealthAgainst(hunters);
+                double full = b.Species.HealthAgainst(hunters) * (b.IsGentle ? Gentle.Health : 1);
                 if (hunters > 0 && full > b.FullHealth) { b.Health *= full / b.FullHealth; b.FullHealth = full; }
                 b.Species.Live(b, Dt);
                 b.States.Tick(Dt);

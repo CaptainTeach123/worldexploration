@@ -56,6 +56,9 @@ namespace LongNight.Rules
         /// <summary>Has shown itself in this hunt.</summary>
         public bool HasMet { get; private set; }
 
+        /// <summary>Met by people who have never met one. See <see cref="Gentle"/>.</summary>
+        public bool IsGentle { get; internal set; }
+
         internal ICreatureWorld World { get; }
         internal Memory Memory { get; } = new Memory();
         /// <summary>What moves it: the nerve of a hound, the stride of a warden, or how often a voice has called.</summary>
@@ -87,6 +90,8 @@ namespace LongNight.Rules
         /// <summary>Seconds kept off by something that it will not cross, and since when nobody was within reach.</summary>
         internal double Kept { get; set; }
         internal double Lonely { get; set; }
+        /// <summary>Seconds for which its quarry has done nothing but run, since anybody last wounded it.</summary>
+        internal double Shunned { get; set; }
         /// <summary>Seconds that it has spent in the sun since dawn found it.</summary>
         internal double InSun { get; set; }
         /// <summary>Manner in which a promise or a prayer was last accepted.</summary>
@@ -138,7 +143,7 @@ namespace LongNight.Rules
         {
             PutAt(x, z);
             Health = FullHealth * health; Asleep = false; Hidden = Species.StartsUnseen; HasMet = false; Target = 0; Drive = 0; Flag = false; Goal = null;
-            Kept = Lonely = Shaken = InSun = 0; OpenUntil = BareUntil = BareAgain = RiposteUntil = 0; BowedIn = -1; IsAtPeace = false; Move = null; Blow = null; LastMove = null;
+            Kept = Lonely = Shaken = InSun = Shunned = 0; OpenUntil = BareUntil = BareAgain = RiposteUntil = 0; BowedIn = -1; IsAtPeace = false; Move = null; Blow = null; LastMove = null;
             Array.Clear(_readyAt, 0, _readyAt.Length);
             Memory.Clear(); ClearPath();
             Manner = Hunting.MannerAt(health);
