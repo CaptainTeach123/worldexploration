@@ -23,6 +23,7 @@
 
 ## Unity version
 
+- **The circles of the dark on the map have not been seen in Unity.** They were drawn in a web browser from the same triangles. At the smallest zoom some of their names find no room and are left out.
 - **Only walked through so far.** Fights, beasts, trade and company have not been played in Unity. `unity/README.md` says what was checked outside.
 - **Scraps of what is cut away hang in the air:** the rags of a chain across a street, half a lantern, the edge of a crown.
 - **Light, fog and exposure were tuned from a few pictures only.** `tools/unity/detail/picture.py` still has another tone curve and more light from the sky than the game (`Atmosphere.cs`).

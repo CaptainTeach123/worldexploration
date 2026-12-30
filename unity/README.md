@@ -150,6 +150,7 @@ Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera
 - **Up on the map is up on the screen,** and a needle shows north. The view of the game starts with north at the lower left, so a map with north up would have to be turned in the head at every corner. A button on the page puts north up for those who prefer it.
 - Nothing is baked into files. The study needs about a tenth of a second for the ground of the city and one to three seconds for all pieces, measured with .NET 8 and not in Unity. Ways go first.
 - In a frame the maps only move elements, which costs no layout and makes no garbage. Dots are laid again as the player passes them, and words only when they would say something else.
+- **How far the dark reaches** (`Depth` in the rules) lies over the page in four tones, with a broken line at each border and the names along the lines, also where nothing has been discovered. `ChartDepth` makes it of triangles, laid again when the zoom has changed by a tenth. The small map does not show it.
 - What is known is kept in `profile.json` under `map.<world>`, for each world and not for each character. The course of the road beyond that is not shown, not even by the dots.
 - *Settings > Play* has *Small map* (no, usual, large) and *Show the way* (no, on the maps, on the ground too). The key for the way out shows that way whatever is set.
 - The map does not stop the world, not even alone. The journal does not either.
@@ -165,6 +166,7 @@ Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera
 
 - **Space.** Everything inside keeps the browser version's coordinates. `Maths/UnitySpace.cs` is the only conversion. Files from the exporter are in Unity space already, so do not convert those again.
 - **Physics** is behind `IPhysics`. `PlainPhysics` needs no engine. The server and every client must use the same one, or prediction will disagree.
+- **Foes.** Strokes, quarrels, marks and auras know what they strike only as an `IFoe`. Harm goes through `GameServer.Land` or `Drain`, and healing somebody through `Cure`. What the next stages find there is in `docs/night/README.md`.
 - **Mathematics.** Use `StableMath` for sine, cosine, arctangent, exponential and length. `System.Math` gives other last digits on other systems, and each machine builds the world for itself. A test enforces this.
 - **Language.** C# 9 and .NET Standard 2.1. The test project compiles the library with those settings.
 
