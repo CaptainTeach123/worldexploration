@@ -243,6 +243,8 @@ namespace LongNight.Rules
 
             // Before dawn the cart goes from door to door. By day there is digging.
             GroundPoint pit = Spot(39.6, -57.5, 2), grave = Spot(52, 40.5);
+            // The cart stays beside the pit when nobody pulls it. It does not fit through his door.
+            GroundPoint yard = Spot(41, -55.5, 2);
             string[] cry = { "Bring them out.", "Any from this house?", "Gently. She was somebody’s." };
             Stop Door(double x, double z) => new Stop(Spot(x, z, 2), x > 0 ? 1.57 : -1.57, Pastime.Load, 5) { Calls = cry };
             Add(New("gravedigger", "Hob, the gravedigger", 52, new[] { "Six feet. I do not cut corners, whatever they tell you. Corners are how they get out.", "You will want to know if I am paid by the head. I am not. I would be a rich man." }, new[] { "Do not look in the cart. You would only start counting." }),
@@ -251,7 +253,7 @@ namespace LongNight.Rules
                 AtHome(Day(0.4)),
                 At(Day(0.62), Post(grave, 3, Pastime.Dig)).With(d => d.Prop = TownProp.Shovel),
                 AtHome(Dusk(0.1)),
-                new Duty(Night(0.62), new[] { Door(1.2, -45), Door(-1.2, -70.4), Door(1, -88), Door(-1, -80), Door(1, -54.6), new Stop(Spot(41, -55.5, 2), 2.8, Pastime.Unpack, 12) }) { MustFinish = true, Prop = TownProp.Handcart, Speed = 1.05 });
+                new Duty(Night(0.62), new[] { new Stop(yard, 2.8, Pastime.Load, 3) { Prop = "" }, Door(1.2, -45), Door(-1.2, -70.4), Door(1, -88), Door(-1, -80), Door(1, -54.6), new Stop(yard, 2.8, Pastime.Unpack, 12) }) { MustFinish = true, Prop = TownProp.Handcart, Speed = 1.05 });
 
             string[] hours = { "The gate is down, and the lamps are lit. Sleep if you can.", "All quiet by the wall. Quiet is not the same as well.", "Third bell, and nothing on the road that we would let in.", "Stay behind your doors. Whatever it says its name is." };
             Watchman("watch_a", 5, Home(-4.25, -89), hours, (0, -104), (-1.5, -76), (1.5, -52), (0, -24), (-14, -5), (-40, -3), (-66, -3), (-40, -3), (13, 10), (1.5, -40));

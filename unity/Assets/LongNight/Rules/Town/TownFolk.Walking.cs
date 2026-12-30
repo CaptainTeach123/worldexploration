@@ -51,14 +51,14 @@ namespace LongNight.Rules
             else
             {
                 if (w.NeedsPath && !FindWay(w, to)) { Wait(w, dt, near); return; }
-                if (Arrive(w, stop, to, left)) return;
-                Follow(w, to, ref intent);
+                // The last step is still taken: somebody who stopped dead here would be seen to stumble.
+                if (!Arrive(w, stop, to, left)) Follow(w, to, ref intent);
             }
             double wanted = intent.Pace;
             GiveWay(w, near, ref intent);
             TurnAndPace(n, dt, ref intent);
             Move(w, dt, intent);
-            if (!isTalking) NoticeHeld(w, dt, wanted);
+            if (!isTalking && w.Phase == Phase.Walking) NoticeHeld(w, dt, wanted);
         }
 
         private void Wait(Walker w, double dt, double near)
@@ -90,7 +90,9 @@ namespace LongNight.Rules
         {
             Townsperson n = w.N;
             bool isTaken = left < 2.2 && IsTakenBut(w, to, 0.7);
-            if (left > 0.16 && !(isTaken && left < 1.5)) return false;
+            // A traveller who stands on the very spot must not keep a shop shut or a lamp dark. The work is done from beside them.
+            bool isBeside = stop != null && left < 1.25 && IsStoodOn(to);
+            if (left > 0.16 && !(isTaken && left < 1.5) && !isBeside) return false;
             if (stop == null)
             {
                 // Their own door. Somebody else may be in it.
@@ -98,7 +100,7 @@ namespace LongNight.Rules
                 if (_doorUser[home.Number] >= 0 || isTaken) return false;
                 _doorUser[home.Number] = w.Index; _doorShutsAt[home.Number] = double.PositiveInfinity;
                 Change(State.Doors.Set(home.Number, true));
-                w.Phase = Phase.GoingIn; w.Time = 0;
+                w.Phase = Phase.GoingIn; w.Time = w.Waited = 0;
                 return true;
             }
             // Whoever comes to take over waits a step away until the place is free.
@@ -114,14 +116,14 @@ namespace LongNight.Rules
             while (w.At < w.Path.Count - 1)
             {
                 double d = w.Path[w.At].DistanceTo(here);
-                if (d < 0.25 || (d < 1.3 && _grid.IsClear(here, w.Path[w.At + 1]))) w.At++; else break;
+                if (d < 0.25 || (d < 1.3 && _grid.IsClean(here, w.Path[w.At + 1]))) w.At++; else break;
             }
             GroundPoint next = w.At < w.Path.Count ? w.Path[w.At] : to;
             intent.Facing = GameMath.Heading(next.X - n.X, next.Z - n.Z);
             double speed = w.Now.Speed * (0.94 + w.Index * 37 % 11 * 0.012) * (_world.Weather == Weather.Rain || _world.Weather == Weather.Storm ? 1.12 : 1);
             intent.Pace = Math.Min(speed, Math.Sqrt(2 * 1.1 * Math.Max(0, intent.Left - 0.08)) + 0.08);
-            // Wait a step away from a place that is still taken.
-            if (intent.Left < 1.9 && IsTakenBut(w, to, 0.7)) intent.Pace = intent.Left > 1.45 ? Math.Min(intent.Pace, 0.4) : 0;
+            // Wait a step away from a place that is still taken, and from a door that a traveller stands before.
+            if (intent.Left < 1.9 && (IsTakenBut(w, to, 0.7) || (w.Goal == null && IsStoodOn(to)))) intent.Pace = intent.Left > 1.45 ? Math.Min(intent.Pace, 0.4) : 0;
         }
 
         /// <summary>Goes round whoever stands or comes towards them, slows down behind others, and steps aside for travellers.</summary>
@@ -193,20 +195,35 @@ namespace LongNight.Rules
         {
             Townsperson n = w.N;
             double push = StableMath.Hypot(intent.AsideX, intent.AsideZ), most = intent.Hurry ? 1.5 : 0.5, limit = push > most ? most / push : 1;
-            double mx = (StableMath.Sin(n.Yaw) * n.Speed + intent.AsideX * limit) * dt, mz = (StableMath.Cos(n.Yaw) * n.Speed + intent.AsideZ * limit) * dt;
+            // Nobody is shoved. They shift their weight first.
+            double ease = Math.Min(1, dt * 12);
+            w.AsideX += (intent.AsideX * limit - w.AsideX) * ease; w.AsideZ += (intent.AsideZ * limit - w.AsideZ) * ease;
+            double mx = (StableMath.Sin(n.Yaw) * n.Speed + w.AsideX) * dt, mz = (StableMath.Cos(n.Yaw) * n.Speed + w.AsideZ) * dt;
             if (Math.Abs(mx) + Math.Abs(mz) < 1e-5) return;
-            if (TryStep(w, n.X + mx, n.Z + mz)) return;
-            // Round a post or along a wall: the smallest turn that works, on the side that worked last time.
-            for (int i = 0; i < Turns.Length; i++)
+            // Round a post or along a wall: the smallest turn that works, from the turn that worked last time. Without
+            // that memory a step along a wall takes turns with a step into it, and people tremble as they go.
+            w.Bend -= GameMath.Clamp(w.Bend, -1.5 * dt, 1.5 * dt);
+            if (TryBent(w, mx, mz, w.Bend)) return;
+            for (double more = BendStep; more < MostBend * 2; more += BendStep)
             {
-                double s = Turns[i].Sin * w.Side, c = Turns[i].Cos;
-                if (TryStep(w, n.X + mx * c + mz * s, n.Z + mz * c - mx * s)) return;
-                if (TryStep(w, n.X + mx * c - mz * s, n.Z + mz * c + mx * s)) { w.Side = -w.Side; return; }
+                if (TryBent(w, mx, mz, w.Bend + more * w.Side)) return;
+                if (TryBent(w, mx, mz, w.Bend - more * w.Side)) { w.Side = -w.Side; return; }
             }
+            w.Bend = 0;
             n.Speed = Math.Max(0, n.Speed - 3 * dt);
         }
 
-        private static readonly (double Sin, double Cos)[] Turns = { (0.5, 0.75), (0.8, 0.45), (0.85, 0.1), (0.7, -0.2) };
+        private const double BendStep = 0.12, MostBend = 1.85;
+
+        /// <summary>The same step, turned by an angle and shorter the more it is turned.</summary>
+        private bool TryBent(Walker w, double mx, double mz, double bend)
+        {
+            if (Math.Abs(bend) > MostBend) return false;
+            double k = 1 - Math.Abs(bend) * 0.25, s = StableMath.Sin(bend) * k, c = StableMath.Cos(bend) * k;
+            if (!TryStep(w, w.N.X + mx * c + mz * s, w.N.Z + mz * c - mx * s)) return false;
+            w.Bend = bend;
+            return true;
+        }
 
         private bool TryStep(Walker w, double x, double z)
         {
@@ -227,6 +244,18 @@ namespace LongNight.Rules
                 if (o == w || o.N.Indoors) continue;
                 if (IsNearer(n, x, z, o.N.X, o.N.Z, Apart) || (o.Prop == TownProp.Handcart && IsNearer(n, x, z, o.Cart.X, o.Cart.Z, Apart * 0.5 + HandCart.Radius))) return true;
             }
+            return false;
+        }
+
+        /// <summary>For as long as somebody in a doorway waits for a traveller to move. Then they squeeze past, or a shop would never open.</summary>
+        private const double Patience = 5;
+
+        /// <summary>A traveller stands where the next step through a door would go, and it is still polite to wait.</summary>
+        private bool IsBarred(Walker w, double x, double z, double room)
+        {
+            if (w.Waited > Patience) return false;
+            foreach (ServerPlayer p in _players)
+                if (p.IsHere && IsNearer(w.N, x, z, p.Body.X, p.Body.Z, room)) { w.Waited += _dt; return true; }
             return false;
         }
 
@@ -266,6 +295,19 @@ namespace LongNight.Rules
             return false;
         }
 
-        private void Pull(Walker w) { if (w.Prop == TownProp.Handcart) w.Cart = HandCart.Follow(w.Cart, w.N.X, w.N.Z); }
+        private bool IsStoodOn(GroundPoint p)
+        {
+            foreach (ServerPlayer o in _players) if (o.IsHere && p.DistanceTo(o.Body.X, o.Body.Z) < 0.9) return true;
+            return false;
+        }
+
+        private void Pull(Walker w)
+        {
+            bool pulls = w.Prop == TownProp.Handcart;
+            // It stands behind whoever takes it up.
+            if (pulls && !w.HasCart) w.Cart = new GroundPoint(w.N.X - StableMath.Sin(w.N.Yaw) * HandCart.Shaft, w.N.Z - StableMath.Cos(w.N.Yaw) * HandCart.Shaft);
+            w.HasCart = pulls;
+            if (pulls) w.Cart = HandCart.Follow(w.Cart, w.N.X, w.N.Z);
+        }
     }
 }

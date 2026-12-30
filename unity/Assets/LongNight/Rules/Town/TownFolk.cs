@@ -75,9 +75,14 @@ namespace LongNight.Rules
             public double Held, HeldTotal, Waited;
             public double SideUntil;
             public int Side;
+            /// <summary>How far the feet are turned from where the body faces, to slide along something.</summary>
+            public double Bend;
+            /// <summary>How fast they step out of somebody's way at this moment.</summary>
+            public double AsideX, AsideZ;
             public double LastX, LastZ;
             /// <summary>The cart that they pull, if any.</summary>
             public GroundPoint Cart;
+            public bool HasCart;
 
             public Duty Now => Table.Duties[Duty];
             /// <summary>What they carry at this moment.</summary>
@@ -289,9 +294,11 @@ namespace LongNight.Rules
             HouseDoor home = w.Table.Home!;
             if (_doorUser[home.Number] >= 0 || IsTakenBut(w, home.Step, 1)) return;
             Townsperson n = w.N;
+            PutAt(n, home.Hall);
+            if (IsBarred(w, home.Step.X, home.Step.Z, 0.9)) return;
             _doorUser[home.Number] = w.Index; _doorShutsAt[home.Number] = double.PositiveInfinity;
             Change(State.Doors.Set(home.Number, true));
-            PutAt(n, home.Hall); n.Yaw = GameMath.WrapAngle(home.Yaw); n.Speed = 0; n.TurnSpeed = 0; n.Indoors = false;
+            n.Yaw = GameMath.WrapAngle(home.Yaw); n.Speed = 0; n.TurnSpeed = 0; n.Indoors = false;
             w.Phase = Phase.ComingOut; w.Time = 0;
         }
 
@@ -304,10 +311,10 @@ namespace LongNight.Rules
             if (w.Time > DoorOpens) intent.Pace = Math.Min(1.05, Math.Sqrt(2 * Math.Max(0, intent.Left)) + 0.1);
             TurnAndPace(n, dt, ref intent);
             double step = Math.Min(n.Speed * dt, intent.Left), x = n.X + (to.X - n.X) * step / Math.Max(1e-6, intent.Left), z = n.Z + (to.Z - n.Z) * step / Math.Max(1e-6, intent.Left);
-            if (!IsCrowded(w, x, z)) { n.X = x; n.Z = z; n.Y = _physics.GroundHeight(x, z); } else n.Speed = 0;
+            if (!IsCrowded(w, x, z) && !IsBarred(w, x, z, 0.7)) { n.X = x; n.Z = z; n.Y = _physics.GroundHeight(x, z); } else n.Speed = 0;
             if (to.DistanceTo(n.X, n.Z) > 0.06) return;
             _doorUser[home.Number] = -1; _doorShutsAt[home.Number] = _now + DoorShuts;
-            if (then == Phase.Inside) { w.Phase = Phase.Inside; w.Time = 0; n.Indoors = true; n.Speed = 0; }
+            if (then == Phase.Inside) { w.Phase = Phase.Inside; w.Time = 0; w.Waited = 0; n.Indoors = true; n.Speed = 0; }
             else SetOut(w);
         }
 
@@ -341,7 +348,7 @@ namespace LongNight.Rules
                 if (d.IsHome || (d.MustFinish && !d.Loops && since > Length(d))) { w.Phase = Phase.Inside; w.N.Indoors = true; if (!d.IsHome) SkipToEnd(w); continue; }
                 w.Stop = StopAfter(d, since);
                 Stop s = d.Stops[w.Stop];
-                if (IsTakenBut(w, s.At, 0.8)) { w.Stop = 0; continue; }
+                if (w.Table.Home != null && IsTakenBut(w, s.At, 0.8)) { w.Stop = 0; continue; }
                 PutAt(w.N, s.At); w.N.Yaw = GameMath.WrapAngle(s.Yaw); w.N.Indoors = false;
                 w.Cart = new GroundPoint(s.At.X - StableMath.Sin(s.Yaw) * HandCart.Shaft, s.At.Z - StableMath.Cos(s.Yaw) * HandCart.Shaft);
                 w.Phase = Phase.Busy;

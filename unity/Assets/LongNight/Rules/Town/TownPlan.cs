@@ -66,6 +66,7 @@ namespace LongNight.Rules
             {
                 if (Grid != null) return this;
                 Grid = new TownGrid(new SolidIndex(_map), 0, 0, Gravehaven.WallRadius - 5, Gravehaven.SpawnX, Gravehaven.SpawnZ);
+                Grid.Strew(Litter.InTown);
                 foreach (HouseDoor d in Houses) d.IsUsable = Grid.IsOpen(d.Step.X, d.Step.Z) && Grid.IsClear(d.Step, GroundPoint.FromLocal(d.Step.X, d.Step.Z, d.Yaw, 0, 1.1));
                 // From the side of the street, which is the side with room.
                 foreach (StreetLamp l in Lamps) l.Stand = Grid.TryNearest(l.Lamp.X, l.Lamp.Z, out GroundPoint stand, 4, 2) || Grid.TryNearest(l.Lamp.X, l.Lamp.Z, out stand, 8, 1) ? stand : new GroundPoint(l.Lamp.X, l.Lamp.Z);
@@ -100,7 +101,7 @@ namespace LongNight.Rules
         {
             GroundPoint found = default;
             // More things may be placed in the city later. Then people make do with less room, or go a little further.
-            bool isFound = Grid.TryNearest(x, z, out found, 5, room, (px, pz) => IsTaken(px, pz, apart)) || Grid.TryNearest(x, z, out found, 14, 1, (px, pz) => IsTaken(px, pz, apart * 0.75));
+            bool isFound = Grid.TryNearest(x, z, out found, 5, room, (px, pz) => IsTaken(px, pz, apart) || Grid.IsLittered(px, pz)) || Grid.TryNearest(x, z, out found, 14, 1, (px, pz) => IsTaken(px, pz, apart * 0.75));
             if (!isFound) throw new InvalidOperationException($"There is no room to stand near {x:0.0}, {z:0.0}.");
             _taken.Add(found);
             return found;

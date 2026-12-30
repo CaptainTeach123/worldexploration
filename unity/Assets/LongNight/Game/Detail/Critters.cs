@@ -52,7 +52,7 @@ namespace LongNight.Detail
             _frame++;
             for (int i = 0; i < life.Count; i++)
             {
-                ref readonly Animal a = ref life[i];
+                Animal a = life.Shown(i);
                 if (a.Size <= 0 || !a.IsVisible) continue;
                 ref Past past = ref _past[i];
                 _known = past.Id == a.Id && past.Frame == _frame - 1;

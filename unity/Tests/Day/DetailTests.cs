@@ -31,6 +31,17 @@ namespace LongNight.Day.Tests
                 Assert.That(lamps.Count(p => Math.Pow(p[0] + l.Lamp.X, 2) + Math.Pow(p[2] - l.Lamp.Z, 2) < 1.5), Is.EqualTo(1), l.Lamp.Id);
         }
 
+        /// <summary>Townspeople go round what lies on the ground. Run tools/unity/detail/litter.py after every export.</summary>
+        [Test]
+        public void KnowsWhatLiesAboutInTheTown()
+        {
+            var shoes = Read("placements.json")["placements"]!.Where(p => (string?)p["kind"] == "shoes" || (string?)p["kind"] == "circle").Select(Spot).Where(p => p[0] * p[0] + p[2] * p[2] < 110 * 110 && Math.Abs(p[1] - 24) < 0.3).ToList();
+            Assert.That(shoes, Is.Not.Empty);
+            IReadOnlyList<float> known = Litter.InTown;
+            foreach (double[] p in shoes)
+                Assert.That(Enumerable.Range(0, known.Count / 3).Any(i => Math.Abs(known[i * 3] + p[0]) < 0.06 && Math.Abs(known[i * 3 + 1] - p[2]) < 0.06), $"{p[0]:F1}, {p[2]:F1}");
+        }
+
         /// <summary>A mark that hangs in the air would show on whatever stands behind it.</summary>
         [Test]
         public void KeepsMarksOnWalls()

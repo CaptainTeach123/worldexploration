@@ -197,6 +197,36 @@ namespace LongNight.Rules.Tests
         }
 
         [Test]
+        public void MovesInEveryPictureAndNotOnlyInEveryStep()
+        {
+            // A bat never stops, so on a screen of 144 Hz it has to be somewhere else in each picture.
+            var life = new WildLife(Map, new PlainPhysics(Map), 11);
+            var now = new WildFacts { X = 0, Z = -1500, Seconds = Hour.Dusk(0.5).In(Day), Day = 2, Cycle = Day, Weather = Weather.Clear };
+            int pictures = 0, stood = 0;
+            double furthest = 0;
+            for (int place = 0; place < 40 && pictures < 400; place++)
+            {
+                now.Z -= 60;
+                var was = new Dictionary<int, Animal>();
+                for (int k = 0; k < 288; k++)
+                {
+                    life.Step(1 / 144.0, now);
+                    for (int i = 0; i < life.Count; i++)
+                    {
+                        Animal a = life.Shown(i);
+                        if (a.Size <= 0 || a.Kind != AnimalKind.Bat) continue;
+                        // Only where somebody could see it. Out there they have just begun.
+                        if (k > 60 && GameMath.Distance(a.X, a.Z, now.X, now.Z) < WildLife.Hidden && was.TryGetValue(a.Id, out Animal b)) { double d = GameMath.Distance(a.X, a.Z, b.X, b.Z); pictures++; if (d < 0.005) stood++; furthest = Math.Max(furthest, d); }
+                        was[a.Id] = a;
+                    }
+                }
+            }
+            Assert.That(pictures, Is.GreaterThan(400), "there are bats at dusk");
+            Assert.That(stood, Is.Zero);
+            Assert.That(furthest, Is.LessThan(8 / 144.0 * 1.3));
+        }
+
+        [Test]
         public void TheServerGivesTheSeed()
         {
             GameServer s = World.Server();

@@ -14,7 +14,7 @@ namespace LongNight.Rules
     /// sky, from under a crate or out of the water.</item>
     /// <item>Before a beast comes they stop calling, and then they go.</item>
     /// </list>
-    /// Call <see cref="Step"/> once a frame. It makes no garbage.
+    /// Call <see cref="Step"/> once a frame, and draw what <see cref="Shown"/> gives. It makes no garbage.
     /// </summary>
     public sealed partial class WildLife
     {
@@ -31,6 +31,8 @@ namespace LongNight.Rules
         private readonly uint _seed;
         private readonly TownPlan _town;
         private readonly Animal[] _animals = new Animal[Most];
+        /// <summary>The same one step ago, for pictures between two steps.</summary>
+        private readonly Animal[] _before = new Animal[Most];
         private readonly Group[] _groups = new Group[24];
         /// <summary>Places that have been left in this watch, so that a flock does not come back while somebody looks.</summary>
         private readonly long[] _left = new long[64];
@@ -56,6 +58,21 @@ namespace LongNight.Rules
         public int Count => Most;
         /// <summary>Size 0 means that there is no animal here.</summary>
         public ref readonly Animal this[int i] => ref _animals[i];
+        /// <summary>
+        /// The same as it should be drawn in this frame. Animals live in steps of a thirtieth of a second, and a picture
+        /// that showed only those would stutter on any faster screen.
+        /// </summary>
+        public Animal Shown(int i)
+        {
+            Animal b = _animals[i];
+            ref readonly Animal a = ref _before[i];
+            if (a.Id != b.Id || a.Size <= 0 || b.Size <= 0 || !a.IsVisible) return b;
+            double t = GameMath.Clamp(_owed / Fixed);
+            b.X = GameMath.Lerp(a.X, b.X, t); b.Y = GameMath.Lerp(a.Y, b.Y, t); b.Z = GameMath.Lerp(a.Z, b.Z, t);
+            b.Yaw = GameMath.WrapAngle(a.Yaw + GameMath.WrapAngle(b.Yaw - a.Yaw) * t);
+            b.Speed = GameMath.Lerp(a.Speed, b.Speed, t); b.Size = GameMath.Lerp(a.Size, b.Size, t); b.ActTime += _owed;
+            return b;
+        }
         /// <summary>Sounds made during the last <see cref="Step"/>.</summary>
         public IReadOnlyList<AnimalCall> Calls => _calls;
 
@@ -68,13 +85,14 @@ namespace LongNight.Rules
             // Somebody who wakes elsewhere sees a place that has been going on without them.
             bool jumped = !_hasBegun || GameMath.Distance(facts.X, facts.Z, _lastX, _lastZ) > 25;
             _lastX = facts.X; _lastZ = facts.Z; _hasBegun = true;
-            if (jumped) { Array.Clear(_animals, 0, Most); Array.Clear(_groups, 0, _groups.Length); Populate(0); }
+            if (jumped) { Array.Clear(_animals, 0, Most); Array.Clear(_before, 0, Most); Array.Clear(_groups, 0, _groups.Length); Populate(0); }
             _owed = Math.Min(_owed + dt, 0.2);
             for (; _owed >= Fixed; _owed -= Fixed) Tick();
         }
 
         private void Tick()
         {
+            Array.Copy(_animals, _before, Most);
             if ((_untilLook -= Fixed) < 0) { _untilLook = 0.4; Populate(Hidden); }
             for (int g = 0; g < _groups.Length; g++) if (_groups[g].IsUsed) StepGroup(g);
             for (int i = 0; i < Most; i++) if (_animals[i].Size > 0) StepAnimal(ref _animals[i]);

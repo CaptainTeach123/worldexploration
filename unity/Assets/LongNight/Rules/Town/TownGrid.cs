@@ -29,10 +29,13 @@ namespace LongNight.Rules
         /// <summary>Which cells can be reached from the first point given.</summary>
         private readonly bool[] _reached;
 
+        /// <summary>Something small lies here that nobody would tread on if they could help it. It stops nobody.</summary>
+        private readonly bool[] _littered;
+
         private readonly float[] _cost, _estimate;
         private readonly int[] _from, _seen, _closed, _marked;
         private readonly List<int> _heap = new List<int>();
-        private readonly List<GroundPoint> _raw = new List<GroundPoint>();
+        private readonly List<GroundPoint> _raw = new List<GroundPoint>(), _plain = new List<GroundPoint>();
         private int _search, _goalX, _goalZ, _mark;
 
         public TownGrid(SolidIndex solids, double x, double z, double radius, double fromX, double fromZ)
@@ -40,7 +43,7 @@ namespace LongNight.Rules
             _solids = solids;
             _width = (int)(radius * 2 / Cell) + 1; _x0 = x - radius; _z0 = z - radius;
             int n = _width * _width;
-            _room = new byte[n]; _reached = new bool[n]; _cost = new float[n]; _estimate = new float[n]; _from = new int[n]; _seen = new int[n]; _closed = new int[n]; _marked = new int[n];
+            _room = new byte[n]; _reached = new bool[n]; _littered = new bool[n]; _cost = new float[n]; _estimate = new float[n]; _from = new int[n]; _seen = new int[n]; _closed = new int[n]; _marked = new int[n];
             for (int j = 0; j < _width; j++)
             {
                 for (int i = 0; i < _width; i++)
@@ -53,6 +56,35 @@ namespace LongNight.Rules
             _joined = new byte[n];
             for (int c = 0; c < n; c++) for (int k = 0; k < 4; k++) if (CanJoin(c, k)) _joined[c] |= (byte)(1 << k);
             Flood(CellAt(fromX, fromZ));
+        }
+
+        /// <summary>
+        /// Marks what lies about on the ground, before any place is given out. It is too low to stop anybody and has no solid.
+        /// But whoever lives here knows where the neighbour's candles stand.
+        /// </summary>
+        public void Strew(IReadOnlyList<float> things)
+        {
+            for (int k = 0; k + 2 < things.Count; k += 3)
+            {
+                double x = things[k], z = things[k + 1], r = things[k + 2] + 0.2;
+                int reach = (int)Math.Ceiling(r / Cell);
+                for (int dz = -reach; dz <= reach; dz++)
+                    for (int dx = -reach; dx <= reach; dx++)
+                    {
+                        int c = CellAt(x + dx * Cell, z + dz * Cell);
+                        if (c >= 0 && GameMath.Distance(XOf(c % _width), ZOf(c / _width), x, z) < r) _littered[c] = true;
+                    }
+            }
+        }
+
+        public bool IsLittered(double x, double z) { int c = CellAt(x, z); return c >= 0 && _littered[c]; }
+
+        /// <summary>A straight walk that touches nothing, and treads on nothing either.</summary>
+        public bool IsClean(GroundPoint a, GroundPoint b)
+        {
+            int n = Math.Max(1, (int)Math.Ceiling(a.DistanceTo(b.X, b.Z) / 0.25));
+            for (int i = 1; i <= n; i++) { double t = (double)i / n; if (IsLittered(a.X + (b.X - a.X) * t, a.Z + (b.Z - a.Z) * t)) return false; }
+            return IsClear(a, b);
         }
 
         private double XOf(int i) => _x0 + i * Cell;
@@ -209,6 +241,7 @@ namespace LongNight.Rules
                         if (_closed[n] == _search || !IsJoined(c, dx, dz)) continue;
                         bool diagonal = dx != 0 && dz != 0;
                         float step = (diagonal ? 1.414f : 1) * (_room[n] >= Roomy ? 1 : _room[n] == 2 ? 1.35f : 1.9f);
+                        if (_littered[n]) step += 4;
                         if (minds && _marked[n] == _mark) step += 9;
                         float cost = _cost[c] + step;
                         if (_seen[n] == _search && cost >= _cost[n]) continue;
@@ -233,12 +266,13 @@ namespace LongNight.Rules
         /// <summary>Drops every corner that is not needed, then moves what is left to the right where the street is wide.</summary>
         private void Straighten(List<GroundPoint> path)
         {
+            _plain.Clear();
             int at = 0;
             while (at < _raw.Count - 1)
             {
                 int next = Math.Min(_raw.Count - 1, at + 1);
                 for (int k = Math.Min(_raw.Count - 1, at + 44); k > next; k -= 3)
-                    if (IsClear(_raw[at], _raw[k])) { next = k; break; }
+                    if (IsClean(_raw[at], _raw[k])) { next = k; break; }
                 GroundPoint a = _raw[at], b = _raw[next];
                 double dx = b.X - a.X, dz = b.Z - a.Z, length = StableMath.Hypot(dx, dz);
                 // Points along the way as well, so that the whole of a long street is walked on its right.
@@ -253,10 +287,13 @@ namespace LongNight.Rules
                         double rx = x - dz / length * 0.8, rz = z + dx / length * 0.8;
                         if (IsOpen(rx, rz, Roomy)) { x = rx; z = rz; }
                     }
-                    path.Add(new GroundPoint(x, z));
+                    path.Add(new GroundPoint(x, z)); _plain.Add(new GroundPoint(a.X + dx * t, a.Z + dz * t));
                 }
                 at = next;
             }
+            // The right of the street may lie behind a corner or a stall. There they keep to the middle.
+            for (int i = path.Count - 1; i >= 0; i--) if (!IsClean(i > 0 ? path[i - 1] : _raw[0], path[i])) { path[i] = _plain[i]; if (i > 0) path[i - 1] = _plain[i - 1]; }
+            for (int i = 0; i < path.Count; i++) if (!IsClean(i > 0 ? path[i - 1] : _raw[0], path[i])) { path[i] = _plain[i]; if (i > 0) path[i - 1] = _plain[i - 1]; }
         }
 
         /// <summary>A straight walk that touches nothing.</summary>
