@@ -15,6 +15,7 @@ const ONCE: Record<string, Once> = {
   block: { clip: 'block', from: 0.55, to: 1.15, len: 0.3, hold: true }, slam: { clip: 'stomp', len: 2.3 }, rend: { clip: 'lslash', from: 0.6, to: 2.1, len: 1.15 }, reveal: { clip: 'mummy', len: 4 }, bared: { clip: 'hit', len: 1.7, hold: true }, bow: { clip: 'kneel', from: 0, to: 1.1, len: 2.5, hold: true }, rooted: { clip: 'idle', from: 0, to: 0.01, len: 1, hold: true },
 };
 const ATTACK: Record<WeaponId, { light1: string; light2: string; heavy: string }> = {
+  knife: { light1: 'slash', light2: 'lslash', heavy: 'thrust' },
   sword: { light1: 'slash', light2: 'lslash', heavy: 'heavy' }, axe: { light1: 'slash', light2: 'lslash', heavy: 'heavy' }, spear: { light1: 'thrust', light2: 'thrust', heavy: 'thrust' }, crossbow: { light1: 'shoot', light2: 'shoot', heavy: 'shoot' },
 };
 const LEGS = new Set(['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase']);

@@ -1,6 +1,6 @@
 import { loopbackPair } from '@nocturne/engine/networking/transport';
 import { initPhysics } from '@nocturne/engine/physics/physics';
-import type { GameEvent, ServerMsg } from '@tln/shared/protocol';
+import { PROTOCOL_VERSION, type ClassId, type GameEvent, type ServerMsg } from '@tln/shared/protocol';
 import { GameServer, type GameServerOptions } from '@tln/game/sim/gameServer';
 import { WorldMap } from '@tln/game/world/worldMap';
 
@@ -15,9 +15,9 @@ export class Bot {
   input(mx: number, mz: number, btn = 0, yaw = Math.atan2(mx, mz)): void { this.net.send({ t: 'input', cmds: [{ seq: ++this.seq, mx, mz, yaw, btn }] }); }
 }
 export async function makeServer(o: GameServerOptions = {}): Promise<GameServer> { await initPhysics(); return new GameServer(map, { dev: true, ...o }); }
-export async function join(s: GameServer, name: string, token?: string): Promise<Bot> {
+export async function join(s: GameServer, name: string, token?: string, cls?: ClassId): Promise<Bot> {
   const [a, b] = loopbackPair<unknown, ServerMsg>(); s.connect(b); const bot = new Bot(a as never);
-  bot.net.send({ t: 'join', v: 1, name, token }); await flush(); s.tick(); s.tick(); await flush(); return bot;
+  bot.net.send({ t: 'join', v: PROTOCOL_VERSION, name, token, cls }); await flush(); s.tick(); s.tick(); await flush(); return bot;
 }
 /** Run simulated seconds. Drives bots through `each` once per tick. */
 export async function run(s: GameServer, sec: number, each?: () => void): Promise<void> {

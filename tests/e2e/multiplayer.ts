@@ -7,7 +7,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import WebSocket from 'ws';
-import type { ServerMsg } from '@tln/shared/protocol';
+import { PROTOCOL_VERSION, type ServerMsg } from '@tln/shared/protocol';
 
 const PORT = 8790 + Math.floor(Math.random() * 100), URL_ = `ws://127.0.0.1:${PORT}`, root = resolve(import.meta.dirname, '../..'), db = resolve(root, `data/e2e-${PORT}.sqlite`), browser = process.argv.includes('--browser');
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -27,7 +27,7 @@ class Client {
   async join(token = this.token): Promise<this> {
     this.ws = new WebSocket(URL_); this.seq = 0; this.snap = null;
     this.ws.on('message', (d) => { this.bytes += (d as Buffer).length; this.msgs++; const m = JSON.parse(d.toString()) as ServerMsg; if (m.t === 'welcome') { this.id = m.id; this.token = m.token; } else if (m.t === 'snap') this.snap = m; else if (m.t === 'refused') this.refused = m.why; });
-    await new Promise((r) => this.ws.on('open', r)); this.send({ t: 'join', v: 1, name: this.name, token: token || undefined });
+    await new Promise((r) => this.ws.on('open', r)); this.send({ t: 'join', v: PROTOCOL_VERSION, name: this.name, token: token || undefined });
     for (let i = 0; i < 60 && !this.snap && !this.refused; i++) await sleep(50);
     return this;
   }

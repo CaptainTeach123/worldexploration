@@ -1,6 +1,6 @@
-import { MOVE, SIM, STAMINA } from '@tln/shared/config';
+import { HUNGER, MOVE, SIM, STAMINA } from '@tln/shared/config';
 import { clamp, dampAngle } from '@tln/shared/math';
-import { BTN, type InputCmd, type WeaponId } from '@tln/shared/protocol';
+import { BTN, type ClassId, type InputCmd, type WeaponId } from '@tln/shared/protocol';
 import { attackFor, attackLength, WEAPONS } from '../combat/weapons';
 
 /** Everything the predicted character step reads and writes. Must remain a flat, copyable object. */
@@ -14,10 +14,12 @@ export interface Body {
   grounded: boolean;
   prevBtn: number;
   weapon: WeaponId;
+  /** Set by the server and copied to the client, so that both step the same way. */
+  cls: ClassId; hungry: boolean;
 }
 export type MoveFn = (b: Body, dx: number, dy: number, dz: number) => boolean;
 export const copyBody = (b: Body): Body => ({ ...b });
-export const newBody = (x: number, y: number, z: number, yaw: number): Body => ({ x, y, z, vx: 0, vy: 0, vz: 0, st: STAMINA.max, stDelay: 0, act: 'move', actT: 0, dirX: 0, dirZ: 1, yaw, grounded: true, prevBtn: 0, weapon: 'sword' });
+export const newBody = (x: number, y: number, z: number, yaw: number): Body => ({ x, y, z, vx: 0, vy: 0, vz: 0, st: STAMINA.max, stDelay: 0, act: 'move', actT: 0, dirX: 0, dirZ: 1, yaw, grounded: true, prevBtn: 0, weapon: 'sword', cls: 'soldier', hungry: false });
 
 export const isBusy = (act: string): boolean => act !== 'move' && act !== 'block';
 
@@ -35,15 +37,17 @@ export function stepBody(b: Body, c: InputCmd, move: MoveFn): void {
   const moving = l > 0.05;
 
   b.stDelay = Math.max(0, b.stDelay - dt);
-  if (b.stDelay === 0) b.st = Math.min(STAMINA.max, b.st + STAMINA.regen * (b.act === 'block' ? 0.4 : 1) * dt);
+  if (b.stDelay === 0) b.st = Math.min(STAMINA.max, b.st + STAMINA.regen * (b.act === 'block' ? 0.4 : 1) * (b.hungry ? HUNGER.weakRegen : 1) * dt);
   const spend = (n: number): boolean => { if (b.st < Math.min(n, 8)) return false; b.st = Math.max(0, b.st - n); b.stDelay = STAMINA.regenDelay; return true; };
+  /** A soldier wastes less effort in each stroke. */
+  const effort = b.cls === 'soldier' ? 0.8 : 1;
   const to = (act: string): void => { b.act = act; b.actT = 0; };
 
   // Finish the current action.
   const atk = attackFor(b.weapon, b.act);
   if (atk) {
     const chain = b.act === 'light1' && b.actT > atk.windup + atk.active + atk.recover * 0.45;
-    if (chain && press & BTN.light && spend(WEAPONS[b.weapon].light[1].stamina)) { to('light2'); b.yaw = c.yaw; } else if (b.actT >= attackLength(atk)) to('move');
+    if (chain && press & BTN.light && spend(WEAPONS[b.weapon].light[1].stamina * effort)) { to('light2'); b.yaw = c.yaw; } else if (b.actT >= attackLength(atk)) to('move');
   } else if (b.act === 'dodge' && b.actT >= MOVE.dodgeTime) to('move');
   else if (b.act === 'stagger' && b.actT >= 0.45) to('move');
 
@@ -51,7 +55,7 @@ export function stepBody(b: Body, c: InputCmd, move: MoveFn): void {
     if (press & BTN.dodge && b.grounded && spend(STAMINA.dodge)) {
       if (moving) { b.dirX = mx / Math.max(l, 1e-4); b.dirZ = mz / Math.max(l, 1e-4); const n = Math.hypot(b.dirX, b.dirZ); b.dirX /= n; b.dirZ /= n; } else { b.dirX = -Math.sin(b.yaw); b.dirZ = -Math.cos(b.yaw); }
       to('dodge');
-    } else if (press & BTN.heavy && b.grounded && spend(WEAPONS[b.weapon].heavy.stamina)) { to('heavy'); b.yaw = c.yaw; } else if (press & BTN.light && b.grounded && spend(WEAPONS[b.weapon].light[0].stamina)) { to('light1'); b.yaw = c.yaw; } else if (c.btn & BTN.block) { if (b.act !== 'block') to('block'); } else if (b.act === 'block') to('move');
+    } else if (press & BTN.heavy && b.grounded && spend(WEAPONS[b.weapon].heavy.stamina * effort)) { to('heavy'); b.yaw = c.yaw; } else if (press & BTN.light && b.grounded && spend(WEAPONS[b.weapon].light[0].stamina * effort)) { to('light1'); b.yaw = c.yaw; } else if (c.btn & BTN.block) { if (b.act !== 'block') to('block'); } else if (b.act === 'block') to('move');
   }
 
   let speed = 0;

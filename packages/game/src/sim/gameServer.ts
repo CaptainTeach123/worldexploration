@@ -1,16 +1,19 @@
 import { World, type Store } from '@nocturne/engine/ecs/ecs';
 import type { Noise } from '@nocturne/engine/ai/perception';
 import type { Transport } from '@nocturne/engine/networking/transport';
-import { DEFAULT_CYCLE, MOVE, SIM, STAMINA, SURVIVAL, type DayCycleConfig } from '@tln/shared/config';
+import { DEFAULT_CYCLE, HUNGER, MOVE, SIM, STAMINA, SURVIVAL, type DayCycleConfig } from '@tln/shared/config';
 import { clamp, dampAngle, dist2, makeRng, range, wrapAngle, type Rng } from '@tln/shared/math';
-import { BTN, ClientMsg, PROTOCOL_VERSION, WEAPON_IDS, type EntityKind, type EntityState, type GameEvent, type InputCmd, type ItemId, type Phase, type SelfState, type ServerMsg, type Weather, type WeaponId } from '@tln/shared/protocol';
+import { BTN, ClientMsg, PROTOCOL_VERSION, WEAPON_IDS, type ClassId, type EntityKind, type EntityState, type GameEvent, type InputCmd, type ItemId, type Phase, type RecipeId, type SelfState, type ServerMsg, type Weather, type WeaponId } from '@tln/shared/protocol';
+import { CLASSES, GREETINGS } from '../classes/classes';
 import { attackFor, WEAPONS } from '../combat/weapons';
 import { Beast, type BeastWorld, type Prey } from '../creatures/beast';
 import { CREATURES } from '../creatures/defs';
 import { CLUES } from '../quests/lore';
 import { EXPEDITION, questState } from '../quests/expedition';
 import { npcDefs, type NpcDef } from '../settlements/npcs';
-import { ITEMS, SHOPS, START_KIT } from '../survival/items';
+import { ITEMS, RECIPES } from '../survival/items';
+import { buyPrice, HAGGLE, lot, sellPrice, stockOf, type Deal } from '../survival/trade';
+import { buildForage } from '../world/forage';
 import { SPAWN } from '../world/gravehaven';
 import type { WorldMap } from '../world/worldMap';
 import { DayClock } from './clock';
@@ -20,7 +23,7 @@ import { Obstacles } from './obstacles';
 
 export type ServerTransport = Transport<ServerMsg, unknown>;
 
-export interface CharacterSave { name: string; hp: number; weapon: WeaponId; weapons: WeaponId[]; inv: Partial<Record<ItemId, number>>; lore: Record<string, number[]>; x: number; y: number; z: number; oil: number }
+export interface CharacterSave { name: string; hp: number; weapon: WeaponId; weapons: WeaponId[]; inv: Partial<Record<ItemId, number>>; lore: Record<string, number[]>; x: number; y: number; z: number; oil: number; /** Absent in characters made before callings existed. */ cls?: ClassId; food?: number; sated?: number; deals?: Record<string, Deal> }
 export interface WorldSave { t: number; day: number; stage: number; weather: Weather }
 export interface Persistence {
   loadCharacter(token: string): Promise<CharacterSave | null>;
@@ -38,11 +41,14 @@ interface Player {
   struck: Set<number>; fired: boolean; silver: number; lastHurt: number; downAt: number;
   revive: { target: number; t: number } | null; useT: number; camp: { x: number; z: number; id: number } | null;
   noiseT: number; talk: Record<string, number>; region: string;
+  cls: ClassId; food: number; sated: number; deals: Record<string, Deal>; pot: { recipe: RecipeId; t: number } | null;
 }
-interface Thing { kind: EntityKind; x: number; y: number; z: number; yaw: number; n?: string; l?: number; a: string; at: number; ttl?: number; amount?: number; owner?: number; respawn?: number; vx?: number; vy?: number; vz?: number; dmg?: number; silver?: boolean }
-interface Npc { def: NpcDef; x: number; z: number; y: number; yaw: number; speed: number; goal: { x: number; z: number } | null; wait: number; inside: boolean }
+interface Thing { kind: EntityKind; x: number; y: number; z: number; yaw: number; n?: string; l?: number; a: string; at: number; ttl?: number; amount?: number; owner?: number; respawn?: number; vx?: number; vy?: number; vz?: number; dmg?: number; silver?: boolean; /** Only this calling can see or take it. */ only?: ClassId }
+interface Npc { def: NpcDef; x: number; z: number; y: number; yaw: number; speed: number; goal: { x: number; z: number } | null; wait: number; inside: boolean; /** Coin this trader will still spend today. */ purse: number; purseDay: number }
 
 const TICK_NOISE = 0.5;
+/** What each trader can spend in a day, whoever is selling. */
+const PURSE = 160;
 const round = (v: number, p = 100): number => Math.round(v * p) / p;
 
 /**
@@ -84,8 +90,9 @@ export class GameServer implements BeastWorld {
     this.collision = new CollisionWorld(map);
     this.things = this.ecs.define('thing'); this.beasts = this.ecs.define('beast'); this.npcs = this.ecs.define('npc');
     for (const t of map.territories) { const e = this.ecs.create(); const b = new Beast(e, CREATURES[t.creature], t, this); b.x = t.x; b.z = t.z; this.beasts.set(e, b); }
-    for (const d of npcDefs(map)) this.npcs.set(this.ecs.create(), { def: d, x: d.x, z: d.z, y: map.height(d.x, d.z), yaw: d.yaw, speed: 0, goal: null, wait: this.rng() * 6, inside: false });
+    for (const d of npcDefs(map)) this.npcs.set(this.ecs.create(), { def: d, x: d.x, z: d.z, y: map.height(d.x, d.z), yaw: d.yaw, speed: 0, goal: null, wait: this.rng() * 6, inside: false, purse: PURSE, purseDay: 0 });
     for (const g of map.gather) this.thing({ kind: 'gather', x: g.x, z: g.z, n: g.item, amount: g.n, yaw: this.rng() * 6 });
+    for (const g of buildForage(map)) this.thing({ kind: 'gather', x: g.x, z: g.z, n: g.item, amount: g.n, yaw: (g.x * 7 + g.z) % 6.28, only: 'farmer' });
     for (const c of map.clues) this.thing({ kind: 'clue', x: c.x, z: c.z, n: c.id });
   }
 
@@ -126,18 +133,21 @@ export class GameServer implements BeastWorld {
       const id = this.ecs.create(), k = this.players.size;
       const x = s?.x ?? SPAWN.x + (k % 2 ? 1.6 : -1.6) * Math.ceil(k / 2), z = s?.z ?? SPAWN.z - k * 0.4;
       const b = newBody(x, Math.max(s?.y ?? 0, this.obstacles.ground(x, z)) + 0.05, z, SPAWN.yaw), mv = this.collision.mover();
-      b.weapon = s?.weapon ?? 'sword';
-      p = { id, token, name: s?.name ?? name, net, leftAt: 0, b, move: mv.move, dispose: mv.dispose, hp: s?.hp ?? 100, oil: s?.oil ?? SURVIVAL.lanternOilMax, lantern: false, weapons: s?.weapons ?? ['sword'], inv: s?.inv ?? { ...START_KIT }, lore: s?.lore ?? {}, queue: [], ack: 0, budget: SIM.inputBudgetMax, btn: 0, struck: new Set(), fired: false, silver: 0, lastHurt: -99, downAt: 0, revive: null, useT: 0, camp: null, noiseT: 0, talk: {}, region: '' };
+      const cls = s?.cls ?? m.cls ?? 'soldier', C = CLASSES[cls];
+      // Characters from before callings existed keep what they had, and gain the arms of the one they choose.
+      const weapons = [...new Set([...(s?.cls ? [] : C.weapons), ...(s?.weapons ?? [])])];
+      b.weapon = s && weapons.includes(s.weapon) ? s.weapon : C.weapons[0]; b.cls = cls;
+      p = { id, token, name: s?.name ?? name, net, leftAt: 0, b, move: mv.move, dispose: mv.dispose, hp: s?.hp ?? 100, oil: s?.oil ?? SURVIVAL.lanternOilMax, lantern: false, weapons, inv: s?.inv ?? { ...C.kit }, lore: s?.lore ?? {}, queue: [], ack: 0, budget: SIM.inputBudgetMax, btn: 0, struck: new Set(), fired: false, silver: 0, lastHurt: -99, downAt: 0, revive: null, useT: 0, camp: null, noiseT: 0, talk: {}, region: '', cls, food: s?.food ?? 80, sated: s?.sated ?? 0, deals: s?.deals ?? {}, pot: null };
       this.players.set(id, p);
       this.collision.update(this.foci());
-      this.toastAll(`${p.name} joins the company.`, id);
+      this.toastAll(`${p.name} the ${C.name.toLowerCase()} joins the company.`, id);
     }
     net.send({ t: 'welcome', id: p.id, token: p.token, cycle: this.clock.cfg, lore: p.lore, tick: this.tickNo });
     return p;
   }
   private remove(p: Player): void { this.save(p); p.dispose(); this.players.delete(p.id); this.ecs.destroy(p.id); }
   private save(p: Player): void {
-    this.store?.saveCharacter(p.token, { name: p.name, hp: Math.max(25, p.hp), weapon: p.b.weapon, weapons: p.weapons, inv: p.inv, lore: p.lore, x: p.b.x, y: p.b.y, z: p.b.z, oil: p.oil });
+    this.store?.saveCharacter(p.token, { name: p.name, hp: Math.max(25, p.hp), weapon: p.b.weapon, weapons: p.weapons, inv: p.inv, lore: p.lore, x: p.b.x, y: p.b.y, z: p.b.z, oil: p.oil, cls: p.cls, food: p.food, sated: p.sated, deals: p.deals });
   }
   saveAll(): void { for (const p of this.players.values()) this.save(p); this.store?.saveWorld({ t: this.clock.t, day: this.clock.day, stage: this.stage, weather: this.weather }); }
 
@@ -153,9 +163,12 @@ export class GameServer implements BeastWorld {
       case 'use': if (this.can(p)) this.use(p, m.item); break;
       case 'camp': if (this.can(p)) this.makeCamp(p); break;
       case 'buy': this.buy(p, m.npc, m.item); break;
+      case 'sell': this.sell(p, m.npc, m.item); break;
+      case 'haggle': this.haggle(p, m.npc); break;
+      case 'cook': if (this.can(p)) this.startCooking(p, m.recipe); break;
       case 'give': {
         const q = this.players.get(m.to);
-        if (q && q !== p && this.can(p) && dist2(p.b.x, p.b.z, q.b.x, q.b.z) < 4 && (q.inv[m.item] ?? 0) < ITEMS[m.item].max && this.take(p, m.item, 1)) { this.gain(q, m.item, 1); this.toast(q, `${p.name} hands you ${ITEMS[m.item].name.toLowerCase()}.`); }
+        if (q && q !== p && this.can(p) && dist2(p.b.x, p.b.z, q.b.x, q.b.z) < 4 && (q.inv[m.item] ?? 0) < this.cap(q, m.item) && this.take(p, m.item, 1)) { this.gain(q, m.item, 1); this.toast(q, `${p.name} hands you ${ITEMS[m.item].name.toLowerCase()}.`); }
         break;
       }
       case 'dev': if (this.dev) this.devCmd(p, m.cmd, m.a ?? 0, m.b ?? 0); break;
@@ -164,7 +177,8 @@ export class GameServer implements BeastWorld {
   }
   private can(p: Player): boolean { return p.hp > 0 && (p.b.act === 'move' || p.b.act === 'block'); }
   private take(p: Player, item: ItemId, n: number): boolean { const h = p.inv[item] ?? 0; if (h < n) return false; p.inv[item] = h - n; return true; }
-  private gain(p: Player, item: ItemId, n: number): number { const h = p.inv[item] ?? 0, g = Math.min(n, ITEMS[item].max - h); p.inv[item] = h + g; return g; }
+  private gain(p: Player, item: ItemId, n: number): number { const h = p.inv[item] ?? 0, g = Math.max(0, Math.min(n, this.cap(p, item) - h)); p.inv[item] = h + g; return g; }
+  private cap(p: Player, item: ItemId): number { const { max } = ITEMS[item]; return max === 1 || item === 'coin' ? max : Math.floor(max * CLASSES[p.cls].pack); }
   private toast(p: Player, text: string): void { this.events.push({ ev: { e: 'toast', text, to: p.id } }); }
   private toastAll(text: string, except = 0): void { for (const p of this.players.values()) if (p.id !== except) this.toast(p, text); }
 
@@ -173,20 +187,28 @@ export class GameServer implements BeastWorld {
     const near = (x: number, z: number, r = 3.4): boolean => dist2(p.b.x, p.b.z, x, z) <= r;
     const npc = this.npcs.get(id);
     if (npc && near(npc.x, npc.z) && !npc.inside) {
+      const hail = GREETINGS[npc.def.id]?.[p.cls];
+      if (hail && !p.talk[`hail:${npc.def.id}`]) {
+        p.talk[`hail:${npc.def.id}`] = 1;
+        this.events.push({ ev: { e: 'say', id, name: npc.def.name, text: hail }, x: npc.x, z: npc.z });
+        if (npc.def.shop) this.openShop(p, id, npc);
+        this.trigger(`talk:${npc.def.id}`);
+        return;
+      }
       const d = npc.def, set = this.clock.phase === 'night' && d.lines.night ? d.lines.night : d.lines.day, i = p.talk[d.id] ?? 0;
       p.talk[d.id] = i + 1;
       this.events.push({ ev: { e: 'say', id, name: d.name, text: set[i % set.length] }, x: npc.x, z: npc.z });
       this.sound(`say_${d.voice ?? d.id}_${set === d.lines.night ? 'n' : 'd'}${i % set.length}`, npc.x, npc.y + 1.6, npc.z, 1);
-      if (d.shop) this.events.push({ ev: { e: 'shop', npc: id, to: p.id, stock: SHOPS[d.shop].map((s) => ({ item: s, price: this.price(s) })) } });
+      if (d.shop) this.openShop(p, id, npc);
       this.trigger(`talk:${d.id}`);
       return;
     }
     const q = this.players.get(id);
     if (q && q !== p && q.hp <= 0 && near(q.b.x, q.b.z, 2.6)) { p.revive = { target: id, t: 0 }; return; }
     const t = this.things.get(id);
-    if (!t || !near(t.x, t.z)) return;
+    if (!t || !near(t.x, t.z) || (t.only && t.only !== p.cls)) return;
     if (t.kind === 'gather' && (t.amount ?? 0) > 0) {
-      const g = this.gain(p, t.n as ItemId, t.amount!);
+      const g = this.gain(p, t.n as ItemId, t.amount! + (p.cls === 'farmer' ? 1 : 0));
       if (!g) { this.toast(p, 'You can carry no more of that.'); return; }
       t.amount = 0; t.respawn = this.now + 1200;
       this.toast(p, `${ITEMS[t.n as ItemId].name} ×${g}`);
@@ -206,14 +228,79 @@ export class GameServer implements BeastWorld {
       p.camp = { x: t.x, z: t.z, id };
     }
   }
-  private price(i: ItemId | WeaponId): number { return i in ITEMS ? ITEMS[i as ItemId].price : WEAPONS[i as WeaponId].price; }
+  // --- Trade ---------------------------------------------------------------------------------
+
+  /** The trader a player may deal with, or null when out of reach, indoors or not a trader. */
+  private trader(p: Player, id: number): { n: Npc; shop: string } | null {
+    const n = this.npcs.get(id);
+    if (!n?.def.shop || n.inside || p.hp <= 0 || dist2(p.b.x, p.b.z, n.x, n.z) > 5) return null;
+    if (n.purseDay !== this.clock.day) { n.purseDay = this.clock.day; n.purse = PURSE; }
+    return { n, shop: n.def.shop };
+  }
+  private deal(p: Player, n: Npc): Deal | undefined { const d = p.deals[n.def.id]; return d?.day === this.clock.day ? d : undefined; }
+  private openShop(p: Player, npc: number, n: Npc, again = false): void {
+    const t = this.trader(p, npc); if (!t) return;
+    const d = this.deal(p, n), common = stockOf(t.shop, 'soldier');
+    const sells = (Object.keys(p.inv) as ItemId[]).filter((i) => (p.inv[i] ?? 0) > 0).map((item) => ({ item, price: sellPrice(item, p.cls, t.shop, d) })).filter((q) => q.price > 0);
+    this.events.push({ ev: { e: 'shop', npc, to: p.id, again, purse: n.purse, stock: stockOf(t.shop, p.cls).map((item) => ({ item, price: buyPrice(item, d), rare: common.includes(item) ? undefined : true })), sells, haggle: p.cls === 'merchant' ? { won: d?.won ?? 0, done: d?.done ?? false, sour: d?.sour ?? false } : undefined } });
+  }
   private buy(p: Player, npcId: number, item: ItemId | WeaponId): void {
-    const n = this.npcs.get(npcId), shop = n?.def.shop;
-    if (!n || !shop || !SHOPS[shop].includes(item) || dist2(p.b.x, p.b.z, n.x, n.z) > 5) return;
-    const cost = this.price(item), isW = (WEAPON_IDS as readonly string[]).includes(item);
-    if (isW ? p.weapons.includes(item as WeaponId) : (p.inv[item as ItemId] ?? 0) >= ITEMS[item as ItemId].max) { this.toast(p, 'You have no need of another.'); return; }
+    const t = this.trader(p, npcId);
+    if (!t || !stockOf(t.shop, p.cls).includes(item)) return;
+    const cost = buyPrice(item, this.deal(p, t.n)), isW = (WEAPON_IDS as readonly string[]).includes(item);
+    if (isW ? p.weapons.includes(item as WeaponId) : (p.inv[item as ItemId] ?? 0) >= this.cap(p, item as ItemId)) { this.toast(p, isW ? 'You have no need of another.' : 'You can carry no more of that.'); return; }
     if (!this.take(p, 'coin', cost)) { this.toast(p, 'Not enough coin.'); return; }
-    if (isW) { p.weapons.push(item as WeaponId); p.b.weapon = item as WeaponId; if (item === 'crossbow') this.gain(p, 'bolt', 8); } else this.gain(p, item as ItemId, item === 'bolt' ? 5 : 1);
+    if (isW) { p.weapons.push(item as WeaponId); if (p.hp > 0 && this.can(p)) p.b.weapon = item as WeaponId; if (item === 'crossbow') this.gain(p, 'bolt', 8); } else this.gain(p, item as ItemId, lot(item));
+    this.openShop(p, npcId, t.n, true);
+  }
+  private sell(p: Player, npcId: number, item: ItemId): void {
+    const t = this.trader(p, npcId); if (!t) return;
+    const price = sellPrice(item, p.cls, t.shop, this.deal(p, t.n));
+    if (!price || (p.inv[item] ?? 0) < 1) return;
+    if (price > t.n.purse) { this.toast(p, 'They have no more coin to spend today.'); return; }
+    if (!this.take(p, item, 1)) return;
+    t.n.purse -= price; this.gain(p, 'coin', price);
+    this.openShop(p, npcId, t.n, true);
+  }
+  /** Each push improves the terms, and each is likelier than the last to give offence. */
+  private haggle(p: Player, npcId: number): void {
+    const t = this.trader(p, npcId); if (!t || p.cls !== 'merchant') return;
+    const d = this.deal(p, t.n) ?? { day: this.clock.day, won: 0, done: false, sour: false };
+    if (d.done) return;
+    const speak = (text: string): void => { this.events.push({ ev: { e: 'say', id: npcId, name: t.n.def.name, text }, x: t.n.x, z: t.n.z }); };
+    if (this.rng() < HAGGLE.odds[d.won]) { d.won++; d.done = d.won >= HAGGLE.odds.length; speak(['', 'Fine. A little off, since you ask so nicely.', 'You will have the coat from my back. Go on, then.', 'Enough. That is my last word, and you may tell no one you had it from me.'][d.won]); } else { d.done = d.sour = true; d.won = 0; speak('Do I look like a fool to you? The price has gone up.'); }
+    p.deals[t.n.def.id] = d;
+    this.openShop(p, npcId, t.n, true);
+  }
+
+  // --- Food ----------------------------------------------------------------------------------
+
+  private startCooking(p: Player, recipe: RecipeId): void {
+    if (p.pot) return;
+    const why = this.cannotCook(p, recipe);
+    if (why) this.toast(p, why); else { p.pot = { recipe, t: 0 }; this.sound('fire', p.b.x, p.b.y + 0.5, p.b.z, 0.5); }
+  }
+  private cannotCook(p: Player, recipe: RecipeId): string {
+    if (p.cls !== 'cook') return 'You would only burn it.';
+    if (!this.fireNear(p.b.x, p.b.z, 3.6)) return 'You need a fire to cook on.';
+    const { needs, makes } = RECIPES[recipe];
+    if ((Object.keys(needs) as ItemId[]).some((i) => (p.inv[i] ?? 0) < needs[i]!)) return 'You do not have what that needs.';
+    return (p.inv[recipe] ?? 0) + makes > this.cap(p, recipe) ? 'You can carry no more of that.' : '';
+  }
+  private stepBelly(p: Player, dt: number, speed: number): void {
+    if (p.sated > 0) p.sated = Math.max(0, p.sated - dt);
+    else if (p.net) p.food = Math.max(0, p.food - HUNGER.drain * dt * (speed > 4.5 ? HUNGER.sprint : 1) * (p.cls === 'farmer' ? HUNGER.farmer : 1));
+    const was = p.b.hungry; p.b.hungry = p.food < HUNGER.weak;
+    if (p.b.hungry && !was) this.toast(p, 'You are weak with hunger.');
+    if (p.food === 0 && p.hp > HUNGER.starveFloor) p.hp = Math.max(HUNGER.starveFloor, p.hp - HUNGER.starve * dt);
+    if (!p.pot) return;
+    // Walking off, being hit or losing the fire spoils nothing but the attempt.
+    if (speed > 1 || p.b.act !== 'move' || this.cannotCook(p, p.pot.recipe)) { p.pot = null; this.toast(p, 'You leave the pot.'); return; }
+    if ((p.pot.t += dt) < HUNGER.cookTime) return;
+    const { recipe } = p.pot, { needs, makes } = RECIPES[recipe]; p.pot = null;
+    for (const i of Object.keys(needs) as ItemId[]) this.take(p, i, needs[i]!);
+    this.gain(p, recipe, makes);
+    this.toast(p, `${ITEMS[recipe].name} ×${makes}`);
   }
   private use(p: Player, item: ItemId): void {
     const { b } = p, fx = b.x + Math.sin(b.yaw) * 1.4, fz = b.z + Math.cos(b.yaw) * 1.4;
@@ -221,7 +308,6 @@ export class GameServer implements BeastWorld {
     const spend = (): boolean => { p.useT = this.now + 1.2; return this.take(p, item, 1); };
     switch (item) {
       case 'bandage': if (p.hp < 100 && spend()) p.hp = Math.min(100, p.hp + 45); break;
-      case 'bread': if (spend()) { p.hp = Math.min(100, p.hp + 14); b.st = STAMINA.max; } break;
       case 'oil': if (p.oil < 95 && spend()) p.oil = Math.min(SURVIVAL.lanternOilMax, p.oil + 55); break;
       case 'silver': if (spend()) { p.silver = this.now + 240; this.toast(p, 'The edge takes a pale sheen.'); } break;
       case 'salt': if (spend()) this.thing({ kind: 'ward', x: b.x, z: b.z, ttl: SURVIVAL.wardDuration }); break;
@@ -236,7 +322,13 @@ export class GameServer implements BeastWorld {
         break;
       }
       case 'wood': this.makeCamp(p); break;
-      default: break;
+      default: {
+        const e = ITEMS[item].eat; if (!e) break;
+        if (p.food > 95 && p.hp >= 100 && (e.sated ?? 0) <= p.sated) { this.toast(p, 'You could not eat another bite.'); break; }
+        if (!spend()) break;
+        p.food = Math.min(HUNGER.max, p.food + e.food); p.hp = Math.max(p.hp, Math.min(100, p.hp + e.heal)); p.sated = Math.max(p.sated, e.sated ?? 0); if (e.breath) b.st = STAMINA.max;
+        if (e.sated) this.toast(p, 'Warm all the way through. That will last.');
+      }
     }
   }
   private makeCamp(p: Player): void {
@@ -255,6 +347,7 @@ export class GameServer implements BeastWorld {
     else if (k === 'weather') { this.weather = v as Weather; this.weatherT = 9999; this.wet = v === 'rain' || v === 'storm' ? 1 : v === 'clear' ? 0.15 : 0.5; }
     else if (k === 'tp') { p.b.x = a; p.b.z = c; p.b.y = this.obstacles.ground(a, c) + 0.2; p.b.vx = p.b.vz = 0; this.collision.update(this.foci()); }
     else if (k === 'road') { const r = this.map.terrain.road.at(a); this.devCmd(p, 'tp', r.x, r.z); }
+    else if (k === 'food') { p.food = clamp(a, 0, 100); p.sated = c; }
     else if (k === 'give') this.gain(p, v as ItemId, a || 5);
     else if (k === 'stage') this.stage = a;
     else if (k === 'god') p.hp = 1e6;
@@ -290,10 +383,11 @@ export class GameServer implements BeastWorld {
       let n = dmg, r: 'hit' | 'block' | 'parry' = 'hit';
       const guard = p.b.act === 'block' && Math.abs(wrapAngle(Math.atan2(b.x - p.b.x, b.z - p.b.z) - p.b.yaw)) < 1.1 && o.blockable !== false;
       if (guard) {
-        if (p.b.actT < 0.22) { this.hit(b.id, p.id, 0, b.x, b.y + 1, b.z, 'parry'); this.sound('parry', p.b.x, p.b.y + 1.2, p.b.z, 1); return -1; }
-        n *= WEAPONS[p.b.weapon].blockMul; r = 'block'; p.b.st -= STAMINA.blockHit; p.b.stDelay = 0.8;
+        if (p.b.actT < CLASSES[p.cls].parry) { this.hit(b.id, p.id, 0, b.x, b.y + 1, b.z, 'parry'); this.sound('parry', p.b.x, p.b.y + 1.2, p.b.z, 1); return -1; }
+        n *= WEAPONS[p.b.weapon].blockMul * CLASSES[p.cls].guard; r = 'block'; p.b.st -= STAMINA.blockHit; p.b.stDelay = 0.8;
         if (p.b.st <= 0) { p.b.st = 0; p.b.act = 'stagger'; p.b.actT = 0; n = dmg * 0.7; }
       } else { p.b.act = 'stagger'; p.b.actT = 0; if (o.snuff && p.lantern) { p.lantern = false; this.toast(p, 'Your lantern gutters out.'); } }
+      n *= CLASSES[p.cls].hide;
       this.hurt(p, n); total += n;
       this.hit(p.id, b.id, n, p.b.x, p.b.y + 1.1, p.b.z, r);
       this.sound(r === 'block' ? 'parry' : 'flesh', p.b.x, p.b.y + 1.1, p.b.z, 0.8);
@@ -303,7 +397,7 @@ export class GameServer implements BeastWorld {
   private hit(id: number, by: number, dmg: number, x: number, y: number, z: number, r: 'hit' | 'block' | 'parry' | 'immune'): void { this.events.push({ ev: { e: 'hit', id, by, dmg: Math.round(dmg), x: round(x), y: round(y), z: round(z), r }, x, z }); }
   private hurt(p: Player, n: number): void {
     if (p.hp <= 0) return;
-    p.hp -= n; p.lastHurt = this.now; p.revive = null;
+    p.hp -= n; p.lastHurt = this.now; p.revive = null; p.pot = null;
     if (p.hp <= 0) { p.hp = 0; p.b.act = 'down'; p.b.actT = 0; p.downAt = this.now; p.lantern = false; this.events.push({ ev: { e: 'death', id: p.id } }); this.toastAll(`${p.name} has fallen.`, p.id); }
   }
 
@@ -398,7 +492,8 @@ export class GameServer implements BeastWorld {
     const sp = Math.hypot(b.vx, b.vz);
     p.noiseT -= dt;
     if (sp > 0.5 && p.noiseT < 0) { p.noiseT = TICK_NOISE; this.noise(b.x, b.z, sp > 4.5 ? 24 : sp > 2.5 ? 13 : 4, p.id); }
-    if (p.hp > 0 && this.now - p.lastHurt > 8 && p.hp < 100 && (this.fireNear(b.x, b.z, 5) || this.map.isSanctuary(b.x, b.z))) p.hp = Math.min(100, p.hp + dt * 1.6);
+    if (p.hp > 0 && this.now - p.lastHurt > 8 && p.hp < 100 && !b.hungry && (this.fireNear(b.x, b.z, 5) || this.map.isSanctuary(b.x, b.z))) p.hp = Math.min(100, p.hp + dt * 1.6);
+    if (p.hp > 0) this.stepBelly(p, dt, sp);
     if (p.revive) {
       const q = this.players.get(p.revive.target);
       if (!q || q.hp > 0 || dist2(b.x, b.z, q.b.x, q.b.z) > 2.8 || sp > 1) p.revive = null;
@@ -415,7 +510,7 @@ export class GameServer implements BeastWorld {
     const fire = p.camp ? this.things.get(p.camp.id) : undefined, lit = fire && (fire.l ?? 0) > 0;
     const x = lit ? fire.x + 1.6 : SPAWN.x, z = lit ? fire.z + 1.6 : SPAWN.z;
     p.inv.coin = Math.floor((p.inv.coin ?? 0) / 2);
-    p.hp = 60; p.b = { ...newBody(x, this.obstacles.ground(x, z) + 0.1, z, 0), weapon: p.b.weapon };
+    p.hp = 60; p.food = Math.max(p.food, 35); p.b = { ...newBody(x, this.obstacles.ground(x, z) + 0.1, z, 0), weapon: p.b.weapon, cls: p.cls };
     this.collision.update(this.foci());
     this.toast(p, lit ? 'You wake beside your fire.' : 'You wake in Gravehaven. No one will say who carried you.');
   }
@@ -442,7 +537,7 @@ export class GameServer implements BeastWorld {
     if (!p.struck.size) this.noise(b.x, b.z, 16, p.id);
   }
   private damageBeast(c: Beast, p: Player, dmg: number, weapon: string, silver: boolean, stagger: number): void {
-    const m = c.def.hurt(c, weapon, silver), n = dmg * m;
+    const m = c.def.hurt(c, weapon, silver), n = dmg * m * CLASSES[p.cls].might;
     c.hp -= n;
     this.hit(c.id, p.id, n, c.x, c.y + Math.min(1.3, c.def.height * 0.6), c.z, m < 0.5 ? 'immune' : 'hit');
     this.sound('flesh', c.x, c.y + 1, c.z, m < 0.5 ? 0.35 : 1);
@@ -527,21 +622,22 @@ export class GameServer implements BeastWorld {
 
   private broadcast(): void {
     const evs = this.events; this.events = [];
-    const quest = questState(this.stage, this.map), R = SIM.interestRadius, all: EntityState[] = [];
+    const quest = questState(this.stage, this.map), R = SIM.interestRadius, all: EntityState[] = [], hidden: Partial<Record<ClassId, EntityState[]>> = {};
     const time = Math.round(this.now * 1000);
-    for (const p of this.players.values()) if (p.net) all.push({ id: p.id, k: 'player', x: round(p.b.x), y: round(p.b.y), z: round(p.b.z), yaw: round(p.b.yaw), a: p.b.act === 'move' && p.btn & BTN.crouch ? 'crouch' : p.b.act, at: round(p.b.actT), s: round(Math.hypot(p.b.vx, p.b.vz)), hp: round(p.hp / 100), l: p.lantern ? 1 : 0, n: p.name, w: p.b.weapon, v: p.id });
+    for (const p of this.players.values()) if (p.net) all.push({ id: p.id, k: 'player', x: round(p.b.x), y: round(p.b.y), z: round(p.b.z), yaw: round(p.b.yaw), a: p.b.act === 'move' && p.btn & BTN.crouch ? 'crouch' : p.b.act, at: round(p.b.actT), s: round(Math.hypot(p.b.vx, p.b.vz)), hp: round(p.hp / 100), l: p.lantern ? 1 : 0, n: p.name, w: p.b.weapon, v: p.id, c: p.cls });
     this.beasts.dense.forEach((b) => { if (!b.asleep && !b.hidden) all.push({ id: b.id, k: b.def.kind, x: round(b.x), y: round(b.y), z: round(b.z), yaw: round(b.yaw), a: b.anim, at: round(this.now - b.animAt), s: round(b.speed), hp: round(b.hp / b.def.hp) }); });
     this.npcs.dense.forEach((n, i) => { if (!n.inside) all.push({ id: this.npcs.entities[i], k: 'npc', x: round(n.x), y: round(n.y), z: round(n.z), yaw: round(n.yaw), a: 'move', at: 0, s: n.speed, n: n.def.name, v: n.def.look }); });
     this.things.dense.forEach((t, i) => {
       if (t.kind === 'gather' && !t.amount) return;
-      all.push({ id: this.things.entities[i], k: t.kind, x: round(t.x), y: round(t.y), z: round(t.z), yaw: round(t.yaw), a: t.a, at: round(this.now - t.at), n: t.n, l: t.kind === 'fire' ? round((t.l ?? 0) / SURVIVAL.fireFuelMax) : undefined });
+      (t.only ? (hidden[t.only] ??= []) : all).push({ id: this.things.entities[i], k: t.kind, x: round(t.x), y: round(t.y), z: round(t.z), yaw: round(t.yaw), a: t.a, at: round(this.now - t.at), n: t.n, l: t.kind === 'fire' ? round((t.l ?? 0) / SURVIVAL.fireFuelMax) : undefined });
     });
-    const party = [...this.players.values()].map((p) => ({ id: p.id, name: p.name, hp: round(p.hp / 100), x: Math.round(p.b.x), z: Math.round(p.b.z), down: p.hp <= 0 }));
+    const party = [...this.players.values()].map((p) => ({ id: p.id, name: p.name, cls: p.cls, hp: round(p.hp / 100), x: Math.round(p.b.x), z: Math.round(p.b.z), down: p.hp <= 0 }));
     for (const p of this.players.values()) {
       if (!p.net) continue;
       const { b } = p;
-      const self: SelfState = { id: p.id, ack: p.ack, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, hp: p.hp, st: b.st, stDelay: b.stDelay, act: b.act, actT: b.actT, dirX: b.dirX, dirZ: b.dirZ, yaw: b.yaw, grounded: b.grounded, prevBtn: b.prevBtn, oil: p.oil, lantern: p.lantern, weapon: b.weapon, weapons: p.weapons, inv: p.inv };
-      const ents = all.filter((e) => e.id !== p.id && (e.x - b.x) ** 2 + (e.z - b.z) ** 2 < (e.k === 'gather' || e.k === 'clue' ? 45 * 45 : R * R));
+      const self: SelfState = { id: p.id, ack: p.ack, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, hp: p.hp, st: b.st, stDelay: b.stDelay, act: b.act, actT: b.actT, dirX: b.dirX, dirZ: b.dirZ, yaw: b.yaw, grounded: b.grounded, prevBtn: b.prevBtn, oil: p.oil, lantern: p.lantern, weapon: b.weapon, weapons: p.weapons, inv: p.inv, cls: p.cls, food: round(p.food), sated: Math.ceil(p.sated), hungry: b.hungry, cooking: p.pot ? round(p.pot.t / HUNGER.cookTime) : undefined };
+      // What only one calling can see is never sent to the others, so no altered client can reveal it.
+      const ents = (hidden[p.cls] ? all.concat(hidden[p.cls]!) : all).filter((e) => e.id !== p.id && (e.x - b.x) ** 2 + (e.z - b.z) ** 2 < (e.k === 'gather' || e.k === 'clue' ? 45 * 45 : R * R));
       p.net.send({ t: 'snap', tick: this.tickNo, time, self, ents, world: { t: this.clock.t, day: this.clock.day, weather: this.weather, wet: round(this.wet), gate: this.gateOpen }, quest, party });
       const mine = evs.filter((v) => ('to' in v.ev && v.ev.to ? v.ev.to === p.id : v.x === undefined || (v.x - b.x) ** 2 + (v.z! - b.z) ** 2 < 420 * 420)).map((v) => v.ev);
       if (mine.length) p.net.send({ t: 'events', ev: mine });

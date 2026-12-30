@@ -6,7 +6,7 @@
 import { Bot } from '../tests/unit/harness';
 import { loopbackPair } from '@nocturne/engine/networking/transport';
 import { initPhysics } from '@nocturne/engine/physics/physics';
-import { BTN, type ServerMsg } from '@tln/shared/protocol';
+import { BTN, PROTOCOL_VERSION, type ServerMsg } from '@tln/shared/protocol';
 import { GameServer } from '@tln/game/sim/gameServer';
 import { WorldMap } from '@tln/game/world/worldMap';
 
@@ -14,7 +14,7 @@ const seeds = Number(process.argv[2] ?? 3), camp = process.argv.includes('camp')
 await initPhysics();
 for (let seed = 1; seed <= seeds; seed++) {
   const s = new GameServer(map, { seed: seed * 7919, dev: true }), [a, b] = loopbackPair<unknown, ServerMsg>(); s.connect(b); const bot = new Bot(a as never), t0 = performance.now();
-  a.send({ t: 'join', v: 1, name: 'Bot' }); for (let i = 0; i < 4; i++) { await turn(); s.tick(); }
+  a.send({ t: 'join', v: PROTOCOL_VERSION, name: 'Bot' }); for (let i = 0; i < 4; i++) { await turn(); s.tick(); }
   bot.net.send({ t: 'dev', cmd: 'time', a: 0.001 }); bot.net.send({ t: 'dev', cmd: 'tp', a: 0, b: -112 }); bot.net.send({ t: 'dev', cmd: 'give wood', a: 12 }); await turn();
   let along = 55, deaths = 0, dmg = 0, duskAt = -1, dawnAt = -1, arrive = -1, stuck = 0, last = 0, lit = false; const seen: Record<string, number> = {};
   for (let k = 0; k < 30 * 60 * 80 && arrive < 0; k++) {

@@ -14,6 +14,26 @@ Prepare in Gravehaven, travel, investigate, choose ground before dusk, survive, 
 
 Creatures obey daylight inside their own behaviour (`hound.wild`, `warden.rule`, `voice.veil`), not through a spawn timer.
 
+## Callings
+
+Each character has one calling, chosen on the title screen and kept for good. Solo and each server remember one character per calling. The numbers are in `classes/classes.ts`.
+
+| Calling | Only it can | Arms |
+|---|---|---|
+| Soldier | Deal 25% more damage, take 15% less, guard and parry better, tire less in a fight | Sword and crossbow |
+| Merchant | Sell for 60% of worth instead of 40%, haggle, see extra goods, carry half as much again | Knife |
+| Farmer | See and gather herbs, roots, berries and mushrooms, gather one more of everything, hunger more slowly | Axe |
+| Cook | Turn ingredients into meals at a lit fire | Knife |
+
+- **Haggling** is push-your-luck, once a day with each trader: 85%, 65%, then 42%. Each win is worth 5% both ways. A failure raises prices by 15% until tomorrow.
+- **Trade goods** (pepper, wine, pilgrim badges) sell for 1.9 times their worth in the town they do not come from.
+- **Traders** spend at most 160 coin a day. A unit test checks that nothing can be bought and resold at a profit in one town.
+- **Forage** is sent only to farmers. Other clients never learn that it exists.
+
+## Hunger
+
+The belly empties in 52 minutes, faster when running. Below 20% breath returns slowly and rest does not heal. At zero, health drains to 25 and stops. Bread fills a quarter. A cooked meal heals 30 to 80, fills up to 90%, and stops hunger entirely for 4 to 16 minutes.
+
 ## Survival
 
 - **Fire** costs 3 wood and burns 112 s per piece. A full pack lasts from dusk to dawn in dry weather. Rain burns it 1.5 times faster and a storm 2.2 times.

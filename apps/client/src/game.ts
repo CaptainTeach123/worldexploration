@@ -17,7 +17,7 @@ import { BELT, Hud, touchControls } from './ui/hud';
 import type { Stage } from './view/stage';
 import { buildThing, Specks } from './view/things';
 
-const BINDS: Record<string, string[]> = { fwd: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], sprint: ['ShiftLeft'], crouch: ['KeyC', 'ControlLeft'], walk: ['AltLeft'], jump: ['KeyV'], dodge: ['Space'], light: ['Mouse0'], heavy: ['KeyR', 'Mouse1'], block: ['Mouse2'], interact: ['KeyE'], lantern: ['KeyF'], camp: ['KeyB'], swap: ['KeyQ'], journal: ['Tab', 'KeyJ'], debug: ['F3'] };
+const BINDS: Record<string, string[]> = { fwd: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], sprint: ['ShiftLeft'], crouch: ['KeyC', 'ControlLeft'], walk: ['AltLeft'], jump: ['KeyV'], dodge: ['Space'], light: ['Mouse0'], heavy: ['KeyR', 'Mouse1'], block: ['Mouse2'], interact: ['KeyE'], lantern: ['KeyF'], camp: ['KeyB'], swap: ['KeyQ'], journal: ['Tab', 'KeyJ'], cook: ['KeyG'], debug: ['F3'] };
 interface View { actor?: Actor; thing?: THREE.Group; light?: LightSource; kind: string; step: number; last: ActorState }
 const MONSTER = new Set(['hound', 'warden', 'voice']);
 
@@ -34,20 +34,20 @@ export class Game {
   private readonly res = new DynamicResolution(); private readonly touch: HTMLElement; private debug = false; private pingT = 0; private breathT = 0; private running = true; private intro = 1;
 
   constructor(readonly stage: Stage, readonly cast: Cast, readonly s: Session, ui: HTMLElement, canvas: HTMLCanvasElement, o: { audio: AudioEngine | null; touch: boolean; adaptive: boolean }) {
-    this.audio = o.audio; this.hud = new Hud(ui, o.touch); this.input = new Input(canvas, BINDS); this.adaptive = o.adaptive;
+    this.audio = o.audio; this.hud = new Hud(ui, o.touch); this.input = new Input(canvas, BINDS); this.adaptive = o.adaptive; this.touching = o.touch;
     ui.classList.toggle('isTouch', o.touch);
     this.touch = touchControls(ui, { stick: (x, y) => { this.input.stickX = x; this.input.stickY = y; }, look: (x, y) => { this.input.lookX += x; this.input.lookY += y; }, press: (c) => this.input.press(c), release: (c) => this.input.release(c) });
     this.touch.classList.toggle('on', o.touch); this.hud.root.before(this.touch);
     stage.renderer.scene.add(this.specks.mesh);
     if (!o.touch) canvas.addEventListener('click', () => { if (!this.hud.open) this.input.lock(); });
-    this.hud.onUse = (item) => s.net.send({ t: 'use', item }); this.hud.onEquip = (weapon) => s.net.send({ t: 'equip', weapon }); this.hud.onClose = () => { this.input.enabled = true; if (!o.touch) this.input.lock(); };
+    this.hud.onUse = (item) => s.net.send({ t: 'use', item }); this.hud.onEquip = (weapon) => s.net.send({ t: 'equip', weapon }); this.hud.onCook = (recipe) => s.net.send({ t: 'cook', recipe }); this.hud.onGive = (to, item) => s.net.send({ t: 'give', to, item }); this.hud.stock = (i) => s.snap?.self.inv[i] ?? 0; this.hud.onClose = () => { this.input.enabled = true; if (!o.touch) this.input.lock(); };
     s.controls = () => this.command();
     s.events.on('game', (e) => this.onEvent(e));
     // Thunder follows the flash at the speed of sound.
     stage.onThunder = (m) => { setTimeout(() => this.audio?.flat('stomp', 0.75 - m / 1600, 0.3), (m / 343) * 1000); };
     if (this.audio) this.audio.occlusion = (x, y, z) => { const c = stage.renderer.camera.position, d = Math.hypot(x - c.x, y - c.y, z - c.z); if (d < 1 || d > 90) return d > 90 ? 0.5 : 0; return s.col.phys.raycast(c.x, c.y, c.z, (x - c.x) / d, (y - c.y) / d, (z - c.z) / d, d) < d - 1 ? 0.75 : 0; };
   }
-  private readonly adaptive: boolean;
+  private readonly adaptive: boolean; private touching = false;
   stop(): void { this.running = false; this.hud.root.remove(); this.touch.remove(); }
 
   private command(): { mx: number; mz: number; yaw: number; btn: number } {
@@ -64,7 +64,7 @@ export class Game {
     else if (e.e === 'say') hud.speak(e.name, e.text, now); else if (e.e === 'toast') hud.toast(e.text); else if (e.e === 'lore') hud.toast('Your journal has a new line.');
     else if (e.e === 'hit') { this.specks.burst(e.x, e.y, e.z, e.r === 'hit' ? 16 : 12, e.r === 'hit' ? 'blood' : e.r === 'immune' ? 'dust' : 'spark'); if (e.id === this.s.id && e.r === 'hit') { this.hurt = 1; this.shake = 0.45; } else if (e.by === this.s.id) this.shake = Math.max(this.shake, 0.12); if (e.r === 'immune' && e.by === this.s.id) hud.toast('The blow finds almost nothing.'); }
     else if (e.e === 'death') { const v = this.views.get(e.id); if (v && MONSTER.has(v.kind)) this.specks.burst(v.last.x, v.last.y + 1, v.last.z, 60, 'dust'); }
-    else if (e.e === 'shop') { const n = this.s.remotes.get(e.npc)?.state.n ?? 'Trade'; document.exitPointerLock?.(); this.input.enabled = false; hud.onBuy = (item) => this.s.net.send({ t: 'buy', npc: e.npc, item }); hud.shop(n, e.stock, () => this.s.snap?.self.inv.coin ?? 0); }
+    else if (e.e === 'shop') { const n = this.s.remotes.get(e.npc)?.state.n ?? 'Trade'; const { net } = this.s, { npc } = e; hud.onBuy = (item) => net.send({ t: 'buy', npc, item }); hud.onSell = (item) => net.send({ t: 'sell', npc, item }); hud.onHaggle = () => net.send({ t: 'haggle', npc }); if (hud.shop(n, e, () => this.s.snap?.self.inv.coin ?? 0) && !e.again) { document.exitPointerLock?.(); this.input.enabled = false; } }
     else if (e.e === 'phase') { if (e.phase === 'dusk') hud.toast('The birds have stopped.'); if (e.phase === 'day') hud.toast('Dawn.'); }
   }
 
@@ -72,7 +72,7 @@ export class Game {
     let v = this.views.get(e.id);
     if (v) return v;
     v = { kind: e.k, step: 0, last: { x: e.x, y: e.y, z: e.z, yaw: e.yaw, speed: 0, act: e.a, actT: 0, lantern: false } };
-    if (e.k === 'player' || e.k === 'npc' || MONSTER.has(e.k)) { v.actor = this.cast.spawn(e.k, e.v ?? 0); this.stage.renderer.scene.add(v.actor.root); } else { v.thing = buildThing(this.stage.lib, e.k, e.n ?? '', e.id); v.thing.position.set(e.x, e.y, e.z); v.thing.rotation.y = e.yaw; this.stage.renderer.scene.add(v.thing); }
+    if (e.k === 'player' || e.k === 'npc' || MONSTER.has(e.k)) { v.actor = this.cast.spawn(e.k, e.v ?? 0, e.c); this.stage.renderer.scene.add(v.actor.root); } else { v.thing = buildThing(this.stage.lib, e.k, e.n ?? '', e.id); v.thing.position.set(e.x, e.y, e.z); v.thing.rotation.y = e.yaw; this.stage.renderer.scene.add(v.thing); }
     if (e.k === 'fire') v.light = this.stage.pool.add({ x: e.x, y: e.y + 0.75, z: e.z, g: 0.48, b: 0.15, intensity: 26, radius: 20, flicker: 0.3, priority: 12, air: 0.28 });
     if (e.k === 'clue') v.light = this.stage.pool.add({ x: e.x, y: e.y + 0.6, z: e.z, intensity: 4, radius: 5, flicker: 0.2, air: 0.6 });
     this.views.set(e.id, v);
@@ -92,7 +92,7 @@ export class Game {
     const { self } = snap, b = s.body, ground = (x: number, z: number): number => stage.map.height(x, z), bridge = stage.map.terrain.bridge, onDeck = Math.hypot(s.view.x - bridge.x, s.view.z - bridge.z) < 28;
 
     // Local character.
-    if (!this.me) { const a = this.cast.spawn('player', s.id); this.me = { actor: a, kind: 'player', step: 0, last: { x: 0, y: 0, z: 0, yaw: 0, speed: 0, act: 'move', actT: 0, lantern: false }, light: stage.pool.add({ x: 0, y: 0, z: 0, intensity: 24, radius: 16, flicker: 0.1, priority: 60, air: 0.22, on: false }) }; stage.renderer.scene.add(a.root); }
+    if (!this.me) { const a = this.cast.spawn('player', s.id, self.cls); this.touch.classList.toggle('isCook', self.cls === 'cook'); this.me = { actor: a, kind: 'player', step: 0, last: { x: 0, y: 0, z: 0, yaw: 0, speed: 0, act: 'move', actT: 0, lantern: false }, light: stage.pool.add({ x: 0, y: 0, z: 0, intensity: 24, radius: 16, flicker: 0.1, priority: 60, air: 0.22, on: false }) }; stage.renderer.scene.add(a.root); }
     const speed = self.hp > 0 ? Math.hypot(b.vx, b.vz) : 0, crouch = input.held('crouch') && b.act === 'move';
     this.pose(this.me, { x: s.view.x, y: s.view.y, z: s.view.z, yaw: s.view.yaw, speed, act: self.hp > 0 ? b.act : 'down', actT: self.hp > 0 ? b.actT : self.actT, lantern: self.lantern, weapon: self.weapon, crouch }, dt, onDeck ? null : ground, true);
 
@@ -112,7 +112,7 @@ export class Game {
     // Interaction.
     this.target = null; let bd = 3.3;
     if (self.hp > 0) for (const r of s.remotes.values()) { const e = r.state; if (!(e.k === 'npc' || e.k === 'clue' || e.k === 'gather' || e.k === 'fire' || (e.k === 'player' && (e.hp ?? 1) <= 0))) continue; const dx = r.pose.x - s.view.x, dz = r.pose.z - s.view.z, d = Math.hypot(dx, dz) - (d2(dx, dz, this.yaw) ? 0.7 : 0); if (d < bd) { bd = d; this.target = e; } }
-    this.hud.setPrompt(this.target && !this.hud.open && !this.hud.speaking ? promptFor(this.target) : null);
+    this.hud.setPrompt(this.target && !this.hud.open && !this.hud.speaking ? promptFor(this.target) + (this.target.k === 'fire' && self.cls === 'cook' && !this.touching ? ' · G to cook' : '') : null);
     this.keys();
 
     this.camera(dt, self.hp > 0 ? 1.55 : 0.7);
@@ -141,13 +141,14 @@ export class Game {
   }
   private keys(): void {
     const { input: i, s, hud } = this;
-    if (i.hit('journal')) { if (hud.open) hud.close(); else { document.exitPointerLock?.(); i.enabled = false; hud.journal(s.lore, s.snap!.self, s.snap!.quest); } }
+    if (i.hit('journal')) { if (hud.open) hud.close(); else { document.exitPointerLock?.(); i.enabled = false; hud.journal(s.lore, () => s.snap!.self, s.snap!.quest, () => s.snap!.party.filter((p) => p.id !== s.id && !p.down && Math.hypot(p.x - s.view.x, p.z - s.view.z) < 4.5)); } }
     if (i.hit('debug')) { this.debug = !this.debug; hud.dbg.classList.toggle('hidden', !this.debug); }
     if (!i.enabled) return;
     if (i.hit('interact') && this.target) { const id = this.target.id; s.net.send({ t: 'interact', id }); }
     if (i.hit('lantern')) s.net.send({ t: 'lantern' }); if (i.hit('camp')) s.net.send({ t: 'camp' });
+    if (i.hit('cook') && s.snap!.self.cls === 'cook') { document.exitPointerLock?.(); i.enabled = false; hud.cookery(() => s.snap!.self); }
     if (i.hit('swap')) { const w = s.snap!.self.weapons, n = w[(w.indexOf(s.snap!.self.weapon) + 1) % w.length]; s.net.send({ t: 'equip', weapon: n }); }
-    BELT.forEach((item, k) => { if (this.input.hit(`slot${k}`)) s.net.send({ t: 'use', item }); });
+    BELT.slice(0, 10).forEach((item, k) => { if (this.input.hit(`slot${k}`)) s.net.send({ t: 'use', item }); });
   }
   private camera(dt: number, h: number): void {
     const c = this.stage.renderer.camera, { view } = this.s, cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), ox = view.x - cy * 0.42, oy = view.y + h, oz = view.z + sy * 0.42;
@@ -160,7 +161,7 @@ export class Game {
     this.me!.actor!.root.visible = this.camD > 0.85;
   }
 }
-BELT.forEach((_, k) => { BINDS[`slot${k}`] = [`Digit${k + 1}`]; });
+BELT.slice(0, 10).forEach((_, k) => { BINDS[`slot${k}`] = [`Digit${(k + 1) % 10}`]; });
 const d2 = (dx: number, dz: number, yaw: number): boolean => dx * Math.sin(yaw) + dz * Math.cos(yaw) > 0;
 function promptFor(e: EntityState): string { return e.k === 'npc' ? `Speak with ${e.n}` : e.k === 'clue' ? `Read: ${CLUES[e.n!].title}` : e.k === 'gather' ? `Gather ${ITEMS[e.n as ItemId].name.toLowerCase()}` : e.k === 'fire' ? 'Feed the fire' : `Help ${e.n} up`; }
 export { GATE, SOUNDS };

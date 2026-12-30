@@ -5,7 +5,7 @@ import { Predictor } from '@nocturne/engine/networking/prediction';
 import type { Transport } from '@nocturne/engine/networking/transport';
 import { SIM } from '@tln/shared/config';
 import { damp, lerp, wrapAngle } from '@tln/shared/math';
-import { PROTOCOL_VERSION, type ClientMsg, type EntityState, type GameEvent, type InputCmd, type SelfState, type ServerMsg } from '@tln/shared/protocol';
+import { PROTOCOL_VERSION, type ClassId, type ClientMsg, type EntityState, type GameEvent, type InputCmd, type SelfState, type ServerMsg } from '@tln/shared/protocol';
 import { CollisionWorld } from '@tln/game/sim/collision';
 import { copyBody, stepBody, type Body, type MoveFn } from '@tln/game/sim/movement';
 import type { WorldMap } from '@tln/game/world/worldMap';
@@ -13,7 +13,7 @@ import type { WorldMap } from '@tln/game/world/worldMap';
 export type Snapshot = Extract<ServerMsg, { t: 'snap' }>;
 export interface Remote { state: EntityState; buf: PoseBuffer; pose: Pose; seen: number; /** Local time at which the current act began. */ actStart: number }
 
-const bodyOf = (s: SelfState): Body => ({ x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, st: s.st, stDelay: s.stDelay, act: s.act, actT: s.actT, dirX: s.dirX, dirZ: s.dirZ, yaw: s.yaw, grounded: s.grounded, prevBtn: s.prevBtn, weapon: s.weapon });
+const bodyOf = (s: SelfState): Body => ({ x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, st: s.st, stDelay: s.stDelay, act: s.act, actT: s.actT, dirX: s.dirX, dirZ: s.dirZ, yaw: s.yaw, grounded: s.grounded, prevBtn: s.prevBtn, weapon: s.weapon, cls: s.cls, hungry: s.hungry });
 
 /** One connection to a game: prediction for the local player and interpolation for everyone else. */
 export class Session {
@@ -37,7 +37,7 @@ export class Session {
     this.loop = new FixedLoop(SIM.dt, () => this.step());
     net.onMessage = (m) => this.receive(m); net.onClose = (why) => this.events.emit('closed', why);
   }
-  join(name: string, token?: string): void { this.net.send({ t: 'join', v: PROTOCOL_VERSION, name, token }); }
+  join(name: string, token?: string, cls?: ClassId): void { this.net.send({ t: 'join', v: PROTOCOL_VERSION, name, token, cls }); }
   set controls(f: Session['input']) { this.input = f; }
   get body(): Body | null { return this.pred?.state ?? null; }
 

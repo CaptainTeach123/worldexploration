@@ -53,6 +53,21 @@ export const STAMINA = {
   blockHit: 24,
 } as const;
 
+export const HUNGER = {
+  max: 100,
+  /** Lost per second. An empty belly takes a little longer than one full day and night. */
+  drain: 100 / (52 * 60),
+  /** Running empties it faster. */
+  sprint: 1.6,
+  farmer: 0.75,
+  /** Below this, breath returns slowly and rest does not heal. */
+  weak: 20,
+  weakRegen: 0.55,
+  /** Health lost per second at zero, and the point where that stops. Hunger wears you down but never kills. */
+  starve: 0.12, starveFloor: 25,
+  cookTime: 4,
+} as const;
+
 export const SURVIVAL = {
   lanternOilMax: 100,
   /** Oil per second. A full lantern lasts a little less than one night. */

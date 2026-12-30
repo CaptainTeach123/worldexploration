@@ -7,6 +7,7 @@
 - **`normalMap` scales everything you give it.** Mix added relief in after scaling, or flattening a puddle also flattens its ripples.
 - **One bad pixel becomes a glowing ball.** On WebGPU a forest material gives a non-finite value at a rare pixel, and bloom spreads it. The scene colour is therefore limited before any post pass. Comparisons with `step` do not detect NaN reliably, so clamp and compare pictures instead.
 - **Capture WebGPU frames with `toBlob` straight after `render()`.** `drawImage` from the canvas is black in headless Chromium. Capture before `__compose` returns, because it removes its actors.
+- **Every wait during the start needs an end.** An unanswered IndexedDB request, or an `AudioContext` that throws, left players on "Opening the gate…" for ever. Storage now gives up after 2 s, sound is optional, and faults are shown on screen. Test the start with broken storage and sound, not only with a healthy browser.
 - **Exponential fog integrals divide by the ray's slope.** Keep the slope away from zero or a line appears at the horizon.
 - **Rough surfaces turned white at a distance** because three reflects ambient light at grazing angles without occlusion. Isolate lights one at a time to find such things, rather than guessing.
 - **A wrong threshold can look like a style.** Puddles covered nearly all paving for days of work, and read as "pale stone". Three fixes treated the symptom. Giving puddles a true reflection made the mistake obvious. When a surface looks wrong, draw its masks.

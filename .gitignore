@@ -4,3 +4,4 @@ dist
 /data
 /tests/visual/output
 .vite
+.claude/worktrees

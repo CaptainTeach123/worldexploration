@@ -1,10 +1,11 @@
+import type { ItemId } from '@tln/shared/protocol';
 import { makeRng, range } from '@tln/shared/math';
 import type { Settlement } from './gravehaven';
 import type { Terrain } from './terrain';
 import { toWorld, type LightSpot, type Placement, type Poi } from './types';
 
 export interface Territory { id: string; creature: 'hound' | 'warden' | 'voice'; x: number; z: number; radius: number }
-export interface GatherSpot { x: number; z: number; item: 'wood' | 'rowan'; n: number }
+export interface GatherSpot { x: number; z: number; item: ItemId; n: number }
 export interface ClueSpot { id: string; x: number; z: number }
 
 /** Landmarks of the Wychwood, all positioned relative to the road so that they stay reachable. */
