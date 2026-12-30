@@ -8,7 +8,7 @@ using UnityEngine;
 namespace LongNight.Characters
 {
     /// <summary>Makes people and beasts. The game finds it by its method <see cref="Load"/>.</summary>
-    public sealed class CharacterFactory : ICharacterFactory
+    public sealed class CharacterFactory : ICharacterFactory, IGearSource
     {
         private readonly CharacterLibrary _library;
         private readonly Dictionary<string, Skeleton> _rigs;
@@ -46,12 +46,19 @@ namespace LongNight.Characters
             bool town = kind == "npc"; string model = Models.Of(kind, look, out int number), trade = town ? Models.TradeOf(number) : ""; Cast cast = Cast.Of(number, seed);
             if (!_models.TryGetValue(model, out CharacterLibrary.Model? m)) { Tell($"There is no model for {kind} {look}. Choose Long Night > Build Everything."); foreach (CharacterLibrary.Model any in _models.Values) { m = any; model = any.kind; break; } }
             GameObject body = UnityEngine.Object.Instantiate(m!.prefab!); body.name = $"{model} {seed}";
-            var figure = Figures.Make(model, kind == "npc" ? number * 7 + seed : seed, _rigs, _clips); if (figure is Humanoid h) h.Trade = trade;
+            var figure = Figures.Make(model, kind == "npc" ? number * 7 + seed : seed, _rigs, _clips); if (figure is Humanoid h) { h.Trade = trade; h.Wears = town ? cast.Wears : ""; }
             // The second layer is that of the light which draws the edges of people. See Game/World/Atmosphere.cs.
             foreach (SkinnedMeshRenderer r in body.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { r.renderingLayerMask |= 1u << 1; if (town && model == cast.Body) r.sharedMaterial = Dyed(r.sharedMaterial, cast); }
             float scale = town ? cast.Stature : 1; BoneBinding? bones = BoneBinding.Make(body, figure.Bones, out string problem); if (bones != null && town) Build(bones, figure.Bones.Rig, cast);
             if (bones == null) Tell($"{model} stands still, because {problem}. Select Assets/LongNight/Art/Characters/{model}.fbx, choose Reimport, and then Long Night > Build Everything.");
-            return new CharacterView(body, figure, bones, _ground, this, kind == "npc" && (number == 5 || number == 6) ? "spear" : "", scale, kind == "npc", seed);
+            return new CharacterView(body, figure, bones, _ground, this, kind == "npc" && (number == 5 || number == 6) ? "spear" : "", scale, kind == "npc", seed, town && Cast.IsNameless(number));
+        }
+
+        public Transform? Make(string gear, Transform parent)
+        {
+            if (!TryGear(gear, out CharacterLibrary.Gear g)) { Tell($"There is no model for \"{gear}\". Choose Long Night > Build Everything."); return null; }
+            var o = new GameObject(gear) { layer = Layer }; o.transform.SetParent(parent, false); o.AddComponent<MeshFilter>().sharedMesh = g.mesh;
+            MeshRenderer r = o.AddComponent<MeshRenderer>(); r.sharedMaterials = g.materials; r.motionVectorGenerationMode = MotionVectorGenerationMode.Object; return o.transform;
         }
 
         private readonly Dictionary<(string, int, int), Material> _dyed = new Dictionary<(string, int, int), Material>();

@@ -38,6 +38,9 @@ namespace LongNight.Play
             }
         }
 
+        /// <summary>The bells of the day hang in the cathedral, and ring by the clock.</summary>
+        private void Ring(TownDay.Ringing bell) => _t.Sound.PlayLayer(new Layer("bell_toll", bell.Loud, bell.Pitch), Space.Point(0, 60, 34), 1);
+
         private void Fell(int id)
         {
             Actor? a = _stage.Find(id, _session.Id);

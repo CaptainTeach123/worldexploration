@@ -47,6 +47,8 @@ namespace LongNight.Play
         private readonly Danger _danger = new Danger();
         private readonly Action<WildLife?>? _showWild;
         private readonly Wilds _wilds;
+        private readonly Streets _streets;
+        private readonly CrowdStage _crowd;
         private readonly Surroundings _places;
         private readonly Queue<(TrophyId Id, int Degree)> _trophies = new Queue<(TrophyId, int)>();
         private readonly List<PartyMember> _near = new List<PartyMember>();
@@ -82,6 +84,10 @@ namespace LongNight.Play
             _showTown = WorldExtras.TownOf(tools.World);
             _showWild = WorldExtras.WildOf(tools.World);
             _wilds = new Wilds(session);
+            _streets = new Streets(session);
+            _streets.Rings += Ring;
+            _stage.Streets = _streets;
+            _crowd = new CrowdStage(_stage, tools.Characters);
             ConnectPages();
             tools.Interface.Hud.Reset();
         }
@@ -138,7 +144,10 @@ namespace LongNight.Play
 
             Vector3 player = Space.Point(_session.View);
             _t.Specks.Ground((float)_session.View.Y);
+            _streets.Step(paused ? 0 : dt);
             _stage.Step(_session, now, _intent.Yaw, distance < 28, dt);
+            _crowd.Step(_streets.Crowd, player + Vector3.up * 1.5f, dt);
+            if (_town != null) _town.Also = _streets.Crowd?.Doors;
             _town?.Step(player, dt);
             _wilds.Step(paused ? 0 : dt);
             _showWild?.Invoke(_wilds.Life);
@@ -182,6 +191,7 @@ namespace LongNight.Play
             _t.Veils.ClearAll();
             _picture.Dispose();
             _town?.Dispose();
+            _crowd.Dispose();
             _stage.Dispose();
             _session.Dispose();
         }
