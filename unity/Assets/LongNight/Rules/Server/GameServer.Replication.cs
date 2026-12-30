@@ -15,7 +15,13 @@ namespace LongNight.Rules
         private readonly List<QueuedEvent> _events = new List<QueuedEvent>();
         private readonly List<EntityState> _shown = new List<EntityState>(), _nearby = new List<EntityState>();
         /// <summary>What only one calling can see, by calling.</summary>
-        private readonly List<EntityState>[] _shownOnlyTo = { new List<EntityState>(), new List<EntityState>(), new List<EntityState>(), new List<EntityState>() };
+        private readonly List<EntityState>[] _shownOnlyTo = ListsForCallings();
+        private static List<EntityState>[] ListsForCallings()
+        {
+            var lists = new List<EntityState>[Names.Callings.All.Count];
+            for (int i = 0; i < lists.Length; i++) lists[i] = new List<EntityState>();
+            return lists;
+        }
         private readonly List<GameEvent> _heard = new List<GameEvent>();
 
         /// <summary>An event waiting for the end of the tick, and who should hear of it.</summary>
@@ -63,7 +69,7 @@ namespace LongNight.Rules
             for (int i = 0; i < party.Length; i++)
             {
                 ServerPlayer p = _players[i];
-                party[i] = new PartyMember(p.Id, p.Name, p.CallingId, GameMath.RoundTo(p.Health / 100), (int)GameMath.RoundHalfUp(p.Body.X), (int)GameMath.RoundHalfUp(p.Body.Z), !p.IsUp);
+                party[i] = new PartyMember(p.Id, p.Name, p.CallingId, GameMath.RoundTo(p.Share), (int)GameMath.RoundHalfUp(p.Body.X), (int)GameMath.RoundHalfUp(p.Body.Z), !p.IsUp);
             }
 
             TelegraphState[] telegraphs = DescribeTelegraphs();
@@ -121,10 +127,14 @@ namespace LongNight.Rules
                 Health = p.Health, Oil = p.Oil, LanternLit = p.LanternLit, Food = GameMath.RoundTo(p.Food), Sated = (int)Math.Ceiling(p.Sated),
                 Cooking = p.Cooking == null ? (double?)null : GameMath.RoundTo(p.CookingTime / Hunger.CookTime),
                 Owed = GameMath.RoundTo(p.Owed.Amount, 10), Mending = GameMath.RoundTo(p.Mending, 10), TimeLeft = p.IsUp ? (double?)null : GameMath.RoundTo(Math.Max(0, TimeLeft(p)), 10),
+                Mana = p.Mana, SpellWait = WaitFor(p.SpellReadyAt), AuraWait = WaitFor(p.AuraReadyAt), Answered = p.Answered,
                 Trophies = c.Owned, Worn = c.Worn, Rites = _charms.RitesOf(p), Tracks = _charms.TracksFor(p),
                 IsSpared = c.Grace > 0 || c.CrownUntil > Now, IsOverlooked = c.IsOverlooked, IsUnderPact = c.PactUntil > Now, IsResting = p.IsResting,
             };
         }
+
+        /// <summary>Rounded up, so that nobody is told too soon that the time has come.</summary>
+        private double WaitFor(double time) => Math.Ceiling(Math.Max(0, time - Now) * 10) / 10;
 
         private EntityState[] EntitiesNear(ServerPlayer p)
         {
@@ -166,8 +176,9 @@ namespace LongNight.Rules
             Body b = p.Body;
             EntityState e = At(p.Id, EntityKind.Player, b.X, b.Y, b.Z, b.Yaw, 100);
             e.Animation = b.Action == ActionId.Move && ((p.Held & Buttons.Crouch) != 0 || p.IsResting) ? "crouch" : b.Action.Name();
-            e.AnimationTime = GameMath.RoundTo(b.ActionTime); e.Speed = GameMath.RoundTo(b.Speed); e.Health = GameMath.RoundTo(p.Health / 100);
+            e.AnimationTime = GameMath.RoundTo(b.ActionTime); e.Speed = GameMath.RoundTo(b.Speed); e.Health = GameMath.RoundTo(p.Share);
             e.Light = p.LanternLit ? 1 : 0; e.Name = p.Name; e.Weapon = b.Weapon; e.Look = p.Id; e.Calling = p.CallingId;
+            if (p.CallingId == CallingId.Professor) e.Aura = b.Aura;
             return e;
         }
 

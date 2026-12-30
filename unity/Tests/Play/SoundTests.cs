@@ -138,7 +138,10 @@ namespace LongNight.Play.Tests
             string[] idle = have.Where(c => !played.Contains(c) && !code.Contains($"\"{c}\"")).ToArray();
             Assert.That(idle, Is.Empty, "recordings that nothing plays");
             Assert.That(table.Cues.Keys.Where(c => c != "say_line" && !have.Contains(c)), Is.Empty, "cues without a recording");
-            Assert.That(played.Where(c => c.Contains("_hail_") && !have.Contains(c)), Is.Empty, "greetings without a recording");
+            // The Professor came after the last session with the voices. When her lines are recorded, this has to go.
+            string[] unspoken = { "story_professor", "say_warden_captain_hail_professor", "say_innkeep_hail_professor", "say_apothecary_hail_professor", "say_smith_hail_professor", "say_prior_hail_professor" };
+            Assert.That(unspoken.Where(c => have.Contains(c) || !played.Contains(c)), Is.Empty, "recorded by now, or never said");
+            Assert.That(played.Where(c => c.Contains("_hail_") && !have.Contains(c)).Except(unspoken), Is.Empty, "greetings without a recording");
         }
 
         [Test]

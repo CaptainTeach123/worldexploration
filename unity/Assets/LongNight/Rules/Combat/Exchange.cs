@@ -41,11 +41,11 @@ namespace LongNight.Rules
         }
 
         /// <summary>Lets it drain, and never leaves more than there is room for below full health.</summary>
-        public void Step(double health, double now, double dt)
+        public void Step(double health, double now, double dt, double full = 100)
         {
             if (Amount <= 0) return;
             if (now > _until) Amount -= Exchange.Drain * dt;
-            Amount = GameMath.Clamp(Amount, 0, Math.Max(0, 100 - health));
+            Amount = GameMath.Clamp(Amount, 0, Math.Max(0, full - health));
         }
 
         /// <summary>Strikes back. Returns the health that is won.</summary>

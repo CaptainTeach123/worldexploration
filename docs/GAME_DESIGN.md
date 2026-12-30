@@ -16,7 +16,7 @@ Creatures obey daylight inside their own behaviour (`hound.wild`, `warden.rule`,
 
 ## Callings
 
-Each character has one calling, chosen on the title screen and kept for good. Solo and each server remember one character per calling. The numbers are in `classes/classes.ts`.
+Each character has one calling, chosen on the title screen and kept for good. Solo and each server remember one character per calling. The numbers are in `classes/classes.ts`, and those of the Unity version in `Rules/Callings/Callings.cs`. The Professor exists only there.
 
 | Calling | Only it can | Arms |
 |---|---|---|
@@ -24,11 +24,29 @@ Each character has one calling, chosen on the title screen and kept for good. So
 | Merchant | Sell for 60% of worth instead of 40%, haggle, see extra goods, carry half as much again | Knife |
 | Farmer | See and gather herbs, roots, berries and mushrooms, gather one more of everything, hunger more slowly | Axe |
 | Cook | Turn ingredients into meals at a lit fire | Knife |
+| Professor | Mend everybody near her, close a wound with a spell, find healing herbs, turn into her own shadow. The weakest in a fight | Knife |
 
 - **Haggling** is push-your-luck, once a day with each trader: 85%, 65%, then 42%. Each win is worth 5% both ways. A failure raises prices by 15% until tomorrow.
 - **Trade goods** (pepper, wine, pilgrim badges) sell for 1.9 times their worth in the town they do not come from.
 - **Traders** spend at most 160 coin a day. A unit test checks that nothing can be bought and resold at a profit in one town.
-- **Forage** is sent only to farmers. Other clients never learn that it exists.
+- **Forage** is sent only to farmers, and healing herbs only to professors. Other clients never learn that they exist.
+- **A company** still holds four, so one calling is always missing.
+
+### The Professor
+
+A stout botanist with a wide hat, who sent her best pupil with the caravan. She keeps others on their feet and is poor company for a beast: 80 health and 85 breath where others have 100, 35% less harm in every blow, a worse guard and a shorter parry. The numbers are in `Healing` in `Rules/Config/Tuning.cs`.
+
+| What | How it works |
+|---|---|
+| Mending aura | Everybody on their feet within 5 m wins back 0.8 health a second, she too. 0.25 while a beast is awake within 45 m. Several professors do not add up. The fallen get nothing |
+| Shadow aura | She turns into the shadow of herself in 1.5 s, standing still, and a blow strikes her out of it. Every beast that reaches into the 5 m loses 6 health a second, and she loses 1.5. It heals nobody and harms no traveller or townsman. At 12 health it lets go of her by itself, and it never kills her. Inside the wards of a settlement it harms nothing. 6 s have to pass between changes |
+| Healing spell | 35 health over 1.5 s for one traveller within 12 m whom she can see, or for herself. Costs 25 of 100 mana, 3 s from one to the next, not as the shadow. The spell leaves her hands half a second into the act of 0.9 s. A blow before that breaks it and costs nothing, and so does every refusal |
+| Mana | Comes back only by walking in through the wall of Gravehaven, all at once, and only after having been 60 m outside it. The abbey gives none. It is saved, and leaving the game gives none |
+| Herbs | About forty places off the road where only she sees yarrow. They stand there again at every dawn. She carries six, and one of them gives everybody hurt within 5 m 25 health over 8 s. For everybody else yarrow is still food, and she may give it away |
+
+- **A blow does not undo her work.** Linen and food are undone by the next blow, a spell and a herb are not. That is what makes her worth a place.
+- **The shadow is a wager, not a second weapon.** It is worth it to finish a beast that is nearly dead. It began at 2.5 health a second, and bots lost fights by every use of it, because a beast has 950 to 1850 health for each hunter. At 6 it costs a careful bot nothing to finish with it, and living in it still loses.
+- **No mana on the road.** A hundred is four spells for the whole way to the abbey, unless the company turns back.
 
 ## Hunger
 
@@ -76,7 +94,7 @@ What belongs to a fight does not follow the day: warnings, dodges, silver on an 
 
 A lamp that nobody reaches stays dark until the next dusk. About one house in six never opens its shutters again. People tell each piece of news once: which beast has fallen, and who has died. After that they talk by turns of the hour, the weather, the player's calling and their usual lines.
 
-**Measured with bots** (`JourneyTests`, 12 journeys with a fire from dusk to dawn, 3 with each calling):
+**Measured with bots** (`JourneyTests`, 12 journeys with a fire from dusk to dawn, 3 with each of the first four callings):
 
 - The road takes 35.4 minutes without a stop and sees three nightfalls. Whoever camps through every dusk and night arrives after 49 to 56 minutes and 5 or 6 nights. The clock of the world then says 67 to 73, which is how long it took before the hours of rest went by faster.
 - 30 of 71 nights brought a beast, 2 or 3 on each journey.
@@ -113,7 +131,7 @@ Encounters are few, and every one matters. The road holds five named beasts, eac
 
 ## Trophies
 
-Whoever took part, standing or fallen, receives a trophy of their own, made for their calling. Nobody chooses for or competes with anybody. Five beasts and four callings give twenty trophies, each with one strong and unusual effect that changes how its owner plays. They are never a plain bonus to a number. Trophies are worn for good, three at a time, until their owner dies.
+Whoever took part, standing or fallen, receives a trophy of their own, made for their calling. Nobody chooses for or competes with anybody. Five beasts and five callings give twenty-five trophies, each with one strong and unusual effect that changes how its owner plays. They are never a plain bonus to a number. Trophies are worn for good, three at a time, until their owner dies.
 
 ## Death is final
 
@@ -135,6 +153,8 @@ The journal starts empty and gains lines from seven clue sites. Some lines are f
 ## Combat
 
 Weighty and stamina-bound: wind-up, a short active window, recovery. Light attacks chain, for as long as there is breath, and a dodge or the next stroke can cut a landed one short. A guard raised within 0.22 s of a blow parries it and earns a riposte. Dodges are invulnerable from 0.05 to 0.28 s. Five weapons differ in reach, arc, speed and what they are good against.
+
+The Professor brings healing that a blow does not undo, but only four spells and a few herbs of it.
 
 Part of the health that a blow takes is only owed. Strike back within three seconds and some of it returns. Hesitate and it drains away. Linen and food close wounds slowly while a beast is near, and the next blow undoes the rest.
 

@@ -8,7 +8,7 @@ namespace LongNight.Balance
 {
     /// <summary>
     /// Tables of fights between bots and beasts.
-    ///   dotnet run -c Release -- [rounds] [names of beasts] [alone] [two] [four] [careless] [practised] [escape] [first] [warned]
+    ///   dotnet run -c Release -- [rounds] [names of beasts] [names of callings, for those who are alone] [alone] [two] [four] [careless] [practised] [escape] [first] [warned] [helped]
     /// Without names it plays all. Run it after any change to moves, beasts, weapons, callings or trophies.
     /// </summary>
     internal static class Program
@@ -19,17 +19,25 @@ namespace LongNight.Balance
             if (rounds == 0) rounds = 60;
             List<CreatureKind> beasts = Names.Creatures.All.Where(k => args.Contains(k.Name())).ToList();
             if (beasts.Count == 0) beasts = Names.Creatures.All.ToList();
-            string[] sets = { "alone", "two", "four", "careless", "practised", "escape", "first", "warned" };
+            string[] sets = { "alone", "two", "four", "careless", "practised", "escape", "first", "warned", "helped" };
             bool Wants(string set) => args.Contains(set) || !args.Intersect(sets).Any();
 
-            CallingId[][] single = Names.Callings.All.Select(c => new[] { c }).ToArray();
+            CallingId[][] single = Names.Callings.All.Where(c => args.Contains(c.Name()) || !args.Intersect(Names.Callings.All.Select(n => n.Name())).Any()).Select(c => new[] { c }).ToArray();
             CallingId[][] pairs = { new[] { CallingId.Soldier, CallingId.Cook }, new[] { CallingId.Merchant, CallingId.Farmer } };
-            CallingId[][] full = { Names.Callings.All.ToArray() };
+            CallingId[] old = { CallingId.Soldier, CallingId.Merchant, CallingId.Farmer, CallingId.Cook };
+            CallingId[][] full = { old };
+            // What a Professor is worth to others: one more in the company, or she in the place of somebody else.
+            CallingId[][] helped =
+            {
+                new[] { CallingId.Soldier }, new[] { CallingId.Soldier, CallingId.Merchant }, new[] { CallingId.Soldier, CallingId.Professor },
+                new[] { CallingId.Soldier, CallingId.Merchant, CallingId.Farmer }, old, new[] { CallingId.Soldier, CallingId.Merchant, CallingId.Farmer, CallingId.Professor },
+            };
             if (Wants("alone")) Table("Careful, first attempt, alone", Temper.Careful, single, beasts, rounds);
             if (Wants("two")) Table("Careful, first attempt, two together", Temper.Careful, pairs, beasts, rounds);
             if (Wants("four")) Table("Careful, first attempt, four together", Temper.Careful, full, beasts, rounds);
+            if (Wants("helped")) Table("Careful, first attempt, with and without a Professor", Temper.Careful, helped, beasts, rounds);
             if (Wants("practised")) Table("Practised, alone", Temper.Practised, single, beasts, rounds);
-            if (Wants("careless")) Table("Careless, without the lore, alone", Temper.Careless, new[] { single[0], single[3] }, beasts, rounds);
+            if (Wants("careless")) Table("Careless, without the lore, alone", Temper.Careless, new[] { new[] { CallingId.Soldier }, new[] { CallingId.Cook } }, beasts, rounds);
             if (Wants("first"))
             {
                 Table("The first beast that they ever meet, careless", Temper.Careless, single, beasts, rounds, true);
@@ -60,7 +68,10 @@ namespace LongNight.Balance
                 if (teams.Length > 1) Print(k.Name(), "all", ofBeast);
                 all.AddRange(ofBeast);
             }
-            if (beasts.Count > 1) Print("", "every beast", all);
+            if (beasts.Count < 2) return;
+            // Every team against all beasts, because the chance in one line is large.
+            for (int i = 0; i < teams.Length && teams.Length > 1; i++) { int at = i; Print("", string.Join("+", teams[i].Select(c => c.Name())), all.Where((_, n) => n / rounds % teams.Length == at).ToList()); }
+            Print("", "every beast", all);
         }
 
         private static void Print(string beast, string team, IReadOnlyCollection<Outcome> all)

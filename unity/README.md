@@ -184,11 +184,21 @@ The recordings were made without beasts, and leave out clues, folklore, death an
 | A trophy | `TrophyEvent`, and name, history, effect and button text in `Trophies.Get`. `SelfState.Worn` and `Rites` are the slots and their waits |
 | Health that can be won back, and a wound that is closing | `SelfState.Owed` and `Mending` |
 | Lying fallen | `SelfState.TimeLeft` in seconds |
+| The aura of a Professor | `EntityState.Aura` and `SelfState.Aura`, null for everybody else. For the player herself `ClientSession.Body.Aura` is ahead of both. It changes at the end of the act `turn_shadow` or `turn_light` (`Healing.TurnTime`) |
+| Her spell | The act `cast` (`Healing.CastTime`), and a `CureEvent` for everybody whom a spell or a herb has reached: `By`, `Target` and `Kind` |
+| Her strength | `SelfState.Mana` and `MaxMana`, `SpellWait` and `AuraWait` in seconds |
+| Full health and breath | `SelfState.MaxHealth` and `MaxStamina`. They are not 100 for every calling |
 | The end | `DeadMessage` with a `DeathReport`. The same connection may then send a new `JoinMessage` without a token |
 
 **The first beast** that a company meets in which nobody has met one before is a warning (`Creatures/Counsel.cs`): 70% of the health, 60% of the harm, longer rests, only its first manner. It goes when somebody is badly hurt or when it has lost 40% of its health, and none of its blows kills. `CounselEvent` brings plain advice: at the first sign what can still be done, at the third what the beast cannot bear, with the line for the journal, and at the meeting how to get away. Words in braces are actions, and the client writes the player's own keys there. `CharacterSave.Encounters` counts meetings.
 
 **Rules worth knowing.** Every blow is decided from the shape that is drawn, and nothing else. A bandage or a meal heals slowly while a beast is near, and the next blow undoes what is still to come. After a parry the one who parried has 1.9 seconds for a riposte. A dodge, or the next stroke, may cut short the recovery of a stroke that has landed. Whoever falls again in the same night has less time and is slower to raise. Every beast lets go of somebody who only runs: after 24 seconds, the Voice after 13.
+
+**The Professor** (`Server/GameServer.Professor.cs`, numbers in `Healing`). `CastMessage(id)` heals a player, her own id herself, `AuraMessage(kind)` changes her aura, and `UseMessage(ItemId.Yarrow)` shares a herb. Healing herbs are things of the kind `Gather` that only she is told of.
+
+- **Send the first two through `ClientSession.Send`.** It begins the act in the predicted body in the same frame, unless `Healer` says that the server will refuse it. `ClientSession.WhyNotCast` and `WhyNotTurn` give the reason in words, or null.
+- **Such a message keeps its place among the commands.** The server acts on it after the command that was sent before it, and `SelfState.Answered` counts those it has dealt with. So prediction runs them again at the right step and never has to be corrected. Any later act that no button asks for should go the same way: `PlayerStep.Begin`.
+- **Her lines are not recorded yet.** `story_professor` and the five `say_*_hail_professor` are silent, and `SoundTests` lists them.
 
 **Saves.** `FilePersistence` keeps a world in a folder. A dead character is saved as a `CharacterSave` whose `Death` is set. Keep that file: it is what stops the token from opening the character again.
 
@@ -196,7 +206,7 @@ The recordings were made without beasts, and leave out clues, folklore, death an
 
     dotnet run -c Release --project unity/Tools/Balance -- 60
 
-Add `first`, `warned`, `alone` or another set to see only that.
+Add `first`, `warned`, `alone`, `helped` or another set to see only that, and names of beasts or callings.
 
 The aim is about half of careful first attempts won alone, about 70% for four who help one another, and 2 to 5 minutes for a fight that is won. Last measured, with 40 fights for each team, so give or take 8 points where one team stands alone:
 
@@ -207,6 +217,25 @@ The aim is about half of careful first attempts won alone, about 70% for four wh
 | The same, four together | 92% | 62% | 78% | 70% | 60% | 72% | 242 |
 | Practised, alone | 84% | 80% | 84% | 61% | 89% | 80% | 204 |
 | Careless and without the lore, alone | 0% | 0% | 0% | 0% | 0% | 0% | |
+
+The table above is that of the four callings of before. Since then, each calling alone in 1,000 careful first attempts and 400 practised ones, and companies with and without a Professor in 500 fights:
+
+| Fights won alone | Soldier | Cook | Merchant | Farmer | Professor |
+|---|---|---|---|---|---|
+| Careful, first attempt | 70% | 59% | 47% | 40% | 23% |
+| Practised | 92% | 80% | 74% | 65% | 45% |
+
+| Careful companies | Won | Falls |
+|---|---|---|
+| Soldier alone, and with a merchant | 72%, 66% | 0.3, 0.9 |
+| Soldier and Professor | 66% | 1.0 |
+| The same, if she could not heal | 41% | 1.4 |
+| Soldier, merchant, farmer | 72% | 2.4 |
+| The same and a cook | 73% | 4.3 |
+| The same and a Professor | 74% | 3.9 |
+| The same and a Professor who could not heal | 45% | 6.2 |
+
+She wins least of all, and what she cannot do with a blade she makes up for by keeping others up. Her bot casts, shares herbs, and becomes the shadow only to finish a beast that has an eighth of its health left. It does best against the hound (63%), whose blows are small enough to mend, and almost never beats the Warden alone.
 
 Of careful bots that ran once their bandages were used up, nearly all got away with their lives.
 

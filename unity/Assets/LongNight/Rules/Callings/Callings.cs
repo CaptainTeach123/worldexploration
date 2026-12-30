@@ -66,6 +66,21 @@ namespace LongNight.Rules
                 },
                 new[] { WeaponId.Knife },
                 new Inventory { { ItemId.Coin, 45 }, { ItemId.Wood, 4 }, { ItemId.Bandage, 1 }, { ItemId.Bread, 1 }, { ItemId.Oil, 1 }, { ItemId.Turnip, 3 }, { ItemId.Pork, 2 }, { ItemId.Mushroom, 1 } }),
+            new Calling(CallingId.Professor, "Professor", "You sent your best pupil.",
+                new[]
+                {
+                    "For twenty-two years you kept the physic garden behind the cathedral, and lectured in the cold room above it on what heals, what kills, and how often it is the same leaf. The caravan asked for a botanist. Your knees were bad that week, so you sent Linnet, who was nineteen and better than you.",
+                    "Her last letter came from the bridge. In it was a pressed flower that is in none of your books, and since you opened it your shadow has been a little late whenever you turn round. You have packed the good trowel, the wide hat and far too much cheese. You are going to bring that girl home, and then you are going to ask the flower its name.",
+                },
+                new[]
+                {
+                    "Everybody within 5 paces of her mends slowly, and so does she",
+                    "A spell that closes one wound. The strength for it returns only on entering Gravehaven",
+                    "Notices healing herbs that no one else can, and one of them serves all who stand near",
+                    "Can become her own shadow, which wastes beasts and wastes her too. The weakest arm of all",
+                },
+                new[] { WeaponId.Knife },
+                new Inventory { { ItemId.Coin, 60 }, { ItemId.Wood, 1 }, { ItemId.Bandage, 1 }, { ItemId.Bread, 2 }, { ItemId.Oil, 1 }, { ItemId.Yarrow, 2 } }) { Health = 80, Breath = 85, Mana = Healing.ManaMax, Might = 0.65, Guard = 1.2, ParryTime = 0.18, Effort = 1.1 },
         };
 
         public static Calling Get(CallingId id) => All[(int)id];

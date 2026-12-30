@@ -26,6 +26,8 @@ namespace LongNight.Rules
                 case HaggleMessage m: Haggle(p, m.Trader); break;
                 case CookMessage m: if (CanAct(p)) StartCooking(p, m.Recipe); break;
                 case GiveMessage m: if (CanAct(p)) Give(p, m.To, m.Item); break;
+                case CastMessage _:
+                case AuraMessage _: Ask(p, message); break;
                 case WearMessage m:
                     if (IsAtRest(p)) Charms.Wear(p, m.Worn); else Toast(p, "Only at rest: inside walls, or by a lit fire with nothing near.");
                     break;
@@ -164,7 +166,7 @@ namespace LongNight.Rules
             switch (item)
             {
                 case ItemId.Bandage:
-                    if (p.Health >= 100) Toast(p, "You have no wound to bind.");
+                    if (p.Health >= p.FullHealth) Toast(p, "You have no wound to bind.");
                     else { SpendOne(p, item); Mend(p, 45); HasHelped(p); }
                     break;
                 case ItemId.Oil:
@@ -188,6 +190,7 @@ namespace LongNight.Rules
                 case ItemId.Bell: RingBell(p); break;
                 case ItemId.Rowan: LayRowan(p); break;
                 case ItemId.Wood: MakeCamp(p); break;
+                case ItemId.Yarrow when p.CallingId == CallingId.Professor: ShareHerb(p); break;
                 default: Eat(p, item); break;
             }
         }

@@ -15,6 +15,19 @@ namespace LongNight.Session
 
         private readonly IPhysics _physics;
         private readonly Queue<InputCommand> _pending = new Queue<InputCommand>();
+        private readonly List<Asked> _asked = new List<Asked>();
+
+        /// <summary>A spell or a change of aura that was shown before the server has answered.</summary>
+        private readonly struct Asked
+        {
+            /// <summary>Which of all that were sent it is, and the command that it follows.</summary>
+            public readonly int Number;
+            public readonly long After;
+            public readonly ActionId Act;
+            public readonly double Yaw;
+
+            public Asked(int number, long after, ActionId act, double yaw) { Number = number; After = after; Act = act; Yaw = yaw; }
+        }
 
         public Prediction(IPhysics physics, Body body) { _physics = physics; Body = body; }
 
@@ -32,12 +45,25 @@ namespace LongNight.Session
             PlayerStep.Run(Body, command, _physics);
         }
 
+        /// <summary>Begins an act that a message asks for, at once.</summary>
+        /// <param name="number">Counts every such message of this visit, from one.</param>
+        /// <param name="after">The last command that was sent before it.</param>
+        public void Begin(int number, long after, ActionId act, double yaw) { if (PlayerStep.Begin(Body, act, yaw)) _asked.Add(new Asked(number, after, act, yaw)); }
+
         /// <param name="truth">The body on the server. It is kept and stepped, so give a copy.</param>
         /// <param name="acknowledged">The last command that it has used.</param>
-        public void Reconcile(Body truth, long acknowledged)
+        /// <param name="answered">How many of the acts that messages asked for it has begun or refused.</param>
+        public void Reconcile(Body truth, long acknowledged, int answered = 0)
         {
             while (_pending.Count > 0 && _pending.Peek().Sequence <= acknowledged) _pending.Dequeue();
-            foreach (InputCommand c in _pending) PlayerStep.Run(truth, c, _physics);
+            while (_asked.Count > 0 && _asked[0].Number <= answered) _asked.RemoveAt(0);
+            int next = 0;
+            for (; next < _asked.Count && _asked[next].After <= acknowledged; next++) PlayerStep.Begin(truth, _asked[next].Act, _asked[next].Yaw);
+            foreach (InputCommand c in _pending)
+            {
+                PlayerStep.Run(truth, c, _physics);
+                for (; next < _asked.Count && _asked[next].After <= c.Sequence; next++) PlayerStep.Begin(truth, _asked[next].Act, _asked[next].Yaw);
+            }
             double dx = Body.X - truth.X, dy = Body.Y - truth.Y, dz = Body.Z - truth.Z;
             Error = System.Math.Sqrt(dx * dx + dy * dy + dz * dz);
             if (Error > 0.001) Corrections++;
@@ -45,6 +71,6 @@ namespace LongNight.Session
         }
 
         /// <summary>Takes the server's word without running anything again, as for somebody who has fallen.</summary>
-        public void Accept(Body truth) { _pending.Clear(); Body = truth; Error = 0; }
+        public void Accept(Body truth) { _pending.Clear(); _asked.Clear(); Body = truth; Error = 0; }
     }
 }

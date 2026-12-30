@@ -76,12 +76,12 @@ namespace LongNight.Play
             _t.Sound.Mood(new SoundMood
             {
                 listener = player, place = _place, cycle = (float)s.World.Time, night = PhaseOf(s) == DayPhase.Night, weather = s.World.Weather.Name(), wetness = (float)s.World.Wetness,
-                danger = (float)_danger.Level, beast = _danger.Beast?.Name() ?? "", bossPhase = _danger.Phase, hush = (float)_danger.Hush, health = up ? (float)(s.Self.Health / 100) : 1,
-                breath = (float)((_session.Body?.Stamina ?? 100) / Stamina.Max), dead = !up, victory = _danger.Victory, indoors = _shelter > 0.5f,
+                danger = (float)_danger.Level, beast = _danger.Beast?.Name() ?? "", bossPhase = _danger.Phase, hush = (float)_danger.Hush, health = up ? (float)(s.Self.Health / s.Self.MaxHealth) : 1,
+                breath = (float)((_session.Body?.Stamina ?? s.Self.MaxStamina) / s.Self.MaxStamina), dead = !up, victory = _danger.Victory, indoors = _shelter > 0.5f,
             });
             _picture.Step(new PictureState
             {
-                hurt = _feedback.Hurt, weak = up ? Mathf.Clamp01((0.35f - (float)s.Self.Health / 100) / 0.35f) : 0, dead = !up, pact = s.Self.IsUnderPact, spared = s.Self.IsSpared, dread = (float)_danger.Level, threat = _heralds.Threat,
+                hurt = _feedback.Hurt, weak = up ? Mathf.Clamp01((0.35f - (float)(s.Self.Health / s.Self.MaxHealth)) / 0.35f) : 0, dead = !up, pact = s.Self.IsUnderPact, spared = s.Self.IsSpared, dread = (float)_danger.Level, threat = _heralds.Threat,
             }, dt);
             if (up && _wasDown) _t.Sound.Play("parry", player + Vector3.up);
             _wasDown = !up;

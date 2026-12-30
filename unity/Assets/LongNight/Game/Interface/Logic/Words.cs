@@ -60,7 +60,7 @@ namespace LongNight.Interface
         public static string State(SelfState self)
         {
             string sated = self.Sated > 0 ? $", and no hunger for {(int)Math.Ceiling(self.Sated / 60.0)} min" : "";
-            return $"Health {(int)Math.Ceiling(Math.Min(100, self.Health))} of 100. Belly {(int)Math.Ceiling(self.Food)} of 100{sated}.";
+            return $"Health {(int)Math.Ceiling(Math.Min(self.MaxHealth, self.Health))} of {self.MaxHealth}. Belly {(int)Math.Ceiling(self.Food)} of 100{sated}.";
         }
 
         public static string Mate(in PartyMember m, int paces) => $"{m.Name}, {Callings.Get(m.Calling).Name.ToLowerInvariant()}{(m.Down ? ", fallen" : "")}, {paces} paces";

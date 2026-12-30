@@ -24,6 +24,7 @@ namespace LongNight.Rules
         /// <summary>The world that is played: the bare world with the <see cref="Dressing"/> laid over it.</summary>
         public WorldMap() : this(Dressing.Added, Dressing.Removed, true)
         {
+            Herbs = Forage.Herbs(this);
             // Whoever dallied on the first day is too far from the gate at dusk and has not come to the first trees.
             // Travellers have always left a little firewood at the last shrine, for exactly that hour.
             Landmark? shrine = FindLandmark("lastlight");
@@ -84,6 +85,9 @@ namespace LongNight.Rules
         public IReadOnlyList<ClueSpot> Clues { get; }
         /// <summary>Wood and rowan that anyone can gather. See <see cref="Forage"/> for what only farmers see.</summary>
         public IReadOnlyList<GatherSpot> Gather { get; private set; }
+
+        /// <summary>Healing herbs, which only a Professor notices. The browser version had none.</summary>
+        public IReadOnlyList<GatherSpot> Herbs { get; } = Array.Empty<GatherSpot>();
 
         public double Height(double x, double z)
         {

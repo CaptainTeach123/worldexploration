@@ -35,7 +35,7 @@ namespace LongNight.Rules
         PathFinder ICreatureWorld.Paths => _paths;
         bool ICreatureWorld.IsSanctuary(double x, double z) => Map.IsSanctuary(x, z);
         bool ICreatureWorld.IsRiver(double x, double z) => Map.Terrain.IsInRiver(x, z);
-        bool ICreatureWorld.IsMired(double x, double z) => ThingNear(EntityKind.Reeds, x, z, MireRadius) != null;
+        bool ICreatureWorld.IsMired(double x, double z) => ThingNear(EntityKind.Reeds, x, z, MireRadius) != null || _charms.IsBriared(x, z);
         void ICreatureWorld.Say(Beast beast, string name, string text) => Tell(new SayEvent(beast.Id, name, text), beast.X, beast.Z);
         void ICreatureWorld.Spend(in Ward ward) { if (_things.Find(ward.Id) is Thing t) t.Until = Now - Dt; }
 
@@ -124,7 +124,7 @@ namespace LongNight.Rules
                 Prey q = NextPrey();
                 Body b = p.Body;
                 q.Id = p.Id; q.Name = p.Name; q.X = b.X; q.Z = b.Z; q.Yaw = b.Yaw; q.Speed = b.Speed;
-                q.Health = p.Health / 100; q.Down = !p.IsUp; q.Safe = Map.IsSanctuary(b.X, b.Z);
+                q.Health = p.Share; q.Down = !p.IsUp; q.Safe = Map.IsSanctuary(b.X, b.Z);
                 q.Light = p.LanternLit ? 0.7 : FireNear(b.X, b.Z, 8) != null ? 0.8 : 0; q.HasLamp = p.LanternLit;
                 q.Crouched = (p.Held & Buttons.Crouch) != 0;
                 q.Apart = DistanceToCompanion(p); q.Party = party;

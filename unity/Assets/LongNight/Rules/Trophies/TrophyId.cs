@@ -4,11 +4,11 @@ namespace LongNight.Rules
     /// <summary>One trophy for each beast and calling, in that order. Their names are "hound_soldier" and so on.</summary>
     public enum TrophyId
     {
-        HoundSoldier, HoundMerchant, HoundFarmer, HoundCook,
-        MarrowSoldier, MarrowMerchant, MarrowFarmer, MarrowCook,
-        WardenSoldier, WardenMerchant, WardenFarmer, WardenCook,
-        VoiceSoldier, VoiceMerchant, VoiceFarmer, VoiceCook,
-        SaintSoldier, SaintMerchant, SaintFarmer, SaintCook,
+        HoundSoldier, HoundMerchant, HoundFarmer, HoundCook, HoundProfessor,
+        MarrowSoldier, MarrowMerchant, MarrowFarmer, MarrowCook, MarrowProfessor,
+        WardenSoldier, WardenMerchant, WardenFarmer, WardenCook, WardenProfessor,
+        VoiceSoldier, VoiceMerchant, VoiceFarmer, VoiceCook, VoiceProfessor,
+        SaintSoldier, SaintMerchant, SaintFarmer, SaintCook, SaintProfessor,
     }
 
     /// <summary>What everyone may know about a trophy.</summary>
@@ -20,8 +20,8 @@ namespace LongNight.Rules
         }
 
         public TrophyId Id { get; }
-        public CreatureKind Beast => (CreatureKind)((int)Id / 4);
-        public CallingId Calling => (CallingId)((int)Id % 4);
+        public CreatureKind Beast => (CreatureKind)((int)Id / Trophies.PerBeast);
+        public CallingId Calling => (CallingId)((int)Id % Trophies.PerBeast);
         public string Name { get; }
         /// <summary>Two sentences, told when it comes into somebody's hands.</summary>
         public string History { get; }

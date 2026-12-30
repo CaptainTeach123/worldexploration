@@ -5,7 +5,7 @@ using NUnit.Framework;
 
 namespace LongNight.Rules.Tests
 {
-    /// <summary>Twenty trophies: who gets them, how they are worn, and that each does what its text says.</summary>
+    /// <summary>Twenty-five trophies: who gets them, how they are worn, and that each does what its text says.</summary>
     public sealed class TrophyTests
     {
         private static readonly Move Snap = Moves.Get("hound_snap"), Slam = Moves.Get("warden_slam");
@@ -15,10 +15,10 @@ namespace LongNight.Rules.Tests
         [Test]
         public void EachHasAHistoryAndAnEffectOfItsOwn()
         {
-            Assert.That(Trophies.All.Count, Is.EqualTo(20));
-            Assert.That(Trophies.All.Select(t => t.Name).Distinct().Count(), Is.EqualTo(20));
-            Assert.That(Trophies.All.Select(t => t.Effect).Distinct().Count(), Is.EqualTo(20));
-            for (int i = 0; i < 20; i++)
+            Assert.That(Trophies.All.Count, Is.EqualTo(25));
+            Assert.That(Trophies.All.Select(t => t.Name).Distinct().Count(), Is.EqualTo(25));
+            Assert.That(Trophies.All.Select(t => t.Effect).Distinct().Count(), Is.EqualTo(25));
+            for (int i = 0; i < 25; i++)
             {
                 Trophy t = Trophies.All[i];
                 Assert.That((int)t.Id, Is.EqualTo(i));
@@ -36,7 +36,7 @@ namespace LongNight.Rules.Tests
         public void GoToEverybodyWhoTookPartForTheirOwnCallingTheFallenIncludedAndTheAbsentNot()
         {
             GameServer s = World.Server(Hunt.EndlessNight);
-            List<Bot> bots = Names.Callings.All.Select(c => Bot.Join(s, c.Name(), null, c)).ToList();
+            List<Bot> bots = Names.Callings.All.Take(Simulation.MaxPlayers).Select(c => Bot.Join(s, c.Name(), null, c)).ToList();
             for (int i = 0; i < 4; i++) bots[i].Dev("road", 1500 + i);
             s.Run(2); bots[0].Dev("summon marrow", 0, 9);
             Beast b = s.BeastOf(CreatureKind.Marrow);

@@ -18,6 +18,7 @@ namespace LongNight.Rules
         {
             Body b = p.Body;
             p.Health = 0; p.DownSince = Now; p.TimesFallen++; p.LanternLit = false; p.FarTrader = 0; p.Owed.Forfeit();
+            p.Soothing = p.Herb = p.ShadowTook = 0; b.Aura = AuraKind.Mending;
             b.Begin(ActionId.Down);
             b.VelocityX = b.VelocityZ = 0;
             Tell(new DeathEvent(p.Id));
