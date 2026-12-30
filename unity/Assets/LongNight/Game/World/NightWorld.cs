@@ -156,9 +156,8 @@ namespace LongNight.World
                 _wetness = _wetWanted;
                 Ready = true;
             }
-            _plants.Draw(_focus);
-
             if (_camera == null || !_camera.isActiveAndEnabled) { _camera = Camera.main; if (_camera != null) NightQuality.Prepare(_camera); }
+            _plants.Draw(_focus, _camera);
             float lifted = _cutaway.Update(_focus, _camera, dt);
             _indoor = Mathf.MoveTowards(_indoor, Mathf.Max(_indoorWanted, lifted), dt * 1.6f);
             _air.Drift(_airWanted, dt * 0.12f);

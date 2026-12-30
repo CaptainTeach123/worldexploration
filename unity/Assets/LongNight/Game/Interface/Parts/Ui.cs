@@ -48,7 +48,13 @@ namespace LongNight.Interface
             return b;
         }
 
-        public static void Show(this VisualElement e, bool visible) => e.EnableInClassList("hidden", !visible);
+        public static void Show(this VisualElement e, bool visible)
+        {
+            if (visible == e.IsShown()) return;
+            // A button that is hidden with the focus on it would go on answering to Enter and to the gamepad.
+            if (!visible && e.panel?.focusController?.focusedElement is VisualElement v && (v == e || e.Contains(v))) v.Blur();
+            e.EnableInClassList("hidden", !visible);
+        }
         public static bool IsShown(this VisualElement e) => !e.ClassListContains("hidden");
         /// <summary>Fades an element with the class "fades".</summary>
         public static void Fade(this VisualElement e, bool visible) => e.EnableInClassList("gone", !visible);

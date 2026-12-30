@@ -26,4 +26,4 @@
 - **Nobody has opened the project in Unity yet.** `unity/README.md` says what was checked outside.
 - **A day still lasts 45 minutes in the C# rules** (`DayCycle.Default`). The twelve-minute day in `GAME_DESIGN.md`, and hunger, oil, wood and shops that fit it, are designed and not built.
 - **Light, fog and exposure are guesses.** Begin with `Game/World/SkyLook.cs`.
-- **Eight to ten lamps with shadows are drawn again in every frame.** This is probably the most expensive part, and has not been measured.
+- **Up to seven lamps with shadows are drawn again in every frame**, with six pictures each, and the lantern and camp fires besides. This is probably the most expensive part, and has not been measured. `NightQuality.LampsWithShadows` sets the number. Together they must not need more than the 64 squares of the shadow atlas.

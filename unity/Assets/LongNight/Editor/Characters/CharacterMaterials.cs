@@ -17,16 +17,16 @@ namespace LongNight.Editor.Characters
         public const string Weave = CharacterPaths.Materials + "weave.png";
         public static readonly string[] Bodies = { "soldier", "merchant", "farmer", "cook", "hunter", "townsman", "townswoman", "guard", "voice", "warden", "marrow", "saint" };
 
-        /// <summary>Six dyes for townsfolk: factors on the picture. The same as in Art/materials.json.</summary>
+        /// <summary>Six dyes for townsfolk: linear factors on the picture. The same as in Art/materials.json.</summary>
         private static readonly Color[] Dyes = { new Color(0.702f, 0.78f, 0.624f), new Color(0.9362f, 0.868f, 0.8767f), new Color(0.9628f, 0.956f, 0.8317f), new Color(0.9769f, 1.044f, 1.1275f), new Color(1.2614f, 1.132f, 1.0641f), new Color(1.2723f, 1.22f, 0.976f) };
-        /// <summary>Plain materials of the things that people hold: colour, metal and smoothness.</summary>
+        /// <summary>Plain materials of the things that people hold: linear colour, metal and smoothness.</summary>
         public static readonly Dictionary<string, (Color Colour, float Metal, float Smooth)> Plain = new Dictionary<string, (Color, float, float)>
         {
             ["steel"] = (new Color(0.56f, 0.57f, 0.60f), 1, 0.68f), ["iron"] = (new Color(0.20f, 0.20f, 0.215f), 1, 0.42f), ["timber"] = (new Color(0.15f, 0.095f, 0.055f), 0, 0.28f), ["leather"] = (new Color(0.09f, 0.05f, 0.032f), 0, 0.36f),
             ["cloth"] = (new Color(0.30f, 0.27f, 0.22f), 0, 0.12f), ["horn"] = (new Color(0.36f, 0.31f, 0.24f), 0, 0.40f), ["wax"] = (new Color(0.62f, 0.52f, 0.36f), 0, 0.45f),
         };
 
-        [BuildStep(300, "Characters: materials", Version = 2, Optional = true)]
+        [BuildStep(300, "Characters: materials", Version = 3, Optional = true)]
         public static IEnumerator Run()
         {
             CharacterPaths.Make(CharacterPaths.Materials); MakeWeave(); Shader shader = Shader.Find("LongNight/Surface"); if (shader == null) shader = Shader.Find("HDRP/Lit");
@@ -41,17 +41,20 @@ namespace LongNight.Editor.Characters
             Body(shader, "hound", "hound_hide", Color.white, "hound"); Glow("hound_eyes", new Color(1, 0.618f, 0.218f), 90); Glow("glass", new Color(1, 0.55f, 0.2f), 60); Glow("flame", new Color(1, 0.55f, 0.2f), 260);
             foreach (KeyValuePair<string, (Color Colour, float Metal, float Smooth)> p in Plain)
             {
-                var m = new Material(shader) { name = p.Key, enableInstancing = true }; Weather(m, 0.5f); m.SetColor("_BaseColor", p.Value.Colour); m.SetFloat("_Metallic", p.Value.Metal); m.SetFloat("_Smoothness", p.Value.Smooth); m.SetFloat("_DoubleSidedEnable", 1); m.SetFloat("_DoubleSidedNormalMode", 0); Finish(m, "gear_" + p.Key);
+                var m = new Material(shader) { name = p.Key, enableInstancing = true }; Weather(m, 0.5f); m.SetColor("_BaseColor", Stored(p.Value.Colour)); m.SetFloat("_Metallic", p.Value.Metal); m.SetFloat("_Smoothness", p.Value.Smooth); m.SetFloat("_DoubleSidedEnable", 1); m.SetFloat("_DoubleSidedNormalMode", 0); Finish(m, "gear_" + p.Key);
             }
             AssetDatabase.SaveAssets();
         }
+
+        /// <summary>A material keeps this colour as on a screen, and Unity makes it linear again.</summary>
+        private static Color Stored(Color linear) { Color c = linear.gamma; c.a = 1; return c; }
 
         public static Material Of(string name) => CharacterPaths.Need<Material>(CharacterPaths.Materials + name + ".mat");
 
         private static void Body(Shader shader, string name, string pictures, Color dye, string kind)
         {
             var m = new Material(shader) { name = name }; string p = CharacterPaths.Pictures + pictures; bool cloth = kind != "warden" && kind != "hound"; Weather(m, kind == "warden" ? 0.35f : 0.6f);
-            m.SetColor("_BaseColor", dye); m.SetTexture("_BaseColorMap", CharacterPaths.Need<Texture2D>(p + "_base.jpg")); m.SetTexture("_NormalMap", CharacterPaths.Need<Texture2D>(p + "_normal.jpg")); m.SetFloat("_NormalScale", 1.15f); m.SetTexture("_MaskMap", CharacterPaths.Need<Texture2D>(p + "_mask.png"));
+            m.SetColor("_BaseColor", Stored(dye)); m.SetTexture("_BaseColorMap", CharacterPaths.Need<Texture2D>(p + "_base.jpg")); m.SetTexture("_NormalMap", CharacterPaths.Need<Texture2D>(p + "_normal.jpg")); m.SetFloat("_NormalScale", 1.15f); m.SetTexture("_MaskMap", CharacterPaths.Need<Texture2D>(p + "_mask.png"));
             m.SetFloat("_Metallic", 1); m.SetFloat("_MetallicRemapMin", 0); m.SetFloat("_MetallicRemapMax", 1); m.SetFloat("_SmoothnessRemapMin", 0); m.SetFloat("_SmoothnessRemapMax", 1); m.SetFloat("_AORemapMin", 0); m.SetFloat("_AORemapMax", 1);
             // Coats, hems and hair are single sheets, which must be seen and lit from both sides.
             m.SetFloat("_DoubleSidedEnable", 1); m.SetFloat("_DoubleSidedNormalMode", 0);

@@ -24,6 +24,8 @@ namespace LongNight.Play
             _light.color = colour; _light.range = range; _light.intensity = 0;
             _data.shapeRadius = 0.05f; _data.shadowNearPlane = 0.2f; _data.volumetricDimmer = volume;
             _data.EnableShadows(shadows);
+            // The size that the quality level gives, as for the lamps in the streets. LampsWithShadows counts on it.
+            _data.SetShadowResolutionOverride(false); _data.SetShadowResolutionLevel(1);
             _seed = go.GetInstanceID() * 0.37f % 100;
             go.SetActive(false);
         }

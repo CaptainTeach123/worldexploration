@@ -59,6 +59,17 @@ If it stays red, send back:
 
 Saves are in `%USERPROFILE%\AppData\LocalLow\The Long Night\The Long Night` (*Long Night > Open the Folder of Saves*). To start all over, delete `Library` and `Assets/LongNight/Built` while Unity is closed. Saves are not touched by that.
 
+**8. What the first real run has to show**, the likeliest trouble first. Each needs eyes or a stopwatch. None could be checked without Unity.
+
+1. The console ends with *Everything is built*, and no step is named as missing.
+2. Under *Project Settings > Quality* there are four levels, each with its own HDRP asset, and *Graphics > BatchRendererGroup Variants* says *Keep All*.
+3. On the title page a person stands in lamplight, and not a capsule. The text is in the old typeface, and buttons answer to mouse and keys.
+4. After *Walk alone*: ground, houses, trees and grass are all there, and nothing flickers. Walk behind a house and into the church: the wall and the roof open.
+5. The night is dark but readable, and the day is not white. If not, change `Game/World/SkyLook.cs`.
+6. With F3 on, stand still in the middle of the town at night, then in the woods with the lantern lit. Write down both numbers, once with *Upscaling* on *Best quality* and once on *Fastest*. The second must be higher when the card is the limit.
+7. A blow, a dodge and a warning on the ground: sound, blood, sparks and marks are seen and heard at the right moment.
+8. *Make a Windows Game* finishes, and the finished game shows the same houses and trees as the editor.
+
 ## Layout
 
 | Folder | Holds | Rule |
@@ -215,7 +226,7 @@ The raw exports are not in the repository: `<name>.rig.glb`, `anim.<clip>.glb`, 
 | Part | Checked |
 |---|---|
 | C# | Compiles against the managed assemblies and package sources of 6000.3.31f1 |
-| Shaders | `Surface` and `Ground` compile with DXC, all raster passes and three of the ray tracing passes. Unity itself uses FXC for the raster passes, which can be stricter |
+| Shaders | `Surface` and `Ground` compile with DXC, all raster passes and three of the ray tracing passes. The raster passes also compile with FXC, the compiler that Unity uses for them, in some fifteen sets of keywords: for the GPU Resident Drawer, for instances, for leaves, with each kind of decal and shadow |
 | Importers | `dotnet test unity/Tests/World` reads every mesh, tile, tree, plant and placement with the code that Unity runs |
 | Dressing | `dotnet test unity/Tests/Rules`: same solids in picture and rules, streets, road, clues and gathering places stay free |
 | Look | Drawn in Blender from the same files with `preview.py above`. Fog, puddles, decals on uneven ground, wind, rain and the grade exist only in Unity and have not been seen |
@@ -231,7 +242,7 @@ The raw exports are not in the repository: `<name>.rig.glb`, `anim.<clip>.glb`, 
 
 **Shaders follow the package.** `Editor/World/HdrpTemplate.cs` copies Lit.shader, LitData.hlsl and LitProperties.hlsl of the installed HDRP and adds a few lines. The step "Shaders" does so again when the package differs, and says so when it no longer fits. To make the copies outside Unity: `LONG_NIGHT_HDRP=<package folder> LONG_NIGHT_WRITE=1 dotnet test unity/Tests/World`.
 
-**Quality levels** (`NightQuality.Set`): Low, Medium, High and Ray traced. High is meant for an RTX 3080 at 1440p: DLSS Quality, shadows of 4096 texels, eight lamps with shadows. Where DLSS is missing, HDRP falls back to STP. Ray traced adds reflections and bounced light and needs Direct3D 12.
+**Quality levels** (`NightQuality.Set`): Low, Medium, High and Ray traced. High is meant for an RTX 3080 at 1440p: DLSS Quality, shadows of 4096 texels, seven lamps with shadows. Where DLSS is missing, HDRP falls back to STP. Ray traced adds reflections and bounced light and needs Direct3D 12.
 
 **Numbers to turn first** if the picture is too dark, too bright or too foggy: `Game/World/SkyLook.cs` (light, exposure, fog and grade for night, dusk and day), `Brightness` in `LampField.cs`, `Grades` in `MaterialStep.cs`.
 

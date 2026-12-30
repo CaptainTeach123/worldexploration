@@ -112,6 +112,8 @@ namespace LongNight.World
             bloom.threshold.Override(0.9f);
             bloom.intensity.Override(0.22f);
             bloom.scatter.Override(0.66f);
+            // The default profile of HDRP blurs at half strength, which would smear the whole street whenever the view follows.
+            _profile.Add<MotionBlur>().intensity.Override(0);
             FilmGrain grain = _profile.Add<FilmGrain>();
             grain.type.Override(FilmGrainLookup.Medium1);
             grain.intensity.Override(0.22f);

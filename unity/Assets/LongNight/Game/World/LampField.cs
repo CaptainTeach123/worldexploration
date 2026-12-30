@@ -11,7 +11,7 @@ namespace LongNight.World
     /// </summary>
     internal sealed class LampField
     {
-        private const int Lights = 28, Shadowed = 8;
+        private const int Lights = 28;
         private const float Reach = 42, Fade = 9;
         /// <summary>From the candela of the browser game to those of SkyLook's exposures.</summary>
         private const float Brightness = 5.2f;
@@ -21,6 +21,7 @@ namespace LongNight.World
         private readonly Light[] _lights = new Light[Lights];
         private readonly int[] _holds = new int[Lights], _near;
         private readonly float[] _distance;
+        private readonly float[] _shade = new float[Lights];
         private float _burning = -1;
 
         public LampField(WorldLibrary library, Transform parent)
@@ -102,8 +103,24 @@ namespace LongNight.World
             float flame = 1 - l.flicker * (0.7f * (1 - breath) + 0.6f * (1 - shiver) + 0.9f * gust);
             float near = Mathf.Clamp01((Reach - _distance[lamp]) / Fade), on = l.always ? 1 : _burning;
             _lights[slot].intensity = l.intensity * Brightness * flame * near * on;
-            bool shadows = rank < Shadowed + (_lights[slot].shadows != LightShadows.None ? 2 : 0);
-            if (shadows != (_lights[slot].shadows != LightShadows.None)) _pool[slot].EnableShadows(shadows);
+            Shade(slot, rank);
+        }
+
+        /// <summary>
+        /// A shadow deepens and pales over half a second, since one that comes at once would be seen to. A lamp that has
+        /// one keeps it until two others are nearer.
+        /// </summary>
+        private void Shade(int slot, int rank)
+        {
+            int most = NightQuality.LampsWithShadows;
+            bool has = _lights[slot].shadows != LightShadows.None, wanted = rank < most - 2 || (has && rank < most);
+            if (!has && !wanted) return;
+            if (!has) { _pool[slot].EnableShadows(true); _shade[slot] = 0; }
+            float to = wanted ? 1 : 0, now = Mathf.MoveTowards(_shade[slot], to, Time.deltaTime * 2);
+            if (now <= 0 && !wanted) { _pool[slot].EnableShadows(false); return; }
+            if (now == _shade[slot] && has) return;
+            _shade[slot] = now;
+            _pool[slot].SetShadowDimmer(now, now);
         }
 
         /// <summary>Insertion sort. The order hardly changes between two frames, so this costs almost nothing.</summary>

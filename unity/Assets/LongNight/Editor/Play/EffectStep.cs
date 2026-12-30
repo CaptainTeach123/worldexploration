@@ -23,7 +23,7 @@ namespace LongNight.Editor.Play
             ("Dressing", new[] { "vigil" }),
         };
 
-        [BuildStep(540, "Materials of effects", Version = 1, Optional = true)]
+        [BuildStep(540, "Materials of effects", Version = 2, Optional = true)]
         public static void Materials()
         {
             PlayAssets assets = PlayPaths.Open<PlayAssets>(PlayPaths.Assets);
@@ -122,7 +122,8 @@ namespace LongNight.Editor.Play
         {
             Material m = Open(assets, name, "HDRP/Unlit");
             m.SetTexture("_UnlitColorMap", Picture(picture));
-            m.SetColor("_UnlitColor", colour);
+            // Unity takes this colour for one on a screen and makes it linear, which would turn a brightness of 5 into 40.
+            m.SetColor("_UnlitColor", adds ? Stored(colour) : colour);
             m.SetFloat("_SurfaceType", 1);
             m.SetFloat("_BlendMode", adds ? 1 : 0);
             m.SetFloat("_DoubleSidedEnable", 1);
@@ -131,6 +132,8 @@ namespace LongNight.Editor.Play
             m.SetFloat("_EnableFogOnTransparent", adds ? 0 : 1);
             Close(m);
         }
+
+        private static Color Stored(Color linear) { Color c = linear.gamma; c.a = linear.a; return c; }
 
         private static void Lit(PlayAssets assets, string name, Color colour, float smoothness)
         {

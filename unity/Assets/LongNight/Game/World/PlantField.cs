@@ -9,12 +9,15 @@ using UnityEngine.Rendering;
 namespace LongNight.World
 {
     /// <summary>
-    /// Draws grass, flowers, ivy, stones and leaves as instances. Tiles are read on a worker. The list of what is
-    /// near is made again only when the player has moved a few metres.
+    /// Draws grass, flowers, ivy, stones and leaves as instances. Tiles are read on a worker. Unity culls such a list
+    /// only as a whole, in every pass and for every face of every shadow. So the list of each frame holds only the cells
+    /// that the camera can see: a quarter to a half of those that are near.
     /// </summary>
     public sealed class PlantField
     {
-        private const float Cell = 8, Reach = 46, Step = 4;
+        private const float Cell = 8, Reach = 46;
+        /// <summary>Metres outside the picture from which a plant may still throw its shadow into it.</summary>
+        private const float Margin = 3;
         /// <summary>The most that one call of RenderMeshInstanced takes.</summary>
         private const int Batch = 1023;
 
@@ -23,6 +26,7 @@ namespace LongNight.World
             /// <summary>For each cell, plants sorted by look.</summary>
             public readonly Dictionary<Vector2Int, Matrix4x4[]> Matrices = new Dictionary<Vector2Int, Matrix4x4[]>();
             public readonly Dictionary<Vector2Int, Run[]> Runs = new Dictionary<Vector2Int, Run[]>();
+            public readonly Dictionary<Vector2Int, Bounds> Boxes = new Dictionary<Vector2Int, Bounds>();
         }
 
         private struct Run { public int Look, First, Count; }
@@ -41,8 +45,8 @@ namespace LongNight.World
         private readonly Look[] _looks;
         private readonly int[] _firstLook;
         private readonly int _count;
-        private Vector3 _made = new Vector3(float.MaxValue, 0, 0);
-        private bool _whole;
+        private readonly Plane[] _view = new Plane[6];
+        private Bounds _drawn;
 
         public PlantField(WorldLibrary library)
         {
@@ -69,17 +73,12 @@ namespace LongNight.World
         }
 
         /// <summary>Returns true when everything near is read. With <paramref name="wait"/> it does not return before that.</summary>
-        public bool Update(Vector3 focus, bool wait)
-        {
-            bool ready = Request(focus, wait);
-            float x = focus.x - _made.x, z = focus.z - _made.z;
-            if (x * x + z * z > Step * Step || (ready && !_whole)) { Gather(focus); _made = focus; _whole = ready; }
-            return ready;
-        }
+        public bool Update(Vector3 focus, bool wait) => Request(focus, wait);
 
-        public void Draw(Vector3 focus)
+        /// <param name="camera">Where it stands in this frame. Without one, everything near is drawn.</param>
+        public void Draw(Vector3 focus, Camera? camera)
         {
-            var bounds = new Bounds(focus, new Vector3(Reach * 2.4f, 60, Reach * 2.4f));
+            Gather(focus, camera);
             foreach (Look look in _looks)
             {
                 for (int first = 0; first < look.Count; first += Batch)
@@ -87,7 +86,7 @@ namespace LongNight.World
                     int count = Mathf.Min(Batch, look.Count - first);
                     for (int p = 0; p < look.Parts.Length; p++)
                     {
-                        look.Parts[p].worldBounds = bounds;
+                        look.Parts[p].worldBounds = _drawn;
                         Graphics.RenderMeshInstanced(look.Parts[p], look.Mesh, Mathf.Min(p, look.Mesh.subMeshCount - 1), look.Matrices, count, first);
                     }
                 }
@@ -150,8 +149,19 @@ namespace LongNight.World
                 }
                 tile.Matrices[cell.Key] = matrices;
                 tile.Runs[cell.Key] = runs.ToArray();
+                tile.Boxes[cell.Key] = Box(matrices);
             }
             return tile;
+        }
+
+        /// <summary>Round all roots of a cell. No plant reaches further than the padding.</summary>
+        private static Bounds Box(Matrix4x4[] plants)
+        {
+            Vector3 low = plants[0].GetColumn(3), high = low;
+            foreach (Matrix4x4 m in plants) { Vector3 at = m.GetColumn(3); low = Vector3.Min(low, at); high = Vector3.Max(high, at); }
+            var box = new Bounds();
+            box.SetMinMax(low - new Vector3(2, 1, 2), high + new Vector3(2, 3, 2));
+            return box;
         }
 
         /// <summary>Turned by yaw first, and then tilted from straight up to the normal of the ground.</summary>
@@ -169,9 +179,15 @@ namespace LongNight.World
             return new Matrix4x4(Tilt(c, 0, -s), Tilt(0, 1, 0), Tilt(s, 0, c), new Vector4(p.x, p.y, p.z, 1));
         }
 
-        private void Gather(Vector3 focus)
+        private void Gather(Vector3 focus, Camera? camera)
         {
             foreach (Look look in _looks) look.Count = 0;
+            _drawn = new Bounds(focus, Vector3.zero);
+            if (camera != null)
+            {
+                GeometryUtility.CalculateFrustumPlanes(camera, _view);
+                for (int i = 0; i < _view.Length; i++) _view[i].distance += Margin;
+            }
             TileGrid grid = _library.grid;
             int reach = Mathf.CeilToInt(Reach / Cell);
             int mx = Mathf.FloorToInt(focus.x / Cell), mz = Mathf.FloorToInt(focus.z / Cell);
@@ -183,6 +199,9 @@ namespace LongNight.World
                     float x = (key.x + 0.5f) * Cell, z = (key.y + 0.5f) * Cell, distance = Mathf.Sqrt((x - focus.x) * (x - focus.x) + (z - focus.z) * (z - focus.z)) - Cell * 0.71f;
                     if (distance > Reach || !grid.Contains(x, z)) continue;
                     if (!_tiles.TryGetValue(grid.Index(grid.Column(x), grid.Row(z)), out Task<Tile>? task) || !task.IsCompleted || task.IsFaulted || !task.Result.Runs.TryGetValue(key, out Run[]? runs)) continue;
+                    Bounds box = task.Result.Boxes[key];
+                    if (camera != null && !GeometryUtility.TestPlanesAABB(_view, box)) continue;
+                    _drawn.Encapsulate(box);
                     Matrix4x4[] from = task.Result.Matrices[key];
                     foreach (Run run in runs)
                     {

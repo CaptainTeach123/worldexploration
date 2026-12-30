@@ -131,7 +131,13 @@ namespace LongNight.Play
             // The numbers of UnityEngine.NVIDIA.DLSSQuality: 0 fastest, 1 balanced, 2 best quality.
             data.deepLearningSuperSamplingQuality = choice == 1 ? 2u : choice == 2 ? 1u : 0u;
             data.deepLearningSuperSamplingUseOptimalSettings = true;
+            // DLSS chooses its own share of the points. What stands in for it is given the same ones here.
+            s_share = choice == 1 ? 67 : choice == 2 ? 58 : 50;
+            DynamicResolutionHandler.SetDynamicResScaler(Share, DynamicResScalePolicyType.ReturnsPercentage);
         }
+
+        private static float s_share = 67;
+        private static readonly PerformDynamicRes Share = () => s_share;
 
         public void Save() => _profile.Save();
     }

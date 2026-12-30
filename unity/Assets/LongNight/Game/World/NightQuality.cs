@@ -18,6 +18,13 @@ namespace LongNight.World
 
         public static Level Current => (Level)Mathf.Clamp(QualitySettings.GetQualityLevel(), 0, Names.Length - 1);
 
+        /// <summary>
+        /// Lamps of the streets that throw shadows at the same time, six pictures each. The atlas of shadows holds 64
+        /// pictures at every level, and the lantern of the player, a camp fire and a second fire need 18 of them. With more
+        /// than fit, HDRP would shrink all shadows together, and they would shimmer whenever one came or went.
+        /// </summary>
+        internal static int LampsWithShadows => Current switch { Level.Low => 3, Level.Medium => 5, _ => 7 };
+
         /// <summary>True when the card, the driver and the running level can trace rays.</summary>
         public static bool TracesRays => Current == Level.RayTraced && SystemInfo.supportsRayTracing;
 

@@ -51,6 +51,7 @@ namespace LongNight.Interface
             Action? taken = _taken;
             if (taken == null) return;
             _taken = null;
+            _take.Blur();
             _trophy.Fade(false);
             _trophy.schedule.Execute(() => { if (_taken == null) _trophy.Show(false); }).ExecuteLater(750);
             taken();

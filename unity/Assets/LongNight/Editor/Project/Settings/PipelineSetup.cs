@@ -18,7 +18,7 @@ namespace LongNight.Editor.Project
     {
         private const string Folder = "Assets/LongNight/Built/Settings";
 
-        [BuildStep(10, "HDRP and quality levels", Version = 2)]
+        [BuildStep(10, "HDRP and quality levels", Version = 3)]
         public static void Run()
         {
             KeepTheWizardAway();
@@ -78,7 +78,7 @@ namespace LongNight.Editor.Project
             // Without this, a decal may not make the ground wet.
             s.decalSettings.perChannelMask = true;
 
-            // Eight lamps with shadows have six faces each. The sun and moon use two cascades over 75 m.
+            // Seven lamps, the lantern and two fires have six faces each: 60 of the 64 squares of level 1. See NightQuality.LampsWithShadows. The sun and moon use two cascades over 75 m.
             s.hdShadowInitParams.maxShadowRequests = 96;
             s.hdShadowInitParams.punctualLightShadowAtlas.shadowAtlasResolution = high ? 4096 : 2048;
             s.hdShadowInitParams.areaLightShadowAtlas.shadowAtlasResolution = 512;
@@ -112,8 +112,9 @@ namespace LongNight.Editor.Project
             d.DLSSInjectionPoint = DynamicResolutionHandler.UpsamplerScheduleType.BeforePost;
             d.upsampleFilter = DynamicResUpscaleFilter.TAAU;
             d.useMipBias = true;
-            d.forceResolution = true;
-            d.forcedPercentage = d.maxPercentage = low ? 50 : 67;
+            // A forced resolution would overrule the one that DLSS asks for, and "Fastest" would be no faster than "Best quality".
+            d.forceResolution = false;
+            d.maxPercentage = low ? 50 : 67;
             d.minPercentage = 50;
 
             asset.currentPlatformRenderPipelineSettings = s;
@@ -123,9 +124,8 @@ namespace LongNight.Editor.Project
 
         private static void MakeLevels(HDRenderPipelineAsset[] assets)
         {
-            Object[] found = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/QualitySettings.asset");
-            if (found.Length == 0) { Debug.LogError("[Long Night] ProjectSettings/QualitySettings.asset could not be opened. Add the assets in " + Folder + " to the quality levels by hand."); return; }
-            var quality = new SerializedObject(found[0]);
+            SerializedObject? quality = ProjectFile.Open("QualitySettings");
+            if (quality == null) { Debug.LogError("[Long Night] The quality levels could not be made. In Edit > Project Settings > Quality, make the levels " + string.Join(", ", NightQuality.Names) + " and give each the asset of the same name from " + Folder + "."); return; }
             SerializedProperty levels = quality.FindProperty("m_QualitySettings");
             levels.arraySize = assets.Length;
             for (int i = 0; i < assets.Length; i++)
