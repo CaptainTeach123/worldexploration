@@ -148,7 +148,7 @@ namespace LongNight.Play
 
             public void Show(in CharacterState s, float dt)
             {
-                float lean = s.act == "down" || s.act == "slain" ? 88 : s.crouching ? 14 : 0;
+                float lean = s.act == "down" || s.act == "dead" ? 88 : s.crouching ? 14 : 0;
                 _root.transform.SetPositionAndRotation(s.position + Vector3.up * (lean > 80 ? 0.4f : _root.transform.localScale.y), Quaternion.Euler(lean, s.yaw, 0));
                 bool strikes = s.act.StartsWith("light", System.StringComparison.Ordinal) || s.act == "heavy";
                 Weapon.localRotation = Quaternion.Euler(strikes ? Mathf.Lerp(-60, 120, s.actTime / 0.6f) : 30, 0, 0);

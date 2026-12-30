@@ -21,6 +21,45 @@ A rebuild of the game for Windows PC in Unity 6 (6000.3 LTS or newer) with the H
 4. No file over 50 MB, and as little binary data in the repository as possible.
 5. A step that has not been run in a real Unity editor is reported as not run.
 
+## The game itself
+
+Open `Assets/LongNight/Built/Scenes/World.unity` and press Play, or choose `Long Night > Play`. Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera, interface, sound and characters are made at the start and nothing has to be placed. Without the built world or characters, blocks and capsules stand in and the console says so.
+
+**None of this has been opened in Unity yet.** It compiles against 6000.3.31f1. What was checked outside:
+
+| Part | Checked |
+|---|---|
+| Prediction, interpolation, joining, death and return, saves | `dotnet test unity/Tests/Play`, against the real server, also over TCP |
+| Marks on the ground | Every move of every beast: what is painted is what the server strikes, at thousands of points and moments |
+| Keys, sounds, ambience, score | The same tests: no key twice, every sound of the server and every layer has a cue, music changes on the bar |
+| Look of marks and effect pictures | Painted with the game's own code and looked at |
+| Layout of the interface | Drawn in a web browser from `Night.uss`. UI Toolkit may break lines elsewhere |
+| Feel, loudness, rumble, DLSS, particles, light of lanterns and fires, the mixing desk | Not seen or heard |
+
+| Folder | Holds |
+|---|---|
+| `Game/Contracts` | Interfaces between the parts |
+| `Game/Session` | No engine: prediction, playback, saves in the user's folder, keys, aiming, surroundings, danger |
+| `Game/Play/Flow` | `GameRoot` (title, opening, playing, leaving), `Visit` (one visit to a world), settings, stand-ins |
+| `Game/Play/Stage` | Everybody and everything that the server tells of |
+| `Game/Play/Effects` | Marks of coming blows, blood, trails, particles, what pain does to the picture |
+| `Game/Camera`, `Game/Interface` | The view from above. Pages and signs, made in code and styled in `Resources/LongNight/Interface/Night.uss` |
+| `Game/Sound` | `Logic` decides without the engine, the rest plays |
+| `Editor/Play` | Build steps 520 to 560: sounds and mixing desk, effect materials, list of small things |
+
+**Characters.** `ICharacterFactory` may be a component in the scene, or a class with a static `Load()` or an empty constructor. `kind` is the name of the entity ("player", "npc", "hound"). `look` is the calling of a player or the number of a townsperson. `act` is the server's name: "light1", "heavy", "dodge", "down", a move such as "hound_pounce", and "dead" for a beast that has just been slain. The player's own body also has "gather", "kneel", "revive" and "cook". It is empty for standing and walking.
+
+**Sounds.** Files lie in `Art/Sound` as `<cue>_<n>.ogg` or `.wav`, and recorded lines in `Voice`. After adding some, choose `Long Night > Gather Sounds`.
+
+- `tools/unity/cues.txt` and `music.txt` say what each should sound like. `python3 tools/unity/cue-list.py <file>` makes an order from them.
+- `Game/Sound/Resources/LongNight/cues.txt` holds level, reach, spread and priority of each cue. Change it here to mix the game.
+- `LayerTable`, `Interpreter`, `BeastVoices` and `Footsteps` say which cues are played together for what happens.
+- The mixing desk is made through classes that Unity does not publish. If a version refuses, the game mixes in code.
+
+**Company.** "Open your world" listens on TCP port 7777, and the note at the start names the addresses. Over the internet the host has to forward that port or share a VPN.
+
+**Numbers to turn first:** `Hold` in `Feedback.cs` (how long a blow stops both bodies), `OverheadCamera` (distance, lead, shake), `Brightness` in `Glow.cs`, `VeilPainter` (how strongly marks shine).
+
 ## The rules assembly
 
 `Assets/LongNight/Rules` holds the whole headless game, ported from `packages/shared` and `packages/game`. Start with `Server/GameServer.cs`: make a `WorldMap` and a `GameServer`, call `Connect` with an `IClientLink`, pass messages to the connection it returns, and call `Tick` 30 times a second from one thread.
@@ -61,42 +100,3 @@ Run the tests with .NET 8 or newer:
 | `preview.py` | Pictures of the exported files, to be looked at after every change |
 
 The raw exports are not in the repository: `<name>.rig.glb`, `anim.<clip>.glb`, `hound.low.glb` and `props/<name>.low.glb`, as for `npm run import-models`. `world.ts` and `materials.ts` work without them. The exporters read private tables out of the source of the browser game, so that it needs no change. They stop with a message when such a table has moved.
-
-## The game itself
-
-Open `Assets/LongNight/Built/Scenes/World.unity` and press Play, or choose `Long Night > Play`. Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera, interface, sound and characters are made at the start and nothing has to be placed. Without the built world or characters, blocks and capsules stand in and the console says so.
-
-**None of this has been opened in Unity yet.** It compiles against 6000.3.31f1. What was checked outside:
-
-| Part | Checked |
-|---|---|
-| Prediction, interpolation, joining, death and return, saves | `dotnet test unity/Tests/Play`, against the real server, also over TCP |
-| Marks on the ground | Every move of every beast: what is painted is what the server strikes, at thousands of points and moments |
-| Keys, sounds, ambience, score | The same tests: no key twice, every sound of the server and every layer has a cue, music changes on the bar |
-| Look of marks and effect pictures | Painted with the game's own code and looked at |
-| Layout of the interface | Drawn in a web browser from `Night.uss`. UI Toolkit may break lines elsewhere |
-| Feel, loudness, rumble, DLSS, particles, light of lanterns and fires, the mixing desk | Not seen or heard |
-
-| Folder | Holds |
-|---|---|
-| `Game/Contracts` | Interfaces between the parts |
-| `Game/Session` | No engine: prediction, playback, saves in the user's folder, keys, aiming, surroundings, danger |
-| `Game/Play/Flow` | `GameRoot` (title, opening, playing, leaving), `Visit` (one visit to a world), settings, stand-ins |
-| `Game/Play/Stage` | Everybody and everything that the server tells of |
-| `Game/Play/Effects` | Marks of coming blows, blood, trails, particles, what pain does to the picture |
-| `Game/Camera`, `Game/Interface` | The view from above. Pages and signs, made in code and styled in `Resources/LongNight/Interface/Night.uss` |
-| `Game/Sound` | `Logic` decides without the engine, the rest plays |
-| `Editor/Play` | Build steps 520 to 560: sounds and mixing desk, effect materials, list of small things |
-
-**Characters.** `ICharacterFactory` may be a component in the scene, or a class with a static `Load()` or an empty constructor. `kind` is the name of the entity ("player", "npc", "hound"). `look` is the calling of a player or the number of a townsperson. `act` is the server's name: "light1", "heavy", "dodge", "down", a move such as "hound_pounce", and "slain" for a beast that has just died. It is empty for standing and walking.
-
-**Sounds.** Files lie in `Art/Sound` as `<cue>_<n>.ogg` or `.wav`, and recorded lines in `Voice`. After adding some, choose `Long Night > Gather Sounds`.
-
-- `tools/unity/cues.txt` and `music.txt` say what each should sound like. `python3 tools/unity/cue-list.py <file>` makes an order from them.
-- `Game/Sound/Resources/LongNight/cues.txt` holds level, reach, spread and priority of each cue. Change it here to mix the game.
-- `LayerTable`, `Interpreter`, `BeastVoices` and `Footsteps` say which cues are played together for what happens.
-- The mixing desk is made through classes that Unity does not publish. If a version refuses, the game mixes in code.
-
-**Company.** "Open your world" listens on TCP port 7777, and the note at the start names the addresses. Over the internet the host has to forward that port or share a VPN.
-
-**Numbers to turn first:** `Hold` in `Feedback.cs` (how long a blow stops both bodies), `OverheadCamera` (distance, lead, shake), `Brightness` in `Glow.cs`, `VeilPainter` (how strongly marks shine).
