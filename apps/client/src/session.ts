@@ -15,6 +15,9 @@ export interface Remote { state: EntityState; buf: PoseBuffer; pose: Pose; seen:
 
 const bodyOf = (s: SelfState): Body => ({ x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, st: s.st, stDelay: s.stDelay, act: s.act, actT: s.actT, dirX: s.dirX, dirZ: s.dirZ, yaw: s.yaw, grounded: s.grounded, prevBtn: s.prevBtn, weapon: s.weapon, cls: s.cls, hungry: s.hungry });
 
+/** True when the server agrees with the prediction, so that nothing needs replaying. */
+const sameBody = (a: Body, b: Body): boolean => { for (const k of Object.keys(b) as (keyof Body)[]) { const x = a[k], y = b[k]; if (typeof x === 'number' && typeof y === 'number' ? Math.abs(x - y) > 1e-3 : x !== y) return false; } return true; };
+
 /** One connection to a game: prediction for the local player and interpolation for everyone else. */
 export class Session {
   readonly events = new Emitter<{ game: GameEvent; joined: { token: string }; closed: string; refused: string }>();
@@ -51,7 +54,7 @@ export class Session {
     const now = performance.now(); this.clockOff = Math.min(this.clockOff + 0.05, now - m.time);
     if (m.world.gate !== this.gate) { this.gate = m.world.gate; this.col.setGate(m.world.gate); }
     const auth = bodyOf(m.self);
-    if (!this.pred) { this.col.update([auth]); this.pred = new Predictor(auth, (b, c) => stepBody(b, c, this.move), copyBody); this.prev = copyBody(auth); this.off.x = this.off.y = this.off.z = 0; } else if (m.self.hp <= 0) { this.pred.pending.length = 0; this.pred.state = auth; this.prev = copyBody(auth); } else {
+    if (!this.pred) { this.col.update([auth]); this.pred = new Predictor(auth, (b, c) => stepBody(b, c, this.move), copyBody, sameBody); this.prev = copyBody(auth); this.off.x = this.off.y = this.off.z = 0; } else if (m.self.hp <= 0) { this.pred.pending.length = 0; this.pred.state = auth; this.prev = copyBody(auth); } else {
       if (Math.hypot(auth.x - this.pred.state.x, auth.z - this.pred.state.z) > 12) this.col.update([auth]);
       const before = this.pred.reconcile(auth, m.self.ack), after = this.pred.state, dx = before.x - after.x, dy = before.y - after.y, dz = before.z - after.z, d = Math.hypot(dx, dy, dz);
       this.error = d;

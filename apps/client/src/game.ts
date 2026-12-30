@@ -31,10 +31,10 @@ export class Game {
   private readonly specks = new Specks();
   private readonly v = new THREE.Vector3(); private readonly f = new THREE.Vector3(); private readonly focus = new THREE.Vector3();
   private last = 0; private shake = 0; private danger = 0; private target: EntityState | null = null; private frame = 0; private camD = 3.3; private hurt = 0;
-  private readonly res = new DynamicResolution(); private readonly touch: HTMLElement; private debug = false; private pingT = 0; private breathT = 0; private running = true; private intro = 1;
+  private readonly res: DynamicResolution; private readonly touch: HTMLElement; private debug = false; private pingT = 0; private breathT = 0; private running = true; private intro = 1;
 
   constructor(readonly stage: Stage, readonly cast: Cast, readonly s: Session, ui: HTMLElement, canvas: HTMLCanvasElement, o: { audio: AudioEngine | null; touch: boolean; adaptive: boolean }) {
-    this.audio = o.audio; this.hud = new Hud(ui, o.touch); this.input = new Input(canvas, BINDS); this.adaptive = o.adaptive; this.touching = o.touch;
+    this.res = new DynamicResolution(stage.quality.frameMs); this.audio = o.audio; this.hud = new Hud(ui, o.touch); this.input = new Input(canvas, BINDS); this.adaptive = o.adaptive; this.touching = o.touch;
     ui.classList.toggle('isTouch', o.touch);
     this.touch = touchControls(ui, { stick: (x, y) => { this.input.stickX = x; this.input.stickY = y; }, look: (x, y) => { this.input.lookX += x; this.input.lookY += y; }, press: (c) => this.input.press(c), release: (c) => this.input.release(c) });
     this.touch.classList.toggle('on', o.touch); this.hud.root.before(this.touch);

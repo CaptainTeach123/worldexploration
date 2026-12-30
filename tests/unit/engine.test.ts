@@ -68,3 +68,13 @@ describe('chunk streaming', () => {
     expect(new ChunkStreamer(64, 100, () => {}, () => {}).update([{ x: 0, z: 0 }], 2)).toBeGreaterThan(0);
   });
 });
+
+describe('prediction', () => {
+  it('replays nothing when the server agrees, and corrects itself when it does not', () => {
+    let steps = 0; const p = new Predictor<{ x: number }, { seq: number }>({ x: 0 }, (s) => { s.x++; steps++; }, (s) => ({ ...s }), (a, b) => a.x === b.x);
+    for (let seq = 1; seq <= 6; seq++) p.apply({ seq });
+    p.reconcile({ x: 3 }, 3); expect(steps).toBe(6); expect(p.state.x).toBe(6); expect(p.pending.length).toBe(3);
+    p.reconcile({ x: 10 }, 4); expect(p.state.x).toBe(12); expect(steps).toBe(8);
+    p.reconcile({ x: 11 }, 5); expect(steps).toBe(8);
+  });
+});

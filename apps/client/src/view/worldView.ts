@@ -54,16 +54,30 @@ export class WorldView {
     g.position.set(GATE.x, this.map.terrain.cityY, GATE.z); this.root.add(g); this.gate = g;
   }
   private readonly focus = new THREE.Vector3();
-  private want(cx: number, cz: number): number { const d = Math.hypot((cx + 0.5) * CHUNK - this.focus.x, (cz + 0.5) * CHUNK - this.focus.z); return d < 120 ? 32 : d < 260 ? 16 : 8; }
+  /** Ground detail. Changes happen far enough away to go unseen, and a chunk never loses detail until it is well behind. */
+  private want(cx: number, cz: number, have = 0): number { const d = Math.hypot((cx + 0.5) * CHUNK - this.focus.x, (cz + 0.5) * CHUNK - this.focus.z); return d < 200 + (have >= 32 ? 70 : 0) ? 32 : d < 400 + (have >= 16 ? 70 : 0) ? 16 : 8; }
   /** Sculpted props: each model is loaded once and drawn as one instanced mesh for the whole world. */
   private async sculptures(): Promise<void> {
     await Promise.all(Object.entries(SCULPT).map(async ([kind, d]) => {
       const list = this.map.settlements.filter((p) => p.kind === kind); if (!list.length) return;
       const g = await this.lib.assets.model(`models/${kind}.glb`), src: THREE.Mesh[] = []; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (o instanceof THREE.Mesh) src.push(o); });
       const box = new THREE.Box3().setFromObject(g.scene), k = d.height / (box.max.y - box.min.y), fit = new THREE.Matrix4().makeRotationY(d.yaw).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2)), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-      for (const s of src) { const mat = s.material as THREE.MeshStandardMaterial; mat.metalness = 0; mat.metalnessMap = null; mat.roughnessMap = null; mat.roughness = 0.94; mat.color.setScalar(d.tone); const im = new THREE.InstancedMesh(s.geometry, mat, list.length); im.castShadow = im.receiveShadow = true; im.name = kind; list.forEach((p, i) => im.setMatrixAt(i, m.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw), new THREE.Vector3(p.scale, p.scale, p.scale)).multiply(fit).multiply(s.matrixWorld))); im.computeBoundingSphere(); this.root.add(im); }
+      for (const s of src) { const mat = s.material as THREE.MeshStandardMaterial; mat.metalness = 0; mat.metalnessMap = null; mat.roughnessMap = null; mat.roughness = 0.94; mat.color.setScalar(d.tone); const im = new THREE.InstancedMesh(s.geometry, mat, list.length); im.castShadow = im.receiveShadow = true; im.name = kind; list.forEach((p, i) => im.setMatrixAt(i, m.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw), new THREE.Vector3(p.scale, p.scale, p.scale)).multiply(fit).multiply(s.matrixWorld))); im.computeBoundingSphere(); im.count = 0; this.sculpts.push({ im, all: im.instanceMatrix.array.slice() as Float32Array, near: '' }); this.root.add(im); }
     }));
   }
+  private readonly sculpts: { im: THREE.InstancedMesh; all: Float32Array; near: string }[] = [];
+  /** Draw only the sculpted props near the player. A little slack keeps one on the border from flickering. */
+  private cullSculpts(): void {
+    const c = this.focus, R = this.quality.propRadius;
+    for (const s of this.sculpts) {
+      const n = s.all.length / 16, was = new Set(s.near.split(',')), pick: number[] = [];
+      for (let i = 0; i < n; i++) { const d = Math.hypot(s.all[i * 16 + 12] - c.x, s.all[i * 16 + 14] - c.z); if (d < R + (was.has(String(i)) ? 8 : 0)) pick.push(i); }
+      const key = pick.join(); if (key === s.near && s.im.count === pick.length) continue;
+      s.near = key; s.im.count = pick.length; s.im.visible = pick.length > 0;
+      pick.forEach((i, k) => { (s.im.instanceMatrix.array as Float32Array).set(s.all.subarray(i * 16, i * 16 + 16), k * 16); }); s.im.instanceMatrix.needsUpdate = true; if (pick.length) s.im.computeBoundingSphere();
+    }
+  }
+  private tickNo = 0;
   private emit(): void { const c = this.focus; this.smoke.set([...this.chimneys.values()].flat().sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))); }
   private drop(key: string): void { if (this.chimneys.delete(key)) this.emit(); const g = this.groups.get(key); if (!g) return; this.root.remove(g); g.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); this.groups.delete(key); }
   private loadTerrain(cx: number, cz: number, key: string, n: number): void {
@@ -106,8 +120,9 @@ export class WorldView {
     this.focus.copy(c);
     const budget = o.budget ?? 6;
     this.backlog = this.geo.pending > 24 ? this.backlog : this.terrain.update([c], budget) + this.statics.update([c], budget);
-    if (this.geo.pending < 12) { let n = 0; for (const [key, e] of this.terrain.loaded) { const w = this.want(e.cx, e.cz); if (w !== this.lod.get(key)) { this.loadTerrain(e.cx, e.cz, key, w); if (++n >= 4) break; } } for (const [key, f] of this.fine) { const c = this.statics.loaded.get(key); if (c && f !== this.wantFine(c.cx, c.cz)) { this.loadStatics(c.cx, c.cz, key); if (++n >= 6) break; } } }
+    if (this.geo.pending < 12) { let n = 0; for (const [key, e] of this.terrain.loaded) { const w = this.want(e.cx, e.cz, this.lod.get(key)); if (w !== this.lod.get(key)) { this.loadTerrain(e.cx, e.cz, key, w); if (++n >= 4) break; } } for (const [key, f] of this.fine) { const c = this.statics.loaded.get(key); if (c && f !== this.wantFine(c.cx, c.cz)) { this.loadStatics(c.cx, c.cz, key); if (++n >= 6) break; } } }
     this.flora.update(c);
+    if (o.dt > 1 || this.tickNo++ % 12 === 0) this.cullSculpts();
     for (const { l, s } of this.lamps) s.on = l.kind === 'candle' || l.kind === 'forge' || l.kind === 'torch' || o.lampsLit;
     this.flames.begin();
     for (const t of this.torches) if ((t.x - c.x) ** 2 + (t.z - c.z) ** 2 < 180 ** 2) this.flames.put(t.x, t.y, t.z, t.s);

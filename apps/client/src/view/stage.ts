@@ -20,7 +20,7 @@ const WEATHER: Record<Weather, { cloud: number; mist: number; rain: number; stor
 /** Renderer, sky, lights and world bound together. The game, the studio and the visual tests all share it. */
 export class Stage {
   readonly renderer: NocturneRenderer;
-  readonly assets = new Assets('assets/');
+  readonly assets: Assets;
   readonly lib: Library;
   readonly quality: Quality;
   readonly pool: LightPool;
@@ -36,6 +36,7 @@ export class Stage {
   constructor(canvas: HTMLCanvasElement, readonly map: WorldMap, preset: Preset, o: { webgl?: boolean } = {}) {
     this.quality = QUALITY[preset]; const q = this.quality;
     Object.assign(features, { parallax: q.parallax, detail: q.detail, volumetric: q.volumeSteps > 0, volumeSteps: q.volumeSteps });
+    this.assets = new Assets('assets/', preset === 'low' ? 2 : preset === 'medium' ? 4 : 8, q.textureMax);
     this.lib = new Library(this.assets);
     this.renderer = new NocturneRenderer(canvas, this.quality, o.webgl);
     const { scene } = this.renderer;
@@ -47,7 +48,9 @@ export class Stage {
   async init(): Promise<void> {
     await this.renderer.init();
     this.renderer.buildPipeline(this.pool);
-    await this.world.load();
+    // Everything is fetched before play, so that no surface turns up bare later.
+    this.lib.preload();
+    await Promise.all([this.world.load(), this.assets.ready()]);
   }
   get night(): number { return env.night.value as number; }
 
@@ -73,5 +76,11 @@ export class Stage {
     for (const c of this.map.settlements) if (c.kind === 'church' && !(c.p?.ruin)) { const dx = p.x - c.x, dz = p.z - c.z, s = Math.sin(c.yaw), k = Math.cos(c.yaw), lx = dx * k - dz * s, lz = dx * s + dz * k, half = (c.p!.naveW / 2 + c.p!.aisleW); if (Math.abs(lx) < half && lz < 0 && lz > -(c.p!.bays * 6 + 8)) return smoothstep(0, 5, -lz); }
     return 0;
   }
-  render(): void { this.renderer.render(this.sky.exposure); }
+  private frameNo = 0;
+  render(): void {
+    // Redrawing the shadows is a second pass over the scene. Phones do it every few frames.
+    const s = this.sky.key.shadow, n = this.quality.shadowEvery;
+    if (n > 1) { s.autoUpdate = false; if (this.frameNo++ % n === 0) s.needsUpdate = true; }
+    this.renderer.render(this.sky.exposure);
+  }
 }

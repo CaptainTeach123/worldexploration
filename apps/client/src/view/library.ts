@@ -28,6 +28,7 @@ export class Library {
   constructor(readonly assets: Assets) {}
 
   get(key: string): THREE.Material { let m = this.mats.get(key); if (!m) { m = this.make(key); m.name = key; this.mats.set(key, m); } return m; }
+  preload(): void { for (const k of Object.keys(TILES)) this.get(k); this.get('terrain'); this.get('water'); }
   private make(key: string): THREE.Material {
     if (SURF[key]) return surfaceMaterial(SURF[key], this.tex);
     if (key === 'terrain') return terrainMaterial(this.tex);

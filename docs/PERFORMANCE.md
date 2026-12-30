@@ -19,6 +19,10 @@
 
 **The volumetric mist, parallax and second shadow cascade** were added without any GPU timing. If High is slow, test them first, in that order: `volumeSteps`, `parallax`, `cascades`.
 
+**Phones.** Low holds textures at 512 px, draws loose props within 70 m, and redraws shadows every third frame (`textureMax`, `propRadius`, `shadowEvery` in `quality.ts`). In solo play the movement replay is skipped whenever the server agrees with the prediction. Low in the city still draws about 1.8 M triangles, most of them buildings, which is the next thing to reduce.
+
+**Pop-in.** All textures load before play. Ground detail changes at 200 m and 400 m, and a chunk keeps its detail for another 70 m, so that walking to and fro swaps nothing. Resolution changes reallocate every target, so they are rare.
+
 ## Levers
 
 `quality.ts` holds the four presets. Dynamic resolution lowers render scale to a floor of 0.55 when frames run long. The likely first costs on a real GPU are, in order: the shadow pass over near trees, leaf overdraw, and the per-pixel light loop.
