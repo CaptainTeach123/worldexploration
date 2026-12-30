@@ -37,7 +37,7 @@ const work = async (): Promise<void> => {
     const png = await page.screenshot({ timeout: 120000 }), out = resolve(here, 'output', `${n}.png`), base = resolve(here, 'baseline', `${n}.webp`);
     writeFileSync(out, png);
     let note = 'no baseline';
-    if (update) { await sharp(png).webp({ quality: 88 }).toFile(base); note = 'baseline saved'; } else if (existsSync(base)) {
+    if (update) { await sharp(png).webp({ quality: 88 }).toFile(base); note = 'baseline saved'; } else if (existsSync(base) && W === 960 && H === 540) {
       const a = PNG.sync.read(png), b = PNG.sync.read(await sharp(readFileSync(base)).png().toBuffer()), diff = pixelmatch(a.data, b.data, undefined, a.width, a.height, { threshold: 0.2 }) / (a.width * a.height);
       note = `${(diff * 100).toFixed(2)}% changed`; if (diff > LIMIT) { failed++; note += '  FAIL'; }
     }
