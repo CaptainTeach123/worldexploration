@@ -1,6 +1,16 @@
 {
  "version": 1,
  "noise": "Textures/noise.png",
+ "marks": {
+  "base": "Textures/Decals/ground_base.png",
+  "across": 4,
+  "wet": [
+   0,
+   1,
+   2,
+   15
+  ]
+ },
  "materials": {
   "ashlar": {
    "kind": "surface",
@@ -343,6 +353,67 @@
    "moss": 0.12,
    "porous": 0.6
   },
+  "marble": {
+   "kind": "surface",
+   "base": "Textures/Surfaces/dressed_base.jpg",
+   "normal": "Textures/Surfaces/dressed_normal.jpg",
+   "mask": "Textures/Surfaces/dressed_mask.png",
+   "height": "Textures/Surfaces/dressed_height.jpg",
+   "tile": 1.7,
+   "uvInMetres": true,
+   "vertexColour": true,
+   "castShadows": true,
+   "doubleSided": false,
+   "metallic": 0,
+   "roughness": 0.92,
+   "normalStrength": 0.42,
+   "tint": [1,1,1],
+   "moss": 0.3,
+   "porous": 0.75
+  },
+  "grille": {
+   "kind": "surface",
+   "base": "Textures/Surfaces/iron_base.jpg",
+   "normal": "Textures/Surfaces/iron_normal.jpg",
+   "mask": "Textures/Surfaces/iron_mask.png",
+   "height": "Textures/Surfaces/iron_height.jpg",
+   "tile": 1.2,
+   "uvInMetres": true,
+   "vertexColour": true,
+   "castShadows": true,
+   "doubleSided": false,
+   "metallic": 0.75,
+   "roughness": 0.8,
+   "normalStrength": 1,
+   "tint": [1,1,1],
+   "porous": 0.4
+  },
+  "soil": {
+   "kind": "surface",
+   "base": "Textures/Surfaces/mud_base.jpg",
+   "normal": "Textures/Surfaces/mud_normal.jpg",
+   "mask": "Textures/Surfaces/mud_mask.png",
+   "height": "Textures/Surfaces/mud_height.jpg",
+   "tile": 3.1,
+   "uvInMetres": true,
+   "vertexColour": true,
+   "castShadows": true,
+   "doubleSided": false,
+   "metallic": 0,
+   "roughness": 1,
+   "normalStrength": 1,
+   "tint": [1,1,1],
+   "moss": 0.08,
+   "porous": 0.6
+  },
+  "film": {
+   "kind": "plain",
+   "vertexColour": true,
+   "castShadows": false,
+   "color": [0.0065,0.0075,0.0085],
+   "roughness": 0.09,
+   "metallic": 0
+  },
   "leaf_oak": {
    "kind": "foliage",
    "base": "Textures/Foliage/leaf_oak_base.png",
@@ -481,6 +552,34 @@
    "roughness": 0.8,
    "alphaCutoff": 0.4,
    "sway": 0.2,
+   "instanceTint": true
+  },
+  "leaf_bloom": {
+   "kind": "foliage",
+   "base": "Textures/Foliage/leaf_bloom_base.png",
+   "normal": "Textures/Foliage/leaf_bloom_normal.jpg",
+   "uvInMetres": false,
+   "vertexColour": true,
+   "castShadows": true,
+   "doubleSided": true,
+   "metallic": 0,
+   "roughness": 0.8,
+   "alphaCutoff": 0.4,
+   "sway": 0.07,
+   "instanceTint": true
+  },
+  "leaf_star": {
+   "kind": "foliage",
+   "base": "Textures/Foliage/leaf_star_base.png",
+   "normal": "Textures/Foliage/leaf_star_normal.jpg",
+   "uvInMetres": false,
+   "vertexColour": true,
+   "castShadows": true,
+   "doubleSided": true,
+   "metallic": 0,
+   "roughness": 0.8,
+   "alphaCutoff": 0.4,
+   "sway": 0.04,
    "instanceTint": true
   },
   "stained": {

@@ -19,9 +19,15 @@ namespace LongNight.Rules
         private readonly List<Placement> _settlements = new List<Placement>();
         private readonly List<Landmark> _landmarks = new List<Landmark>();
 
-        /// <param name="added">Objects added in the studio.</param>
-        /// <param name="removed">Ids of objects taken away in the studio. See <see cref="Placement.Id"/>.</param>
-        public WorldMap(IEnumerable<Placement>? added = null, IEnumerable<string>? removed = null)
+        /// <summary>The world that is played: the bare world with the <see cref="Dressing"/> laid over it.</summary>
+        public WorldMap() : this(Dressing.Added, Dressing.Removed) { }
+
+        /// <summary>The world of the browser game, which the recordings were made in.</summary>
+        public static WorldMap Bare() => new WorldMap(null, null);
+
+        /// <param name="added">Objects added to the bare world.</param>
+        /// <param name="removed">Ids of objects taken away from it. See <see cref="Placement.Id"/>.</param>
+        public WorldMap(IEnumerable<Placement>? added, IEnumerable<string>? removed)
         {
             SitePlan city = Gravehaven.Build(LandTerrain.CityHeight), abbey = Abbey.Build(Terrain.Abbey, LandTerrain.AbbeyHeight);
             var wood = new Wychwood(Terrain);
