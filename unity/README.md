@@ -74,7 +74,17 @@ The recordings were made without beasts, and leave out clues, folklore, death an
 
     dotnet run -c Release --project unity/Tools/Balance -- 60
 
-The aim is about half of careful first attempts won alone, about 70% for four who help one another, and 2 to 5 minutes for a fight that is won.
+The aim is about half of careful first attempts won alone, about 70% for four who help one another, and 2 to 5 minutes for a fight that is won. Last measured, with 40 fights for each team, so give or take 8 points where one team stands alone:
+
+| Fights won | Hound | Widow | Warden | Voice | Saint | All | Seconds to win |
+|---|---|---|---|---|---|---|---|
+| Careful, first attempt, alone | 56% | 52% | 53% | 61% | 62% | 57% | 186 |
+| The same, two together | 72% | 52% | 65% | 60% | 55% | 61% | 186 |
+| The same, four together | 90% | 70% | 65% | 72% | 75% | 74% | 245 |
+| Practised, alone | 83% | 78% | 88% | 64% | 88% | 80% | 203 |
+| Careless and without the lore, alone | 0% | 0% | 0% | 0% | 1% | 0% | |
+
+Of careful bots that ran when badly hurt, 95% got away with their lives. These are bots. No person has played these numbers.
 
 ## Playing together
 

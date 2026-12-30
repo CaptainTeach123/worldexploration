@@ -11,7 +11,7 @@ namespace LongNight.Rules
     {
         public HollowHound() : base(CreatureKind.Hound, "The Hollow Hound", 1400, 0.55, 1.2, new Senses(46, 4.2, 1.5, 0.4))
         {
-            Company = new[] { 2.9, 5.8, 8.6 };
+            Company = new[] { 2.9, 6, 9 };
             Walk = 3.1; Run = 6.6; Keep = 4.6; Spin = 6; Pace = new[] { 1.0, 0.75, 0.5 }; Footing = 11;
             Cry = Voice("hound_cry", "howl", 1); HurtCry = Voice("hound_hurt", "growl", 1.35);
         }
