@@ -16,20 +16,43 @@ namespace LongNight.Rules
             Light = "light", Douse = "douse", Sweep = "sweep", Draw = "draw", Pour = "pour", Load = "load", Dig = "dig", Buy = "buy", Eat = "eat", Drink = "drink", Argue = "argue", Read = "read",
             Mourn = "mourn", Unpack = "unpack", Pack = "pack", Shutter = "shutter", Play = "play", Look = "look", Knock = "knock";
 
+        // In the street, alone or with somebody. Whatever two do together has a name for each of them: one half, and the other.
+        public const string Greet = "greet", Hail = "hail", Converse = "converse", Answer = "answer", Haggle = "haggle", Bargain = "bargain", Whisper = "whisper", Overhear = "overhear",
+            Comfort = "comfort", Weep = "weep", Give = "give", Take = "take", Lean = "lean", Sit = "sit", Beg = "beg", Kneel = "kneel",
+            Cough = "cough", Cross = "cross", LookUp = "look_up", Wait = "wait", Shrug = "shrug", Stretch = "stretch", Yawn = "yawn", RubHands = "rub_hands",
+            Stamp = "stamp", Point = "point", Scratch = "scratch", Swat = "swat", CountCoins = "count_coins", Peer = "peer", Slops = "slops", CallOut = "call_out",
+            Toll = "toll", Cense = "cense", Scrub = "scrub", HangWashing = "hang_washing", Chop = "chop", Nail = "nail", Saw = "saw", BoardUp = "board_up",
+            Jeer = "jeer";
+
         public static readonly IReadOnlyList<string> All = new[]
         {
             Stand, Talk, Trade, Hammer, Grind, Wipe, Guard, Pray, Preach, Warm, Light, Douse, Sweep, Draw, Pour, Load, Dig, Buy, Eat, Drink, Argue, Read, Mourn, Unpack, Pack, Shutter, Play, Look, Knock,
+            Greet, Hail, Converse, Answer, Haggle, Bargain, Whisper, Overhear, Comfort, Weep, Give, Take, Lean, Sit, Beg, Kneel, Cough, Cross, LookUp, Wait, Shrug, Stretch, Yawn, RubHands, Stamp, Point, Scratch, Swat, CountCoins, Peer, Slops, CallOut, Toll, Cense, Scrub, HangWashing, Chop, Nail, Saw, BoardUp, Jeer,
         };
+
+        /// <summary>The other half of something that two do together, or the same act.</summary>
+        public static string HalfOf(string act) => act switch { Converse => Answer, Haggle => Bargain, Whisper => Overhear, Comfort => Weep, Give => Take, Answer => Converse, Bargain => Haggle, Overhear => Whisper, Weep => Comfort, Take => Give, _ => act };
     }
 
     /// <summary>What people carry in town, sent as <see cref="EntityState.Prop"/>.</summary>
     public static class TownProp
     {
         public const string Pole = "lamp_pole", Broom = "broom", Buckets = "buckets", Shovel = "shovel", Handcart = "handcart", Crate = "crate", Barrel = "barrel", Halberd = "halberd",
-            WatchLight = "watch_light", Book = "book", Bread = "bread", Mug = "mug", Basket = "basket", Flowers = "flowers", Hoop = "hoop";
+            WatchLight = "watch_light", Book = "book", Bread = "bread", Mug = "mug", Basket = "basket", Flowers = "flowers", Hoop = "hoop",
+            Cane = "cane", Cross = "procession_cross", Bowl = "bowl", HandBell = "hand_bell", Censer = "censer", Chain = "chain", Bundle = "bundle", Sack = "sack", Infant = "infant",
+            Coffin = "coffin", CoffinRight = "coffin_right", CoffinLeft = "coffin_left", Hamper = "hamper", HamperEnd = "hamper_end";
 
-        public static readonly IReadOnlyList<string> All = new[] { Pole, Broom, Buckets, Shovel, Handcart, Crate, Barrel, Halberd, WatchLight, Book, Bread, Mug, Basket, Flowers, Hoop };
+        public static readonly IReadOnlyList<string> All = new[] { Pole, Broom, Buckets, Shovel, Handcart, Crate, Barrel, Halberd, WatchLight, Book, Bread, Mug, Basket, Flowers, Hoop, Cane, Cross, Bowl, HandBell, Censer, Chain, Bundle, Sack, Infant, Coffin, CoffinRight, CoffinLeft, Hamper, HamperEnd };
+
+        /// <summary>Held by one who helps, and shown by another.</summary>
+        public static bool IsShare(string prop) => prop == CoffinRight || prop == CoffinLeft || prop == HamperEnd;
     }
+
+    /// <summary>
+    /// Where four stand under a coffin, from its middle. Those on its left carry it on the right shoulder. The one ahead on the left
+    /// holds the prop "coffin", and it is drawn from there.
+    /// </summary>
+    public static class Bier { public const float Side = 0.46f, Along = 0.62f; }
 
     /// <summary>One thing to do in one place.</summary>
     internal sealed class Stop

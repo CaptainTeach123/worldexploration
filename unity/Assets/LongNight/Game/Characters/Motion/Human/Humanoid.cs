@@ -84,6 +84,7 @@ namespace LongNight.Motion
             Temper(f, act, dt);
             float walk = Travel(f, act, own, dt);
             MotionKey key = Perform(f, act, walk, dt);
+            Bear(f, walk, dt); Sign(f, walk, dt);
             Lean(velocity, before, own, dt);
             Look(f, own, dt);
 
@@ -97,7 +98,7 @@ namespace LongNight.Motion
             Stand(f, ground, own, walk, dt);
             _body.Update();
             Hold(f, act, walk, dt); foreach (Hinge h in _hinges) h.Calm(_s, dt);
-            Turnabout(f, act, dt);
+            Turnabout(f, act, dt); Cover();
             if (!f.Far) { _body.Update(); Cloth.Simple = f.Plain; Cloth.Update(f.Place, Turn.Yaw(Facing), dt, _air < 0.5f ? ground : null); } else for (int j = _s.Core; j < _s.P.Length; j++) _s.Follow(j);
             bool limp = act == "dead" || act == "down"; float claws = _style.Beast != null ? 0.12f : 0.3f; if (_style.Beast != null && Blow != null && f.ActTime < Blow.Warn) claws = 0;
             _rightFingers?.Update(_s, Weapon.Shown && !Weapon.Loose && _drawn > 0.5f || PropName.Length > 0 && Prop.Shown && _load != Load.Left || Other.Shown && _load == Load.Pair ? 0.95f : limp ? 0.35f : claws, dt); _leftFingers?.Update(_s, _light > 0.3f || _shownBoth > 0.5f || Prop.Shown && (_load == Load.Left || _load == Load.Arms || _load == Load.Cart) ? 0.95f : limp ? 0.35f : _guard > 0.5f || Blow != null && _style.Beast == null ? 0.65f : claws, dt);

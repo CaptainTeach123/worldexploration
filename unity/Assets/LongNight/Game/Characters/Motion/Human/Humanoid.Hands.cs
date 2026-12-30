@@ -70,7 +70,7 @@ namespace LongNight.Motion
         private void Burden(float walk, float k)
         {
             float run = Turn.Smooth(2.2f, 4, _speed), beat = Turn.Sin(_phase * Turn.Tau + 1.6f) * walk; Vector3 rest = new Vector3(0.07f, -0.14f, 0.15f), road = Vector3.Lerp(new Vector3(0.07f, -0.13f, 0.12f + 0.035f * beat), new Vector3(0.085f, -0.20f, 0.03f + 0.05f * beat), run);
-            Vector3 aim = Vector3.Lerp(Vector3.Lerp(new Vector3(0.03f, 1, 0.02f), new Vector3(0.05f, 0.95f, 0.22f - 0.08f * beat), walk), new Vector3(0.0f, 0.16f + 0.05f * beat, 1), run * walk); _edge = -Vector3.UnitZ; Wield(_s.P[_ra] + Vector3.Lerp(rest, road, walk) * _tall, Turn.Unit(aim, Vector3.UnitY), 0.15f, k);
+            Vector3 aim = Vector3.Lerp(Vector3.Lerp(new Vector3(0.03f, 1, 0.02f), new Vector3(0.05f, 0.95f, 0.22f - 0.08f * beat), walk), new Vector3(0.0f, 0.16f + 0.05f * beat, 1), run * walk); if (_leans) aim = new Vector3(0.03f, 1, (0.20f * beat - 0.06f) * walk); _edge = -Vector3.UnitZ; Wield(_s.P[_ra] + Vector3.Lerp(rest, road, walk) * _tall, Turn.Unit(aim, Vector3.UnitY), 0.15f, k);
         }
 
         private void Guard(in ActorFrame f, float walk)

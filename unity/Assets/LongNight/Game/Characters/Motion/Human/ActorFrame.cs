@@ -18,6 +18,9 @@ namespace LongNight.Motion
         public bool Lantern, Alert, Talking, Crouching;
         public float Health;
         public Vector3 LookAt;
+        /// <summary>A small sign over whatever they do, such as a nod to somebody who goes by, and the seconds since it began. A name of LongNight.Rules.Pastime.</summary>
+        public string? Sign; public float SignTime;
+        public Carriage Carriage;
         public bool HasLookAt;
         /// <summary>Too small on the screen for a sleeve to be seen in a coat: elbows, hands and weapons are no longer kept clear of the clothes, and cloth is worked out more simply.</summary>
         public bool Plain;

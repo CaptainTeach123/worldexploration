@@ -28,6 +28,7 @@ namespace LongNight.Motion.Tests
             }
             foreach (string prop in Props)
             {
+                if (TownProp.IsShare(prop)) continue;
                 var s = new Stage("townsman", null, 3); s.Run($"prop {prop}, wait 1", 1 / 60f); var h = (Humanoid)s.Figure; string mesh = h.PropAsWeapon && h.Weapon.Shown ? prop : h.Prop.Shown ? h.PropName : h.Lantern.Shown ? h.LanternName : "";
                 Assert.That(mesh, Is.Not.Empty, prop); if (mesh != "lantern") Assert.That(File.Exists(Path.Combine(FolderOfGear, mesh + ".lnm")), Is.True, mesh); if (h.Other.Shown) Assert.That(File.Exists(Path.Combine(FolderOfGear, h.OtherName + ".lnm")), Is.True, h.OtherName);
             }

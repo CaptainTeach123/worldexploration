@@ -42,7 +42,7 @@ namespace LongNight.Motion
             // Only the Antlered Saint carries this one. Its lengths are for a body as tall as a man and grow with him.
             ["crook"] = new Grip { Name = "crook", CarryAim = V(0, 1, 0), ReadyAim = V(0, 1, 0), Tip = 1.05f, Butt = 1.22f },
             // Tools of the town. They are never drawn against anybody, and are carried like a staff.
-            ["lamp_pole"] = Staff("lamp_pole", 1.72f, 0.85f), ["broom"] = Staff("broom", 1.42f, 0.42f), ["shovel"] = Staff("shovel", 1.03f, 0.40f), ["halberd"] = Staff("halberd", 1.52f, 0.95f),
+            ["lamp_pole"] = Staff("lamp_pole", 1.72f, 0.85f), ["broom"] = Staff("broom", 1.42f, 0.42f), ["shovel"] = Staff("shovel", 1.03f, 0.40f), ["halberd"] = Staff("halberd", 1.52f, 0.95f), ["procession_cross"] = Staff("procession_cross", 1.62f, 1.05f), ["cane"] = Staff("cane", 0.14f, 1.12f),
         };
         private static Grip Staff(string name, float tip, float butt) => new Grip { Name = name, CarryHand = V(0.075f, -0.215f, 0.03f), CarryAim = V(-0.05f, 0.30f, 0.95f), ReadyHand = V(0.03f, -0.17f, 0.02f), ReadyAim = V(-0.10f, 0.16f, 0.98f), GuardHand = V(0.02f, -0.15f, 0.14f), GuardAim = V(-0.72f, 0.62f, 0.3f), Tip = tip, Butt = butt, Fore = 0.45f, TwoHanded = true };
 

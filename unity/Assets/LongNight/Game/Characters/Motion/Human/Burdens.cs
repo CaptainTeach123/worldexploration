@@ -20,6 +20,8 @@ namespace LongNight.Motion
         /// <summary>In the right hand, and in the left one against the breast.</summary>
         Right, Left,
         Cart, Rolled,
+        /// <summary>A coffin on the shoulders of four, and a hamper between two. One of them shows it, and the others only hold on.</summary>
+        Bier, Between,
     }
 
     internal static class Burdens
@@ -27,18 +29,23 @@ namespace LongNight.Motion
         public static Load Of(string? prop) => prop switch
         {
             TownProp.Pole => Load.Staff, TownProp.Broom => Load.Staff, TownProp.Shovel => Load.Staff, TownProp.Halberd => Load.Staff, TownProp.Basket => Load.Hung, TownProp.WatchLight => Load.Hung, TownProp.Buckets => Load.Pair,
-            TownProp.Crate => Load.Arms, TownProp.Barrel => Load.Shoulder, TownProp.Bread => Load.Right, TownProp.Mug => Load.Right, TownProp.Book => Load.Left, TownProp.Flowers => Load.Left, TownProp.Handcart => Load.Cart, TownProp.Hoop => Load.Rolled, _ => Load.None,
+            TownProp.Crate => Load.Arms, TownProp.Barrel => Load.Shoulder, TownProp.Bread => Load.Right, TownProp.Mug => Load.Right, TownProp.Book => Load.Left, TownProp.Flowers => Load.Left, TownProp.Handcart => Load.Cart, TownProp.Hoop => Load.Rolled,
+            TownProp.Cane => Load.Staff, TownProp.Cross => Load.Staff, TownProp.Bowl => Load.Right, TownProp.HandBell => Load.Right, TownProp.Censer => Load.Hung, TownProp.Chain => Load.Hung, TownProp.Bundle => Load.Arms, TownProp.Sack => Load.Shoulder, TownProp.Infant => Load.Left,
+            TownProp.Coffin => Load.Bier, TownProp.CoffinRight => Load.Bier, TownProp.CoffinLeft => Load.Bier, TownProp.Hamper => Load.Between, TownProp.HamperEnd => Load.Between, _ => Load.None,
         };
 
         /// <summary>The mesh in Art/Characters/Gear.</summary>
         public static string MeshOf(string prop, bool reads) => prop switch { TownProp.WatchLight => "lantern", TownProp.Buckets => "bucket", TownProp.Book => reads ? "book_open" : "book", _ => prop };
 
+        /// <summary>The tool in the right hand, for work that names one.</summary>
+        public static string? ToolOf(string work) => work switch { "hammer" => "hammer", Pastime.Nail => "hammer", Pastime.BoardUp => "hammer", Pastime.Saw => "saw", Pastime.Chop => "maul", Pastime.Scrub => "brush", _ => null };
+
         /// <summary>Half the width of a thing that hangs, and its length below the hand.</summary>
-        public static Vector2 HangOf(string mesh) => mesh switch { "basket" => new Vector2(0.17f, 0.43f), "bucket" => new Vector2(0.13f, 0.50f), _ => new Vector2(0.09f, 0.42f) };
+        public static Vector2 HangOf(string mesh) => mesh switch { "basket" => new Vector2(0.17f, 0.43f), "bucket" => new Vector2(0.13f, 0.50f), "censer" => new Vector2(0.06f, 0.72f), "chain" => new Vector2(0.03f, 0.10f), _ => new Vector2(0.09f, 0.42f) };
     }
 
     /// <summary>Work and small occupations that the rules name, as endless movements over a standing body.</summary>
-    internal static class Works
+    internal static partial class Works
     {
         private static readonly Dictionary<string, Track> All = new Dictionary<string, Track>();
         /// <summary>The movement of an act, or nothing when people just stand while they do it.</summary>
@@ -57,8 +64,10 @@ namespace LongNight.Motion
 
         static Works()
         {
+            Streets();
             Sweep(); Dig(); Lamp(); Well(); Pour(); Cask(); Lift(Pastime.Load, 3.2f, 0); Lift(Pastime.Unpack, 2.9f, 0.6f); Lift(Pastime.Pack, 3, -0.6f); Buy(); Trade(); Eat(); Drink(); Argue(); Read(); Book(); Mourn(); Lay(); Pray(); Preach(); Shutter(); Knock(); Look(); Play(); Guard();
-            foreach ((Blow b, float seconds) in Later) All[b.Name] = new Track(b, seconds, 1, 1);
+            // Hips are put over the middle, so the feet belong there as well, whichever way of standing lies below.
+            foreach ((Blow b, float seconds) in Later) { if (b.Steps.Count == 0) { if (All.Count % 2 == 0) b.Stance(-0.065f, 0.035f, -0.15f, 0.070f, -0.035f, 0.3f); else b.Stance(-0.070f, -0.030f, -0.3f, 0.065f, 0.035f, 0.15f); } All[b.Name] = new Track(b, seconds, 1, 1); }
         }
 
         private static void Sweep()
