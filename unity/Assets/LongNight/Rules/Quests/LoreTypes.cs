@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace LongNight.Rules
 {
-    public enum LoreId { Hound, Warden, Voice }
+    public enum LoreId { Hound, Marrow, Warden, Voice, Saint }
 
     public sealed class LoreLine
     {

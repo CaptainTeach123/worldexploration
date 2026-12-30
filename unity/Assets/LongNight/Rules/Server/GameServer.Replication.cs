@@ -40,21 +40,24 @@ namespace LongNight.Rules
         /// <summary>Tells everyone.</summary>
         private void Tell(GameEvent e) => _events.Add(new QueuedEvent(e, 0));
         /// <summary>Tells one player.</summary>
-        private void Tell(GameEvent e, ServerPlayer to) => _events.Add(new QueuedEvent(e, to.Id));
+        internal void Tell(GameEvent e, ServerPlayer to) => _events.Add(new QueuedEvent(e, to.Id));
         /// <summary>Tells everyone within earshot of a place.</summary>
         private void Tell(GameEvent e, double x, double z) => _events.Add(new QueuedEvent(e, x, z));
 
-        private void Toast(ServerPlayer p, string text) => Tell(new ToastEvent(text, p.Id), p);
+        internal void Toast(ServerPlayer p, string text) => Tell(new ToastEvent(text, p.Id), p);
         private void ToastAll(string text, ServerPlayer? except = null) { foreach (ServerPlayer p in _players) if (p != except) Toast(p, text); }
 
-        private void PlaySound(string sound, double x, double y, double z, double volume) =>
-            Tell(new SoundEvent(sound, GameMath.RoundTo(x), GameMath.RoundTo(y), GameMath.RoundTo(z), volume), x, z);
+        public void PlaySound(string sound, double x, double y, double z, double volume, double pitch = 1) =>
+            Tell(new SoundEvent(sound, GameMath.RoundTo(x), GameMath.RoundTo(y), GameMath.RoundTo(z), volume, pitch), x, z);
+
+        public void PlaySound(in SoundCue cue, double x, double y, double z, double pitch = 1) =>
+            Tell(new SoundEvent(cue.Like, GameMath.RoundTo(x), GameMath.RoundTo(y), GameMath.RoundTo(z), cue.Volume, cue.Pitch * pitch, cue.Name), x, z);
 
         private void Broadcast()
         {
             DescribeEverything();
             QuestState quest = Expedition.StateAt(Stage, Map);
-            var world = new WorldState(Clock.Time, Clock.Day, Weather, GameMath.RoundTo(_weather.Wetness), GateOpen);
+            var world = new WorldState(Clock.Time, Clock.Day, Weather, GameMath.RoundTo(_weather.Wetness), GateOpen, GameMath.RoundTo(Director.Hush));
             var party = new PartyMember[_players.Count];
             for (int i = 0; i < party.Length; i++)
             {
@@ -62,12 +65,13 @@ namespace LongNight.Rules
                 party[i] = new PartyMember(p.Id, p.Name, p.CallingId, GameMath.RoundTo(p.Health / 100), (int)GameMath.RoundHalfUp(p.Body.X), (int)GameMath.RoundHalfUp(p.Body.Z), !p.IsUp);
             }
 
+            TelegraphState[] telegraphs = DescribeTelegraphs();
             long timeMs = (long)GameMath.RoundHalfUp(Now * 1000);
             foreach (ServerPlayer p in _players)
             {
                 IClientLink? link = p.Connection?.Link;
                 if (link == null) continue;
-                link.Send(new SnapshotMessage(TickCount, timeMs, DescribeSelf(p), EntitiesNear(p), world, quest, party));
+                link.Send(new SnapshotMessage(TickCount, timeMs, DescribeSelf(p), EntitiesNear(p), world, quest, party, telegraphs));
                 _heard.Clear();
                 foreach (QueuedEvent e in _events) if (e.Reaches(p)) _heard.Add(e.Event);
                 if (_heard.Count > 0) link.Send(new EventsMessage(_heard.ToArray()));
@@ -75,11 +79,30 @@ namespace LongNight.Rules
             _events.Clear();
         }
 
-        private static SelfState DescribeSelf(ServerPlayer p) => new SelfState(p.Id, p.Acknowledged, p.Body.Copy(), p.Weapons, p.SharedPack())
+        private TelegraphState[] DescribeTelegraphs()
         {
-            Health = p.Health, Oil = p.Oil, LanternLit = p.LanternLit, Food = GameMath.RoundTo(p.Food), Sated = (int)Math.Ceiling(p.Sated),
-            Cooking = p.Cooking == null ? (double?)null : GameMath.RoundTo(p.CookingTime / Hunger.CookTime),
-        };
+            if (_telegraphs.Count == 0) return Array.Empty<TelegraphState>();
+            var states = new TelegraphState[_telegraphs.Count];
+            for (int i = 0; i < states.Length; i++)
+            {
+                Telegraph t = _telegraphs[i];
+                states[i] = new TelegraphState(t.Id, t.By, t.Move, new Mark(GameMath.RoundTo(t.X), GameMath.RoundTo(t.Z), GameMath.RoundTo(t.Yaw, 1000), t.Points), (long)GameMath.RoundHalfUp(t.LandsAt * 1000), t.IsSet);
+            }
+            return states;
+        }
+
+        private SelfState DescribeSelf(ServerPlayer p)
+        {
+            CharmState c = p.Charm;
+            return new SelfState(p.Id, p.Acknowledged, p.Body.Copy(), p.Weapons, p.SharedPack())
+            {
+                Health = p.Health, Oil = p.Oil, LanternLit = p.LanternLit, Food = GameMath.RoundTo(p.Food), Sated = (int)Math.Ceiling(p.Sated),
+                Cooking = p.Cooking == null ? (double?)null : GameMath.RoundTo(p.CookingTime / Hunger.CookTime),
+                Owed = GameMath.RoundTo(p.Owed.Amount, 10), Mending = GameMath.RoundTo(p.Mending, 10), TimeLeft = p.IsUp ? (double?)null : GameMath.RoundTo(Math.Max(0, TimeLeft(p)), 10),
+                Trophies = c.Owned, Worn = c.Worn, Rites = _charms.RitesOf(p), Tracks = _charms.TracksFor(p),
+                IsSpared = c.Grace > 0 || c.CrownUntil > Now, IsOverlooked = c.IsOverlooked, IsUnderPact = c.PactUntil > Now,
+            };
+        }
 
         private EntityState[] EntitiesNear(ServerPlayer p)
         {
@@ -94,7 +117,7 @@ namespace LongNight.Rules
         {
             foreach (EntityState e in from)
             {
-                double radius = e.Kind == EntityKind.Gather || e.Kind == EntityKind.Clue ? NoticeRadius : Simulation.InterestRadius;
+                double radius = e.Kind == EntityKind.Gather || e.Kind == EntityKind.Clue || e.Kind == EntityKind.Sign || e.Kind == EntityKind.Grave ? NoticeRadius : Simulation.InterestRadius;
                 double dx = e.X - p.Body.X, dz = e.Z - p.Body.Z;
                 if (e.Id != p.Id && dx * dx + dz * dz < radius * radius) _nearby.Add(e);
             }
@@ -125,12 +148,23 @@ namespace LongNight.Rules
             return e;
         }
 
+        private static EntityKind KindOf(CreatureKind beast)
+        {
+            switch (beast)
+            {
+                case CreatureKind.Hound: return EntityKind.Hound;
+                case CreatureKind.Marrow: return EntityKind.Marrow;
+                case CreatureKind.Warden: return EntityKind.Warden;
+                case CreatureKind.Voice: return EntityKind.Voice;
+                default: return EntityKind.Saint;
+            }
+        }
+
         private EntityState Describe(Beast b)
         {
-            EntityKind kind = b.Kind == CreatureKind.Hound ? EntityKind.Hound : b.Kind == CreatureKind.Warden ? EntityKind.Warden : EntityKind.Voice;
-            EntityState e = At(b.Id, kind, b.X, b.Y, b.Z, b.Yaw, 100);
+            EntityState e = At(b.Id, KindOf(b.Kind), b.X, b.Y, b.Z, b.Yaw, 100);
             e.Animation = b.Animation; e.AnimationTime = GameMath.RoundTo(Now - b.AnimationStart);
-            e.Speed = GameMath.RoundTo(b.Speed); e.Health = GameMath.RoundTo(b.Health / b.Species.Health);
+            e.Speed = GameMath.RoundTo(b.Speed); e.Health = GameMath.RoundTo(b.Health / b.FullHealth); e.Manner = b.Manner; e.Target = b.Target; e.Bare = b.IsBare;
             return e;
         }
 

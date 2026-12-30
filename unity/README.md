@@ -23,7 +23,7 @@ A rebuild of the game for Windows PC in Unity 6 (6000.3 LTS or newer) with the H
 
 ## The rules assembly
 
-`Assets/LongNight/Rules` holds the whole headless game, ported from `packages/shared` and `packages/game`. Start with `Server/GameServer.cs`: make a `WorldMap` and a `GameServer`, call `Connect` with an `IClientLink`, pass messages to the connection it returns, and call `Tick` 30 times a second from one thread.
+`Assets/LongNight/Rules` holds the whole headless game. It began as a port of `packages/shared` and `packages/game`, and is now the leading version. Start with `Server/GameServer.cs`: make a `WorldMap` and a `GameServer`, call `Connect` with an `IClientLink`, pass messages to the connection it returns, and call `Tick` 30 times a second from one thread. `Network/ServerLoop.cs` does all of that on a thread of its own.
 
 - **Space.** Everything inside keeps the browser version's coordinates. `Maths/UnitySpace.cs` is the only conversion. Files from the exporter are in Unity space already, so do not convert those again.
 - **Physics** is behind `IPhysics`. `PlainPhysics` needs no engine. The server and every client must use the same one, or prediction will disagree.
@@ -38,14 +38,51 @@ Run the tests with .NET 8 or newer:
 
     npx tsx tools/unity/record-rules.ts
 
+The recordings were made without beasts, and leave out clues, folklore, death and strokes that are cut short, because all of those were designed anew here. The older recordings of the three first creatures (`answers`, `falling`, `rarities`) are retired for the same reason. The new behaviour has tests of its own in `Tests/Rules/Behaviour`.
+
 | Compared | Tolerance |
 |---|---|
 | Random numbers, mathematics, tables, prices, terrain, trees, solids, message checks | None |
-| Whole nights, town, trade, cooking and expedition: all state every tenth tick | None. Both sides use the same simple physics for these runs |
+| Whole nights without beasts, town, trade, cooking and expedition: all state every tenth tick | None. Both sides use the same simple physics for these runs |
 | Messages and saves of those runs | 1e-9 |
 | Movement through the real physics (Rapier) | 0.35 m after 8 s in open country, 0.8 m among walls, 0.1 m in height. Two exceptions: the bridge rail, where Rapier loses a third of its speed, and one fall down a cliff |
 | The whole road on foot | 2% in time |
 | Rays | 5 mm |
+
+## Beasts, trophies and death
+
+**What a client is told.** Everything below arrives typed in `SnapshotMessage` and `EventsMessage`. Nothing has to be guessed from names.
+
+| To show | Read |
+|---|---|
+| The mark of a coming blow | `SnapshotMessage.Telegraphs`. Draw `Move.Shape` at `Mark`, from `BeginsAtMs` to `LandsAtMs`. `Move.Veil` says in what: shadow, frost, candles, water, leaves or roots. Until `IsSet` the mark may still turn |
+| A wave, a front or falling points | The same telegraph after `LandsAtMs`, for `Move.Lasts` seconds: `Speed` and `Thickness`, or `Mark.Points` one after another every `Shape.Every` seconds |
+| The pose of a beast | `EntityState.Animation`. It is the id of a move, with `Move.Pose` and the times of the move, or a state: `walk`, `run`, `stare`, `reel`, `bow`, `turn`, `beckon`, `reveal`. `Manner` is 0 to 2, `Target` is whom it looks at, `Bare` means that its weakness was used |
+| Sounds | `SoundEvent`. `Cue` is a name of its own (`hound_snap_tell`, `hound_snap_land`), and `Sound` with `Pitch` is a shared recording that stands in for it. `Sounds.Own` and `Sounds.Shared` list them all |
+| What comes before a beast | `OmenEvent` with words and a place, an entity of kind `Sign`, and `World.Hush`, from 0 to 1, for how quiet the animals have fallen |
+| The course of a fight | `BeastEvent`: `Meet`, `Turn`, `BreakOff`, `Slain` |
+| A trophy | `TrophyEvent`, and name, history, effect and button text in `Trophies.Get`. `SelfState.Worn` and `Rites` are the slots and their waits |
+| Health that can be won back, and a wound that is closing | `SelfState.Owed` and `Mending` |
+| Lying fallen | `SelfState.TimeLeft` in seconds |
+| The end | `DeadMessage` with a `DeathReport`. The same connection may then send a new `JoinMessage` without a token |
+
+**Rules worth knowing.** Every blow is decided from the shape that is drawn, and nothing else. A bandage or a meal heals slowly while a beast is near, and the next blow undoes what is still to come. After a parry the one who parried has 1.9 seconds for a riposte. A dodge, or the next stroke, may cut short the recovery of a stroke that has landed. Whoever falls again in the same night has less time and is slower to raise.
+
+**Saves.** `FilePersistence` keeps a world in a folder. A dead character is saved as a `CharacterSave` whose `Death` is set. Keep that file: it is what stops the token from opening the character again.
+
+**Balance.** Bots with a reaction time of 280 ms, imperfect timing and mistakes fight each beast. Run this after any change to moves, beasts, weapons, callings or healing:
+
+    dotnet run -c Release --project unity/Tools/Balance -- 60
+
+The aim is about half of careful first attempts won alone, about 70% for four who help one another, and 2 to 5 minutes for a fight that is won.
+
+## Playing together
+
+`ServerLoop` with a `Port` opens the game of a host to others over TCP, by default at port 7777. A guest uses `NetClient.ConnectAsync("192.168.1.20")`, and both get an `IServerLink`. `NetHost.LocalAddresses()` lists what the host can tell their friends. Over the internet the host's router has to forward the port. Traffic is not encrypted, so a token could be read by somebody on the same network.
+
+A server without a screen, for a world that stays open:
+
+    dotnet run -c Release --project unity/Tools/Server -- --saves my-world
 
 ## Making the art and world files
 
@@ -61,3 +98,33 @@ Run the tests with .NET 8 or newer:
 | `preview.py` | Pictures of the exported files, to be looked at after every change |
 
 The raw exports are not in the repository: `<name>.rig.glb`, `anim.<clip>.glb`, `hound.low.glb` and `props/<name>.low.glb`, as for `npm run import-models`. `world.ts` and `materials.ts` work without them. The exporters read private tables out of the source of the browser game, so that it needs no change. They stop with a message when such a table has moved.
+
+## People and beasts in motion
+
+Nothing here uses the Animator of Unity. A motion system in plain C# works out every bone, and Unity only draws the result. It was made this way so that it can be run, measured and looked at without the editor.
+
+| Folder in `Assets/LongNight` | Holds |
+|---|---|
+| `Game/Characters/Motion` | The motion system. No `UnityEngine`. Start with `Human/Humanoid.cs` and `Beasts/Hound.cs` |
+| `Game/Characters/Motion/Acts` and `Beasts` | Every blow and every warning, written as key poses |
+| `Game/Characters/View` | `CharacterFactory`, `CharacterView`, weapons in the hand |
+| `Editor/Characters` | Import rules, materials, weapons, prefabs, and the gallery |
+
+- **The server's act and time are the truth.** A new act shows at once. Only the gap to the old motion is eased, in place and in speed.
+- **Blows** are key poses in the order warning, landing, recovery. Their lengths come from `Weapons` and `Moves` in the rules, so a changed number there moves the animation with it. Lengths are shares of body height.
+- **Feet** are held where they land, and follow the ground of `IWorldView.Surface`.
+- **`CharacterView.Struck(from, strength)`** makes a body give way to the side from which it was hit. Without it the view guesses from the health that is lost.
+- **To look at everything:** build, then choose Long Night > Characters > Gallery and press Play.
+
+Tests, with the real skeletons and clips: feet that carry weight stand still, blows land while the server counts them, no blade passes through its owner, nothing jumps, and no garbage is made.
+
+    dotnet test unity/Tests/Motion
+
+Film strips, without Unity. The first command is needed once, and after every change of a model. Each line of input is one row of pictures.
+
+    python tools/unity/strip_mesh.py /tmp/strips
+    echo "soldier sword | on alert, wait 1, heavy, wait 1 | 1:2.3:9 | iso 40" | dotnet run -c Release --project unity/Tests/Motion/Strips /tmp/strips /tmp/strips/out.ppm
+
+The exporter needs `<name>.rig.glb` of `soldier`, `merchant`, `farmer`, `cook`, `marrow` and `saint` as well. `tools/unity/cloth.py` says which clothes swing.
+
+**Not run in a real Unity editor:** the import rules, the materials, the prefabs, the gallery and `CharacterView`. They compile against the assemblies of Unity 6000.3.

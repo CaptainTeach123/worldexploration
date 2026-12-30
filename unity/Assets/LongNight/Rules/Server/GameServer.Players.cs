@@ -12,13 +12,14 @@ namespace LongNight.Rules
             {
                 ServerPlayer p = _players[i];
                 StepPlayer(p);
-                if (!p.IsHere && Now - p.LeftAt > HoldPlaceFor) Remove(p); else i++;
+                if (!p.IsUp && TimeLeft(p) <= 0) Die(p);
+                else if (!p.IsHere && p.IsUp && Now - p.LeftAt > HoldPlaceFor) Remove(p);
+                else i++;
             }
         }
 
         private void StepPlayer(ServerPlayer p)
         {
-            // Somebody who wakes elsewhere gets a new body. The rest of this tick still belongs to the old one.
             Body b = p.Body;
             p.InputBudget = Math.Min(Simulation.InputBudgetMax, p.InputBudget + 1);
             if (p.IsUp) RunCommands(p); else LieDown(p);
@@ -30,8 +31,11 @@ namespace LongNight.Rules
             if (p.IsUp)
             {
                 Rest(p, b);
+                StepMending(p);
+                p.Owed.Step(p.Health, Now, Dt);
                 StepBelly(p, speed);
             }
+            _charms.Step(p);
             if (p.Reviving != 0) Raise(p, b, speed);
             if (TickCount % 15 == 0) LookAround(p, b);
         }
@@ -49,7 +53,7 @@ namespace LongNight.Rules
                 PlayerStep.Run(b, c, Physics);
                 if (b.Action != action || b.ActionTime < time)
                 {
-                    p.Struck.Clear(); p.HasFired = false;
+                    p.Struck.Clear(); p.HasFired = false; p.StrokeX = b.X; p.StrokeZ = b.Z;
                     if (Weapons.Get(b.Weapon).AttackFor(b.Action) != null) PlaySound("swing", b.X, b.Y + 1.2, b.Z, 0.6);
                 }
                 Attack(p);
@@ -60,22 +64,6 @@ namespace LongNight.Rules
         {
             if (p.Commands.Count > 0) { p.Acknowledged = p.LastQueued; p.Commands.Clear(); }
             p.Body.ActionTime += Dt;
-            bool hasHelp = false;
-            foreach (ServerPlayer q in _players) hasHelp |= q != p && q.IsHere && q.IsUp;
-            if (Now - p.DownSince > (hasHelp ? Survival.BleedOut : 6)) Respawn(p);
-        }
-
-        /// <summary>Wakes beside the last fire, or in Gravehaven, with half the coin.</summary>
-        private void Respawn(ServerPlayer p)
-        {
-            Thing? fire = _things.Find(p.CampFire);
-            bool lit = fire != null && fire.Fuel > 0;
-            double x = lit ? fire!.X + 1.6 : Gravehaven.SpawnX, z = lit ? fire!.Z + 1.6 : Gravehaven.SpawnZ;
-            p.Pack[ItemId.Coin] /= 2;
-            p.Health = 60; p.Food = Math.Max(p.Food, 35);
-            p.Body = new Body(x, Physics.GroundHeight(x, z) + 0.1, z, 0) { Weapon = p.Body.Weapon, Calling = p.CallingId };
-            FocusOnPlayers();
-            Toast(p, lit ? "You wake beside your fire." : "You wake in Gravehaven. No one will say who carried you.");
         }
 
         private void BurnLantern(ServerPlayer p)
@@ -100,10 +88,18 @@ namespace LongNight.Rules
             ServerPlayer? q = FindPlayer(p.Reviving);
             if (q == null || q.IsUp || GameMath.Distance(b.X, b.Z, q.Body.X, q.Body.Z) > 2.8 || speed > 1) { p.Reviving = 0; return; }
             p.ReviveTime += Dt;
-            if (p.ReviveTime < Survival.ReviveTime) return;
-            q.Health = 35; q.Body.Begin(ActionId.Move);
+            if (p.ReviveTime < _charms.RaiseTime(p, q)) return;
             p.Reviving = 0;
-            ToastAll($"{p.Name} pulls {q.Name} back to their feet.");
+            StandUp(q, _charms.RaiseHealth(p), p);
+        }
+
+        /// <summary>Somebody who had fallen is on their feet again.</summary>
+        internal void StandUp(ServerPlayer q, double health, ServerPlayer by)
+        {
+            q.Health = health; q.Body.Begin(ActionId.Move);
+            HasHelped(by);
+            ToastAll($"{by.Name} pulls {q.Name} back to their feet.");
+            Save(q);
         }
 
         private void LookAround(ServerPlayer p, Body b)

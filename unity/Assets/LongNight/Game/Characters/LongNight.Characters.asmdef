@@ -1,0 +1,14 @@
+{
+    "name": "LongNight.Characters",
+    "rootNamespace": "LongNight.Characters",
+    "references": ["LongNight.Rules", "LongNight.Contracts", "LongNight.Motion"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

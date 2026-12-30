@@ -18,7 +18,7 @@ namespace LongNight.Motion
         private readonly int _tool;
         private readonly Skeleton _rig; private readonly ClipSet _clips; private readonly Style _style; private readonly Solver _s;
         private readonly Body _body; private readonly Feet _feet; private readonly Inertia _inertia;
-        private readonly Hinge[] _hinges; private readonly ArmEase _rightEase, _leftEase; private readonly Pose _pose, _a, _b;
+        private readonly Hinge[] _hinges; private readonly Fingers? _rightFingers, _leftFingers; private readonly ArmEase _rightEase, _leftEase; private readonly Pose _pose, _a, _b;
         private readonly float[] _upper, _legs;
         /// <summary>Height of a body whose shoulders stand at 0.80, in metres. Key poses are written for it.</summary>
         private readonly float _tall;
@@ -27,7 +27,7 @@ namespace LongNight.Motion
         private readonly Quaternion[] _rest;
 
         private bool _born; private Vector3 _place; private float _yaw, _clock, _speed, _dt;
-        private string _act = "", _key = ""; private float _actTime; private int _count;
+        private string _act = ""; private MotionKey _key; private float _actTime; private int _count;
         private Vector3 _move; private float _turned;
 
         public Solver Bones => _s;
@@ -38,7 +38,7 @@ namespace LongNight.Motion
         public Held Weapon, Lantern;
         public float Stature => _tall;
         /// <summary>Name of the motion that plays, for tests and for looking at strips.</summary>
-        public string Playing => _key;
+        public MotionKey Playing => _key;
         /// <summary>The blow that is under way, for sound and light.</summary>
         public Track? Blow { get; private set; }
 
@@ -55,6 +55,7 @@ namespace LongNight.Motion
             _lu = rig.Of("LeftUpLeg"); _ll = rig.Of("LeftLeg"); _ru = rig.Of("RightUpLeg"); _rl = rig.Of("RightLeg");
             _rightEase = new ArmEase(_chest, _ra, _rf, _rh); _leftEase = new ArmEase(_chest, _la, _lf, _lh);
             _hinges = new[] { new Hinge(_chest, _ra, _rf, _rh), new Hinge(_chest, _la, _lf, _lh), new Hinge(_hips, _lu, _ll, rig.Of("LeftFoot")), new Hinge(_hips, _ru, _rl, rig.Of("RightFoot")) };
+            _rightFingers = Fingers.Of(rig, _s, "Right"); _leftFingers = Fingers.Of(rig, _s, "Left");
             _rest = new Quaternion[n]; for (int i = 0; i < n; i++) _rest[i] = rig.Joints[i].Rotation;
             _tall = rig.Joints[_ra].Position.Y / 0.80f; _h = rig.HipHeight; _seed = Turn.Repeat(seed * 0.618034f + 0.13f);
             _clock = _seed * 40; _phase = _seed; _glanceAt = _clock + 1 + _seed * 3; _random = (uint)(seed * 747796405 + 12345) | 1; _count = seed & 0xff;
@@ -64,7 +65,7 @@ namespace LongNight.Motion
         private uint _random;
         private float Chance() { _random ^= _random << 13; _random ^= _random >> 17; _random ^= _random << 5; return (_random & 0xffffff) / (float)0x1000000; }
 
-        public void Forget() { _born = false; _fresh = true; _key = ""; _feet.Forget(); Cloth.Forget(); _inertia.Forget(); _rightEase.Forget(); _leftEase.Forget(); foreach (Hinge h in _hinges) h.Forget(); }
+        public void Forget() { _born = false; _fresh = true; _key = default; _feet.Forget(); Cloth.Forget(); _inertia.Forget(); _rightEase.Forget(); _leftEase.Forget(); foreach (Hinge h in _hinges) h.Forget(); }
 
         public void Update(in ActorFrame f, float dt, IGround? ground)
         {
@@ -82,14 +83,14 @@ namespace LongNight.Motion
             Begin(act, f, own); Airborne(f, ground, dt);
             Temper(f, act, dt);
             float walk = Travel(f, act, own, dt);
-            string key = Perform(f, act, walk, dt);
+            MotionKey key = Perform(f, act, walk, dt);
             Lean(velocity, before, own, dt);
             Look(f, own, dt);
 
             // Everything above may change from one frame to the next. Here it becomes one movement.
             for (int i = 0; i < _s.Core; i++) _pose.Q[i] = _s.Q[i];
             _pose.Hip = _s.P[_hips] / _h; _pose.Q[_tool] = _toolTurn;
-            bool changed = key != _key && _key.Length > 0; if (changed) _inertia.Start(_pose, _ease); _key = key;
+            bool changed = !_key.IsNone && !key.Equals(_key); if (changed) _inertia.Start(_pose, _ease); _key = key;
             _rightEase.Read(_s, changed, _ease); _leftEase.Read(_s, changed, _ease);
             _inertia.Apply(_pose, dt); _s.Load(_pose); _toolTurn = _pose.Q[_tool]; _rightEase.Write(_s, dt); _leftEase.Write(_s, dt);
 
@@ -98,6 +99,8 @@ namespace LongNight.Motion
             Hold(f, act, walk, dt); foreach (Hinge h in _hinges) h.Calm(_s, dt);
             Turnabout(f, act, dt);
             if (!f.Far) { _body.Update(); Cloth.Update(f.Place, Turn.Yaw(Facing), dt, _air < 0.5f ? ground : null); } else for (int j = _s.Core; j < _s.P.Length; j++) _s.Follow(j);
+            bool limp = act == "dead" || act == "down"; float claws = _style.Beast != null ? 0.12f : 0.3f; if (_style.Beast != null && Blow != null && f.ActTime < Blow.Warn) claws = 0;
+            _rightFingers?.Update(_s, Weapon.Shown && !Weapon.Loose && _drawn > 0.5f || Tool.Shown ? 1 : limp ? 0.35f : claws, dt); _leftFingers?.Update(_s, _light > 0.3f || _shownBoth > 0.5f ? 1 : limp ? 0.35f : _guard > 0.5f || Blow != null && _style.Beast == null ? 0.65f : claws, dt);
         }
 
         /// <summary>Notices that a new act has begun.</summary>

@@ -98,7 +98,7 @@ def matrices(p, q):
 class Figure:
     """One character with everything that can be worked out from its pose at rest."""
     def __init__(self, folder, kind):
-        d = np.load(Path(folder) / f'{kind}.npz'); self.kind = kind; self.P = d['P'].astype(float); self.J = d['J'].astype(np.int64); self.W = d['W'].astype(float); self.height = float(d['height']); self.joints = [str(j) for j in d['joints']]; self.size = self.height / 1.8
+        d = np.load(Path(folder) / f'{kind}.npz'); self.kind = kind; self.P = d['P'].astype(float); self.J = d['J'].astype(np.int64); self.W = d['W'].astype(float); self.height = float(d['height']); self.joints = [str(j) for j in d['joints']]; self.size = self.height / 1.8; self.stature = float(d['rest'][self.joints.index('RightArm')][1]) / 0.80 if 'RightArm' in self.joints else self.height
         self.materials = [str(m) for m in d['materials']]; rest = matrices(d['rest'][:, :3], d['rest'][:, 3:]); self.back = np.empty_like(rest); T = np.swapaxes(rest[:, :, :3], 1, 2); self.back[:, :, :3] = T; self.back[:, :, 3] = -np.einsum('jab,jb->ja', T, rest[:, :, 3])
         of = np.array([ID[part_of(j)] for j in self.joints]); share = np.zeros((len(self.P), len(PARTS)))
         for k in range(4): np.add.at(share, (np.arange(len(self.P)), of[self.J[:, k]]), self.W[:, k])

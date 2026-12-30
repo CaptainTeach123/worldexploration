@@ -163,19 +163,21 @@ namespace LongNight.Rules
             }
         }
 
+        /// <summary>Every stretch of the road beyond the last ward belongs to one beast, and each has its heart at a landmark.</summary>
         private List<Territory> MakeTerritories() => new List<Territory>
         {
-            Ground("hound_edge", CreatureKind.Hound, 1500, 60, 520), Ground("hound_marrow", CreatureKind.Hound, 2950, -60, 460), Ground("hound_pass", CreatureKind.Hound, 5050, 60, 480),
-            // A steady traveller meets nightfall between here and the crag, so the moor must be inhabited.
-            Ground("hound_moor", CreatureKind.Hound, 5850, -50, 620), Ground("hound_crag", CreatureKind.Hound, 6500, 50, 420), Ground("voice_moor", CreatureKind.Voice, 6050, 60, 640),
-            Ground("warden_stones", CreatureKind.Warden, 3650, 45, 210), Ground("warden_deep", CreatureKind.Warden, 2250, -70, 170),
-            Ground("voice_cottage", CreatureKind.Voice, 1750, 60, 380), Ground("voice_chapel", CreatureKind.Voice, 4300, 70, 520),
+            Lair(CreatureKind.Hound, 1500, 60, 620, 560, 2560),
+            Lair(CreatureKind.Marrow, _terrain.Bridge.Along, 1, 330, 2560, 3360),
+            Lair(CreatureKind.Warden, 3650, 45, 340, 3360, 3960),
+            // Dusk catches a steady traveller in the first of these two, and nightfall in the second.
+            Lair(CreatureKind.Voice, 4180, 60, 620, 3960, 5450),
+            Lair(CreatureKind.Saint, 6300, 40, 760, 5450, 7090),
         };
 
-        private Territory Ground(string id, CreatureKind creature, double along, double offset, double radius)
+        private Territory Lair(CreatureKind creature, double along, double offset, double radius, double from, double to)
         {
             Wayside at = _terrain.Road.Beside(along, offset);
-            return new Territory(id, creature, at.X, at.Z, radius);
+            return new Territory("lair_" + creature.Name(), creature, at.X, at.Z, radius, from, to);
         }
 
         private Wayside Mark(string id, string name, double along, double offset, double radius)

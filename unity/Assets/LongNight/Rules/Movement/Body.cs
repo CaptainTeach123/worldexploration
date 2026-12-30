@@ -2,7 +2,23 @@
 namespace LongNight.Rules
 {
     /// <summary>What a player is doing.</summary>
-    public enum ActionId { Move, Block, Light1, Light2, Heavy, Dodge, Stagger, Down, Dead }
+    public enum ActionId
+    {
+        Move, Block, Light1, Light2, Heavy, Dodge, Stagger, Down, Dead,
+        /// <summary>Pulled off their feet by a net.</summary>
+        Drag,
+    }
+
+    /// <summary>What trophies change in how a body moves and breathes. They travel in the body, so that both sides step alike.</summary>
+    [System.Flags]
+    public enum Boons
+    {
+        None = 0,
+        /// <summary>Running costs no breath.</summary>
+        Fleet = 1,
+        /// <summary>Breath returns twice as fast.</summary>
+        Warm = 2,
+    }
 
     /// <summary>
     /// Everything that the predicted step reads and writes. Keep it flat, because the client copies it to replay
@@ -19,7 +35,7 @@ namespace LongNight.Rules
         public ActionId Action;
         /// <summary>Seconds since the action began.</summary>
         public double ActionTime;
-        /// <summary>Direction of a dodge.</summary>
+        /// <summary>Direction of a dodge, or the velocity of whatever drags them.</summary>
         public double DodgeX, DodgeZ = 1;
         public double Yaw;
         public bool Grounded = true;
@@ -29,6 +45,7 @@ namespace LongNight.Rules
         /// <summary>Set by the server and copied to the client, so that both step alike.</summary>
         public CallingId Calling;
         public bool Hungry;
+        public Boons Boons;
 
         public Body() { }
 

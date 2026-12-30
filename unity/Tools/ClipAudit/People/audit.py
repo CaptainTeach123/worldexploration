@@ -33,7 +33,7 @@ def one(task):
     """Measures one run and writes every finding down."""
     import numpy as np, measure as M, show
     work, job, body = task; name = job.replace(':', '_'); kind, w, lamp, programme, seed = job.split(':'); t = time.time(); rows = []
-    fig = show.figure(work, kind); run = M.read(Path(work) / 'run' / f'{name}.bin'); holds = w if w != '-' else 'crook' if kind == 'saint' else None; weapon = show.gear(work, holds) if holds and (Path(work) / f'mesh/gear_{holds}.npz').exists() else None; found_names = []
+    fig = show.figure(work, kind); run = M.read(Path(work) / 'run' / f'{name}.bin'); holds = w if w != '-' else 'crook' if kind == 'saint' else None; weapon = show.gear(work, holds, fig) if holds and (Path(work) / f'mesh/gear_{holds}.npz').exists() else None; found_names = []
     for f, found in M.frames(fig, run, weapon, show.gear(work, 'lantern') if lamp == '1' else None, programme, 1, body):
         for k, v in found.items():
             if k not in found_names: found_names.append(k)

@@ -48,3 +48,16 @@ for f in sorted((ART / 'Meshes/Gear').glob('*.lnm')):
     key, first, back = np.unique(np.round(m.p, 4), axis=0, return_index=True, return_inverse=True); F = back.reshape(-1)[m.i]; keep = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])
     np.savez(OUT / f'gear_{f.stem}.npz', P=m.p[first], F=F[keep], C=m.c[first][:, :3], N=m.n[first], marks=json.dumps(head['marks']))
     print(f.stem, len(first), 'points', keep.sum(), 'triangles', np.array(head['boundsMin']).round(3), np.array(head['boundsSize']).round(3), head['marks'], [p['material'] for p in m.parts])
+
+
+def crook():
+    """The staff of the Antlered Saint, which GearStep.cs makes in the editor: a pole and the curl at its head."""
+    line = [(np.sin(t * 9) * 0.010, -1.22 + 2.02 * t, np.cos(t * 7) * 0.008) for t in np.linspace(0, 1, 23)]; a = np.linspace(-0.2, 4.9, 27); r = np.linspace(0.15, 0.055, 27); line += [(0, 0.93 + np.sin(x) * q, 0.13 - np.cos(x) * q * 0.95) for x, q in zip(a, r)]; P, F = [], []
+    for i, (p, q) in enumerate(zip(line, line[1:])):
+        p, q = np.array(p), np.array(q); d = (q - p) / np.linalg.norm(q - p); u = np.cross(d, [1, 0, 0.1]); u /= np.linalg.norm(u); v = np.cross(d, u); w = 0.019 if i < 23 else 0.014; b = len(P)
+        for k in range(6): o = (np.cos(k * np.pi / 3) * u + np.sin(k * np.pi / 3) * v) * w; P += [p + o, q + o]
+        for k in range(6): x, y = b + 2 * k, b + 2 * ((k + 1) % 6); F += [(x, x + 1, y), (y, x + 1, y + 1)]
+    np.savez(OUT / 'gear_crook.npz', P=np.array(P), F=np.array(F), C=np.full((len(P), 3), 0.3), N=np.zeros((len(P), 3)), marks='[]')
+
+
+crook()

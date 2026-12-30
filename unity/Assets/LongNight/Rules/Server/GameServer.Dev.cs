@@ -18,7 +18,10 @@ namespace LongNight.Rules
                 case "give": if (Names.Items.TryParse(subject, out ItemId item)) Gain(p, item, a == 0 ? 5 : (int)a); break;
                 case "stage": Stage = (int)GameMath.Clamp(a, 0, Expedition.StageCount - 1); break;
                 case "god": p.Health = 1e6; break;
-                case "summon": if (Names.Creatures.TryParse(subject, out CreatureKind kind)) Summon(p, _beasts.Find(q => q.Kind == kind)!, a, b == 0 ? 12 : b); break;
+                case "summon": if (Names.Creatures.TryParse(subject, out CreatureKind kind)) Summon(p, BeastOf(kind), a, b == 0 ? 12 : b); break;
+                case "hush": Director.FallSilent(); foreach (Beast q in _beasts) if (!q.Asleep) q.Sleep(); break;
+                case "trophy": if (Names.Creatures.TryParse(subject, out CreatureKind giver)) GiveTrophy(p, giver); break;
+                case "fall": Fall(p); break;
             }
         }
 
@@ -29,16 +32,15 @@ namespace LongNight.Rules
             FocusOnPlayers();
         }
 
-        /// <summary>Wakes a creature close to a player, already on their trail.</summary>
+        /// <summary>Wakes a beast close to a player, already on their trail. Any other goes to sleep.</summary>
         private void Summon(ServerPlayer p, Beast beast, double direction, double distance)
         {
-            Body b = p.Body;
-            beast.Asleep = false; beast.Hidden = false;
-            beast.Home = new Territory(beast.Home.Id, beast.Kind, b.X, b.Z, 400);
-            beast.X = b.X + StableMath.Sin(direction) * distance; beast.Z = b.Z + StableMath.Cos(direction) * distance; beast.Y = Physics.GroundHeight(beast.X, beast.Z);
-            beast.Target = p.Id; beast.Drive = 0.95;
-            beast.Memory.Note(p.Id, b.X, b.Z, Now, 1);
-            _calmUntil = 0;
+            foreach (Beast other in _beasts) if (!other.Asleep) other.Sleep();
+            Director.Force(beast);
+            beast.Home = new Territory(beast.Home.Id, beast.Kind, p.Body.X, p.Body.Z, 400);
+            beast.Wake(p.Body.X + StableMath.Sin(direction) * distance, p.Body.Z + StableMath.Cos(direction) * distance);
+            beast.Hidden = false; beast.Target = p.Id; beast.Drive = 0.95;
+            beast.Memory.Note(p.Id, p.Body.X, p.Body.Z, Now, 1);
         }
     }
 }
