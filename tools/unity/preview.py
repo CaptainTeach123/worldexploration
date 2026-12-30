@@ -96,9 +96,9 @@ def look(eye, at, lens=28):
 
 def moonlight(name):
     """Close to the night of the game: one cold key, little fill, and the lamps of World/lights.json."""
-    day = os.environ.get('DAY') == '1'; scene.render.engine = 'CYCLES'; c = scene.cycles; c.samples = SAMPLES; c.use_denoising = True; c.max_bounces = 3; c.diffuse_bounces = 1; c.transparent_max_bounces = 16; c.device = 'CPU'; c.sample_clamp_indirect = 3; scene.render.resolution_x = W; scene.render.resolution_y = H; scene.view_settings.view_transform = 'AgX'; scene.view_settings.look = 'AgX - Medium High Contrast'; scene.view_settings.exposure = float(os.environ.get('EV', 1.5))
+    day = os.environ.get('DAY') == '1'; scene.render.engine = 'CYCLES'; c = scene.cycles; c.samples = SAMPLES; c.use_denoising = True; c.max_bounces = 3; c.diffuse_bounces = 1; c.transparent_max_bounces = 16; c.device = 'CPU'; c.sample_clamp_indirect = 3; scene.render.resolution_x = W; scene.render.resolution_y = H; scene.view_settings.view_transform = 'AgX'; scene.view_settings.look = 'AgX - Medium High Contrast'; scene.view_settings.exposure = float(os.environ.get('EV', 2.4))
     w = bpy.data.worlds.new('W'); scene.world = w; w.use_nodes = True; b = w.node_tree.nodes['Background']; b.inputs[0].default_value = (0.55, 0.66, 0.85, 1) if day else (0.16, 0.24, 0.42, 1); b.inputs[1].default_value = 0.7 if day else 0.10
-    l = bpy.data.objects.new('Moon', bpy.data.lights.new('Moon', 'SUN')); l.data.energy = 2.2 if day else 1.5; l.data.color = (1, 0.93, 0.84) if day else (0.62, 0.76, 1.0); l.data.angle = 0.015; l.rotation_euler = to((float(os.environ.get('MX', -0.55)), -0.62, float(os.environ.get('MZ', 0.72)))).to_track_quat('-Z', 'Y').to_euler(); bpy.context.collection.objects.link(l)
+    l = bpy.data.objects.new('Moon', bpy.data.lights.new('Moon', 'SUN')); l.data.energy = 2.2 if day else 1.5; l.data.color = (1, 0.93, 0.84) if day else (0.62, 0.76, 1.0); l.data.angle = 0.015; l.rotation_euler = to((float(os.environ.get('MX', -0.55)), -0.98, float(os.environ.get('MZ', 0.72)))).to_track_quat('-Z', 'Y').to_euler(); bpy.context.collection.objects.link(l)
     # Rain has soaked everything: stones darken and shine.
     for m in bpy.data.materials:
         if not m.use_nodes: continue
@@ -204,7 +204,7 @@ elif MODE in ('view', 'above'):
                 mx = t.nodes.new('ShaderNodeMixShader'); t.links.new(acc, mx.inputs[0]); t.links.new(src, mx.inputs[1]); t.links.new(t.nodes.new('ShaderNodeBsdfTransparent').outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], o.inputs[0])
         for l in json.loads((BASE / 'World/lights.json').read_text())['lights']:
             if near(l['position']) > R: continue
-            p = bpy.data.objects.new('L', bpy.data.lights.new('L', 'POINT')); p.data.energy = l['intensity'] * 4 * math.pi * 0.42; p.data.color = l['color']; p.data.shadow_soft_size = 0.06; p.location = to(l['position']); bpy.context.collection.objects.link(p)
+            p = bpy.data.objects.new('L', bpy.data.lights.new('L', 'POINT')); p.data.energy = l['intensity'] * 4 * math.pi * 0.9; p.data.color = l['color']; p.data.shadow_soft_size = 0.06; p.location = to(l['position']); bpy.context.collection.objects.link(p)
         K = MATS.get('marks')
         if K:
             m = bpy.data.materials.new('mark'); m.use_nodes = True; t = m.node_tree; b = t.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = 0.4; q = t.nodes.new('ShaderNodeTexImage'); q.image = image(K['base']); t.links.new(q.outputs[0], b.inputs['Base Color']); t.links.new(q.outputs[1], b.inputs['Alpha']); n = K['across']

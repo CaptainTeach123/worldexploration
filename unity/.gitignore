@@ -9,3 +9,13 @@ UserSettings/
 *.csproj.user
 .vs/
 *.sln
+
+# Made by "Long Night > Build Everything"
+Assets/LongNight/Built/
+Assets/LongNight/Built.meta
+Assets/HDRPDefaultResources/
+Assets/HDRPDefaultResources.meta
+Packages/packages-lock.json
+*.csproj
+!Tests/**/*.csproj
+ProjectSettings/ShaderGraphSettings.asset
