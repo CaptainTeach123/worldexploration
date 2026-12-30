@@ -127,7 +127,7 @@ namespace LongNight.Motion
                 // Through a roll the weapon lies along the axis of the roll, which stays level while the body goes round it.
                 Quaternion turn = Quaternion.Normalize(_s.R[_rh] * _toolTurn); Vector3 at = _s.At(_rh, _palm);
                 if (rolls) { Quaternion flat = Turn.Frame(Vector3.UnitX, Vector3.Transform(Vector3.UnitZ, turn)); turn = Turn.Blend(turn, flat, Turn.Smooth(0, 0.1f, _singleTime) * (1 - Turn.Smooth(0.44f, 0.56f, _singleTime))); }
-                float hold = Turn.Smooth(0.42f, 0.68f, _drawn); (Vector3 rest, Quaternion lies) = g.StowJoint != null ? Leather(g, limp || rolls, dt) : default;
+                float hold = Turn.Smooth(0.42f, 0.68f, _drawn); (Vector3 rest, Quaternion lies) = g.StowJoint != null ? Leather(g, limp || rolls, dt) : default; if (g.StowJoint == "Spine" && hold > 0.5f) Sheath.Shown = false; // Empty loops lie flat, and the strap is enough.
                 if (hold < 1 && g.StowJoint != null)
                 {
                     at = Vector3.Lerp(rest, at, hold); if (g.StowJoint != "Hips") at += new Vector3(1.15f, 0.25f, 0) * (hold * (1 - hold) * _tall); // Round the shoulder, not through the head.
