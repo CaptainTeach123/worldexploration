@@ -199,19 +199,19 @@ The aim is about half of careful first attempts won alone, about 70% for four wh
 
 | Fights won | Hound | Widow | Warden | Voice | Saint | All | Seconds to win |
 |---|---|---|---|---|---|---|---|
-| Careful, first attempt, alone | 56% | 52% | 53% | 61% | 62% | 57% | 186 |
-| The same, two together | 72% | 52% | 65% | 60% | 55% | 61% | 186 |
-| The same, four together | 90% | 70% | 65% | 72% | 75% | 74% | 245 |
-| Practised, alone | 83% | 78% | 88% | 64% | 88% | 80% | 203 |
-| Careless and without the lore, alone | 0% | 0% | 0% | 0% | 1% | 0% | |
+| Careful, first attempt, alone | 59% | 50% | 56% | 57% | 58% | 56% | 187 |
+| The same, two together | 74% | 50% | 65% | 52% | 59% | 60% | 190 |
+| The same, four together | 92% | 62% | 78% | 70% | 60% | 72% | 242 |
+| Practised, alone | 84% | 80% | 84% | 61% | 89% | 80% | 204 |
+| Careless and without the lore, alone | 0% | 0% | 0% | 0% | 0% | 0% | |
 
-Of careful bots that ran once their bandages were used up, 92% did not die on the way out.
+Of careful bots that ran once their bandages were used up, nearly all got away with their lives.
 
 **A newcomer** is a careless bot: slow, badly timed, greedy, without the lore. With 40 fights for each beast and calling:
 
 | Careless, alone | Dies | Gets away | Wins | Seconds |
 |---|---|---|---|---|
-| Any beast, and never runs (as before) | 99% | 0% | 0 to 1% | |
+| Any beast, and never runs (as before) | 100% | 0% | 0% | 125 |
 | The first beast of their life | 0% | 100% | 0% | 101 |
 | A later beast, and runs at 60 health, as they were told | 1% | 99% | 0% | 43 |
 | The same, with what the advice named in the pack | 0% | 100% | 0 to 1% | 54 |

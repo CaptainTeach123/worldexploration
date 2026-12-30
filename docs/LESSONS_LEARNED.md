@@ -47,5 +47,5 @@
 - **Differences need the last thing that was sent, not the last that was made.** A slow line replaces snapshots that still wait. So a snapshot is packed by the sending thread when its turn comes.
 - **Unity's "Force to Mono" also makes a file as loud as it can.** Measured levels are worth nothing after it. Mono files are left as they are.
 - **Sitting through a night is not tension.** Half of a journey with camps was waiting. The hours of rest now go by faster and cost the same.
-- **Losing for good needs a first time that does not count.** Careless bots lost 99 of 100 fights. Making beasts weaker would have taken the point out of them. Telling people what is coming, letting the first one go, and making flight work did not.
+- **Losing for good needs a first time that does not count.** Careless bots lost every fight. Making beasts weaker would have taken the point out of them. Telling people what is coming, letting the first one go, and making flight work did not.
 - **A test that is slow may only stand in the wrong place.** One third of the time of the rules' tests was a whole town living through ten days, for a test that counted bells. It now listens from the hills.
