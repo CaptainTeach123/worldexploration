@@ -41,6 +41,8 @@ namespace LongNight.Motion
         public MotionKey Playing => _key;
         /// <summary>The blow that is under way, for sound and light.</summary>
         public Track? Blow { get; private set; }
+        /// <summary>The spell or the change of aura that is under way. See <see cref="Arts"/>.</summary>
+        public Track? Art => _art;
 
         public Humanoid(Skeleton rig, ClipSet clips, Style style, int seed)
         {
@@ -99,14 +101,14 @@ namespace LongNight.Motion
             Hold(f, act, walk, dt); foreach (Hinge h in _hinges) h.Calm(_s, dt);
             Turnabout(f, act, dt);
             if (!f.Far) { _body.Update(); Cloth.Simple = f.Plain; Cloth.Update(f.Place, Turn.Yaw(Facing), dt, _air < 0.5f ? ground : null); } else for (int j = _s.Core; j < _s.P.Length; j++) _s.Follow(j);
-            bool limp = act == "dead" || act == "down"; float claws = _style.Beast != null ? 0.12f : 0.3f; if (_style.Beast != null && Blow != null && f.ActTime < Blow.Warn) claws = 0;
-            _rightFingers?.Update(_s, Weapon.Shown && !Weapon.Loose && _drawn > 0.5f || PropName.Length > 0 && Prop.Shown && _load != Load.Left || Other.Shown && _load == Load.Pair ? 0.95f : limp ? 0.35f : claws, dt); _leftFingers?.Update(_s, _light > 0.3f || _shownBoth > 0.5f || Prop.Shown && (_load == Load.Left || _load == Load.Arms || _load == Load.Cart) ? 0.95f : limp ? 0.35f : _guard > 0.5f || Blow != null && _style.Beast == null ? 0.65f : claws, dt);
+            bool limp = act == "dead" || act == "down"; float claws = _style.Beast != null ? 0.12f : _art != null ? _artHands : Turn.Mix(0.3f, 0.52f, _shade); if (_style.Beast != null && Blow != null && f.ActTime < Blow.Warn) claws = 0;
+            _rightFingers?.Update(_s, Weapon.Shown && !Weapon.Loose && _drawn > 0.5f || PropName.Length > 0 && Prop.Shown && _load != Load.Left || Other.Shown && _load == Load.Pair ? 0.95f : limp ? 0.35f : claws, dt); _leftFingers?.Update(_s, _light > 0.3f || _shownBoth > 0.5f || Prop.Shown && (_load == Load.Left || _load == Load.Arms || _load == Load.Cart) ? 0.95f : limp ? 0.35f : _art == null && _guard > 0.5f || Blow != null && _style.Beast == null ? 0.65f : claws, dt);
         }
 
         /// <summary>Notices that a new act has begun.</summary>
         private void Begin(string act, in ActorFrame f, Vector2 own)
         {
-            bool again = act == _act && f.ActTime + 0.12f < _actTime && (Arsenal.IsBlow(f.Weapon, act) || act == "stagger" || act == "dodge" || BeastActs.Has(_style.Beast ?? "", act));
+            bool again = act == _act && f.ActTime + 0.12f < _actTime && (Arsenal.IsBlow(f.Weapon, act) || Arts.Of(act) != null || act == "stagger" || act == "dodge" || BeastActs.Has(_style.Beast ?? "", act));
             if (act == _act && !again) { _actTime = f.ActTime; return; }
             string was = _act; _act = act; _actTime = f.ActTime; _count++;
             string single = act;
@@ -122,6 +124,7 @@ namespace LongNight.Motion
             if (next != null) { if (next != _single) _singleTime = rises ? 0 : f.ActTime; _single = next; }
             else if (_single != null && !(_single.Tail && act == "move")) _single = null;
             if (act == "stagger") Stagger();
+            if (Arts.Of(act) != null) _held = f.Weapon != null && _drawn > 0.5f;
             if (act != "down" && act != "dead") _dropped = false;
         }
 

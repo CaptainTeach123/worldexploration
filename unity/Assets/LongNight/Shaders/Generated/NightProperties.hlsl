@@ -109,7 +109,8 @@ CBUFFER_START(UnityPerMaterial)
 float _VertexTint, _Moss, _Porous, _Puddles, _HideRepeat, _Sway, _Glow, _Whole, _Hollow, _Crown;
 float4 _GlowColor, _Grade;
 float4 _DyeA, _DyeB, _DyeKeyA, _DyeKeyB, _DyeReach;
-float _Body;
+float _Body, _Shadow;
+float4 _ShadowAt, _ShadowEyeA, _ShadowEyeB;
 #ifdef LN_GROUND
 float4 _GroundRect, _LayerTiles;
 float _RockTile;
