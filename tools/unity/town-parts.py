@@ -47,7 +47,7 @@ def panes(m):
 def spread(m, across=13, deep=7):
     """The heights of what lies on a counter, so that a cloth can be laid over it."""
     low = m.p[(m.p[:, 1] > 0.75) & (m.p[:, 1] < 1.5)]
-    x0, x1 = np.percentile(low[:, 0], [1, 99]); z0, z1 = np.percentile(low[:, 2], [2, 98])
+    x0, x1 = np.percentile(low[:, 0], [1, 99]) + [-0.03, 0.03]; z0, z1 = np.percentile(low[:, 2], [2, 98]) + [-0.07, 0.07]
     h = np.zeros((deep, across)); rx, rz = (x1 - x0) / (across - 1), (z1 - z0) / (deep - 1)
     # Whatever stands higher than its surroundings by itself is a post, and the cloth hangs beside it.
     for j in range(deep):
@@ -57,7 +57,7 @@ def spread(m, across=13, deep=7):
     h = np.minimum(h, np.median(h) + 0.32)
     for _ in range(2):
         g = np.pad(h, 1, mode='edge'); h = np.maximum(h, (g[1:-1, :-2] + g[1:-1, 2:] + g[:-2, 1:-1] + g[2:, 1:-1]) / 4)
-    return {'x0': round(float(x0), 3), 'x1': round(float(x1), 3), 'z0': round(float(z0), 3), 'z1': round(float(z1), 3), 'across': across, 'deep': deep, 'heights': [round(float(v) + 0.045, 3) for v in h.ravel()]}
+    return {'x0': round(float(x0), 3), 'x1': round(float(x1), 3), 'z0': round(float(z0), 3), 'z1': round(float(z1), 3), 'across': across, 'deep': deep, 'heights': [round(float(v) + 0.065, 3) for v in h.ravel()]}
 
 
 houses, stalls, cache = [], [], {}

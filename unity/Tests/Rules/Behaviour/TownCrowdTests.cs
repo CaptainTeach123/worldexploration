@@ -102,6 +102,38 @@ namespace LongNight.Rules.Tests
             }
         }
 
+        /// <summary>One shops, one stands under the gate, one is on the road and one at the abbey. The town lives for the first two as if they were alone.</summary>
+        [Test]
+        public void ACompanyInFourPlacesFindsEachOfThemAlive()
+        {
+            GameServer s = Server(11);
+            Bot[] bots = Enumerable.Range(0, 4).Select(i => Bot.Join(s, "Far" + i)).ToArray();
+            bots[1].Dev("tp", 0, -118); bots[2].Dev("road", 2200); bots[3].Dev("tp", Map.Terrain.Abbey.X + 6, Map.Terrain.Abbey.Z + 20);
+            s.Clock.Time = 0.97; s.Run(1);
+            int most = 0, dark = 0;
+            var was = new Dictionary<int, GroundPoint>();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            for (int part = 0; part < 24; part++)
+            {
+                s.Run(DayCycle.Default.Length / 24);
+                // Half a minute on the way without a step. The two at the abbey have no errands.
+                string[] stuck = s.Townspeople.Where(t => !t.Indoors && t.Z > -1000 && t.Act == "move" && was.TryGetValue(t.Id, out GroundPoint p) && p.DistanceTo(t.X, t.Z) < 0.05).Select(t => t.Info.Id).ToArray();
+                Assert.That(stuck, Is.Empty, $"at {s.Clock.Time:F2}");
+                foreach (Townsperson t in s.Townspeople) if (t.Act == "move" && !t.Indoors) was[t.Id] = new GroundPoint(t.X, t.Z); else was.Remove(t.Id);
+                int open = Enumerable.Range(0, s.Town!.Shops.Count).Count(i => s.Town.Shops[i]);
+                most = Math.Max(most, open);
+                if (s.Clock.Time > 0.3 && s.Clock.Time < 0.4) Assert.That(open, Is.EqualTo(3), "every shop at noon");
+                if (s.Clock.Phase == DayPhase.Night && s.Clock.Time < 0.8) dark = Math.Max(dark, Enumerable.Range(0, s.Town.Lamps.Count).Count(i => !s.Town.Lamps[i]));
+                Assert.That(bots[3].Sees(e => e.Kind == EntityKind.Npc), "somebody at the abbey");
+                Assert.That(bots[2].Sees(e => e.Kind == EntityKind.Npc), Is.False);
+            }
+            TestContext.WriteLine($"{watch.Elapsed.TotalMilliseconds / (DayCycle.Default.Length * 30):F2} ms for a tick, at most {dark} lamps dark at night");
+            Assert.That(dark, Is.LessThan(3));
+            // Whoever comes back from the road finds the town at its present hour.
+            bots[2].Dev("tp", 6, -10); s.Run(1);
+            Assert.That(bots[2].Entities.Count(e => e.Kind == EntityKind.Npc), Is.EqualTo(bots[0].Entities.Count(e => e.Kind == EntityKind.Npc)).Within(8));
+        }
+
         [Test]
         public void AWorldThatIsLoadedAtAnyHourHasTheTownOfThatHour()
         {
