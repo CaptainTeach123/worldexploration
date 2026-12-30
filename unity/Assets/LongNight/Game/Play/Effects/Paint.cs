@@ -43,10 +43,12 @@ namespace LongNight.Play
                     // Thrown along +V: a heavy pool near the bottom with fingers and drops flying off upwards.
                     float n = Fbm(u * 5, v * 5, 3), finger = Fbm(a * 2.3f, r * 1.2f, 21);
                     float pool = Edge(new Vector2(x * 1.25f, y + 0.35f).magnitude, 0.34f + finger * 0.42f, 0.06f), drops = 0;
-                    for (int i = 0; i < 22; i++)
+                    for (int i = 0; i < 46; i++)
                     {
-                        float px = (Hash(i, 1) - 0.5f) * (0.5f + Hash(i, 2)) * 1.5f, py = -0.3f + Hash(i, 2) * 1.15f, s = 0.02f + 0.055f * Hash(i, 3) * (1.2f - Hash(i, 2));
-                        drops = Mathf.Max(drops, Edge(new Vector2((x - px) * 1.6f, (y - py) * 0.7f).magnitude, s, 0.02f));
+                        // Drops fly in a fan. The far ones are smaller and longer.
+                        float away = Hash(i, 2), fan = (Hash(i, 1) - 0.5f) * 1.3f, py = -0.35f + away * 1.25f, px = fan * (0.25f + away * 0.9f), s = 0.022f + 0.06f * Hash(i, 3) * (1.15f - away);
+                        float dx = x - px - fan * (y - py) * 0.6f, dy = y - py;
+                        drops = Mathf.Max(drops, Edge(new Vector2(dx * 1.4f, dy / (1.2f + away * 1.6f)).magnitude, s, 0.02f));
                     }
                     float k = Mathf.Max(pool, drops) * Edge(r, 0.98f, 0.08f);
                     return new Color(0.09f + n * 0.05f, 0.004f, 0.004f, k * (0.8f + n * 0.2f));
@@ -56,7 +58,7 @@ namespace LongNight.Play
                     float n = Fbm(u * 6, v * 6, 8);
                     return new Color(0.015f, 0.012f, 0.01f, Mathf.Clamp01((0.95f - r - n * 0.35f) * 2.2f) * (0.6f + n * 0.4f));
                 }
-                case "salt": { float n = Fbm(u * 14, v * 14, 4); return new Color(0.8f, 0.8f, 0.78f, Edge(r, 0.9f, 0.2f) * Mathf.SmoothStep(0.45f, 0.62f, n)); }
+                case "salt": { float n = Fbm(u * 14, v * 14, 4); return new Color(0.8f, 0.8f, 0.78f, Edge(r, 0.9f, 0.2f) * Rise(0.45f, 0.62f, n)); }
                 case "claw":
                 {
                     float k = 0;
@@ -68,26 +70,28 @@ namespace LongNight.Play
                 case "smoke":
                 {
                     float n = Fbm(u * 3 + age * 1.5f, v * 3 - age * 2, 5);
-                    float k = Mathf.Clamp01((0.92f - r) * 1.8f) * Mathf.SmoothStep(0.22f + age * 0.3f, 0.78f, n);
+                    float k = Mathf.Clamp01((0.92f - r) * 1.8f) * Rise(0.22f + age * 0.3f, 0.78f, n);
                     return new Color(1, 1, 1, k * (1 - age) * Mathf.Clamp01(age * 8 + 0.2f));
                 }
                 case "flame":
                 {
                     float n = Fbm(u * 3, v * 2.4f - age * 4, 9) - 0.5f, sway = (Fbm(age * 5, v, 2) - 0.5f) * v * 0.7f;
-                    float width = 0.52f * Mathf.Pow(Mathf.Clamp01(1 - v), 0.72f) * Mathf.SmoothStep(0, 0.16f, v);
+                    float width = 0.52f * Mathf.Pow(Mathf.Clamp01(1 - v), 0.72f) * Rise(0, 0.16f, v);
                     float k = Mathf.Clamp01((width - Mathf.Abs(x + sway + n * v * 0.9f)) * 5), hot = Mathf.Clamp01(k * (1.2f - v));
                     float dying = Mathf.Clamp01(1.6f - age * 1.6f) * Mathf.Clamp01(age * 8 + 0.15f);
                     return new Color(1, Mathf.Lerp(0.16f, 0.62f, hot), Mathf.Lerp(0.02f, 0.2f, hot * hot), k * dying);
                 }
                 // Along U from the blade to the end of its trail, across V.
                 case "trail": return new Color(1, 1, 1, Mathf.Pow(1 - u, 1.8f) * Mathf.Pow(Mathf.Clamp01(1 - Mathf.Abs(y)), 0.6f) * (0.55f + 0.45f * Fbm(u * 2, v * 9, 6)));
-                case "streak": return new Color(1, 1, 1, Mathf.Pow(1 - u, 1.4f) * Mathf.Pow(Mathf.Clamp01(1 - Mathf.Abs(y)), 1.5f) * Mathf.SmoothStep(0.25f, 0.8f, Fbm(u * 1.5f, v * 12, 11)));
-                case "aim": return new Color(1, 1, 1, Edge(Mathf.Abs(y), 0.4f, 0.4f) * Mathf.SmoothStep(0, 0.12f, u) * Mathf.SmoothStep(1, 0.7f, u));
+                case "streak": return new Color(1, 1, 1, Mathf.Pow(1 - u, 1.4f) * Mathf.Pow(Mathf.Clamp01(1 - Mathf.Abs(y)), 1.5f) * Rise(0.25f, 0.8f, Fbm(u * 1.5f, v * 12, 11)));
+                case "aim": return new Color(1, 1, 1, Edge(Mathf.Abs(y), 0.4f, 0.4f) * Rise(0, 0.12f, u) * Rise(1, 0.7f, u));
                 case "leaf": { float w = 0.5f * Mathf.Sin(Mathf.Clamp01(v) * Mathf.PI); return new Color(0.24f, 0.12f, 0.04f, Edge(Mathf.Abs(x), w, 0.06f)); }
                 default: return Color.white;
             }
         }
 
+        /// <summary>0 below the first number and 1 above the second.</summary>
+        private static float Rise(float from, float to, float v) { float t = Mathf.Clamp01((v - from) / (to - from)); return t * t * (3 - 2 * t); }
         private static float Edge(float d, float at, float soft) => Mathf.Clamp01((at - d) / soft + 0.5f);
 
         private static float Hash(int x, int y, int seed = 0)
