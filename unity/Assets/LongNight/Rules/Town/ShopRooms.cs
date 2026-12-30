@@ -57,6 +57,12 @@ namespace LongNight.Rules
         public bool IsWorkshop { get; }
         public Placement House => _placed ?? throw new InvalidOperationException("This room stands in no world.");
 
+        /// <summary>The look of whoever keeps a shop, by which a client knows the trader among those in the room. A test compares it with the people.</summary>
+        public static int LookOfKeeper(ShopId shop) => shop switch
+        {
+            ShopId.Apothecary => 2, ShopId.Smith => 3, ShopId.Innkeep => 4, ShopId.Baker => 70, ShopId.Merchant => 71, ShopId.Pawnbroker => 72, ShopId.Chandler => 73, _ => -1,
+        };
+
         /// <summary>Every shop of a world that can be entered. None in a bare one.</summary>
         public static IReadOnlyList<ShopRoom> In(WorldMap map)
         {

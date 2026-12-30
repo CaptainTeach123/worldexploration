@@ -53,7 +53,7 @@ namespace LongNight.Rules
         {
             if (_peopleById.TryGetValue(id, out Townsperson? person))
             {
-                if (!person.Indoors && p.DistanceTo(person.X, person.Z) <= ArmsLength) SpeakWith(p, person);
+                if (!person.Indoors && p.DistanceTo(person.X, person.Z) <= (AreInOneShop(p, person) ? AcrossAShop : ArmsLength)) SpeakWith(p, person);
                 return;
             }
             ServerPlayer? companion = FindPlayer(id);

@@ -77,6 +77,7 @@ namespace LongNight.Play
                 else if (kind == EntityKind.Gather || kind == EntityKind.Sign) { _stage.Busy("gather", 1.1f); if (kind == EntityKind.Gather) _t.Sound.Play("gather", Space.Point(_target.Pose) + Vector3.up * 0.3f); }
                 else if (kind == EntityKind.Fire || kind == EntityKind.Clue || kind == EntityKind.Grave) _stage.Busy("kneel", 1.4f);
             }
+            else if (input.Pressed(PlayAction.Interact) && _asked >= 0) _session.Send(new InteractMessage(_asked));
             if (input.Pressed(PlayAction.Lantern)) { _session.Send(new LanternMessage()); _t.Sound.PlayLayer(new Layer("gear_rattle", 1.4, 1.2), _stage.Ear, 1); }
             if (input.Pressed(PlayAction.Camp)) { _session.Send(new CampMessage()); if (self.Pack[ItemId.Wood] >= Survival.FireStartWood) _stage.Busy("kneel", 1.6f); }
             if (input.Pressed(PlayAction.Rite)) _session.Send(new RiteMessage());

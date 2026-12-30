@@ -167,6 +167,27 @@ namespace LongNight.Rules.Tests
             Assert.That(p.Pack[ItemId.Coin], Is.EqualTo(coin));
         }
 
+        /// <summary>Whoever looks at a shelf can call the trader from there, but not from the pavement.</summary>
+        [Test]
+        public void GoodsCanBeAskedForAtTheShelf()
+        {
+            GameServer s = Server();
+            Bot b = Bot.Join(s, "Browser");
+            b.Dev("time", 0.3); s.Run(1);
+            foreach (ShopRoom r in Rooms) Assert.That(Trader(s, r.Shop).Info.Look, Is.EqualTo(ShopRoom.LookOfKeeper(r.Shop)), r.Shop.ToString());
+            ShopRoom baker = Room(ShopId.Baker);
+            Townsperson marthe = Trader(s, ShopId.Baker);
+            GroundPoint shelf = baker.PointOf(baker.Looks[0]);
+            b.Dev("tp", shelf.X, shelf.Z);
+            for (int i = 0; i < 40 && b.Events.OfType<ShopEvent>().All(e => e.Trader != marthe.Id); i++) { s.Run(1); if (s.Player(b).DistanceTo(marthe.X, marthe.Z) is > 3.6 and < 4.8) b.Send(new InteractMessage(marthe.Id)); }
+            Assert.That(b.Events.OfType<ShopEvent>().Any(e => e.Trader == marthe.Id), "she answers across the room");
+            s.Run(0.3);
+            int before = b.Events.OfType<ShopEvent>().Count();
+            b.Dev("tp", baker.Outside.X, baker.Outside.Z); s.Run(0.3);
+            b.Send(new InteractMessage(marthe.Id)); s.Run(0.3);
+            Assert.That(b.Events.OfType<ShopEvent>().Count(), Is.EqualTo(before), "but not through the door");
+        }
+
         [Test]
         public void TwoAreServedAtOneCounter()
         {

@@ -97,7 +97,10 @@ namespace LongNight.Play
                 prompt = _prompt;
             }
             else _promptFor = -1;
+            _asked = -1;
             string? sign = prompt == null && up && !_t.Interface.IsBusy ? SignOfShop() : null;
+            // Goods on a shelf can be asked for from there, while their trader is within hearing.
+            if (sign != null && _asked >= 0) { prompt = sign; sign = null; }
             bool fight = _danger.Phase > 0 && beast != null && _danger.Beast != null;
             FindTracks(s.Self);
             hud.Step(new HudFrame
@@ -127,7 +130,9 @@ namespace LongNight.Play
                 if (r.Contains(x, z))
                 {
                     if (!isOpen || !(WorldExtras.GoodsAt(_t.World, r.Shop, Space.Point(_session.View)) is Goods goods)) return null;
-                    if (!(_seenGoods is Goods old && old.Equals(goods)) || _signFor != 100) { _seenGoods = goods; _signFor = 100; _sign = Words.OnShelf(goods); }
+                    _asked = TraderIn(r);
+                    int shelf = _asked < 0 ? -2 : -3;
+                    if (!(_seenGoods is Goods old && old.Equals(goods)) || _signFor != shelf) { _seenGoods = goods; _signFor = shelf; _sign = Words.OnShelf(goods, _asked >= 0); }
                     _seenUntil = Time.time + 25;
                     return _sign;
                 }
@@ -137,6 +142,21 @@ namespace LongNight.Play
                 return _sign;
             }
             return null;
+        }
+
+        /// <summary>Whom to ask about the goods that the player looks at, or -1.</summary>
+        private int _asked = -1;
+
+        /// <summary>The keeper of a shop while he is in it and near enough to be called.</summary>
+        private int TraderIn(ShopRoom room)
+        {
+            foreach (System.Collections.Generic.KeyValuePair<int, Remote> r in _session.Remotes)
+            {
+                if (r.Value.State.Kind != EntityKind.Npc || r.Value.State.Look != ShopRoom.LookOfKeeper(room.Shop)) continue;
+                double x = r.Value.State.X, z = r.Value.State.Z;
+                if (room.Contains(x, z) && GameMath.Distance(x, z, _session.View.X, _session.View.Z) < 4.8) return r.Key;
+            }
+            return -1;
         }
 
         private readonly System.Collections.Generic.List<Vector2> _tracks = new System.Collections.Generic.List<Vector2>();

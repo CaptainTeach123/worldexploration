@@ -42,7 +42,7 @@ namespace LongNight.Interface
         }
 
         /// <summary>A thing on a shelf and its price before anybody has argued about it.</summary>
-        public static string OnShelf(Goods goods) => $"{GoodsName(goods)}, {Prices.Buy(goods)} coin{(Prices.Lot(goods) > 1 ? $" for {Prices.Lot(goods)}" : "")}. Ask at the counter";
+        public static string OnShelf(Goods goods, bool isHeard) => $"{(isHeard ? "Ask for " : "")}{GoodsName(goods)}, {Prices.Buy(goods)} coin{(Prices.Lot(goods) > 1 ? $" for {Prices.Lot(goods)}" : "")}{(isHeard ? "" : ". Ask at the counter")}";
 
         /// <summary>How far and which way a place lies, as a traveller would say it. North is -Z.</summary>
         public static string Way(GroundPoint to, double x, double z)
