@@ -477,10 +477,13 @@ namespace LongNight.Rules
         {
             if (Math.Abs(bend) > 1.85) return false;
             double k = 1 - Math.Abs(bend) * 0.25, s = StableMath.Sin(bend) * k, c = StableMath.Cos(bend) * k, x = a.CX + mx * c + mz * s, z = a.CZ + mz * c - mx * s;
-            if (IsCrowded(a, x, z) || IsAtCoffin(a, x, z) || (_solids.IsBlocked(x, z, Body) && !_solids.IsBlocked(a.CX, a.CZ, Body)) || (IsTogether(a, a.M.Legs[a.Leg]) && IsWall(a, x - a.CX, z - a.CZ))) return false;
+            if (IsCrowded(a, x, z) || IsAtCoffin(a, x, z) || IsInto(x, z, a.CX, a.CZ) || (IsTogether(a, a.M.Legs[a.Leg]) && IsWall(a, x - a.CX, z - a.CZ))) return false;
             a.CX = x; a.CZ = z; a.Bend = bend;
             return true;
         }
+
+        /// <summary>From free ground against a wall, or from close to a wall right up to it.</summary>
+        private bool IsInto(double x, double z, double fromX, double fromZ) => _solids.IsBlocked(x, z, Body) && (!_solids.IsBlocked(fromX, fromZ, Body) || (_solids.IsBlocked(x, z, 0.23) && !_solids.IsBlocked(fromX, fromZ, 0.23)));
 
         /// <summary>One of those who go as one body would be pushed into something.</summary>
         private bool IsWall(Agent a, double dx, double dz)

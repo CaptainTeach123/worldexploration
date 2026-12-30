@@ -225,7 +225,7 @@ namespace LongNight.Rules.Tests
                 }
             });
             TestContext.WriteLine($"{seen} looks: {100.0 * missing / seen:F1}% missing for the other, {100.0 * apart / seen:F1}% more than 1 m apart, {100.0 * far / seen:F1}% more than 3 m");
-            Assert.That(seen, Is.GreaterThan(500)); Assert.That(missing, Is.LessThan(seen * 0.03)); Assert.That(apart, Is.LessThan(seen * 0.25)); Assert.That(far, Is.LessThan(seen * 0.15));
+            Assert.That(seen, Is.GreaterThan(500)); Assert.That(missing, Is.LessThan(seen * 0.03)); Assert.That(apart, Is.LessThan(seen * 0.15)); Assert.That(far, Is.LessThan(seen * 0.05));
         }
 
         [TestCase(1.6)]

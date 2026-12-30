@@ -18,7 +18,7 @@ namespace LongNight.Rules
         /// <summary>How many should be in one picture at some seconds of the usual day, together with those who have a name.</summary>
         private static readonly (double At, double Many)[] Wanted = { (0, 2.5), (12, 3.5), (30, 6), (45, 6.8), (150, 6.8), (200, 7), (235, 7), (315, 6.6), (332, 4), (350, 2.5), (375, 0.9), (395, 0.3), (415, 0) };
         /// <summary>Of these, so many come out in the rain.</summary>
-        private const double InRain = 0.62;
+        private const double InRain = 0.68;
         private const int Bin = 5, Bins = 84;
 
         private readonly WorldMap _map;
