@@ -51,6 +51,6 @@ What the numbers mean:
 
 With falls and rolls it is 233 before and 242 after. So clipping has become much rarer for weapons and lanterns, and not less deep everywhere. A weapon still passes through a trunk or head for a few frames, mostly in `cuts`, when one act breaks off another. Forearms in coats, the spear carrier's left upper arm (12.8 cm), hems and feet in the ground when somebody gathers, and a crate or barrel against the arms are the largest open points. The runs with a prop have nothing to be compared with.
 
-These runs were made while the work went on, so a few of them are some small changes older than the code.
+These runs were made while the work went on. The whole quick set, repeated on the merged state with all 51 runs, has 253 findings above the limits, and no new pair of things among them.
 
 Not covered: the smith's hammer, scabbards and straps, the second bucket and the wheels of the cart, wind, and anything that only Unity does, such as its own skinning or culling.

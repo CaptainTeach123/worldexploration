@@ -59,16 +59,19 @@ If it stays red, send back:
 
 Saves are in `%USERPROFILE%\AppData\LocalLow\The Long Night\The Long Night` (*Long Night > Open the Folder of Saves*). To start all over, delete `Library` and `Assets/LongNight/Built` while Unity is closed. Saves are not touched by that.
 
-**8. What the first real run has to show**, the likeliest trouble first. Each needs eyes or a stopwatch. None could be checked without Unity.
+**8. What the first real run has to show**, the likeliest trouble first. Each needs eyes, ears or a stopwatch. None could be checked without Unity.
 
-1. The console ends with *Everything is built*, and no step is named as missing.
-2. Under *Project Settings > Quality* there are four levels, each with its own HDRP asset, and *Graphics > BatchRendererGroup Variants* says *Keep All*.
-3. On the title page a person stands in lamplight, and not a capsule. The text is in the old typeface, and buttons answer to mouse and keys.
-4. After *Walk alone*: ground, houses, trees and grass are all there, and nothing flickers. Walk behind a house and into the church: the wall and the roof open.
-5. The night is dark but readable, and the day is not white. If not, send a picture; the numbers are in `Assets/LongNight/World/day.json`.
-6. With F3 on, stand still in the middle of the town at night, then in the woods with the lantern lit. Write down both numbers, once with *Upscaling* on *Best quality* and once on *Fastest*. The second must be higher when the card is the limit.
-7. A blow, a dodge and a warning on the ground: sound, blood, sparks and marks are seen and heard at the right moment.
-8. *Make a Windows Game* finishes, and the finished game shows the same houses and trees as the editor.
+1. The console ends with *Everything is built*, no step is named as missing, and no line says that a shader has errors.
+2. Before Play, the scene shows houses in afternoon light on a bare ground, without snow, and the Game window shows them too.
+3. Under *Project Settings > Quality* there are four levels, each with its own HDRP asset, and *Graphics > BatchRendererGroup Variants* says *Keep All*.
+4. On the title page a person stands in lamplight, and not a capsule. The text is in the old typeface, and buttons answer to mouse and keys.
+5. After *Walk alone*: ground, houses, trees and grass are all there, and nothing flickers. Walk behind a house, under trees and into the church: walls, crowns and the roof open.
+6. The night is silver, dark and readable, and the day is not white. If not, send a picture; the numbers are in `Assets/LongNight/World/day.json`.
+7. Walk past street lamps at night. Their shadows must come softly, stay while you stand, and not be left behind by people, doors or the gate.
+8. People: feet stand on the ground, hands close round what they hold, coats do not flap or freeze, and nobody lies in a T. Stay in the square through dusk: doors open, boards close before the windows, cloths cover the stalls.
+9. With F3 on, stand still in the middle of the town at night, then in the woods with the lantern lit. Write down both numbers, once with *Upscaling* on *Best quality* and once on *Fastest*. The second must be higher when the card is the limit.
+10. A blow, a dodge and a warning on the ground: they answer at once, and sound, blood, sparks and marks come at the right moment. No crackling: the buffer of the sound is short. If it crackles, choose *Project Settings > Audio > DSP Buffer Size > Good Latency*.
+11. *Make a Windows Game* finishes, and the finished game shows the same houses and trees as the editor.
 
 ## Layout
 
@@ -296,7 +299,7 @@ Lines that townsfolk say are in `Rules/Town/TownTalk.cs`. Their recordings would
 
 **Shadows of lamps are cached.** `LampField` asks HDRP to draw what stands still (`staticShadowCaster`, set in `PrefabStep` and `GroundStreamer`) once, when a lamp comes among the nearest seven. In every frame HDRP copies that and adds what moves. The atlas for it holds 64 squares of 512 texels, and seven lamps need 42. Whatever is moved by a script at run time must not be a static caster, or its shadow stays behind.
 
-**The cutaway** (`NightCutaway` in `NightSurface.hlsl`) opens a tube round the line of sight. In the city it also draws houses as a plan: those that show the camera their back, and all that stand nearer to it than the player, end at the hip of the player, with dark boards inside. Chains and washing go as a whole. `TownWindows` tells the shader where houses stand and which way they look. `python unity/Tools/ClipAudit/audit.py --only cutaway` measures what still hides the player.
+**The cutaway** (`NightCutaway` in `NightSurface.hlsl`) opens a tube round the line of sight. In the city it also draws houses as a plan: those that show the camera their back, and all that stand nearer to it than the player, end at the hip of the player, with dark boards inside. Chains and washing go as a whole. Trees (`_Crown`) open over the whole view near the camera, and only round the player beside him. `TownWindows` tells the shader where houses stand and which way they look. `python unity/Tools/ClipAudit/audit.py --only cutaway` measures what still hides the player.
 
 **The ground** varies over 2 to 17 metres in the shader: dark wet earth, dry humps, pools in the hollows, and two ruts along the road, which `Terrain/way_*.png` places. Two buildings of the browser game stood on a slope. The land under them is levelled in `tools/unity/dressing/level.ts` and `Rules/World/Levelled.cs`, for the played world only.
 

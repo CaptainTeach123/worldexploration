@@ -109,6 +109,7 @@ namespace LongNight.Editor.World
             {
                 m.SetFloat("_VertexTint", e.vertexColour ? 1 : 0);
                 m.SetFloat("_Hollow", e.kind == "surface" && !e.doubleSided ? 1 : 0);
+                m.SetFloat("_Crown", Array.IndexOf(OfTrees, name) >= 0 ? 1 : 0);
                 m.SetFloat("_Moss", e.moss);
                 m.SetFloat("_Porous", e.kind == "foliage" ? 0.35f : e.porous);
                 m.SetFloat("_Puddles", e.puddles);
@@ -118,6 +119,9 @@ namespace LongNight.Editor.World
                 Glow(m, name, e);
             });
         }
+
+        /// <summary>What trees are made of. picture.py and ClipAudit/cutaway.py have the same list.</summary>
+        private static readonly string[] OfTrees = { "bark", "leaf_oak", "leaf_bough", "leaf_pine", "leaf_beard", "leaf_twig" };
 
         /// <summary>Things that hang or wave are made of the same stuff as those that stand still.</summary>
         private static string Alike(string name) => name switch { "hang_iron" => "grille", "hang_board" => "board", "hang_cloth" => "cloth", "linen" => "cloth", _ => name };

@@ -21,6 +21,8 @@ void NightCutaway(FragInputs input, PositionInputs posInput)
         float3 view = _LN_CutFocus.xyz - _LN_CutCamera.xyz;
         float along = dot(p - _LN_CutCamera.xyz, view) / max(dot(view, view), 0.01);
         float away = length(p - _LN_CutCamera.xyz - view * along), radius = _LN_CutFocus.w * (0.45 + 0.55 * saturate(along));
+        // Crowns between the camera and the player would frame every view of the woods in black. They open as wide as the picture.
+        if (_Crown > 0.5) radius = max(radius, 13 * along * smoothstep(0.92, 0.70, along));
         float ragged = (NightNoise(float2(p.x + p.z, p.y) * 0.21).r - 0.5) * 0.35;
         // The foot of a wall stays, so that it can still be seen where the wall is.
         float cut = saturate((radius - away) / (radius * 0.38) + ragged) * saturate((0.965 - along) * 22) * saturate((p.y - _LN_CutFocus.y + 0.45) * 2.2) * _LN_CutCamera.w;
