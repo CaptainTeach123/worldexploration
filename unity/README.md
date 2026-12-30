@@ -123,7 +123,7 @@ Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera
 | `Game/Sound` | `Logic` decides without the engine, the rest plays |
 | `Editor/Play` | Build steps 520 to 560: sounds and mixing desk, effect materials, list of small things |
 
-**Characters.** `WorldExtras.FindCharacters` takes an `ICharacterFactory` that stands in the scene, or loads the built characters. A character that is also an `IBodyView` gives way to blows and says where its lantern hangs. `kind` is the name of the entity ("player", "npc", "hound"). `look` is the calling of a player or the number of a townsperson. `act` is the server's name: "light1", "heavy", "dodge", "down", a move such as "hound_pounce", and "dead" for a beast that has just been slain. The player's own body also has "gather", "kneel", "revive" and "cook". It is empty for standing and walking.
+**Characters.** `WorldExtras.FindCharacters` takes an `ICharacterFactory` that stands in the scene, or loads the built characters. A character that is also an `IBodyView` gives way to blows and says where its lantern hangs. `kind` is the name of the entity ("player", "npc", "hound"). `look` is the calling of a player or the number of a townsperson. `act` is the server's name: "light1", "heavy", "dodge", "down", a move such as "hound_pounce", and "dead" for a beast that has just been slain. The player's own body also has "gather", "kneel", "revive" and "cook". The Professor has "cast" (0.9 s), "turn_shadow" and "turn_light" (1.5 s each), and `shadow` says how far she is the shadow of herself. It is empty for standing and walking.
 
 **Sounds.** The story of a calling is told when it is picked on the title page, and people speak their first greeting to it. Files lie in `Art/Sound` as `<cue>_<n>.ogg` or `.wav`, and recorded lines in `Voice`. After adding some, choose `Long Night > Gather Sounds`.
 
@@ -223,7 +223,7 @@ The recordings were made without beasts, and leave out clues, folklore, death an
 - **On the screen** (`Visit.Craft.cs`, `Effects/Auras.cs`). Y, or a side button of the mouse, casts on the companion whom she points at (`Targets.ToMend`), the wounded first, and on herself when it is nobody, with Alt held, or with U. I turns her into the shadow and back, and N shares a herb. On a gamepad these are LB with RB, LT, RT and the right stick pressed. Rings on the ground are painted once (`RingPicture`) and use the material of the marks, so nothing has to be built anew for them. Nobody has seen any of it in Unity yet.
 - **The shadow of herself.** `CharacterState.shadow` goes from 0 to 1 over the act `turn_shadow` and back over `turn_light` (`Shade`). What the body makes of it is up to the character view.
 - **Her sounds** are recipes in `LayerTable`, made of recordings that were there: `cast`, `spell`, `turn_shadow`, `turn_light`.
-- **Her lines are not recorded yet.** `story_professor` and the five `say_*_hail_professor` are silent, and `SoundTests` lists them.
+- **Her lines are recorded**: `story_professor` and the five `say_*_hail_professor`, in `Art/Sound/Voice`. How they were made is in `Art/Sound/CREDITS.md`.
 
 **Saves.** `FilePersistence` keeps a world in a folder. A dead character is saved as a `CharacterSave` whose `Death` is set. Keep that file: it is what stops the token from opening the character again.
 
@@ -444,6 +444,7 @@ Nothing here uses the Animator of Unity. A motion system in plain C# works out e
 - **Blows** are key poses in the order warning, landing, recovery. `Blow.Weight` puts the hips behind them: back, then ahead and down. The end is held, a little past its last pose first, and the way home falls into the time after the blow. Hips lead, the head and an empty hand come last (`Overlap`). Their lengths come from `Weapons` and `Moves` in the rules, so a changed number there moves the animation with it. Lengths are shares of body height.
 - **Falls** depend on the side and the strength of the blow (`Human/Falls.cs`), and so does the way up. A stagger is a layer over whatever else the body does (`Reel`). `Hurt` may come shortly before the act or shortly after it.
 - **The town** is drawn as the rules send it. `Works` in `Human/Burdens.cs` holds a movement for every `Pastime`, and `Burdens` says how each `TownProp` is carried. Their meshes, and the leather in which weapons hang, come from `tools/unity/gear.py`. Children (looks 60 to 65) are grown models at 62 to 75%, with larger heads.
+- **The Professor** has her spell, the change of her aura and the stance of the shadow in `Acts/Arts.cs` and `Human/Humanoid.Arts.cs`. The light leaves her hands at `Arts.Leaves` of the spell, and the shadow breaks out of her at `Arts.Breaks` of the change. `CharacterState.shadow` should rise from 0 to 1 over "turn_shadow" and fall again over "turn_light". It bends her, changes her walk, and lets the dark climb from the hem to the hat (`NightShade` in `NightSurface.hlsl`). `View/ShadowCoat.cs` gives her and her things materials of their own for as long as any of it shows. The gallery has a slider for it.
 - **Feet** are held where they land, and follow the ground of `IWorldView.Surface`.
 - **`CharacterView.Struck(from, strength)`** makes a body give way to the side from which it was hit. Without it the view guesses from the health that is lost.
 - **To look at everything:** build, then choose Long Night > Characters > Gallery and press Play.
@@ -469,6 +470,8 @@ Film strips, without Unity. The first command is needed once, and after every ch
 
     python tools/unity/strip_mesh.py /tmp/strips
     echo "soldier sword | on alert, wait 1, heavy, wait 1 | 1:2.3:9 | iso 40" | dotnet run -c Release --project unity/Tests/Motion/Strips /tmp/strips /tmp/strips/out.ppm
+
+`turn_shadow` in a script turns the Professor dark, `on shadow` keeps her so, and `light=0.4` after the view draws the row at night. `Picture.cs` does the sums of the shader for it.
 
 A recorded clip as it lies in the file: `Strips --clip <motion.bytes> /tmp/strips out.ppm`, with rows like `hunter fall_back | | 0:9:10 | near 30`. `Strips --read <motion.bytes> hunter <clip> 10` prints it in the numbers of a key pose, which is how the weight of the heavy blows was taken over. `TLN_EVERY=1` makes `motion.ts` add every raw clip under `raw_<name>`, to look at before choosing.
 

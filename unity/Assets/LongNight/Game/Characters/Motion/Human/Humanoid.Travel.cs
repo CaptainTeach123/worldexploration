@@ -37,7 +37,7 @@ namespace LongNight.Motion
                 else if (_back) a = b = Backwards;
                 else
                 {
-                    Pace[] all = _style.Paces; int i = 0; float at = v / big; while (i < all.Length - 2 && at > all[i + 1].Speed) i++;
+                    Pace[] all = _shade > 0.5f ? Style.Shadow : _style.Paces; if (_shade > 0.5f) _mode = "shade"; int i = 0; float at = v / big; while (i < all.Length - 2 && at > all[i + 1].Speed) i++;
                     a = all[i]; b = all[Math.Min(i + 1, all.Length - 1)]; k = Turn.Smooth(Turn.Mix(a.Speed, b.Speed, 0.25f), Turn.Mix(a.Speed, b.Speed, 0.8f), at);
                 }
                 Clip ca = _clips[a.Clip], cb = _clips[b.Clip]; Gait ga = ca.Gait, gb = cb.Gait;

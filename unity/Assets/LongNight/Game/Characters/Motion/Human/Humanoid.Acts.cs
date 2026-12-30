@@ -17,6 +17,7 @@ namespace LongNight.Motion
         /// <summary>Whether danger is near enough to stand on guard, and what a wound does to the body.</summary>
         private void Temper(in ActorFrame f, string act, float dt)
         {
+            _shade = _style.Beast == null ? Turn.Damp(_shade, Turn.Clamp(f.Shade), 9, dt) : 0; if (_shade < 1e-3f) _shade = 0;
             bool fights = Arsenal.IsBlow(f.Weapon, act) || act == "block" || act == "stagger" || act == "dodge";
             _hot = fights ? 6 : Math.Max(_hot - dt, f.Alert ? 1.5f : 0);
             _armed = Turn.Damp(_armed, _hot > 0 && f.Weapon != null && _style.Beast == null ? 1 : 0, 7, dt);
@@ -97,7 +98,7 @@ namespace LongNight.Motion
         /// <summary>Lays the act over the walking body. Returns a name that changes whenever the motion does.</summary>
         private MotionKey Perform(in ActorFrame f, string act, float walk, float dt)
         {
-            Blow = null; _grips = 0; float stance = 0; _raiseLeft = _raiseRight = 0;
+            Blow = null; _art = null; _grips = 0; float stance = 0; _raiseLeft = _raiseRight = 0;
             if (_hop >= 0) { _hop += dt / 0.72f; if (_hop >= 1) _hop = -1; }
             if (_style.Beast != null && !(_style.Falls && _single != null)) return Beast(f, act, walk, dt, ref stance);
 
@@ -109,6 +110,7 @@ namespace LongNight.Motion
             // The body finishes a blow that the server has already ended, unless it has something else to do.
             if (_after != null && act == "move" && _afterTime < _after.Length + 0.42f && _speed < 2.2f) { _afterTime += dt; Track t = _after; float fade = 1 - Turn.Smooth(t.Length + 0.04f, t.Length + 0.42f, _afterTime); Ready(f, walk); Vector2 l = _leftFoot, r = _rightFoot; float lt = _leftFootTurn, rt = _rightFootTurn; Play(t, _afterTime, fade, f.Lantern); if (fade > 0.5f) Footing(t, t.Length); else { _leftFoot = l; _rightFoot = r; _leftFootTurn = lt; _rightFootTurn = rt; } _stance = Turn.Damp(_stance, 1 - walk, 20, dt); _ease = 0.2f; return new MotionKey("after", _count); }
             _after = null;
+            if (Arts.Of(act) is { } art) { _single = null; _hop = -1; return Work(art, f, act, walk, dt); }
 
             if (_single != null)
             {
@@ -122,14 +124,15 @@ namespace LongNight.Motion
                     _stance = Turn.Damp(_stance, 0, 14, dt); _ease = o.Ease; return new MotionKey(o.Clip, _count);
                 }
             }
+            Lurk(walk);
             if (act == "block") Guard(f, walk);
             else if (_armed > 0.02f && f.Weapon != null) Ready(f, walk);
             if (_armed < 0.98f && _drawn > 0.5f && f.Weapon != null && Arsenal.GripOf(f.Weapon)?.StowJoint == null) Burden(walk, (1 - _armed) * (act == "block" ? 0 : 1));
             if (_hop >= 0) Spring();
             else if (Labour(f, act, walk)) { }
-            else if (_style.Paces.Length > 0 && _armed < 0.2f && f.Weapon == null && _load == Load.None && walk < 1 && f.Act != "talk" && !f.Talking) Pastime(f, walk);
+            else if (_style.Paces.Length > 0 && _armed < 0.2f && _shade < 0.1f && f.Weapon == null && _load == Load.None && walk < 1 && f.Act != "talk" && !f.Talking) Pastime(f, walk);
             else if (walk < 0.02f) _pastime = "";
-            _stance = Turn.Damp(_stance, Math.Max(_standsWide, (act == "block" ? 1 : _armed) * (1 - walk) * (1 - _low01)), 9, dt); _standsWide = 0;
+            _stance = Turn.Damp(_stance, Math.Max(_standsWide, (act == "block" ? 1 : Math.Max(_armed, _shade)) * (1 - walk) * (1 - _low01)), 9, dt); _standsWide = 0;
             _ease = act == "block" ? 0.14f : _key.Name == "after" || _key.Name == "light1" || _key.Name == "light2" || _key.Name == "heavy" ? 0.3f : _key.Name == "roll" ? 0.2f : 0.34f;
             // While walking the stance below does not show, so its changes do not count.
             if (walk < 0.6f) { _keyStill = _still; _keyHands = _pastime; }
@@ -268,6 +271,7 @@ namespace LongNight.Motion
                 // Nobody looks over a shoulder for long. What is behind is left alone.
                 if (Math.Abs(at) < 2.3f && flat > 0.3f) { turn = Turn.Clamp(at, -1.15f, 1.15f) + (strikes ? 0 : _glance * 0.12f); bend = Turn.Clamp(-(float)Math.Atan2(to.Y, flat), -0.5f, 0.6f); }
             }
+            if (_art != null) k = _act == Arts.Cast ? 0.3f : 0; else if (_shade > 0) k = 1 - 0.4f * _shade;
             if (strikes) k = _style.Beast == null ? 0.35f : Turn.Smooth(1, 0.3f, _actTime / Math.Max(0.1f, Blow!.Warn)) * 0.5f;
             if (lies || _style.Beast == "saint" && strikes) k = 0;
             _gazeTurn = Turn.Damp(_gazeTurn, turn * k, strikes ? 10 : 5, dt); _gazeBend = Turn.Damp(_gazeBend, bend * k, 5, dt);

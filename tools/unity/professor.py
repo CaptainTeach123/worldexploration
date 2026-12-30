@@ -24,9 +24,9 @@ def shape():
     s, raw = S.read(SOURCE / f'{NAME}.rig.glb'); f = C.TMP / f'{NAME}.generated.png'; f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(raw); T = paint.picture(f); f.unlink()
     S.sort(s, T); s.keep(s.kind >= 0); S.mend(s); S.face(s, T); S.spectacles(s); hat = len(s.F); S.posy(s); pocket = len(s.F); S.pockets(s); hung = len(s.F); S.bundle(s); s.piece = np.full(len(s.F), 'body', dtype='U8'); g = s.middle()
     s.piece[np.isin(s.kind, (S.DRESS, S.LEATHER))] = 'dress'; s.piece[s.kind == S.PLANT] = 'dress'; s.piece[(s.kind == S.LEATHER) & (g[:, 1] < 0.32) & (S.islands(len(s.P), s.F)[s.F[:, 0]] != np.bincount(S.islands(len(s.P), s.F)[s.F[:, 0]]).argmax())] = 'boots'; s.piece[(s.kind == S.LEATHER) & (g[:, 0] < -0.205) & (g[:, 1] > 0.78) & (g[:, 1] < 1.055)] = 'satchel'
-    s.piece[s.kind == S.SHAWL] = 'shawl'; s.piece[s.kind == S.HAT] = 'hat'; s.piece[hat:pocket] = 'hat'; s.piece[pocket:hung] = 'plants'; s.piece[hung:] = 'bundle'; s.piece[s.kind == S.BUNDLE] = 'bundle'; n = S.stockings(s); s.piece = np.concatenate([s.piece, np.full(n, 'boots')])
-    cloth = S.hang(s); S.settle(s, cloth); S.trim(s)
-    q = np.unique(np.round(s.P.astype('f4'), 6), axis=0, return_inverse=True)[1].reshape(-1)[s.F]; ok = (q[:, 0] != q[:, 1]) & (q[:, 1] != q[:, 2]) & (q[:, 0] != q[:, 2]); once = np.zeros(len(q), bool); once[np.unique(np.sort(q, axis=1), axis=0, return_index=True)[1]] = True; s.keep(ok & once); s.P[:, 1] -= s.P[:, 1].min(); return s, T
+    s.piece[s.kind == S.SHAWL] = 'shawl'; s.piece[s.kind == S.HAT] = 'hat'; s.piece[hat:pocket] = 'hat'; s.piece[pocket:hung] = 'plants'; s.piece[hung:] = 'bundle'; s.piece[s.kind == S.BUNDLE] = 'bundle';
+    cloth = S.hang(s); S.settle(s, cloth); S.trim(s); n = S.stockings(s); s.piece = np.concatenate([s.piece, np.full(n, 'boots')])
+    q = np.unique(np.round(s.P.astype('f4'), 6), axis=0, return_inverse=True)[1].reshape(-1)[s.F]; ok = (q[:, 0] != q[:, 1]) & (q[:, 1] != q[:, 2]) & (q[:, 0] != q[:, 2]); once = np.zeros(len(q), bool); once[np.unique(np.sort(q, axis=1), axis=0, return_index=True)[1]] = True; s.keep(ok & once); s.P[:, 1] -= s.P[:, 1].min(); S.darn(s); S.darn(s, 45, 0.85); S.darn(s, -45, 0.85); return s, T
 
 
 def corners(s, U):
@@ -55,14 +55,17 @@ def main():
     parents = {'Spine02': 'Hips', 'Spine01': 'Spine02', 'Spine': 'Spine01', 'neck': 'Spine', 'Head': 'neck', **{a + b: c if c == 'Spine' or c == 'Hips' else a + c for a in ('Left', 'Right') for b, c in (('Shoulder', 'Spine'), ('Arm', 'Shoulder'), ('ForeArm', 'Arm'), ('Hand', 'ForeArm'), ('UpLeg', 'Hips'), ('Leg', 'UpLeg'), ('Foot', 'Leg'), ('ToeBase', 'Foot'))}}
     for j in S.JOINTS: p, R = s.joints[j]; joints.append({'name': j, 'parent': parents.get(j), 'p': [float(x) for x in p], 'q': [float(x) for x in S.quaternion(R)]})
     d = {'height': S.TALL, 'material': f'{NAME}_body', 'joints': joints, 'vertices': len(P), 'part': part}; d['joints'], J, W, chains = dress(NAME, d, P, J, W, F)
-    # A plant in a pocket goes with the leather behind its foot, all in one piece.
-    lab = S.islands(len(s.P), s.F)[v]; apron = np.flatnonzero(part == 'dress')
-    for i in np.unique(lab[part == 'plants']):
-        m = np.flatnonzero(lab == i); foot = P[m[P[m, 1].argmin()]]; k = apron[np.linalg.norm(P[apron] - foot, axis=1).argmin()]; J[m], W[m] = J[k], W[k]
-    import base64; code = lambda a, t: base64.b64encode(np.ascontiguousarray(a, dtype=t).tobytes()); d.update(position=code(P, 'f4'), normal=code(N, 'f4'), uv=code(V, 'f4'), index=code(F, 'u4'), J=J, W=W, P=P)
+    J, W = S.follow(s, v, J, W, len(d['joints'])); lab = S.islands(len(s.P), s.F)[v]; apron = np.flatnonzero(part == 'dress')
+    def plants(J, W):
+        """A plant in a pocket goes with the leather behind its foot, all in one piece."""
+        J, W = J.copy(), W.copy()
+        for i in np.unique(lab[part == 'plants']): m = np.flatnonzero(lab == i); foot = P[m[P[m, 1].argmin()]]; k = apron[np.linalg.norm(P[apron] - foot, axis=1).argmin()]; J[m], W[m] = J[k], W[k]
+        return J, W
+    laid = plants(*S.drape(P, J, W, d['joints'], part == 'dress')); J, W = plants(J, W)  # Legs and outline are measured before the skirt takes part in the legs, or it would count as leg.
+    import base64; code = lambda a, t: base64.b64encode(np.ascontiguousarray(a, dtype=t).tobytes()); d.update(position=code(P, 'f4'), normal=code(N, 'f4'), uv=code(V, 'f4'), index=code(F, 'u4'), J=laid[0], W=laid[1], P=P)
     C.reset(); C.body(NAME, d, C.skeleton(d['joints'])); C.save(C.OUT / f'{NAME}.fbx', False); fact = {'file': f'{NAME}.fbx', 'height': S.TALL, 'materials': [d['material']], 'rig': 'Humanoid', 'triangles': len(F), 'tPose': C.tpose(d['joints'])}
     # Her skirt is of long triangles, between whose corners the outline found nothing. So it is measured on points all over the surface.
-    r = C.rig(NAME, d, chains); at, who = [P], [np.arange(len(P))]; long = max(np.linalg.norm(P[F[:, i]] - P[F[:, i - 1]], axis=1).max() for i in range(3)); n = int(np.ceil(long / 0.02))
+    d.update(J=J, W=W); r = C.rig(NAME, d, chains); at, who = [P], [np.arange(len(P))]; long = max(np.linalg.norm(P[F[:, i]] - P[F[:, i - 1]], axis=1).max() for i in range(3)); n = int(np.ceil(long / 0.02))
     for i in range(1, n):
         for k in range(0, n - i): w = np.array([i, k, n - i - k]) / n; at.append(np.einsum('k,nkc->nc', w, P[F])); who.append(F[:, int(w.argmax())])
     keep = np.unique(np.round(np.concatenate(at) / 0.008), axis=0, return_index=True)[1]; who = np.concatenate(who)[keep]; r['shape'] = C.shape(d, np.concatenate(at)[keep], J[who], W[who])

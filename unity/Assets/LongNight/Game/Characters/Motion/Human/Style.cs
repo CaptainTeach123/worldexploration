@@ -23,6 +23,8 @@ namespace LongNight.Motion
         public bool Glide;
         /// <summary>Moves as a beast from <see cref="BeastActs"/> by this name.</summary>
         public string? Beast;
+        /// <summary>Her eyes on the face at rest, in metres: half of the distance between them, their height, how far ahead, and the radius. Only whoever has another self that glares with them needs any.</summary>
+        public System.Numerics.Vector4 Eyes;
         /// <summary>Never lets go of this.</summary>
         public string? Holds;
         /// <summary>How far the blow of a beast bends its walk, and how heavy its body is.</summary>
@@ -39,11 +41,14 @@ namespace LongNight.Motion
         /// <summary>A heavy woman in a long skirt: short steps, and a bustle where others would sprint.</summary>
         private static readonly Pace[] Scholar = { new Pace("walk", 0.62f, 0.84f), new Pace("walkw", 1.45f, 0.84f), new Pace("jog", 3.1f, 0.58f), new Pace("jog", 5.5f, 0.66f) };
 
+        /// <summary>The same woman as a shadow: she prowls on longer steps than her own, and falls into a loose run.</summary>
+        internal static readonly Pace[] Shadow = { new Pace("walk_ponder", 0.62f, 0.88f), new Pace("stride", 1.45f, 0.90f), new Pace("jog_loose", 3.3f, 0.60f), new Pace("jog_loose", 5.5f, 0.70f) };
+
         private static readonly Dictionary<string, Style> All = new Dictionary<string, Style>
         {
             ["soldier"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" }, Hem = 0.25f }, ["merchant"] = new Style { Paces = Man, Stands = new[] { "stand2", "stand" }, Hem = 0.2f },
             ["farmer"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" }, Hem = 0.25f }, ["cook"] = new Style { Paces = Cook, Stands = new[] { "stand", "stand2" }, Hem = 0.4f },
-            ["professor"] = new Style { Paces = Scholar, Stands = new[] { "stand", "stand2" }, Hem = 0.75f },
+            ["professor"] = new Style { Paces = Scholar, Stands = new[] { "stand", "stand2" }, Hem = 0.75f, Eyes = new System.Numerics.Vector4(0.0297f, 1.567f, 0.080f, 0.0092f) },
             ["hunter"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" }, Hem = 0.15f }, ["guard"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" } },
             ["townsman"] = new Style { Paces = Man, Stands = new[] { "stand", "stand2" } }, ["townswoman"] = new Style { Paces = Woman, Hem = 0.8f },
             ["voice"] = new Style { Glide = true, Beast = "voice" }, ["marrow"] = new Style { Glide = true, Beast = "marrow", Weight = 1.4f },

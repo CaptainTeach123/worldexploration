@@ -323,6 +323,9 @@ namespace LongNight.Session
             _actTime = Math.Abs(off) > 0.15 ? Math.Max(0, truth) : _actTime + GameMath.Clamp(off, -0.3 * dt, 0.5 * dt);
         }
 
+        /// <summary>Milliseconds from one snapshot to the next.</summary>
+        private const double TownsfolkLater = 1000.0 * Simulation.SnapshotEvery / Simulation.TickRate;
+
         private void DrawOthers(double real)
         {
             DrawnTime = _playback.Advance(_now * 1000);
@@ -330,7 +333,8 @@ namespace LongNight.Session
             foreach (KeyValuePair<int, Remote> pair in _remotes)
             {
                 Remote r = pair.Value;
-                DrawnPose was = r.Pose, now = r.Track.At(DrawnTime);
+                // Nobody fights the townsfolk, so they may be drawn a snapshot later than others, and walk in curves.
+                DrawnPose was = r.Pose, now = r.State.Kind == EntityKind.Npc ? r.Track.Along(DrawnTime - TownsfolkLater) : r.Track.At(DrawnTime);
                 now = Nearer(r, now, real);
                 r.Pose = now;
                 if (real <= 0) continue;

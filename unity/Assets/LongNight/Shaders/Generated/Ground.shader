@@ -240,6 +240,10 @@ Shader "LongNight/Ground"
         _DyeKeyA("Its own colour, linear, and reach in stops", Vector) = (0, 0, 0, 1)
         _DyeKeyB("The same for the second", Vector) = (0, 0, 0, 1)
         _DyeReach("Reach in hue, and brightness against the key, for both", Vector) = (0.5, 0.3, 1, 1)
+        _Shadow("The Professor as the shadow of herself", Range(0, 1)) = 0
+        _ShadowAt("Where she stands, and how high the shadow climbs", Vector) = (0, 0, 0, 0)
+        _ShadowEyeA("One eye and its radius", Vector) = (0, 0, 0, 0)
+        _ShadowEyeB("The other", Vector) = (0, 0, 0, 0)
 
         _GroundTile("Ground weights", 2D) = "black" {}
         _GroundWay("Metres from the middle of the road, from -8 to 8", 2D) = "white" {}

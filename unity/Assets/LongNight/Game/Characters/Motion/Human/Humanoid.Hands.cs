@@ -48,11 +48,11 @@ namespace LongNight.Motion
 
         private void Ready(in ActorFrame f, float walk)
         {
-            Grip g = Arsenal.GripOf(f.Weapon) ?? Arsenal.GripOf("sword")!; float still = 1 - walk, k = _armed, low = _low01, run = Turn.Smooth(1.9f, 3.6f, _speed);
+            Grip g = Arsenal.GripOf(f.Weapon) ?? Arsenal.GripOf("sword")!; float still = 1 - walk, k = _armed, low = _low01, dark = _shade, run = Turn.Smooth(1.9f, 3.6f, _speed);
             Stance st = Stances.TryGetValue(g.Name, out Stance found) ? found : Stances["sword"]; float breath = Turn.Sin(_clock * 1.9f + _seed * 6), sway = Turn.Sin(_clock * 0.95f + _seed * 9);
             _leftFoot = st.Left; _rightFoot = st.Right; _leftFootTurn = -0.05f; _rightFootTurn = st.RightTurn;
             // Weight low and between the feet, a slow circling of the point, and breath in the shoulders.
-            float ks = k * still * (1 - low); Array.Clear(_v, 0, _v.Length); _v[Key.HipsAt] = sway * 0.007f; _v[Key.HipsAt + 1] = -st.Sink + breath * 0.0025f; _v[Key.HipTurn + 1] = st.Turn * 0.6f; _v[Key.ChestTurn] = st.Bend + breath * 0.012f; _v[Key.ChestTurn + 1] = st.Turn + sway * 0.05f;
+            float ks = k * still * (1 - low); Array.Clear(_v, 0, _v.Length); _v[Key.HipsAt] = sway * 0.007f; _v[Key.HipsAt + 2] = -0.05f * dark; _v[Key.HipsAt + 1] = -st.Sink - 0.055f * dark + breath * 0.0025f; _v[Key.HipTurn + 1] = st.Turn * 0.6f; _v[Key.ChestTurn] = st.Bend + 0.85f * dark + breath * 0.012f; _v[Key.HipTurn] = 0.24f * dark; _v[Key.HeadTurn] = 0; _v[Key.HeadTurn + 2] = 0.12f * dark; _v[Key.ChestTurn + 1] = st.Turn + sway * 0.05f;
             Strike(_v, ks * 0.75f, ks, 0, false);
             Vector3 shoulder = _s.P[_ra], beat = new Vector3(0, 0, Turn.Sin(_phase * Turn.Tau + 1.6f)) * walk;
             Vector3 ready = shoulder + (g.ReadyHand + new Vector3(sway * 0.008f, breath * 0.004f, 0)) * _tall, carry = shoulder + g.CarryHand * _tall + beat * (0.05f * _tall) + new Vector3(-0.02f, 0.045f, -0.02f) * (run * _tall);
@@ -99,10 +99,10 @@ namespace LongNight.Motion
         {
             string? weapon = _style.Holds ?? f.Weapon; Grip? g = Arsenal.GripOf(weapon); bool limp = Single.IsDead(act) || act == "thrown" || act == "down" || act == "drag", rolls = _single == Single.Roll;
             if (weapon != _weapon) { _weapon = weapon; _drawn = g?.StowJoint == null || _hot > 0 ? 1 : 0; }
-            Vector3 at0 = _s.P[_la] + new Vector3(-0.055f, -0.06f, 0.165f) * _tall; bool wants = g != null && (g.StowJoint == null || _hot > 0 && !(_single != null && !_single.Free)); bool strikes = Blow != null;
+            Vector3 at0 = _s.P[_la] + new Vector3(-0.055f, -0.06f, 0.165f) * _tall; bool wants = g != null && (g.StowJoint == null || _art != null && _held ||  _hot > 0 && !(_single != null && !_single.Free)); bool strikes = Blow != null, free = strikes || _art != null;
             _drawn = Turn.Clamp(_drawn + (wants ? dt / (strikes ? 0.1f : 0.45f) : -dt / 0.6f));
 
-            _swings = Turn.Damp(_swings, strikes ? 1 : 0, 16, dt); if (strikes) _freeHand = Turn.Damp(_freeHand == Vector3.Zero ? at0 : _freeHand, _v[Key.LeftHold] > 0.5f ? at0 : Three(_v, Key.LeftAt) * _tall, 22, dt);
+            _swings = Turn.Damp(_swings, free ? 1 : 0, 16, dt); if (free) _freeHand = Turn.Damp(_freeHand == Vector3.Zero ? at0 : _freeHand, _v[Key.LeftHold] > 0.5f ? at0 : Three(_v, Key.LeftAt) * _tall, 22, dt);
             // The lamp hangs from a bent arm, clear of the knee, and swings with its own weight.
             _light = Turn.Damp(_light, f.Lantern && !limp && !rolls && _set < 0.3f ? 1 : 0, 9, dt);
             if (_light > 0.01f)

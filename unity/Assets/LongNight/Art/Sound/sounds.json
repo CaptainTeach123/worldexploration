@@ -6211,6 +6211,78 @@
    "true_peak_dbtp": -2.4,
    "group": "speech",
    "trim_db": -4.5
+  },
+  {
+   "cue": "say_apothecary_hail_professor",
+   "take": 1,
+   "file": "Voice/say_apothecary_hail_professor.mp3",
+   "seconds": 8.56,
+   "channels": 1,
+   "loop": false,
+   "lufs": -25.6,
+   "true_peak_dbtp": -7.79,
+   "group": "speech",
+   "trim_db": 3.1
+  },
+  {
+   "cue": "say_innkeep_hail_professor",
+   "take": 1,
+   "file": "Voice/say_innkeep_hail_professor.mp3",
+   "seconds": 9.6,
+   "channels": 1,
+   "loop": false,
+   "lufs": -25.6,
+   "true_peak_dbtp": -8.29,
+   "group": "speech",
+   "trim_db": 3.1
+  },
+  {
+   "cue": "say_prior_hail_professor",
+   "take": 1,
+   "file": "Voice/say_prior_hail_professor.mp3",
+   "seconds": 9.12,
+   "channels": 1,
+   "loop": false,
+   "lufs": -26.4,
+   "true_peak_dbtp": -7.03,
+   "group": "speech",
+   "trim_db": 3.9
+  },
+  {
+   "cue": "say_smith_hail_professor",
+   "take": 1,
+   "file": "Voice/say_smith_hail_professor.mp3",
+   "seconds": 5.92,
+   "channels": 1,
+   "loop": false,
+   "lufs": -24.4,
+   "true_peak_dbtp": -5.44,
+   "group": "speech",
+   "trim_db": 1.9
+  },
+  {
+   "cue": "say_warden_captain_hail_professor",
+   "take": 1,
+   "file": "Voice/say_warden_captain_hail_professor.mp3",
+   "seconds": 8.16,
+   "channels": 1,
+   "loop": false,
+   "lufs": -28.5,
+   "true_peak_dbtp": -9.15,
+   "group": "speech",
+   "trim_db": 6.0
+  },
+  {
+   "cue": "story_professor",
+   "take": 1,
+   "file": "Voice/story_professor.mp3",
+   "seconds": 45.84,
+   "channels": 1,
+   "loop": false,
+   "lufs": -20.7,
+   "true_peak_dbtp": -2.84,
+   "group": "speech",
+   "trim_db": -1.8
   }
  ]
 }
