@@ -21,6 +21,10 @@ namespace LongNight.Motion
         public float Shade;
         public Vector3 LookAt;
         public bool HasLookAt;
+        /// <summary>The hook of a Veteran is out, and something hangs on it.</summary>
+        public bool HookOut, HookTaut;
+        /// <summary>How much of a crowd he is walking into, 0 to 1.</summary>
+        public float Press;
         /// <summary>Too small on the screen for a sleeve to be seen in a coat: elbows, hands and weapons are no longer kept clear of the clothes, and cloth is worked out more simply.</summary>
         public bool Plain;
         /// <summary>In the distance feet, hands and cloth are left out.</summary>

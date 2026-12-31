@@ -13,7 +13,7 @@ namespace LongNight.Characters
     }
 
     /// <summary>One character in the scene: hands the state to the motion system and puts the result on the bones.</summary>
-    public sealed class CharacterView : ICharacterView, IBodyView, IShadeView
+    public sealed class CharacterView : ICharacterView, IBodyView, IShadeView, IHookView
     {
         /// <summary>Longest step that is played. After a hitch the body goes on from where it is.</summary>
         private const float LongestStep = 0.1f;
@@ -55,7 +55,8 @@ namespace LongNight.Characters
             _townsfolk = townsfolk; _turn = turn;
             _scale = scale; _surface = scale == 1 ? (IGround)ground : new ScaledGround(ground, scale); if (figure is Humanoid h) h.Scale = scale; if (scale != 1) body.transform.localScale = new Vector3(scale, scale, scale);
            
-            _body = body; _figure = figure; _person = figure as Humanoid; _bones = bones; _ground = ground; _factory = factory; _always = always; _strapName = "strap_" + figure.Bones.Rig.Name; _skins = body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            _body = body; _figure = figure; _person = figure as Humanoid; _bones = bones; _ground = ground; _factory = factory; _always = always; _strapName = "strap_" + figure.Bones.Rig.Name; if (!factory.TryGear(_strapName, out _)) _strapName = ""; // Nobody has measured a strap for a borrowed body.
+            _skins = body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             _figure.Cloth.Wind = new System.Numerics.Vector3(0.9f, 0, 0.6f); _weapon = new HeldItem("Weapon", body.transform, factory, true); _lantern = new HeldItem("Lantern", body.transform, factory, true);
             Head = bones != null ? bones.Bone(figure.Bones.Rig.Of("Head")) : body.transform;
         }
@@ -66,16 +67,24 @@ namespace LongNight.Characters
         /// <summary>The lamp hangs from a ring, and its flame is 0.32 m below that.</summary>
         public bool TryLantern(out Vector3 flame) { flame = _lantern.Transform.TransformPoint(0, -0.32f, 0); return _lantern.IsShown && (_person == null || _person.LanternName == "lantern"); }
 
+        public bool TryMuzzle(out Vector3 muzzle)
+        {
+            if (_person == null || !_person.HookArm.Shown || _body == null) { muzzle = default; return false; }
+            muzzle = _body.transform.TransformPoint(_person.Muzzle.ToUnity());
+            return true;
+        }
+        private HeldItem? _hookArm; private bool _hookOut;
+
         /// <summary>Without this the body guesses from the health that is lost.</summary>
         public void Struck(Vector3 from, float strength) => _figure.Hurt((from - _body.transform.position).ToMotion(), strength);
 
         public void Show(in CharacterState s, float dt)
         {
-            if (_body == null) return;
+            if (_body == null) return; _hookOut = s.hookOut;
             var f = new ActorFrame
             {
                 Place = s.position.ToMotion() / _scale, Yaw = Turn.Wrap(s.yaw * Mathf.Deg2Rad), Velocity = s.velocity.ToMotion() / _scale, Act = s.act ?? "", ActTime = s.actTime, Weapon = string.IsNullOrEmpty(s.weapon) ? _always.Length > 0 && s.prop == null ? _always : null : s.weapon, Prop = s.prop,
-                Lantern = s.lantern, Alert = s.alert, Talking = s.talking, Crouching = s.crouching, Health = s.health, Shade = _person != null ? Mathf.Clamp01(s.shadow) : 0, LookAt = s.lookAt.ToMotion() / _scale, HasLookAt = s.lookAt != Vector3.zero,
+                Lantern = s.lantern, Alert = s.alert, Talking = s.talking, Crouching = s.crouching, Health = s.health, Shade = _person != null ? Mathf.Clamp01(s.shadow) : 0, LookAt = s.lookAt.ToMotion() / _scale, HasLookAt = s.lookAt != Vector3.zero, HookOut = s.hookOut, HookTaut = s.hookTaut, Press = s.press,
             };
             // How much is worked out depends on how large somebody is on the screen, and not on where the player stands.
             Transform? eye = _factory.Eye; float far = eye != null ? (eye.position - s.position).sqrMagnitude : 0; f.Far = far > FarAway * FarAway; f.Plain = _townsfolk && far > PlainFrom * PlainFrom;
@@ -107,6 +116,9 @@ namespace LongNight.Characters
             string? held = _person.Weapon.Shown ? _frame.Weapon ?? (_person.PropAsWeapon ? _prop : CrookOrNothing()) : null; float size = _person.Stature / 1.86f, own = 1 / _scale;
             _weapon.Show(held, _person.Weapon, size, _coat); _lantern.Show(_person.Lantern.Shown ? _person.LanternName : null, _person.Lantern, own, _coat);
             Extra(ref _held, "Prop", _person.Prop, _person.PropName, own); Extra(ref _other, "Other", _person.Other, _person.OtherName, own); Extra(ref _sheath, "Sheath", _person.Sheath, _person.SheathName, size); Extra(ref _strap, "Strap", _person.Strap, _strapName, 1);
+            // His own body brings the launcher, and the grapnel sits in its muzzle until it is shot. A borrowed one gets both at once.
+            if (_person.BringsLauncher) Extra(ref _hookArm, "Grapnel", new Held { Shown = _person.HookArm.Shown && !_hookOut, Place = _person.Muzzle, Turn = _person.HookArm.Turn }, "grapnel", 1);
+            else if (_person.HasHook) Extra(ref _hookArm, "Hook arm", _person.HookArm, _hookOut ? "hook_arm_out" : "hook_arm", size);
         }
 
         /// <summary>Most people never carry any of these, so the objects are made when they are first needed.</summary>

@@ -29,12 +29,14 @@ namespace LongNight.Motion
             public Quaternion Hang = Quaternion.Identity;
             /// <summary>Share of its speed that the cloth keeps in one step.</summary>
             public float Keep, KeepCoarse;
+            /// <summary>For how long all that it can touch has lain still, and how fast its weights may go meanwhile.</summary>
+            public float Quiet, Fastest = float.MaxValue;
         }
 
         private readonly Solver _s;
         private readonly Body? _body;
         private readonly Chain[] _chains;
-        private readonly Vector3[] _at, _was, _root;
+        private readonly Vector3[] _at, _was, _before, _root;
         private readonly Vector3[] _rest;
         private readonly float[] _length;
         /// <summary>The weight beside this one in the next chain of its ring, or -1, and how far away it belongs.</summary>
@@ -59,17 +61,17 @@ namespace LongNight.Motion
         {
             _s = s; _body = body; ChainInfo[] all = s.Rig.Chains; _chains = new Chain[all.Length]; int n = 0;
             for (int i = 0; i < all.Length; i++) { _chains[i] = new Chain { Info = all[i], First = n, Root = s.Parent(all[i].Joints[0]), Keep = (float)Math.Exp(-all[i].Drag * Fine), KeepCoarse = (float)Math.Exp(-all[i].Drag * Coarse) }; n += all[i].Joints.Length; }
-            _at = new Vector3[n]; _was = new Vector3[n]; _rest = new Vector3[n]; _length = new float[n]; _root = new Vector3[all.Length]; _beside = new int[n]; _besideLength = new float[n];
+            _at = new Vector3[n]; _was = new Vector3[n]; _before = new Vector3[n]; _rest = new Vector3[n]; _length = new float[n]; _root = new Vector3[all.Length]; _beside = new int[n]; _besideLength = new float[n];
             foreach (Chain c in _chains) for (int k = 0; k < c.Info.Joints.Length; k++)
             {
                 // Bones of cloth stand upright at rest, so offsets are the same in every frame of the chain.
                 Vector3 bone = k + 1 < c.Info.Joints.Length ? s.Offset(c.Info.Joints[k + 1]) : c.Info.Tip;
                 _rest[c.First + k] = bone; _length[c.First + k] = Math.Max(0.01f, bone.Length()); c.Reach += _length[c.First + k]; _beside[c.First + k] = -1;
             }
-            for (int i = 0; i < all.Length; i++) { Chain c = _chains[i]; c.Next = i; if (c.Info.Loop < 0) continue; c.Next = i + 1 < all.Length && all[i + 1].Group == c.Info.Group && all[i + 1].Loop == c.Info.Loop + 1 ? i + 1 : i - c.Info.Loop; }
+            for (int i = 0; i < all.Length; i++) { Chain c = _chains[i]; c.Next = i; if (c.Info.Loop < 0) continue; c.Next = i + 1 < all.Length && all[i + 1].Group == c.Info.Group && all[i + 1].Loop == c.Info.Loop + 1 ? i + 1 : c.Info.Open ? i : i - c.Info.Loop; }
             var rings = new Dictionary<string, List<Chain>>();
             foreach (Chain c in _chains) if (c.Info.Loop >= 0) { if (!rings.TryGetValue(c.Info.Group, out List<Chain>? l)) rings[c.Info.Group] = l = new List<Chain>(); l.Add(c); }
-            foreach (List<Chain> ring in rings.Values) for (int i = 0; i < ring.Count; i++)
+            foreach (List<Chain> ring in rings.Values) for (int i = 0; i < ring.Count - (ring[0].Info.Open ? 1 : 0); i++)
             {
                 Chain a = ring[i], b = ring[(i + 1) % ring.Count];
                 for (int k = 0; k < a.Info.Joints.Length; k++) { _beside[a.First + k] = b.First + k; _besideLength[a.First + k] = Vector3.Distance(RestEnd(a, k), RestEnd(b, k)); }
@@ -120,6 +122,7 @@ namespace LongNight.Motion
                 float a = H(ahead), b = H(-ahead), c = H(side), d = H(-side); plane = new Vector3((c - d) / (2 * Far), (a + b + c + d) / 4, (a - b) / (2 * Far));
             }
             for (int n = 0; n < _chains.Length; n++) { Chain c = _chains[n]; c.Hang = Hang(c); _root[n] = _s.P[c.Root] + Vector3.Transform(_s.Offset(c.Info.Joints[0]), _s.R[c.Root]); }
+            if (_body != null) Hush(dt);
             if (_body != null && steps > 0) LayRails();
             for (int i = 0; i < steps; i++) Advance(wind * (0.75f + 0.25f * Turn.Wander(_time * 2.3f, 1)), plane);
             Write();
@@ -144,24 +147,24 @@ namespace LongNight.Motion
         /// Neither the body nor the root of a chain moves while the cloth is worked out, so it is laid once a frame.
         /// </summary>
         private struct Rail { public float Ax, Ay, Az, Bx, By, Bz, Inv, Ux, Uy, Uz, Sx, Sy, Sz; public bool Blunt; }
-        private Rail[] _rails = Array.Empty<Rail>(), _between = Array.Empty<Rail>(); private Vector3[] _out = Array.Empty<Vector3>();
+        private Rail[] _rails = Array.Empty<Rail>(), _between = Array.Empty<Rail>(); private Vector3[] _out = Array.Empty<Vector3>(); private float[] _above = Array.Empty<float>();
 
-        private static void Lay(in Capsule c, Vector3 outward, out Rail r)
+        private static void Lay(in Capsule c, Vector3 outward, float above, out Rail r)
         {
             Vector3 ab = c.B - c.A; float long2 = Math.Max(1e-6f, ab.LengthSquared()); r = new Rail { Ax = c.A.X, Ay = c.A.Y, Az = c.A.Z, Bx = ab.X, By = ab.Y, Bz = ab.Z, Inv = 1 / long2 };
             // Over a raised limb outside means above.
-            Vector3 axis = ab / (float)Math.Sqrt(long2), up = outward + new Vector3(0, 0.7f, 0); up -= axis * Vector3.Dot(up, axis); float l = up.Length(); if (l < 0.15f) { r.Blunt = true; return; }
+            Vector3 axis = ab / (float)Math.Sqrt(long2), up = outward + new Vector3(0, above, 0); up -= axis * Vector3.Dot(up, axis); float l = up.Length(); if (l < 0.15f) { r.Blunt = true; return; }
             up /= l; Vector3 side = Vector3.Cross(axis, up); r.Ux = up.X; r.Uy = up.Y; r.Uz = up.Z; r.Sx = side.X; r.Sy = side.Y; r.Sz = side.Z;
         }
 
         private void LayRails()
         {
-            const int Six = 6; if (_rails.Length == 0) { _rails = new Rail[_chains.Length * Six]; _between = new Rail[_rails.Length]; _out = new Vector3[_chains.Length]; }
-            for (int n = 0; n < _chains.Length; n++) _out[n] = Outward(_chains[n]);
+            const int Six = 6; if (_rails.Length == 0) { _rails = new Rail[_chains.Length * Six]; _between = new Rail[_rails.Length]; _out = new Vector3[_chains.Length]; _above = new float[_chains.Length]; }
+            for (int n = 0; n < _chains.Length; n++) _out[n] = Outward(_chains[n], out _above[n]);
             for (int n = 0; n < _chains.Length; n++)
             {
                 Chain c = _chains[n]; if (c.Info.Heavy <= 0 || c.Info.Loop < 0) continue; Vector3 both = _out[n] + _out[c.Next];
-                for (int m = 0; m < c.Meets.Length && m < Six; m++) { int solid = _solids[c.Meets[m]]; if (solid >= Body.LeftArm) continue; Lay(_body!.Parts[solid], _out[n], out _rails[n * Six + m]); Lay(_body.Parts[solid], both, out _between[n * Six + m]); }
+                for (int m = 0; m < c.Meets.Length && m < Six; m++) { int solid = _solids[c.Meets[m]]; if (solid >= Body.LeftArm) continue; Lay(_body!.Parts[solid], _out[n], _above[n], out _rails[n * Six + m]); Lay(_body.Parts[solid], both, _above[n], out _between[n * Six + m]); }
             }
         }
 
@@ -197,7 +200,7 @@ namespace LongNight.Motion
 
         private void Advance(Vector3 wind, Vector3 plane)
         {
-            float step = _step, step2 = step * step;
+            float step = _step, step2 = step * step; Array.Copy(_at, _before, _at.Length);
             for (int n = 0; n < _chains.Length; n++)
             {
                 Chain c = _chains[n]; ChainInfo f = c.Info; Quaternion bent = c.Hang; Vector3 root = _root[n]; float fx = root.X, fy = root.Y, fz = root.Z, keep = Simple ? c.KeepCoarse : c.Keep, stiff = f.Stiff * 4 * step2, gx = 0, gy = 0, gz = 0;
@@ -238,6 +241,28 @@ namespace LongNight.Motion
                     Draw(ref p, ref fx, ref fy, ref fz, _length[i]);
                 }
             }
+            foreach (Chain c in _chains)
+            {
+                if (c.Fastest > 50) continue; float far = c.Fastest * step;
+                for (int k = 0; k < c.Info.Joints.Length; k++) { int i = c.First + k; Vector3 from = _before[i], way = _at[i] - from; float l = way.Length(); if (l > far) _at[i] = from + way * (far / l); _was[i] = from; }
+            }
+        }
+
+        private Vector3[] _lay = Array.Empty<Vector3>();
+        /// <summary>
+        /// Cloth between a body and the ground, or between two legs of somebody who kneels, is pushed by both and finds no place
+        /// that suits all of them. While such a body moves nobody sees it. Once it lies still the cloth is let come to rest where it
+        /// is. Whoever stands is left out, for there the wind has a say.
+        /// </summary>
+        private void Hush(float dt)
+        {
+            int solids = _solids.Length, all = solids * 2 + _chains.Length; bool first = _lay.Length == 0; if (first) _lay = new Vector3[all]; bool low = _s.P[0].Y < 0.72f * _s.Rig.HipHeight; float limit = 0.15f * _s.Rig.Height / 1.8f * Math.Max(dt, 1e-4f), l2 = limit * limit; int moving = 0;
+            for (int s = 0; s < solids; s++) { ref readonly Capsule c = ref _body!.Parts[_solids[s]]; if ((c.A - _lay[s * 2]).LengthSquared() > l2 || (c.B - _lay[s * 2 + 1]).LengthSquared() > l2) moving |= 1 << s; _lay[s * 2] = c.A; _lay[s * 2 + 1] = c.B; }
+            for (int n = 0; n < _chains.Length; n++)
+            {
+                Chain c = _chains[n]; bool still = low && !first && c.Info.Heavy > 0 && (_root[n] - _lay[solids * 2 + n]).LengthSquared() <= l2; _lay[solids * 2 + n] = _root[n]; foreach (int m in c.Meets) if ((moving & 1 << m) != 0) still = false;
+                c.Quiet = still ? Math.Min(c.Quiet + dt, 2) : Math.Max(0, Math.Min(c.Quiet, 1.5f) - 6 * dt); c.Fastest = c.Quiet < 0.2f ? float.MaxValue : 5 * (float)Math.Exp(-5 * (c.Quiet - 0.2f));
+            }
         }
 
         /// <summary>Puts a weight at its distance from the one above it, and goes on to it.</summary>
@@ -272,7 +297,17 @@ namespace LongNight.Motion
             }
         }
         private static void Move(ref Vector3 p, ref Vector3 was, float x, float y, float z) { p.X += x; p.Y += y; p.Z += z; was.X += x * 0.85f; was.Y += y * 0.85f; was.Z += z * 0.85f; }
-        private Vector3 Outward(Chain c) { Vector3 o = Vector3.Transform(_s.Offset(c.Info.Joints[0]), _s.R[c.Root]); return Turn.Unit(new Vector3(o.X, 0, o.Z), Vector3.UnitZ); }
+
+        /// <summary>
+        /// The way out of the body where a chain hangs, and how much more it goes up. Round somebody who stands it is level. Round
+        /// somebody who lies it goes about the length of the body: cloth below the back belongs there, and must not be brought up
+        /// through a leg to its upper side, from where its own cut draws it back in the next step.
+        /// </summary>
+        private Vector3 Outward(Chain c, out float above)
+        {
+            Vector3 o = Vector3.Transform(_s.Offset(c.Info.Joints[0]), _s.R[c.Root]), up = Vector3.Transform(Vector3.UnitY, _s.R[c.Root] * Quaternion.Conjugate(_s.Rig.Joints[c.Root].Rotation)); float lies = Turn.Smooth(0.75f, 0.35f, up.Y); above = 0.7f * (1 - lies);
+            return Turn.Unit(Vector3.Lerp(Turn.Unit(new Vector3(o.X, 0, o.Z), Vector3.UnitZ), Turn.Unit(o - up * Vector3.Dot(o, up), Vector3.UnitZ), lies), Vector3.UnitZ);
+        }
 
         private void Write()
         {

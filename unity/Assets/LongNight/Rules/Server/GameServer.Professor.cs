@@ -12,7 +12,7 @@ namespace LongNight.Rules
         // --- Acts that a message asks for ---
 
         /// <summary>
-        /// Keeps a spell or a change of aura until every command that was sent before it has been used. So it begins
+        /// Keeps a spell, a change of aura or a shot of the hook until every command that was sent before it has been used. So it begins
         /// between the same two steps as in the client, and prediction agrees to the last bit.
         /// </summary>
         private static void Ask(ServerPlayer p, ClientMessage act)
@@ -28,7 +28,7 @@ namespace LongNight.Rules
                 ClientMessage act = p.Asked.Dequeue().Act;
                 p.Answered++;
                 if (!PlayerStep.CanAct(p.Body)) continue;
-                string? why = act is CastMessage cast ? BeginCast(p, cast.Target) : BeginTurn(p, ((AuraMessage)act).To);
+                string? why = act is CastMessage cast ? BeginCast(p, cast.Target) : act is HookMessage hook ? BeginHook(p, hook.Yaw) : BeginTurn(p, ((AuraMessage)act).To);
                 if (why != null) Toast(p, why); else p.Reviving = 0;
             }
         }

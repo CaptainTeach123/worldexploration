@@ -14,7 +14,7 @@ namespace LongNight.Motion.Tests
 
         // A hand that hits the ground stops within a frame or two, so a limit below that would forbid the blow itself. A joint that turns over measures 20 and more.
         /// <summary>Everything a player can do, one after the other and in the middle of each other.</summary>
-        [TestCase("sword")] [TestCase("axe")] [TestCase("knife")] [TestCase("spear")] [TestCase("crossbow")] [TestCase(null)]
+        [TestCase("sword")] [TestCase("axe")] [TestCase("knife")] [TestCase("spear")] [TestCase("crossbow")] [TestCase("rapier")] [TestCase(null)]
         public void NothingPops(string? weapon)
         {
             const float Dt = 1 / 120f; var w = new Watch(); var s = new Stage("soldier", weapon);
@@ -85,11 +85,30 @@ namespace LongNight.Motion.Tests
         [Test]
         public void ClothStaysOnTheBody()
         {
-            foreach (string kind in new[] { "soldier", "merchant", "farmer", "cook", "professor", "hunter", "townswoman", "voice", "marrow", "saint" })
+            foreach (string kind in new[] { "soldier", "merchant", "farmer", "cook", "professor", "veteran", "hunter", "townswoman", "voice", "marrow", "saint" })
             {
                 var s = new Stage(kind, null); float worst = 0; Skeleton k = Library.Rigs[kind]; s.Run("wait 1, go 5.7@0 1.5, go 5.7@180 1, wait 1, dodge@90, wait 1", 1 / 60f, q => { Solver b = q.Figure.Bones; foreach (ChainInfo c in k.Chains) foreach (int j in c.Joints) { Assert.That(float.IsFinite(b.P[j].X + b.R[j].W), kind); worst = Math.Max(worst, (b.P[j] - b.P[0]).Length() - (k.Joints[j].Position - k.Joints[0].Position).Length()); } });
                 TestContext.WriteLine($"{kind}: {worst / k.Height:0.00}"); Assert.That(worst / k.Height, Is.LessThan(0.3f), kind);
             }
+        }
+
+        /// <summary>Cloth comes to rest on whoever lies or kneels. Between a body and the ground it once jumped about for ever.</summary>
+        [Test]
+        public void ClothComesToRest()
+        {
+            foreach (string kind in new[] { "veteran", "soldier", "merchant", "farmer", "cook", "professor", "hunter", "townswoman", "townsman", "guard" })
+                foreach (string script in new[] { "dead 6", "down 6", "hurt 0.9@180, dead 6", "hurt 0.9@90, down 6", "hurt 0.9@0, down 6", "act revive 6", "act cook 6" })
+                {
+                    var s = new Stage(kind, kind == "veteran" ? "rapier" : "sword"); Skeleton k = Library.Rigs[kind]; Vector3[]? before = null; float lies = 0, still = 0, most = 0, sum = 0; int n = 0;
+                    s.Run("wait 1, " + script, 1 / 60f, q =>
+                    {
+                        // Counted from the moment at which the body has come to lie: a fall takes between one and a half and two seconds.
+                        Vector3[] p = q.Figure.Bones.P; if (q.Now.Act != "move" && before != null) { float body = 0; foreach (string j in new[] { "Hips", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot" }) body = Math.Max(body, (p[k.Of(j)] - before[k.Of(j)]).Length() * 60); still = body < 0.1f ? still + 1 / 60f : 0; if (still > 0 && lies == 0) lies = q.Time; if (still == 0) lies = 0; }
+                        if (still > 2) { float fast = 0; foreach (ChainInfo c in k.Chains) if (c.Heavy > 0 && c.Loop >= 0 && k.Joints[c.Joints[0]].Parent == 0) foreach (int j in c.Joints) fast = Math.Max(fast, (p[j] - before![j]).Length() * 60); most = Math.Max(most, fast); sum += fast; n++; }
+                        before = (Vector3[])p.Clone();
+                    });
+                    TestContext.WriteLine($"{kind}, {script}: {sum / Math.Max(1, n):0.000} m/s, at most {most:0.000}, over {n} frames"); Assert.That(n, Is.GreaterThan(60), $"{kind}, {script}: the body itself never lay still"); Assert.That(most, Is.LessThan(0.1f), $"{kind}, {script}");
+                }
         }
 
         [Test]

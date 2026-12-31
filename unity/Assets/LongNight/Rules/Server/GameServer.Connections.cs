@@ -32,7 +32,7 @@ namespace LongNight.Rules
             connection.IsClosed = true;
             ServerPlayer? p = connection.Player;
             if (p == null || p.Connection != connection) return;
-            p.Connection = null; p.LeftAt = Now; p.Held = Buttons.None; p.Commands.Clear(); p.Asked.Clear();
+            p.Connection = null; p.LeftAt = Now; p.Held = Buttons.None; p.Commands.Clear(); p.Asked.Clear(); DropHook(p);
             Save(p);
         }
 
@@ -124,6 +124,7 @@ namespace LongNight.Rules
             p.Health = Math.Min(save.Health, p.FullHealth); p.Mana = Math.Min(save.Mana, p.Means.Mana); p.HasRoamed = save.HasRoamed; p.Oil = save.Oil; p.Food = save.Food; p.Sated = Math.Min(save.Sated, _pace.LongestMeal);
             p.Journal = new Journal(save.Journal); p.Deals = CopyDeals(save.Deals);
             p.Charm = _charms.Load(save.Charm, calling); p.Dawns = save.Dawns;
+            p.SpellReadyAt = p.Charm.ReadyAt[(int)TrophyId.SaintVeteran]; // A chain that was wrecked is not mended by leaving.
             p.Encounters = save.Encounters; p.WasSheltered = save.WasSheltered;
             p.PacksMet = save.PacksMet; p.PackLessons = (PackLesson)save.PackLessons; p.Waves = save.Waves; p.NextWaveAt = Now + save.WaveWait;
             if (save.DownFor == null) return p;
@@ -138,7 +139,7 @@ namespace LongNight.Rules
         {
             var weapons = new List<WeaponId>();
             if (save?.Calling == null) weapons.AddRange(calling.Weapons);
-            if (save != null) foreach (WeaponId w in save.Weapons) if (!weapons.Contains(w)) weapons.Add(w);
+            if (save != null) foreach (WeaponId w in save.Weapons) if (!weapons.Contains(w) && calling.WhyNotBear(w) == null) weapons.Add(w);
             return weapons.ToArray();
         }
 

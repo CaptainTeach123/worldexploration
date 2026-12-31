@@ -29,7 +29,8 @@ namespace LongNight.Motion
         private void TakeUp(ref ActorFrame f)
         {
             _load = _style.Beast == null ? Burdens.Of(f.Prop) : Load.None; if (f.Prop != _propBefore) { _propBefore = f.Prop; _axleBorn = false; }
-            if (_load == Load.Staff && f.Weapon == null) f.Weapon = f.Prop; bool hangs = _load == Load.Hung || _load == Load.Pair; if (hangs) f.Lantern = true;
+            bool hangs = _load == Load.Hung || _load == Load.Pair; if (_style.HasHook && f.Prop != LongNight.Rules.TownProp.WatchLight) { _load = InOneHand(_load); hangs = false; }
+            if (_load == Load.Staff && f.Weapon == null) f.Weapon = f.Prop; if (hangs) f.Lantern = true;
             LanternName = hangs ? Burdens.MeshOf(f.Prop!, false) : "lantern"; Vector2 size = Burdens.HangOf(LanternName) / Scale; _lampWide = size.X; _lampLong = size.Y;
         }
 
@@ -115,10 +116,33 @@ namespace LongNight.Motion
         /// <summary>The scabbard at the hip, or the loops on the back. A weapon that is put away lies in it.</summary>
         private (Vector3, Quaternion) Leather(Grip g, bool limp, float dt)
         {
-            (Vector3 at, Quaternion turn) = Stowed(g); if (limp) at = Level(at, ref turn, g); else if (g.StowJoint == "Hips") turn = Avoid(at, turn, g, 0, dt, ref _clearSheath, ref _freshSheath);
-            SheathName = g.Name switch { "sword" => "scabbard", "knife" => "knife_sheath", "axe" => "axe_loop", "crossbow" => "bow_loop", _ => "" }; Sheath = new Held { Shown = SheathName.Length > 0, Place = at, Turn = turn };
+            (Vector3 at, Quaternion turn) = Stowed(g); if (limp) at = Level(at, ref turn, g); else if (g.StowJoint == "Hips") turn = Avoid(at, turn, g, 0, dt, ref _clearSheath, ref _freshSheath); if (!limp && g.StowJoint == "Hips") at = Level(at, ref turn, g); // In a squat it swings up behind, and does not stand in the earth.
+            if (g.StowJoint == "Hips") turn = BesideLegs(g, at, turn, limp, dt);
+            SheathName = g.Name switch { "sword" => "scabbard", "rapier" => "rapier_sheath", "knife" => "knife_sheath", "axe" => "axe_loop", "crossbow" => "bow_loop", _ => "" }; Sheath = new Held { Shown = SheathName.Length > 0, Place = at, Turn = turn };
             if (g.StowJoint != "Hips") { Quaternion chest = Upper(); Strap = new Held { Shown = true, Turn = chest, Place = _s.P[_chest] - Vector3.Transform(_rig.Joints[_chest].Position, chest) }; }
             return (at, turn);
+        }
+
+        private float _fanned, _tumbles; private Quaternion _liesNow = Quaternion.Identity;
+        /// <summary>
+        /// Whoever lies has a leg on the ground where the sheath would lie. It turns about the hilt to the side, by the least that
+        /// brings it past thigh and shin. A point that is turned up by the ground on the way down does not flick round in one frame.
+        /// </summary>
+        private Quaternion BesideLegs(Grip g, Vector3 at, Quaternion turn, bool limp, float dt)
+        {
+            float want = 0;
+            if (limp)
+            {
+                float size = _tall / 1.86f, best = float.MaxValue; Vector3 aim = Vector3.Transform(Vector3.UnitY, turn);
+                for (int i = -16; i <= 16; i++)
+                {
+                    float a = i * 0.08f, deep = 0; Vector3 way = Vector3.Transform(aim, Turn.Yaw(a)), near = at + way * (0.10f * size), far = at + way * (g.Tip * size); for (int part = Body.LeftThigh; part <= Body.RightShin; part++) deep += Math.Max(0, _body.Parts[part].Depth(near, far, 0.03f * size, out _));
+                    float cost = deep * 30 + Math.Abs(a) + Math.Abs(a - _fanned) * 0.3f; if (cost < best) { best = cost; want = a; }
+                }
+            }
+            _fanned = Turn.Damp(_fanned, want, 9, dt); if (Math.Abs(_fanned) > 1e-3f) turn = Quaternion.Normalize(Turn.Yaw(_fanned) * turn);
+            _tumbles = limp ? 0.5f : Math.Max(0, _tumbles - dt); if (_tumbles > 0) { Vector3 way = Turn.Angle(turn * Quaternion.Conjugate(_liesNow)); float most = 14 * dt, far = way.Length(); if (far > most && _liesNow != Quaternion.Identity) turn = Quaternion.Normalize(Turn.Vector(way * (most / far)) * _liesNow); }
+            _liesNow = turn; return turn;
         }
     }
 }

@@ -16,7 +16,7 @@ Creatures obey daylight inside their own behaviour (`hound.wild`, `warden.rule`,
 
 ## Callings
 
-Each character has one calling, chosen on the title screen and kept for good. Solo and each server remember one character per calling. The numbers are in `classes/classes.ts`, and those of the Unity version in `Rules/Callings/Callings.cs`. The Professor exists only there.
+Each character has one calling, chosen on the title screen and kept for good. Solo and each server remember one character per calling. The numbers are in `classes/classes.ts`, and those of the Unity version in `Rules/Callings/Callings.cs`. The Professor and the Veteran exist only there.
 
 | Calling | Only it can | Arms |
 |---|---|---|
@@ -25,12 +25,13 @@ Each character has one calling, chosen on the title screen and kept for good. So
 | Farmer | See and gather herbs, roots, berries and mushrooms, gather one more of everything, hunger more slowly | Axe |
 | Cook | Turn ingredients into meals at a lit fire | Knife |
 | Professor | Mend everybody near her, close a wound with a spell, find healing herbs, turn into her own shadow. The weakest in a fight | Knife |
+| Veteran | Pull small demons to him with a hook and himself to great beasts, push harder than anybody, bear the most, answer a parry with a riposte. One hand: no crossbow, no spear | Rapier |
 
 - **Haggling** is push-your-luck, once a day with each trader: 85%, 65%, then 42%. Each win is worth 5% both ways. A failure raises prices by 15% until tomorrow.
 - **Trade goods** (pepper, wine, pilgrim badges) sell for 1.9 times their worth in the town they do not come from.
 - **Traders** spend at most 160 coin a day. A unit test checks that nothing can be bought and resold at a profit in one town.
 - **Forage** is sent only to farmers, and healing herbs only to professors. Other clients never learn that they exist.
-- **A company** still holds four, so one calling is always missing.
+- **A company** still holds four, so two callings are always missing.
 
 ### The Professor
 
@@ -50,6 +51,26 @@ A stout botanist with a wide hat, who sent her best pupil with the caravan. She 
 - **The shadow is a wager, not a second weapon.** It is worth it to finish a beast that is nearly dead. It began at 2.5 health a second, and bots lost fights by every use of it, because a beast has 950 to 1850 health for each hunter. At 6 it cost a careful bot nothing to finish with it. The owner played it and found it too weak, so it is 9 from a beast and 6 from each of five demons, up to 30 a second in a full ring. A Ribling lasts 4 s in it where it lasted 9. Bots who use it alone among packs are through a fight sooner, and live no longer for it.
 - **She should not meet the Wychwood Warden alone.** Careful bots never beat it with her and practised ones about one time in ten. Its blows are too heavy for 80 health, and her knife arm is too slow to end it before her strength and linen do. Alone, she gets away from it or comes back with company.
 - **No mana on the road.** A hundred is four spells for the whole way to the abbey, unless the company turns back.
+
+### The Veteran
+
+An old sergeant of the Wardens who taught the captain, and lost his left hand at the toll bridge. He bears the most and pushes the hardest, and is no better soldier: the soldier has the guard, the longer parry, the bow, the harder blow and more breath. The numbers are in `Fencing` and `Hooking` in `Rules/Config/Tuning.cs`, and in `Callings.cs`.
+
+He moves upright and heavily, with a slight limp: the left knee is stiff. He fences side on, right foot ahead, in steps in which one foot never passes the other. The launcher hangs with its weight, waits at the hip in a fight, and goes first when he runs into a crowd. His lamp hangs at his belt, because he has no hand for it.
+
+| What | How it works |
+|---|---|
+| Body | 130 health and a tenth less harm in every blow. 95 breath. Weighs half as much again as others: 1.5 standing, 3 behind his guard, 2.4 at a run or in a dodge. His shoulder, his dodge and his heavy thrust throw small ones half as far again. A leader still moves him, and he goes round a great beast. His touch harms nobody |
+| Rapier | Reaches 2.8 to 3 m, narrow, quick, and shakes nothing large. Light: a thrust with a lunge. Second: a remise, quicker, out of the lunge. Heavy: a fleche that carries him 3.5 m and goes through one small body into the next. Its guard lets six tenths through. It parries for 0.26 s, which is a little longer than most have. The smith sells one to anybody for 55 coin |
+| Riposte | For 0.8 s after a parry the next thrust comes at once and hits 1.6 times as hard. Once for each parry. On a great beast it comes on top of what every parry earns |
+| Hook, small body | 0.3 s to raise the arm, 28 m/s, 12 m. The first that it meets is dragged to 1.5 m before him within 0.45 s, shoves others aside on the way, loses the blow it had announced and lies for half a second |
+| Hook, leader | Comes 2 m and is turned to face him. A blow whose mark is set stays where it is |
+| Hook, great beast | Too heavy to come. It fetches him at 15 m/s, until he is there, dodges or is struck |
+| Its price | 18 breath and 5 harm. 7 s until the next shot, 3.5 when it met nothing |
+
+- **What it never does.** It pulls nothing through a wall or a gate, into hallowed ground or into water, and him neither. It passes friends, townsfolk, decoys, and shades that have gone out. It lets go when he falls, is thrown off balance, leaves or falls silent.
+- **Two of them may pull at one demon,** which then lies between them until one lets go.
+- **No spear and no crossbow.** The smith's page says so in place of the price.
 
 ## Hunger
 
@@ -134,7 +155,7 @@ Encounters are few, and every one matters. The road holds five named beasts, eac
 
 ## Trophies
 
-Whoever took part, standing or fallen, receives a trophy of their own, made for their calling. Nobody chooses for or competes with anybody. Five beasts and five callings give twenty-five trophies, each with one strong and unusual effect that changes how its owner plays. They are never a plain bonus to a number. Trophies are worn for good, three at a time, until their owner dies.
+Whoever took part, standing or fallen, receives a trophy of their own, made for their calling. Nobody chooses for or competes with anybody. Five beasts and six callings give thirty trophies, each with one strong and unusual effect that changes how its owner plays. They are never a plain bonus to a number. Trophies are worn for good, three at a time, until their owner dies.
 
 ## Death is final
 

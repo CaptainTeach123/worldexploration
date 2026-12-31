@@ -64,10 +64,11 @@ namespace LongNight.Interface
                 Goods goods = line.Goods;
                 bool have = goods.IsWeapon && Has(self, goods.Weapon);
                 int lot = Prices.Lot(goods);
-                Button b = Ui.Line(goods.Name, Words.GoodsName(goods) + (lot > 1 ? $", {lot}" : ""), Words.GoodsBlurb(goods), have ? "Yours" : $"{line.Price} coin",
+                string? not = HookWords.WhyNotBuy(goods, self.Body.Calling);
+                Button b = Ui.Line(goods.Name, Words.GoodsName(goods) + (lot > 1 ? $", {lot}" : ""), Words.GoodsBlurb(goods), have ? "Yours" : not ?? $"{line.Price} coin",
                     () => { Ui.Sound("coin"); _context.Ask(new BuyMessage(_shop.Trader, goods)); }, line.Rare ? "line-rare" : "");
                 b.name = "buy-" + goods.Name;
-                b.SetEnabled(!have);
+                b.SetEnabled(!have && not == null);
                 buy.Add(b);
             }
             VisualElement sell = Ui.Box("column", Ui.Text("Sell", "heading fell"), Ui.Text(_offered.Count == 0 ? "You carry nothing they want." : $"They have {_shop.Purse} coin to spend today.", "epithet"));

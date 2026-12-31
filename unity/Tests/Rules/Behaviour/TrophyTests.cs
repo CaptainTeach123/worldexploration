@@ -5,7 +5,7 @@ using NUnit.Framework;
 
 namespace LongNight.Rules.Tests
 {
-    /// <summary>Twenty-five trophies: who gets them, how they are worn, and that each does what its text says.</summary>
+    /// <summary>Thirty trophies: who gets them, how they are worn, and that each does what its text says.</summary>
     public sealed class TrophyTests
     {
         private static readonly Move Snap = Moves.Get("hound_snap"), Slam = Moves.Get("warden_slam");
@@ -15,10 +15,10 @@ namespace LongNight.Rules.Tests
         [Test]
         public void EachHasAHistoryAndAnEffectOfItsOwn()
         {
-            Assert.That(Trophies.All.Count, Is.EqualTo(25));
-            Assert.That(Trophies.All.Select(t => t.Name).Distinct().Count(), Is.EqualTo(25));
-            Assert.That(Trophies.All.Select(t => t.Effect).Distinct().Count(), Is.EqualTo(25));
-            for (int i = 0; i < 25; i++)
+            Assert.That(Trophies.All.Count, Is.EqualTo(30));
+            Assert.That(Trophies.All.Select(t => t.Name).Distinct().Count(), Is.EqualTo(30));
+            Assert.That(Trophies.All.Select(t => t.Effect).Distinct().Count(), Is.EqualTo(30));
+            for (int i = 0; i < 30; i++)
             {
                 Trophy t = Trophies.All[i];
                 Assert.That((int)t.Id, Is.EqualTo(i));

@@ -17,6 +17,8 @@ namespace LongNight.Session
         private readonly Queue<InputCommand> _pending = new Queue<InputCommand>();
         /// <summary>The foes that each waiting command was run among, and lists that can be used again.</summary>
         private readonly Queue<Crowd> _around = new Queue<Crowd>();
+        /// <summary>The same for a hook, which reaches further. Null for each command of somebody who has none.</summary>
+        private readonly Queue<Crowd?> _quarry = new Queue<Crowd?>();
         private readonly Stack<Crowd> _spare = new Stack<Crowd>();
         private readonly List<Asked> _asked = new List<Asked>();
 
@@ -51,12 +53,20 @@ namespace LongNight.Session
             Crowd around = _spare.Count > 0 ? _spare.Pop() : new Crowd();
             around.CopyFrom(Throng.Ahead);
             _around.Enqueue(around);
-            PlayerStep.Run(Body, command, _physics, Throng.Ahead);
+            _quarry.Enqueue(Throng.Quarry == null ? null : Copy(Throng.Quarry));
+            PlayerStep.Run(Body, command, _physics, Throng.Ahead, Throng.Quarry);
             Throng.Step(Body);
         }
 
+        private Crowd Copy(Crowd one)
+        {
+            Crowd c = _spare.Count > 0 ? _spare.Pop() : new Crowd();
+            c.CopyFrom(one);
+            return c;
+        }
+
         /// <summary>The oldest command needs no answer any more.</summary>
-        private void Forget() { _pending.Dequeue(); _spare.Push(_around.Dequeue()); }
+        private void Forget() { _pending.Dequeue(); _spare.Push(_around.Dequeue()); if (_quarry.Dequeue() is Crowd far) _spare.Push(far); }
 
         /// <summary>Begins an act that a message asks for, at once.</summary>
         /// <param name="number">Counts every such message of this visit, from one.</param>
@@ -78,10 +88,11 @@ namespace LongNight.Session
             int next = 0;
             for (; next < _asked.Count && _asked[next].After <= acknowledged; next++) PlayerStep.Begin(truth, _asked[next].Act, _asked[next].Yaw);
             Queue<Crowd>.Enumerator around = _around.GetEnumerator();
+            Queue<Crowd?>.Enumerator quarry = _quarry.GetEnumerator();
             foreach (InputCommand c in _pending)
             {
-                around.MoveNext();
-                PlayerStep.Run(truth, c, _physics, around.Current);
+                around.MoveNext(); quarry.MoveNext();
+                PlayerStep.Run(truth, c, _physics, around.Current, quarry.Current);
                 Throng.Step(truth);
                 for (; next < _asked.Count && _asked[next].After <= c.Sequence; next++) PlayerStep.Begin(truth, _asked[next].Act, _asked[next].Yaw);
             }

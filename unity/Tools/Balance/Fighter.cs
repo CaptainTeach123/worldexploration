@@ -70,7 +70,7 @@ namespace LongNight.Balance
         public void Prepare(CreatureKind beast)
         {
             ServerPlayer p = _server.Players.Find(q => q.Id == Id)!;
-            WeaponId weapon = _calling == CallingId.Soldier ? WeaponId.Sword : _calling == CallingId.Farmer ? WeaponId.Axe : WeaponId.Spear;
+            WeaponId weapon = _calling == CallingId.Soldier ? WeaponId.Sword : _calling == CallingId.Farmer ? WeaponId.Axe : _calling == CallingId.Veteran ? WeaponId.Rapier : WeaponId.Spear;
             if (Array.IndexOf(p.Weapons, weapon) < 0) p.Weapons = p.Weapons.Append(weapon).ToArray();
             p.Body.Weapon = weapon; p.Health = p.FullHealth; p.Food = 80;
             p.Pack[ItemId.Bandage] = _calling == CallingId.Merchant ? 6 : 4; p.Pack[ItemId.Bread] = 2; p.Pack[ItemId.Wood] = 6;
@@ -100,6 +100,7 @@ namespace LongNight.Balance
             if (Flee(me, foe, d, yaw)) return;
             if (RaiseTheFallen(me, foe, noticed, d, yaw)) return;
             if (_calling == CallingId.Professor && Practise(me, foe, noticed, d, yaw)) return;
+            if (_calling == CallingId.Veteran && Fence(me, foe, noticed, d, yaw)) return;
             UseSomething(noticed, d, me);
             Fight(me, noticed, foe, d, yaw);
         }
@@ -171,7 +172,7 @@ namespace LongNight.Balance
             double reach = Moving.Sprint * Math.Max(0, left - 0.15);
             bool isClear = NearestClear(t, me, reach, out double x, out double z, out double far);
             if (isClear && (far < reach * 0.75 || !m.CanDodge)) return new Answer { How = How.Leave, X = x, Z = z };
-            if (_calling == CallingId.Soldier && m.CanParry && m.Lunge == 0 && isNew && _random.NextDouble() < 0.5) return new Answer { How = How.Parry };
+            if ((_calling == CallingId.Soldier || (_calling == CallingId.Veteran && me.Weapon == WeaponId.Rapier)) && m.CanParry && m.Lunge == 0 && isNew && _random.NextDouble() < 0.5) return new Answer { How = How.Parry };
             int beast = t.By;
             EntityState by = _now!.Entities.FirstOrDefault(e => e.Id == beast);
             if (m.Shape.Runs) { double to = Math.Atan2(t.Mark.X - me.X, t.Mark.Z - me.Z); return new Answer { How = How.Dodge, X = Math.Sin(to), Z = Math.Cos(to) }; }
@@ -281,6 +282,24 @@ namespace LongNight.Balance
             if (now > _nextItem && self.Pack[ItemId.Yarrow] > 0 && underHand > 0) { _nextItem = now + 8; Say(new UseMessage(ItemId.Yarrow)); return false; }
             if (isHelpless || foe.Health > 0.12 || mine < 0.5 || worst < 0.5 || self.AuraWait > 0 || d > 8) return false;
             Say(new AuraMessage(AuraKind.Shadow)); Act(yaw);
+            return true;
+        }
+
+        /// <summary>
+        /// The craft of the Veteran: answers a parry at once, and lets the hook fetch him to a beast that has just struck or lies
+        /// open, when it is too far away to be reached in time on foot. True when it took this tick.
+        /// </summary>
+        private bool Fence(Body me, in EntityState foe, in EntityState noticed, double d, double yaw)
+        {
+            SelfState self = _now!.Self;
+            if (me.Action == ActionId.Hook || me.Action == ActionId.Haul) { Act(yaw); return true; }
+            // He knows that he has parried, because he felt it. That is no slower than any other thing that he does with his hands.
+            if (me.Riposte > 0 && me.Riposte < Fencing.RiposteTime - _temper.Reaction * 0.5 && d < 3.4 + Species.Of(KindOf(foe)).Radius) { Act(yaw, 0, 0, _last == Buttons.None ? Buttons.Light : Buttons.None); return true; }
+            bool isHelpless = noticed.Animation == "reel" || noticed.Animation == "bow", isMove = Moves.TryGet(noticed.Animation, out Move move);
+            double after = isMove ? noticed.AnimationTime + _temper.Reaction - move.Windup - move.Active : 0;
+            bool isOpen = isHelpless || (isMove && after > -0.05 && after < move.Recover * 0.4);
+            if (!isOpen || _now.Telegraphs.Count > 0 || self.SpellWait > 0 || me.Action != ActionId.Move || d < 4.5 || d > Hooking.Reach - 1.5 || me.Stamina < Hooking.Breath + _temper.Reserve || self.Health < 45) return false;
+            Say(new HookMessage(yaw)); Act(yaw);
             return true;
         }
 

@@ -17,7 +17,8 @@ namespace LongNight.Session
 
         /// <summary>What the player asks for with a button. Such an act is never kept waiting, not even by a blow that has just landed.</summary>
         private static bool IsWilled(string act) => act == "dodge" || act == "light1" || act == "light2" || act == "heavy" || act == "block"
-            || act == "cast" || act == "turn_shadow" || act == "turn_light";
+            || act == "cast" || act == "turn_shadow" || act == "turn_light"
+            || act == "riposte" || act == "hook";
 
         /// <summary>Holds still for some seconds.</summary>
         public void Hold(double seconds) => _held = Math.Max(_held, seconds);

@@ -18,7 +18,7 @@ namespace LongNight.Motion
         private void Temper(in ActorFrame f, string act, float dt)
         {
             _shade = _style.Beast == null ? Turn.Damp(_shade, Turn.Clamp(f.Shade), 9, dt) : 0; if (_shade < 1e-3f) _shade = 0;
-            bool fights = Arsenal.IsBlow(f.Weapon, act) || act == "block" || act == "stagger" || act == "dodge";
+            bool fights = Arsenal.IsBlow(f.Weapon, act) || act == "block" || act == "stagger" || act == "dodge" || IsHooking(act);
             _hot = fights ? 6 : Math.Max(_hot - dt, f.Alert ? 1.5f : 0);
             _armed = Turn.Damp(_armed, _hot > 0 && f.Weapon != null && _style.Beast == null ? 1 : 0, 7, dt);
             _toldOfBlow = Math.Max(0, _toldOfBlow - dt); _hurtAgo += dt; _reel.Time += dt; if (_hurtAgo > 1.5f) { _hurtFrom = Vector3.UnitZ; _hurtHard = 0.6f; }
@@ -100,14 +100,14 @@ namespace LongNight.Motion
         /// <summary>Lays the act over the walking body. Returns a name that changes whenever the motion does.</summary>
         private MotionKey Perform(in ActorFrame f, string act, float walk, float dt)
         {
-            Blow = null; _art = null; _grips = 0; float stance = 0; _raiseLeft = _raiseRight = 0;
+            Blow = null; _art = null; _grips = 0; float stance = 0; _raiseLeft = _raiseRight = 0; _leftStays = _rightStays = false;
             if (_hop >= 0) { _hop += dt / 0.72f; if (_hop >= 1) _hop = -1; }
             if (_style.Beast != null && !(_style.Falls && _single != null)) return Beast(f, act, walk, dt, ref stance);
 
             if (Arsenal.IsBlow(f.Weapon, act))
             {
                 Track t = Arsenal.Of(f.Weapon!, act, _count); Blow = t; _after = t; _afterTime = f.ActTime; _single = null; _reel.Strength = 0; Play(t, f.ActTime, 1, f.Lantern);
-                stance = 1; Footing(t, f.ActTime); _stance = Turn.Damp(_stance, stance, 30, dt); _ease = _key.Name == act ? 0.1f : t.Blow.Ease; return new MotionKey(act, _count, Way(walk));
+                stance = 1; Footing(t, f.ActTime); _stance = Turn.Damp(_stance, t.Runs(f.ActTime) ? 0 : stance, 30, dt); _ease = _key.Name == act ? 0.1f : t.Blow.Ease; return new MotionKey(act, _count, Way(walk));
             }
             // The body finishes a blow that the server has already ended, unless it has something else to do.
             if (_after != null && act == "move" && _afterTime < _after.Length + 0.42f && _speed < 2.2f) { _afterTime += dt; Track t = _after; float fade = 1 - Turn.Smooth(t.Length + 0.04f, t.Length + 0.42f, _afterTime); Ready(f, walk); Vector2 l = _leftFoot, r = _rightFoot; float lt = _leftFootTurn, rt = _rightFootTurn; Play(t, _afterTime, fade, f.Lantern); if (fade > 0.5f) Footing(t, t.Length); else { _leftFoot = l; _rightFoot = r; _leftFootTurn = lt; _rightFootTurn = rt; } _stance = Turn.Damp(_stance, 1 - walk, 20, dt); _ease = 0.2f; return new MotionKey("after", _count); }
@@ -131,6 +131,7 @@ namespace LongNight.Motion
                 }
             }
             Lurk(walk);
+            if (Winch(f, act, walk, dt)) return new MotionKey(act, _count, Way(walk));
             if (act == "block") Guard(f, walk);
             else if (_armed > 0.02f && f.Weapon != null) Ready(f, walk);
             if (_armed < 0.98f && _drawn > 0.5f && f.Weapon != null && Arsenal.GripOf(f.Weapon)?.StowJoint == null) Burden(walk, (1 - _armed) * (act == "block" ? 0 : 1));
@@ -138,8 +139,8 @@ namespace LongNight.Motion
             else if (Labour(f, act, walk)) { }
             else if (_style.Paces.Length > 0 && _armed < 0.2f && _shade < 0.1f && f.Weapon == null && _load == Load.None && walk < 1 && f.Act != "talk" && !f.Talking) Pastime(f, walk);
             else if (walk < 0.02f) _pastime = "";
-            _stance = Turn.Damp(_stance, Math.Max(_standsWide, (act == "block" ? 1 : Math.Max(_armed, _shade)) * (1 - walk) * (1 - _low01)), 9, dt); _standsWide = 0;
-            _ease = act == "block" ? 0.14f : _key.Name == "after" || _key.Name == "light1" || _key.Name == "light2" || _key.Name == "heavy" ? 0.3f : _key.Name == "roll" ? 0.2f : 0.34f;
+            _stance = Turn.Damp(_stance, Math.Max(_standsWide, (act == "block" ? 1 : Math.Max(_armed, _shade)) * (1 - walk) * (1 - _low01)), _caught < 0.6f ? 24 : 9, dt); _standsWide = 0; // Whoever has just come off the chain puts his feet down where they will stay.
+            _ease = act == "block" ? 0.14f : _key.Name == "after" || _key.Name == "light1" || _key.Name == "light2" || _key.Name == "heavy" || _key.Name == "riposte" || IsHooking(_key.Name) ? 0.3f : _key.Name == "roll" ? 0.2f : 0.34f;
             // While walking the stance below does not show, so its changes do not count.
             if (walk < 0.6f) { _keyStill = _still; _keyHands = _pastime; }
             return new MotionKey(_hop >= 0 ? "spring" : _mode, 0, Way(walk), _keyStill, _keyHands);
@@ -158,7 +159,7 @@ namespace LongNight.Motion
         private void Play(Track t, float time, float k, bool lantern)
         {
             Overlap(t, time); if (_style.Beast != null) Strange(_style.Beast, time - t.Hit); Tremble(t, time);
-            float hips = k * (1 - _legsBusy * 0.7f), swing = 0.02f; _edge = Swing(t, time, swing);
+            float hips = k * (1 - _legsBusy * Turn.Mix(0.7f, 0.2f, _runs)), swing = 0.02f; _edge = Swing(t, time, swing);
             Strike(_v, k, hips, k, true);
             _raiseLeft = _v[Key.RaiseAt] * k; _raiseRight = _v[Key.RaiseAt + 1] * k;
         }
@@ -189,7 +190,8 @@ namespace LongNight.Motion
             _v[Key.RightAt] += Turn.Sin(_clock * 47) * a; _v[Key.RightAt + 1] += Turn.Sin(_clock * 53 + 1) * a; _v[Key.LeftAt] += Turn.Sin(_clock * 49 + 2) * a; _v[Key.LeftAt + 1] += Turn.Sin(_clock * 43 + 3) * a; _v[Key.ChestTurn] += Turn.Sin(_clock * 45) * a * 2.2f; _v[Key.HeadTurn + 2] += Turn.Sin(_clock * 51) * a * 4;
         }
 
-        private void Footing(Track t, float time) { Vector3 l = t.Foot(time, true), r = t.Foot(time, false); _leftFoot = new Vector2(l.X, l.Y); _rightFoot = new Vector2(r.X, r.Y); _leftFootTurn = l.Z; _rightFootTurn = r.Z; }
+        private void Footing(Track t, float time) { Vector3 l = t.Foot(time, true), r = t.Foot(time, false); _leftFoot = new Vector2(l.X, l.Y); _rightFoot = new Vector2(r.X, r.Y); _leftFootTurn = l.Z; _rightFootTurn = r.Z; _leftStays = t.Stays(time, true); _rightStays = t.Stays(time, false); }
+        private bool _leftStays, _rightStays;
 
         /// <summary>A leap away from the danger: off both feet, folded round the blow that misses, and down into a deep crouch.</summary>
         private void Spring()

@@ -27,7 +27,8 @@ namespace LongNight.Rules
                 case CookMessage m: if (CanAct(p)) StartCooking(p, m.Recipe); break;
                 case GiveMessage m: if (CanAct(p)) Give(p, m.To, m.Item); break;
                 case CastMessage _:
-                case AuraMessage _: Ask(p, message); break;
+                case AuraMessage _:
+                case HookMessage _: Ask(p, message); break;
                 case WearMessage m:
                     if (IsAtRest(p)) Charms.Wear(p, m.Worn); else Toast(p, "Only at rest: inside walls, or by a lit fire with nothing near.");
                     break;

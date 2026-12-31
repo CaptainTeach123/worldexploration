@@ -55,6 +55,7 @@ namespace LongNight.Rules
             ["merchant"] = new[] { "Your wagons went out full of our bread. I hope it was a good contract.", "My sister drove your third wagon. I am not going to ask you anything. I only wanted you to know her name was Ilse." },
             ["farmer"] = new[] { "Low Aske? We used to buy our beans from Low Aske.", "They say you can tell what is safe to eat out there. Would you come and look at our cellar?" },
             ["professor"] = new[] { "There used to be a lamp in the window over the physic garden, all night. Our street is darker without your reading.", "You told my mother which mushrooms, and she lived to be ninety. She never did like them." },
+            ["veteran"] = new[] { "You drilled my husband. He said you never once raised your voice. He said that was the worst of it.", "My boy wants a hook now, like yours. I told him what it costs. He asked me whether it hurts. Does it?" },
             ["cook"] = new[] { "Is it true that you are cooking on the road now? For them out there?", "I still dream of that mutton. Then I remember who else ate it." },
 
             // --- Whoever has lived for a while ---

@@ -85,7 +85,7 @@ namespace LongNight.Rules
         public bool IsUntouchable(ServerPlayer p)
         {
             double turns = p.Body.Action == ActionId.TurnShadow || p.Body.Action == ActionId.TurnLight ? Has(p, TrophyId.VoiceProfessor) : 0;
-            return p.Charm.SparedUntil > Now || (p.Body.Action == ActionId.TurnShadow ? turns > 0 : turns > 1);
+            return p.Charm.SparedUntil > Now || (p.Body.Action == ActionId.Haul && p.Charm.Wears(TrophyId.MarrowVeteran)) || (p.Body.Action == ActionId.TurnShadow ? turns > 0 : turns > 1);
         }
 
         /// <summary>The harm that a blow finally does.</summary>
@@ -101,6 +101,12 @@ namespace LongNight.Rules
                 double left = c.Grace;
                 c.Grace = 0;
                 return StandAgain(p, left, "The meal was blessed. You are spared, this once.");
+            }
+            double mends = Has(p, TrophyId.SaintVeteran);
+            if (mends > 0 && p.SpellReadyAt <= Now)
+            {
+                p.SpellReadyAt = p.Charm.ReadyAt[(int)TrophyId.SaintVeteran] = Now + mends;
+                return StandAgain(p, 30, "The chain takes the blow, and flies to pieces. You are still standing.");
             }
             double price = Has(p, TrophyId.HoundMerchant);
             if (price == 0 || p.Pack[ItemId.Coin] < price) return 0;
@@ -161,6 +167,32 @@ namespace LongNight.Rules
             double pact = c.PactUntil > Now ? Math.Max(1, Has(p, TrophyId.WardenMerchant)) : 1;
             return pact * (hide < 1 && foe.Openness == LaidBare ? 1 / hide : 1);
         }
+
+        // --- The hook and the blade of the Veteran ---
+
+        /// <summary>His hook has taken hold of something. It may have eyes for nobody else then.</summary>
+        public void HasHooked(ServerPlayer p, IFoe foe)
+        {
+            double holds = Has(p, TrophyId.HoundVeteran);
+            if (holds == 0) return;
+            if (foe is Beast b) { b.BoundTo = p.Id; b.BoundUntil = Now + holds; b.Target = p.Id; }
+            else if (foe is Fiend f) { f.Pack.Chosen = p.Id; f.Pack.ChosenAt = Now; f.Pack.NextChoice = Now + holds; }
+        }
+
+        /// <summary>A parry begins the count anew.</summary>
+        public void HasTurnedAside(ServerPlayer p) => p.Charm.Counts = (int)Has(p, TrophyId.VoiceVeteran);
+
+        /// <summary>His riposte has landed.</summary>
+        public void HasAnswered(ServerPlayer p)
+        {
+            double firm = Has(p, TrophyId.WardenVeteran);
+            if (firm > 0) p.Charm.FirmUntil = Now + firm;
+            if (p.Charm.Counts <= 0) return;
+            p.Charm.Counts--;
+            p.Body.Riposte = Fencing.RiposteTime;
+        }
+
+        public bool IsFirm(ServerPlayer p) => p.Charm.FirmUntil > Now;
 
         // --- The craft of the Professor ---
 
@@ -231,6 +263,7 @@ namespace LongNight.Rules
             Body b = p.Body;
             b.Boons = (Has(p, TrophyId.HoundFarmer) > 0 ? Boons.Fleet : Boons.None) | (IsWarmed(b) ? Boons.Warm : Boons.None);
             if (p.IsUp) StandStill(p, b, p.Charm);
+            if (b.Action == ActionId.Haul && Has(p, TrophyId.MarrowVeteran) is double after && after > 0) p.Charm.SparedUntil = Math.Max(p.Charm.SparedUntil, Now + after);
         }
 
         /// <summary>Beside a fire that was lit by somebody with the warm stone.</summary>
@@ -384,6 +417,13 @@ namespace LongNight.Rules
             return s;
         }
 
+        /// <summary>The Empty Sleeve is not called on, so what it waits is its effect: the time until the chain is mended.</summary>
+        private static double LongestWait(TrophyId id, int degree)
+        {
+            Trophy t = Trophies.Get(id);
+            return id != TrophyId.SaintVeteran ? t.Wait : degree > 1 ? t.Second : degree == 1 ? t.First : 0;
+        }
+
         /// <summary>Damaged saves are put right: nobody wears what they do not own, or a trophy of another calling.</summary>
         public CharmState Load(CharmSave s, CallingId calling)
         {
@@ -392,7 +432,7 @@ namespace LongNight.Rules
             var worn = new List<TrophyId>();
             foreach (TrophyId id in s.Worn) if (c.DegreeOf(id) > 0 && !worn.Contains(id) && worn.Count < Trophies.MostWorn) worn.Add(id);
             c.Worn = worn.ToArray();
-            foreach (KeyValuePair<TrophyId, double> w in s.Waits) c.ReadyAt[(int)w.Key] = Now + Math.Min(w.Value, Trophies.Get(w.Key).Wait);
+            foreach (KeyValuePair<TrophyId, double> w in s.Waits) c.ReadyAt[(int)w.Key] = Now + Math.Min(w.Value, LongestWait(w.Key, c.DegreeOf(w.Key)));
             return c;
         }
     }

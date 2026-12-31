@@ -228,6 +228,8 @@ The recordings were made without beasts, and leave out clues, folklore, death an
 | The aura of a Professor | `EntityState.Aura` and `SelfState.Aura`, null for everybody else. For the player herself `ClientSession.Body.Aura` is ahead of both. It changes at the end of the act `turn_shadow` or `turn_light` (`Healing.TurnTime`) |
 | Her spell | The act `cast` (`Healing.CastTime`), and a `CureEvent` for everybody whom a spell or a herb has reached: `By`, `Target` and `Kind` |
 | Her strength | `SelfState.Mana` and `MaxMana`, `SpellWait` and `AuraWait` in seconds |
+| The hook of a Veteran | For the player himself `ClientSession.Body.HookOut` and `HookHolds`, which are foretold. Of others an entity of the kind `Hook`: `Look` is whose it is, `Target` whom it holds. `SelfState.SpellWait` is its wait |
+| A riposte that is open | `ClientSession.Body.Riposte` in seconds |
 | Full health and breath | `SelfState.MaxHealth` and `MaxStamina`. They are not 100 for every calling |
 | The end | `DeadMessage` with a `DeathReport`. The same connection may then send a new `JoinMessage` without a token |
 
@@ -243,6 +245,15 @@ The recordings were made without beasts, and leave out clues, folklore, death an
 - **The shadow of herself.** `CharacterState.shadow` goes from 0 to 1 over the act `turn_shadow` and back over `turn_light` (`Shade`). What the body makes of it is up to the character view.
 - **Her sounds** are recipes in `LayerTable`, made of recordings that were there: `cast`, `spell`, `turn_shadow`, `turn_light`.
 - **Her lines are recorded**: `story_professor` and the five `say_*_hail_professor`, in `Art/Sound/Voice`. How they were made is in `Art/Sound/CREDITS.md`.
+
+**The Veteran** (`Movement/Grapple.cs`, `Server/GameServer.Veteran.cs`, numbers in `Hooking` and `Fencing`).
+
+- **`HookMessage(yaw)` shoots,** and goes through `ClientSession.Send` like a spell. The hook flies, bites and hauls inside `PlayerStep`, which is given the foes within its reach (`Throng.Quarry`). It catches somebody only when the way from the claws to the skin is open too (`Grapple.IsOpen`), because they reach 0.3 m and a wall can be thinner. Dragging the small ones is the server's alone. A beast that stands still is foretold to the bit at any delay.
+- **The action travels in four bits, and `Haul` has taken the last value.** The next `ActionId` needs a wider place in `SnapshotWire`.
+- **On the screen** (`Visit.Hook.cs`, `Effects/Chains.cs`, `Session/Scene/Hooks.cs`). The key of the Professor's spell shoots. The ring that marks her patient lies under whoever would be caught.
+- **His body** is `veteran.fbx`, made by `veteran.py`. It brings its launcher, with a crank that turns under his fist, and the grapnel is a thing of its own (`Gear/grapnel`) that `CharacterView` hangs into the muzzle until it is shot. `Humanoid.Muzzle` and `IHookView.TryMuzzle` say where the chain begins. If the model is missing, `Style.StandInFor` still lends him the hunter's, whose left forearm shrinks to nothing behind the launcher of `veteran_gear.py`. The hook in flight is still drawn by `Chains`, with a grapnel and links of its own: `grapnel` and `chain_piece` are there for it.
+- **His gear** is made by `tools/unity/veteran_gear.py`: rapier, sheath, and the launcher for a borrowed body. Beside his own iron arm every weapon at the hip hangs lower and closer, with the hilt before the barrel (`BesideIron`), and the launcher is carried further out (`HangsMore`, `TuckedMore`, `StoopsMore`). These numbers belong together: `VeteranTests` measures hilt and sheath against barrel and drum at every pace and in a stoop.
+- **His lines are not recorded yet:** `story_veteran` and the five `say_*_hail_veteran`, in the list of `SoundTests`, and four `taunt_*_veteran_1`.
 
 **Saves.** `FilePersistence` keeps a world in a folder. A dead character is saved as a `CharacterSave` whose `Death` is set. Keep that file: it is what stops the token from opening the character again.
 
@@ -268,6 +279,8 @@ The table above is that of the four callings of before. Since then, each calling
 |---|---|---|---|---|---|
 | Careful, first attempt | 70% | 59% | 47% | 40% | 23% |
 | Practised | 92% | 80% | 74% | 65% | 45% |
+
+The Veteran came later. With 300 fights for each beast he wins 51% of careful first attempts alone and 81% of practised ones: 73 and 93% against the hound, 31 and 76% the Widow, 50 and 89% the Warden, 50 and 59% the Voice, 50 and 87% the Saint. In the place of the soldier a company of four wins 65 of 100 fights and not 73, and in the place of the merchant 72. In whole nights among the packs, alone and careful, he lives as often as the soldier: 100, 78 and 73 of 100 in steps II to IV, against 100, 71 and 72, and 96, 60 and 24 for a cook. For bots his hook is worth little more than it costs. They shoot it at the right moment and do nothing clever with it.
 
 | Careful companies | Won | Falls |
 |---|---|---|
@@ -325,6 +338,7 @@ A server without a screen, for a world that stays open:
 | `motion.ts`, then `characters.py` | `Art/Characters`: people, the hound and their motion. The clips as FBX, for an animation program, go to `Reference/Motion`, outside of what Unity imports |
 | `professor.py` | The Professor: `professor.fbx`, her entries in `rigs.json` and `avatars.json`, and her three pictures. Run it after `characters.py`. See `docs/ASSET_PIPELINE.md` |
 | `fiends.py` | The small demons of the night: `ribling`, `murmur_shroud`, `murmur_drowned` and `crawler`, each with three levels, its entries in `rigs.json` and `avatars.json`, and four pictures. Run it after `characters.py`. See `docs/ASSET_PIPELINE.md` |
+| `veteran.py` | The Veteran: `veteran.fbx`, his entries, his three pictures, and `grapnel` and `chain_piece` in `Gear`. Run it after `characters.py`. See `docs/ASSET_PIPELINE.md` |
 | `gear.py` | `Art/Characters/Gear`: tools and burdens of the town, scabbards and straps. Run it after `characters.py`, since the straps are fitted to the clothes |
 | `textures.ts`, then `materials.ts` | `Art/Textures` and `Art/materials.json` |
 | `../../unity/Tools/ClipAudit/audit.py` | Nothing. Measures clipping between all that is drawn and fails above its limits. Run it after every change to placements, meshes or solids |
@@ -455,6 +469,7 @@ Nothing here uses the Animator of Unity. A motion system in plain C# works out e
 |---|---|
 | `Game/Characters/Motion` | The motion system. No `UnityEngine`. Start with `Human/Humanoid.cs` and `Beasts/Hound.cs` |
 | `Game/Characters/Motion/Acts` and `Beasts` | Every blow and every warning, written as key poses |
+| `Human/Humanoid.Fence.cs`, `.OneArm.cs`, `.Hook.cs` | Fencing on guard, a body with a launcher for a left forearm, and what it does with the hook |
 | `Game/Characters/View` | `CharacterFactory`, `CharacterView`, weapons in the hand |
 | `Editor/Characters` | Import rules, materials, weapons, prefabs, and the gallery |
 
@@ -462,9 +477,13 @@ Nothing here uses the Animator of Unity. A motion system in plain C# works out e
 
 - **The server's act and time are the truth.** A new act shows at once. Only the gap to the old motion is eased, in place and in speed.
 - **Blows** are key poses in the order warning, landing, recovery. `Blow.Weight` puts the hips behind them: back, then ahead and down. The end is held, a little past its last pose first, and the way home falls into the time after the blow. Hips lead, the head and an empty hand come last (`Overlap`). Their lengths come from `Weapons` and `Moves` in the rules, so a changed number there moves the animation with it. Lengths are shares of body height.
+- **A rapier is fenced with** (`Acts/RapierBlows.cs`), by whoever holds one. The hand never goes back before a thrust: the arm is stretched, then the front foot goes out, and the back foot stays (`Blow.Stay`) and is only drawn along when its leg is straight. A hand that is to be straight is written further away than the arm reaches. In a fleche the legs run under the blow (`Blow.RunsFrom`). On guard below 2 m/s there is no walk: the feet step in the stance, and the one that is nearer to where he goes sets out first (`FootFrame.Lead`). A parry goes to one side and then to the other. `FencingTests` measures what a master would look at: elbow, knees, lean, what moves first.
+- **One arm** (`Style.HasHook`): over everything that is written for two hands, `OneArm` puts the launcher where its weight lets it be: hanging, tucked in on the run, at the hip in a fight, across the knee when he kneels. What others carry in two hands or in the left one goes into the right hand or on the right shoulder. The lamp hangs at the belt. The bone of the left forearm is turned so that the drum lies on top or outside: once in a frame by `Harness`, before the fist looks for the crank. `Seat` only reads afterwards where the arm has ended, and must turn nothing. It takes for granted that the drum looks ahead when the model stands at rest.
+- **The hook** needs two things that no act tells: `HookOut` and `HookTaut` of a frame. While it is out he stands behind it, against a taut chain he sits down into it, and when it is home he turns the crank with the fist that holds the blade, until anything else happens. His own launcher lies across the breast for that, and the blade runs beside the barrel (`Lap`, `BladeBy`). When he is hauled there is no gait: both legs hang behind him and clear of the ground (`Trail`). `Press` says how much of a crowd he walks into (`Session/Scene/Jostle.cs`), and he goes in with the left shoulder ahead.
 - **Falls** depend on the side and the strength of the blow (`Human/Falls.cs`), and so does the way up. A stagger is a layer over whatever else the body does (`Reel`). `Hurt` may come shortly before the act or shortly after it.
 - **The town** is drawn as the rules send it. `Works` in `Human/Burdens.cs` holds a movement for every `Pastime`, and `Burdens` says how each `TownProp` is carried. Their meshes, and the leather in which weapons hang, come from `tools/unity/gear.py`. Children (looks 60 to 65) are grown models at 62 to 75%, with larger heads.
 - **The Professor** has her spell, the change of her aura and the stance of the shadow in `Acts/Arts.cs` and `Human/Humanoid.Arts.cs`. The light leaves her hands at `Arts.Leaves` of the spell, and the shadow breaks out of her at `Arts.Breaks` of the change. `CharacterState.shadow` should rise from 0 to 1 over "turn_shadow" and fall again over "turn_light". It bends her, changes her walk, and lets the dark climb from the hem to the hat (`NightShade` in `NightSurface.hlsl`). `View/ShadowCoat.cs` gives her and her things materials of their own for as long as any of it shows. The gallery has a slider for it.
+- **Cloth** (`Solve/Cloth.cs`) is pushed out of the legs to the side on which it hangs. For whoever lies that side may be the one below. Between a body and the ground there is often no place that suits both, so cloth on somebody who lies or kneels still is let come to rest within a second (`Hush`). A sheath beside whoever lies turns past the leg (`BesideLegs`).
 - **Feet** are held where they land, and follow the ground of `IWorldView.Surface`.
 - **`CharacterView.Struck(from, strength)`** makes a body give way to the side from which it was hit. Without it the view guesses from the health that is lost.
 - **To look at everything:** build, then choose Long Night > Characters > Gallery and press Play.
@@ -488,7 +507,7 @@ Nothing here uses the Animator of Unity. A motion system in plain C# works out e
 
 Mono here is 6.8 from Ubuntu, a near relative of the one in Unity. Its operators on `Vector3` and `Quaternion` are slow, so the innermost loops (`Solver.Solve`, `Cloth`, `Turn.Blend`) are written out in single numbers. Shared among eight threads, and with about 1,500 bones to set, the main thread should need 0.8 to 1.2 ms for the last row. **That is an estimate. Nothing has been measured in Unity.**
 
-Tests, with the real skeletons and clips: feet that carry weight stand still, blows land while the server counts them, no blade passes through its owner, nothing jumps, every act and prop of the rules is drawn, and no garbage is made.
+Tests, with the real skeletons and clips: feet that carry weight stand still, blows land while the server counts them, no blade passes through its owner, nothing jumps, a fencer fences, one arm does the work of two, every act and prop of the rules is drawn, and no garbage is made.
 
     dotnet test unity/Tests/Motion
 
@@ -503,6 +522,6 @@ A recorded clip as it lies in the file: `Strips --clip <motion.bytes> /tmp/strip
 
 How deep anything lies in anything else is measured by `unity/Tools/ClipAudit/People`.
 
-The exporter needs `<name>.rig.glb` of `soldier`, `merchant`, `farmer`, `cook`, `marrow` and `saint` as well, and `professor.rig.glb` with `professor.reference.png`. `tools/unity/cloth.py` says which clothes swing.
+The exporter needs `<name>.rig.glb` of `soldier`, `merchant`, `farmer`, `cook`, `marrow` and `saint` as well, `professor.rig.glb` with `professor.reference.png`, and `veteran.glb`. `tools/unity/cloth.py` says which clothes swing.
 
 **Not run in a real Unity editor:** the import rules, the materials, the prefabs, the gallery and `CharacterView`. They compile against the assemblies of Unity 6000.3.

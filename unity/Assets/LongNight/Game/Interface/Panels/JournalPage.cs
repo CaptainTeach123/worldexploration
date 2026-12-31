@@ -173,6 +173,11 @@ namespace LongNight.Interface
                 right.Add(Ui.Text("Your craft", "heading fell")); right.Add(Ui.Text(Words.Strength(s.Self), "epithet"));
                 foreach (string t in Words.CraftLines) right.Add(Ui.Text(Words.WithKeys(t, _context.KeyName), "perk"));
             }
+            if (s.Self.HasHook)
+            {
+                right.Add(Ui.Text("Your craft", "heading fell"));
+                foreach (string t in HookWords.Lines) right.Add(Ui.Text(Words.WithKeys(t, _context.KeyName), "perk"));
+            }
             right.Add(Ui.Text("The company", "heading fell"));
             foreach (PartyMember m in s.Party) right.Add(Ui.Text(m.Id == s.Self.Id ? $"{m.Name}, {Callings.Get(m.Calling).Name.ToLowerInvariant()}, which is you" : Words.Mate(m, (int)GameMath.Distance(m.X, m.Z, s.Self.Body.X, s.Self.Body.Z)), "perk"));
             Body.Add(Ui.Box("columns", left, right));

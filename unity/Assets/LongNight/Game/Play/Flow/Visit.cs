@@ -42,6 +42,7 @@ namespace LongNight.Play
         private readonly Heralds _heralds;
         private readonly Feedback _feedback;
         private readonly Auras _auras;
+        private readonly Chains _chains;
         private readonly Lines _lines;
         private readonly Picture _picture;
         private readonly IntentMaker _intent = new IntentMaker();
@@ -74,6 +75,7 @@ namespace LongNight.Play
             _heralds = new Heralds(tools.Veils, _stage, tools.Marks, tools.Input);
             _feedback = new Feedback(_stage, tools.Camera, tools.Marks, tools.Input, tools.Sound);
             _auras = new Auras(_stage, tools.Camera, tools.Input, tools.Assets.Material("veil"));
+            _chains = new Chains(_stage, tools.Camera, tools.Input, tools.Assets);
             _lines = new Lines(_stage.Root, tools.Assets);
             _picture = new Picture(_stage.Root);
             _groundAt = p => tools.World.Surface(p, out _);
@@ -161,6 +163,7 @@ namespace LongNight.Play
             _feedback.Step(_session, PhaseOf(s) == DayPhase.Night || _session.View.Y > 88, dt);
 
             StepCraft(up, dt);
+            StepHook(up, dt);
             _target = up ? Targets.ToUse(_session.Remotes, _session.View, _intent.Yaw) : null;
             Look(player, beast, up, dt);
             StepWhisper(dt);
@@ -181,7 +184,7 @@ namespace LongNight.Play
             _t.Interface.Close();
             _intent.Clear(); _aimed = false; _belt = 0;
             _danger.Reset(); _pack.Reset(); _feedback.Reset(); _trophies.Clear();
-            _auras.Clear(); _wish = null; _patient = null;
+            _auras.Clear(); _chains.Clear(); _wish = null; _patient = null;
             _t.Veils.ClearAll();
         }
 
@@ -198,6 +201,7 @@ namespace LongNight.Play
             _t.Veils.ClearAll();
             _picture.Dispose();
             _auras.Dispose();
+            _chains.Clear();
             _town?.Dispose();
             _stage.Dispose();
             _session.Dispose();

@@ -15,6 +15,8 @@ namespace LongNight.Rules
         Ribling, Snuffer, Gleaner, Reeve, Sexton, Find,
         /// <summary>A shade that walks and speaks like a person. See <see cref="FiendNature.KindOf"/>.</summary>
         Murmur,
+        /// <summary>The hook of a Veteran while it is out. <see cref="EntityState.Look"/> is the player at the other end of the chain, and <see cref="EntityState.Target"/> whom it has hold of, or 0.</summary>
+        Hook,
     }
 
     /// <summary>What everyone nearby is told about one thing. Fields that do not apply are null.</summary>
@@ -83,9 +85,11 @@ namespace LongNight.Rules
         public double MaxMana => Callings.Get(Body.Calling).Mana;
         /// <summary>Null for everybody but a Professor.</summary>
         public AuraKind? Aura => Body.Calling == CallingId.Professor ? Body.Aura : (AuraKind?)null;
-        /// <summary>Seconds until she can cast again, and until her aura can change again.</summary>
+        /// <summary>Seconds until she can cast again, or until a Veteran can shoot his hook again, and until her aura can change again.</summary>
         public double SpellWait { get; internal set; }
         public double AuraWait { get; internal set; }
+        /// <summary>Whether they have a hook on a chain. <see cref="SpellWait"/> is its wait then.</summary>
+        public bool HasHook => Callings.Get(Body.Calling).HasHook;
         /// <summary>How many spells and changes of aura the server has answered on this visit, refused ones too. Prediction needs it.</summary>
         public int Answered { get; internal set; }
         /// <summary>What the whole company has learned so far.</summary>

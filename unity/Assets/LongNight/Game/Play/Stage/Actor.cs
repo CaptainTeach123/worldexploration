@@ -16,7 +16,8 @@ namespace LongNight.Play
         public string? prop;
         public double actTime;
         public WeaponId? weapon;
-        public bool lantern, crouching, talking, alert;
+        public bool lantern, crouching, talking, alert, hookOut, hookTaut;
+        public float press;
     }
 
     /// <summary>Somebody on the stage: a player, a townsperson or a beast.</summary>
@@ -73,7 +74,7 @@ namespace LongNight.Play
             var state = new CharacterState
             {
                 position = Position, yaw = f.yaw, velocity = f.velocity, act = f.act, actTime = (float)shown, weapon = f.weapon?.Name() ?? "", prop = f.prop,
-                lantern = f.lantern, alert = f.alert, talking = f.talking, crouching = f.crouching, health = f.health, shadow = f.shadow, lookAt = f.lookAt,
+                lantern = f.lantern, alert = f.alert, talking = f.talking, crouching = f.crouching, health = f.health, shadow = f.shadow, lookAt = f.lookAt, hookOut = f.hookOut, hookTaut = f.hookTaut, press = f.press,
             };
             _view.Show(state, (float)bodyTime);
             StepLamp(f, dt);
@@ -98,6 +99,9 @@ namespace LongNight.Play
         public void Veil(bool body, bool eyes) => (_view as IShadeView)?.Veil(body, eyes);
         /// <summary>Somewhere in its body, from the hips at 0 to the head at 1.</summary>
         public Vector3 Inside(float k) => _view is IShadeView v ? v.Inside(k) : Position + Vector3.up;
+
+        /// <summary>Where the chain of a Veteran leaves his arm.</summary>
+        public Vector3 Muzzle(float yaw) => _view is IHookView v && v.TryMuzzle(out Vector3 at) ? at : Position + Vector3.up * 1.25f + Quaternion.Euler(0, yaw, 0) * new Vector3(-0.2f, 0, 0.5f);
 
         public void Struck(Vector3 from, float strength) => (_view as IBodyView)?.Struck(from, strength);
 
@@ -126,7 +130,7 @@ namespace LongNight.Play
             if (f.weapon is WeaponId w && Names.Actions.TryParse(f.act, out ActionId action) && Weapons.Get(w).AttackFor(action) is Attack a && !Weapons.Get(w).Ranged)
             {
                 cutting = ActTime > a.Windup - 0.05 && ActTime < a.Windup + a.Active + 0.05;
-                length = w == WeaponId.Spear ? 1.5f : w == WeaponId.Axe ? 0.78f : w == WeaponId.Knife ? 0.38f : 0.9f;
+                length = w == WeaponId.Spear ? 1.5f : w == WeaponId.Axe ? 0.78f : w == WeaponId.Knife ? 0.38f : w == WeaponId.Rapier ? 1.0f : 0.9f;
             }
             _trail.Step(_view.Weapon, length, cutting && !Clock.IsHeld);
         }

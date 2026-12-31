@@ -28,6 +28,7 @@ namespace LongNight.Play
             {
                 Vector3 at = player + Vector3.up * 1.2f;
                 if (act == ActionId.Light1 || act == ActionId.Light2) _t.Sound.Play(ranged ? "gear_rattle" : "swing", at);
+                else if (act == ActionId.Riposte) _t.Sound.Play("riposte_thrust", at);
                 else if (act == ActionId.Heavy) _t.Sound.Play(ranged ? "gear_rattle" : "swing_heavy", at);
                 else if (act == ActionId.Dodge)
                 {
@@ -120,7 +121,7 @@ namespace LongNight.Play
             {
                 snapshot = s, cycle = _session.Cycle, stamina = _session.Body?.Stamina ?? 0, prompt = up ? prompt : null, belt = _belt, tracks = _tracks, gamepad = _t.Input.Gamepad, dt = dt,
                 chosen = up && IsChosen(s),
-                boss = fight ? Species.Of(_danger.Beast!.Value).Name : leader != null ? FiendNature.Of(FiendKind.Reeve).Name : null, bossHealth = (float)((fight ? beast : leader)?.State.Health ?? 0), patient = _patient?.State.Name, patientId = _patient?.Id ?? 0, canMendPatient = _patient != null && Words.CanMend(_patient.State), bossWord = !fight && leader != null ? "" : beast != null && beast.State.Bare ? "Laid bare" : "",
+                boss = fight ? Species.Of(_danger.Beast!.Value).Name : leader != null ? FiendNature.Of(FiendKind.Reeve).Name : null, bossHealth = (float)((fight ? beast : leader)?.State.Health ?? 0), patient = _patient?.State.Name, patientId = _patient?.Id ?? 0, canMendPatient = _patient != null && Words.CanMend(_patient.State), riposte = _session.Body?.Riposte ?? 0, hasQuarry = _quarry != null, bossWord = !fight && leader != null ? "" : beast != null && beast.State.Bare ? "Laid bare" : "",
             });
             if (_t.Settings.ShowsMeasure && Time.frameCount % 20 == 0) hud.Measure(Measure()); else if (!_t.Settings.ShowsMeasure) hud.Measure(null);
         }
@@ -162,7 +163,7 @@ namespace LongNight.Play
         {
             _frameTime = Mathf.Lerp(_frameTime, Time.smoothDeltaTime, 0.5f);
             Prediction? p = _session.Prediction;
-            return $"{1 / Mathf.Max(0.0001f, _frameTime):0} pictures a second, {_frameTime * 1000:0.0} ms\nanswer in {_session.Ping:0} ms, {p?.Pending ?? 0} steps ahead\n{p?.Corrections ?? 0} corrections, last {(p?.Error ?? 0) * 100:0.0} cm\n{_session.Remotes.Count} things near{(Application.isEditor ? "\nF2 out on the road (Shift: back into the city)\nF6 night, F7 a wave (Shift: the third), F8 first light, F9 whole again\nF4 a swarm, twice as many each time (Shift: send them away)" : "")}\nat {_session.View.X:0}, {_session.View.Y:0}, {_session.View.Z:0}, {_place}";
+            return $"{1 / Mathf.Max(0.0001f, _frameTime):0} pictures a second, {_frameTime * 1000:0.0} ms\nanswer in {_session.Ping:0} ms, {p?.Pending ?? 0} steps ahead\n{p?.Corrections ?? 0} corrections, last {(p?.Error ?? 0) * 100:0.0} cm\n{_session.Remotes.Count} things near{(Application.isEditor ? "\nF2 out on the road (Shift: back into the city)\nF6 night, F7 a wave (Shift: the third), F8 first light, F9 whole again, F10 a great beast\nF4 a swarm, twice as many each time (Shift: send them away)" : "")}\nat {_session.View.X:0}, {_session.View.Y:0}, {_session.View.Z:0}, {_place}";
         }
 
         /// <summary>The trophy comes when the dust has settled, and never during a fight.</summary>

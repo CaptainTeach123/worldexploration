@@ -110,6 +110,9 @@ namespace LongNight.Rules
             w.Field("tempo", b.Tempo); w.Field("hemmed", b.Hemmed); w.Field("dim", s.IsDim); w.Field("full", s.MaxHealth); w.Field("xp", s.Experience);
             w.Field("boon", (int)b.Boons); w.Field("owed", s.Owed); w.Field("mend", s.Mending); w.Optional("ebb", s.TimeLeft);
             if (s.Aura != null) { w.Field("aura", s.Aura.Value.Name()); w.Field("mana", s.Mana); w.Field("spellWait", s.SpellWait); w.Field("auraWait", s.AuraWait); }
+            else if (s.SpellWait > 0) w.Field("spellWait", s.SpellWait);
+            if (b.Riposte > 0) w.Field("riposte", b.Riposte);
+            if (b.HookOut > 0 || b.HookHolds != 0) { w.Field("hookX", b.HookX); w.Field("hookY", b.HookY); w.Field("hookZ", b.HookZ); w.Field("hookYaw", b.HookYaw); w.Field("hookOut", b.HookOut); w.Field("hookHolds", b.HookHolds); }
             if (s.Answered > 0) w.Field("answered", s.Answered);
             w.Field("spared", s.IsSpared); w.Field("lost", s.IsOverlooked); w.Field("pact", s.IsUnderPact); w.Field("rest", s.IsResting);
             WriteBelongings(s, w);

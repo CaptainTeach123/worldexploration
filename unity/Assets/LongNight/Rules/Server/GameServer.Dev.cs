@@ -107,6 +107,7 @@ namespace LongNight.Rules
         private void Teleport(ServerPlayer p, double x, double z)
         {
             Body b = p.Body;
+            DropHook(p);
             b.X = x; b.Z = z; b.Y = Physics.GroundHeight(x, z) + 0.2; b.VelocityX = b.VelocityZ = 0;
             FocusOnPlayers();
         }

@@ -73,6 +73,7 @@ namespace LongNight.Rules
             Townsperson? n = TraderFor(p, trader);
             if (n == null || !Shops.Sells(n.Info.Shop!.Value, p.CallingId, goods)) return;
             if (goods.IsWeapon && Array.IndexOf(p.Weapons, goods.Weapon) >= 0) { Toast(p, "You have no need of another."); return; }
+            if (goods.IsWeapon && p.Calling.WhyNotBear(goods.Weapon) is string no) { Toast(p, no); return; }
             if (!goods.IsWeapon && Room(p, goods.Item) <= 0) { Toast(p, "You can carry no more of that."); return; }
             if (!p.Pack.TryTake(ItemId.Coin, Prices.Buy(goods, DealWith(p, n)))) { Toast(p, "Not enough coin."); return; }
             if (goods.IsWeapon) TakeUp(p, goods.Weapon); else Gain(p, goods.Item, Prices.Lot(goods));

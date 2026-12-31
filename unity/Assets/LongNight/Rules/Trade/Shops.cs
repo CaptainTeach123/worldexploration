@@ -12,7 +12,7 @@ namespace LongNight.Rules
         private static readonly Goods[][] Common =
         {
             new Goods[] { ItemId.Bandage, ItemId.Salt, ItemId.Rowan, ItemId.Silver, ItemId.Oil },
-            new Goods[] { WeaponId.Spear, WeaponId.Axe, WeaponId.Crossbow, ItemId.Bolt, ItemId.Tripwire },
+            new Goods[] { WeaponId.Spear, WeaponId.Axe, WeaponId.Crossbow, ItemId.Bolt, ItemId.Tripwire, WeaponId.Rapier },
             new Goods[] { ItemId.Bread, ItemId.Turnip, ItemId.Pork, ItemId.Wood, ItemId.Oil, ItemId.Bell },
             new Goods[] { ItemId.Bread, ItemId.Bandage, ItemId.Oil, ItemId.Salt, ItemId.Wood },
         };

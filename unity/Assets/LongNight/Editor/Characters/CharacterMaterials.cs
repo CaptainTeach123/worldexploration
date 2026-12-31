@@ -15,7 +15,10 @@ namespace LongNight.Editor.Characters
     public static class CharacterMaterials
     {
         public const string Weave = CharacterPaths.Materials + "weave.png";
-        public static readonly string[] Bodies = { "soldier", "merchant", "farmer", "cook", "professor", "hunter", "townsman", "townswoman", "guard", "voice", "warden", "marrow", "saint" };
+        public static readonly string[] Bodies = { "soldier", "merchant", "farmer", "cook", "professor", "veteran", "hunter", "townsman", "townswoman", "guard", "voice", "warden", "marrow", "saint" };
+
+        /// <summary>A thing that comes from a body, as the grapnel does, is painted on the picture of that body.</summary>
+        public static bool IsBody(string name) => System.Array.IndexOf(Bodies, name) >= 0;
 
         /// <summary>The small demons of the night, made by tools/unity/fiends.py. Each has a fourth picture, of what glows: eyes, and the cracks of the drowned one.</summary>
         public static readonly string[] Fiends = { "ribling", "murmur_shroud", "murmur_drowned", "crawler" };
@@ -44,7 +47,7 @@ namespace LongNight.Editor.Characters
             ["straw"] = (new Color(0.27f, 0.185f, 0.08f), 0, 0.22f), ["page"] = (new Color(0.55f, 0.50f, 0.39f), 0, 0.18f), ["leaf"] = (new Color(0.055f, 0.085f, 0.035f), 0, 0.30f), ["water"] = (new Color(0.018f, 0.024f, 0.026f), 0, 0.94f),
         };
 
-        [BuildStep(300, "Characters: materials", Version = 8, Optional = true)]
+        [BuildStep(300, "Characters: materials", Version = 9, Optional = true)]
         public static IEnumerator Run()
         {
             CharacterPaths.Make(CharacterPaths.Materials); MakeWeave(); Shader shader = Shader.Find("LongNight/Surface"); if (shader == null) shader = Shader.Find("HDRP/Lit");

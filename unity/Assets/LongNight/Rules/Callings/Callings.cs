@@ -81,6 +81,21 @@ namespace LongNight.Rules
                 },
                 new[] { WeaponId.Knife },
                 new Inventory { { ItemId.Coin, 60 }, { ItemId.Wood, 1 }, { ItemId.Bandage, 1 }, { ItemId.Bread, 2 }, { ItemId.Oil, 1 }, { ItemId.Yarrow, 2 } }) { Health = 80, Breath = 85, Mana = Healing.ManaMax, Might = 0.65, Guard = 1.2, ParryTime = 0.18, Effort = 1.1 },
+            new Calling(CallingId.Veteran, "Veteran", "She cut where you told her to.",
+                new[]
+                {
+                    "Thirty-one years a Warden, and the last nine of them teaching recruits which end to hold. One of them was called Ysolde. One winter, at the toll bridge, something in the river took you by the left hand and did not mean to give it back. She was nineteen, and she had a hatchet. She has never asked whether she did right, and you have never told her.",
+                    "Harrow built what hangs there now: a drum, thirteen yards of thin chain, and a grapnel that was meant for wells. It does not hold a cup. Last week you saw the captain greasing her boots for the north road, with a gate to keep and nobody to keep it for her. So you are going instead, in her boots. She can be angry when you are back.",
+                },
+                new[]
+                {
+                    "A hook on a chain where the left arm was. It drags small things to him, and what is too heavy to come fetches him",
+                    "Fences with a rapier. Turn a blow aside, and the next thrust comes at once and bites deeper",
+                    "Bears more than anybody, and shoulders a way through those who would hold others",
+                    "One hand: no crossbow and no spear, and no blow of his that shakes anything large",
+                },
+                new[] { WeaponId.Rapier },
+                new Inventory { { ItemId.Coin, 50 }, { ItemId.Wood, 1 }, { ItemId.Bandage, 2 }, { ItemId.Bread, 2 }, { ItemId.Oil, 1 } }) { Health = 130, Breath = 95, Hide = 0.9, Guard = 1.15, Push = 1.5, HasHook = true },
         };
 
         public static Calling Get(CallingId id) => All[(int)id];

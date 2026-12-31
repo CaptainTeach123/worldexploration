@@ -31,6 +31,9 @@ namespace LongNight.Interface
         public int patientId;
         /// <summary>That companion has a wound that a spell can close.</summary>
         public bool canMendPatient;
+        /// <summary>Seconds for which the next thrust still answers a parry, predicted, and whether a hook would find somebody now.</summary>
+        public double riposte;
+        public bool hasQuarry;
         /// <summary>A pack wants the player.</summary>
         public bool chosen;
         public float dt;
@@ -336,7 +339,8 @@ namespace LongNight.Interface
         private void StepCrafts(SelfState self, in HudFrame f)
         {
             bool has = self.MaxMana > 0;
-            _crafts.Show(has); _manaBox.Show(has);
+            _crafts.Show(has || self.HasHook); _manaBox.Show(has);
+            if (self.HasHook) { StepHook(self, f); return; }
             if (!has) return;
             _mana.Tone(self.Aura == AuraKind.Shadow ? Dark : Strength);
             _mana.Set((float)(self.Mana / self.MaxMana), 0, f.dt * 2);
@@ -348,7 +352,24 @@ namespace LongNight.Interface
             for (int i = 0; i < _craft.Length; i++)
             {
                 _craftKeys[i].Say(KeyName(_craft[i].Action)); _craftTexts[i].Say(_craft[i].Text);
-                _craftTexts[i].parent.EnableInClassList("craft-waits", !_craft[i].IsReady);
+                _craftTexts[i].parent.EnableInClassList("craft-waits", !_craft[i].IsReady); _craftTexts[i].parent.Show(true);
+            }
+        }
+
+        /// <summary>The same place for a Veteran: his hook with what it waits for, and the riposte for as long as it is open.</summary>
+        private void StepHook(SelfState self, in HudFrame f)
+        {
+            int key = HookWords.Key(self, f.riposte, f.hasQuarry) * 2 + (f.gamepad ? 1 : 0);
+            if (key == _craftShown && Time.frameCount % 60 != 0) return;
+            _craftShown = key;
+            HookWords.Crafts(self, f.riposte, f.hasQuarry, _craft);
+            for (int i = 0; i < _craft.Length; i++)
+            {
+                VisualElement box = _craftTexts[i].parent;
+                box.Show(_craft[i].Text.Length > 0);
+                if (_craft[i].Text.Length == 0) continue;
+                _craftKeys[i].Say(KeyName(_craft[i].Action)); _craftTexts[i].Say(_craft[i].Text);
+                box.EnableInClassList("craft-waits", !_craft[i].IsReady); _craftTexts[i].EnableInClassList("ember", i > 0);
             }
         }
         private int _craftShown = -1;

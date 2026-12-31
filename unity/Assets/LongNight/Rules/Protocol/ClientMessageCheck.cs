@@ -27,6 +27,7 @@ namespace LongNight.Rules
                 case GiveMessage m: return m.To >= 0 && IsKnown(m.Item);
                 case CastMessage m: return m.Target >= 0;
                 case AuraMessage m: return m.To == AuraKind.Mending || m.To == AuraKind.Shadow;
+                case HookMessage m: return IsFinite(m.Yaw);
                 case EquipMessage m: return IsKnown((int)m.Weapon, Names.Weapons.All.Count);
                 case WearMessage m: return AreValid(m);
                 case RiteMessage m: return m.Trophy == null || IsKnown((int)m.Trophy, Names.Trophies.All.Count);

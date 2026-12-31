@@ -5,7 +5,7 @@ using static LongNight.Rules.TrophyId;
 namespace LongNight.Rules
 {
     /// <summary>
-    /// Twenty-five trophies. None is a plain bonus to a number: each changes what its owner can dare. They cannot be sold,
+    /// Thirty trophies. None is a plain bonus to a number: each changes what its owner can dare. They cannot be sold,
     /// traded or given, because they were never goods. What they do is in <see cref="Charms"/>.
     /// </summary>
     public static class Trophies
@@ -33,6 +33,9 @@ namespace LongNight.Rules
             new Trophy(HoundProfessor, "The Long Leash",
                 "It was wound three times round the hound’s neck, and somebody had gnawed it through from the inside of the gate. You coiled it up out of habit, and since then you always know where the others are.",
                 "Whoever you healed last with your spell stays within your mending aura, as far as 30 paces away.", "It reaches 60 paces.", 30, 60),
+            new Trophy(HoundVeteran, "The Kennel Chain",
+                "Eleven links of it still hung from the collar, and the last had been bitten through from the inside. You let Harrow splice it on to your own, and he would not touch it with his bare hands.",
+                "Whatever your hook takes hold of forgets everybody else, and for 6 seconds it hunts only you.", "It hunts only you for 10 seconds.", 6, 10),
 
             new Trophy(MarrowSoldier, "The Widow’s Net",
                 "She had been mending it for two hundred years, for a husband who would need it in the morning. The last knot was still wet when you took it from her.",
@@ -49,6 +52,9 @@ namespace LongNight.Rules
             new Trophy(MarrowProfessor, "The Widow’s Thread",
                 "She closed the shirts of drowned men with it, and each stitch pulled the next one tight. It is still wet, and it has never once been tangled.",
                 "When your spell closes a wound, the thread runs on: of the others within 8 paces of them, the one most hurt is mended half as much.", "They are mended just as much.", 0.5, 1),
+            new Trophy(MarrowVeteran, "The Hand She Kept",
+                "It was yours, and it was in her sleeve, and it had been kept a good deal better than you have kept the other one. You put it back in the river, and only the ring came home.",
+                "While your hook hauls you to something, nothing can touch you.", "Nor for a second and a half after you have arrived.", 0, 1.5),
 
             new Trophy(WardenSoldier, "Splinter of the Ninth Stone",
                 "The ninth stone was the one that never moved, and the others were set round it to learn how. This piece was in the Warden’s shoulder, and had been for longer than the road has had a name.",
@@ -65,6 +71,9 @@ namespace LongNight.Rules
             new Trophy(WardenProfessor, "Briar of the Boundary",
                 "It grew round the Warden’s wrist like a bracelet, and none of your books has a page for it. At night it creeps after you over stone floors, always on the side where your shadow falls.",
                 "While you are your own shadow, briars creep within 5 paces of you, and beasts wade through them at less than half their pace.", "They creep 8 paces from you.", 5, 8),
+            new Trophy(WardenVeteran, "A Peg of Heart Oak",
+                "Harrow asked for good wood to seat the drum in, and this was what you had in your pocket. Since then the harness has not moved on your shoulder, and on some mornings it has a leaf.",
+                "Once your riposte has landed, no blow throws you off balance for 4 seconds. It still hurts.", "You stand firm for 7 seconds.", 4, 7),
 
             new Trophy(VoiceSoldier, "Tam’s Answer",
                 "Among the voices that came out of it at the end was one that you knew, and it did not ask to be let in. It said that the gate had been well kept.",
@@ -81,6 +90,9 @@ namespace LongNight.Rules
             new Trophy(VoiceProfessor, "The Name It Never Used",
                 "It had borrowed every voice on the road but one, and when it died there was a single word left over in its throat. It was your name, as your mother said it, and the dark does not know what to answer.",
                 "Nothing can touch you while you turn into your shadow.", "Nor while you turn back.", 1, 2),
+            new Trophy(VoiceVeteran, "The Drill Sergeant",
+                "It had a voice in it that counted, one and two and one and two, and it took you a while to know it for your own of twenty years ago. It counts for you now, very quietly, and it is never late.",
+                "A riposte that lands opens the way for another, which comes just as quickly.", "And that one for a third.", 1, 2),
 
             new Trophy(SaintSoldier, "The Candle Crown",
                 "The antlers broke off in your hands, and the candles on them went on burning. The brothers say that he was a soldier first, and was made a saint for not running.",
@@ -97,6 +109,9 @@ namespace LongNight.Rules
             new Trophy(SaintProfessor, "The Candle That Would Not Light",
                 "One candle of the crown never burned, and he carried it all the same, in case somebody should need the dark. You pressed it between two pages, and now the book is warm.",
                 "When you turn back from your shadow, half of the life that it took from you goes to every companion within 5 paces.", "All of it goes to them.", 0.5, 1),
+            new Trophy(SaintVeteran, "The Empty Sleeve",
+                "He looked at it for a long time, and did not ask his question. Afterwards you found a stitch in it that you had not made, and it has held against everything since.",
+                "While your hook is ready, a blow that would fell you wrecks its chain instead. You keep standing, and it takes 90 seconds to mend.", "It is mended after 45 seconds.", 90, 45),
         };
 
         public static IReadOnlyList<Trophy> All => Table;

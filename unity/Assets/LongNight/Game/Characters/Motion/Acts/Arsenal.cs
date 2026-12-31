@@ -35,6 +35,7 @@ namespace LongNight.Motion
         private static readonly Dictionary<string, Grip> Grips = new Dictionary<string, Grip>
         {
             ["sword"] = new Grip { Name = "sword", CarryHand = V(0.085f, -0.235f, 0.04f), CarryAim = V(0.28f, -0.50f, 0.82f), ReadyHand = V(0.045f, -0.06f, 0.12f), ReadyAim = V(0.16f, 0.93f, -0.32f), GuardHand = V(0.0f, -0.06f, 0.22f), GuardAim = V(-0.86f, 0.42f, 0.28f), StowJoint = "Hips", StowAt = V(-0.02f, 0.565f, 0.045f), StowAim = V(-0.30f, -0.72f, -0.62f), StowEdge = V(0, -0.65f, 0.75f), StowReach = V(-0.21f, -0.20f, 0.19f), Tip = 0.93f, Butt = 0.11f },
+            ["rapier"] = new Grip { Name = "rapier", CarryHand = V(0.085f, -0.235f, 0.04f), CarryAim = V(0.22f, -0.46f, 0.86f), ReadyHand = V(-0.03f, -0.105f, 0.225f), ReadyAim = V(-0.05f, 0.12f, 0.99f), GuardHand = V(-0.05f, -0.07f, 0.20f), GuardAim = V(-0.42f, 0.78f, 0.46f), StowJoint = "Hips", StowAt = V(-0.02f, 0.565f, 0.045f), StowAim = V(-0.30f, -0.72f, -0.62f), StowEdge = V(0, -0.65f, 0.75f), StowReach = V(-0.21f, -0.20f, 0.19f), Tip = 1.03f, Butt = 0.12f },
             ["knife"] = new Grip { Name = "knife", CarryHand = V(0.075f, -0.225f, 0.05f), CarryAim = V(0.12f, -0.1f, 0.98f), ReadyHand = V(-0.01f, -0.12f, 0.17f), ReadyAim = V(-0.14f, 0.35f, 0.93f), GuardHand = V(-0.03f, -0.05f, 0.21f), GuardAim = V(-0.86f, 0.46f, 0.2f), StowJoint = "Hips", StowAt = V(-0.02f, 0.56f, 0.06f), StowAim = V(-0.12f, -0.86f, -0.5f), StowEdge = V(0, -0.5f, 0.86f), StowReach = V(-0.20f, -0.20f, 0.19f), Tip = 0.4f, Butt = 0.07f },
             ["axe"] = new Grip { Name = "axe", CarryHand = V(0.085f, -0.23f, 0.05f), CarryAim = V(0.20f, 0.22f, 0.95f), ReadyHand = V(0.045f, -0.09f, 0.13f), ReadyAim = V(0.10f, 0.97f, -0.20f), GuardHand = V(0.02f, -0.07f, 0.21f), GuardAim = V(-0.90f, 0.40f, 0.18f), StowJoint = "Spine", StowAt = V(0.055f, 0.575f, -0.02f), StowAim = V(-0.42f, 0.90f, 0), StowEdge = V(-0.9f, -0.42f, 0), StowReach = V(0.01f, -0.10f, -0.10f), Tip = 0.68f, Butt = 0.25f, Fore = -0.18f },
             ["spear"] = new Grip { Name = "spear", CarryHand = V(0.075f, -0.215f, 0.03f), CarryAim = V(-0.05f, 0.30f, 0.95f), ReadyHand = V(0.03f, -0.17f, 0.02f), ReadyAim = V(-0.10f, 0.16f, 0.98f), GuardHand = V(0.02f, -0.15f, 0.14f), GuardAim = V(-0.72f, 0.62f, 0.3f), Tip = 1.5f, Butt = 0.85f, Fore = 0.48f, TwoHanded = true },
@@ -50,11 +51,14 @@ namespace LongNight.Motion
         {
             ["sword"] = Set(new[] { SwordBlows.ShoulderCut(), SwordBlows.WideCut() }, new[] { SwordBlows.Backhand(), SwordBlows.RisingCut() }, new[] { SwordBlows.Cleave(), SwordBlows.Reap() }),
             ["axe"] = Set(new[] { AxeBlows.Hew(), AxeBlows.Fell() }, new[] { AxeBlows.Return() }, new[] { AxeBlows.Split(), AxeBlows.Harvest() }),
+            ["rapier"] = Fencing(Set(new[] { RapierBlows.Lunge() }, new[] { RapierBlows.Remise() }, new[] { RapierBlows.Fleche() })),
             ["knife"] = Set(new[] { KnifeBlows.Slash(), KnifeBlows.Jab() }, new[] { KnifeBlows.Rip() }, new[] { KnifeBlows.Plunge() }),
             ["spear"] = Set(new[] { SpearBlows.Mid(), SpearBlows.High() }, new[] { SpearBlows.Again(), SpearBlows.Low() }, new[] { SpearBlows.Lunge(), SpearBlows.Pin() }),
             ["crossbow"] = Set(new[] { CrossbowBlows.Shot(false) }, new[] { CrossbowBlows.Shot(false) }, new[] { CrossbowBlows.Shot(true) }),
         };
         private static Dictionary<string, Blow[]> Set(Blow[] light, Blow[] second, Blow[] heavy) => new Dictionary<string, Blow[]> { ["light1"] = light, ["light2"] = second, ["heavy"] = heavy };
+
+        private static Dictionary<string, Blow[]> Fencing(Dictionary<string, Blow[]> set) { set["riposte"] = new[] { RapierBlows.Riposte() }; return set; }
 
         /// <summary>Everything that somebody can fight with.</summary>
         public static IEnumerable<string> Weapons => Blows.Keys;
@@ -83,8 +87,8 @@ namespace LongNight.Motion
 
         public static Attack AttackOf(string weapon, string act)
         {
-            Weapon w = Rules.Weapons.Get(weapon switch { "sword" => WeaponId.Sword, "spear" => WeaponId.Spear, "axe" => WeaponId.Axe, "crossbow" => WeaponId.Crossbow, _ => WeaponId.Knife });
-            return act == "light1" ? w.Light : act == "light2" ? w.FollowUp : w.Heavy;
+            Weapon w = Rules.Weapons.Get(weapon switch { "sword" => WeaponId.Sword, "spear" => WeaponId.Spear, "axe" => WeaponId.Axe, "crossbow" => WeaponId.Crossbow, "rapier" => WeaponId.Rapier, _ => WeaponId.Knife });
+            return act == "light1" ? w.Light : act == "light2" ? w.FollowUp : act == "riposte" && w.Riposte != null ? w.Riposte : w.Heavy;
         }
     }
 }

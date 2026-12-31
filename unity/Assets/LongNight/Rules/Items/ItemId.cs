@@ -10,9 +10,9 @@ namespace LongNight.Rules
         Sinew, Claw, Cinder, CoffinIron, GraveCharm,
     }
 
-    public enum WeaponId { Sword, Spear, Axe, Crossbow, Knife }
+    public enum WeaponId { Sword, Spear, Axe, Crossbow, Knife, Rapier }
 
-    public enum CallingId { Soldier, Merchant, Farmer, Cook, Professor }
+    public enum CallingId { Soldier, Merchant, Farmer, Cook, Professor, Veteran }
 
     /// <summary>What goes out from a Professor. The second is the dark side of the first. The third is for one who has given up healing and is not her shadow at present, and no message may ask for it.</summary>
     public enum AuraKind { Mending, Shadow, None }

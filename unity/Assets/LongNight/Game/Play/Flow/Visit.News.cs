@@ -131,6 +131,7 @@ namespace LongNight.Play
             if (e.Sound.StartsWith("say_", StringComparison.Ordinal)) { _t.Sound.Play(e.Sound, at, 1); return; }
             // The player's own strokes are played when they begin, without waiting for the server.
             if (e.Sound == "swing" && e.Cue == null && (at - _stage.Ear).sqrMagnitude < 1.2f * 1.2f) return;
+            if (e.Cue == "hook_shot" && HasHook && (at - _stage.Ear).sqrMagnitude < 2.5f * 2.5f) return;
             string beast = "";
             Remote? near = Targets.NearestBeast(_session.Remotes, new DrawnPose(e.X, e.Y, e.Z, 0), 5, out _);
             near ??= Targets.NearestFiend(_session.Remotes, new DrawnPose(e.X, e.Y, e.Z, 0), 1.6, out _);

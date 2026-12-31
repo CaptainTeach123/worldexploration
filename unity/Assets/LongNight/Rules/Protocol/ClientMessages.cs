@@ -87,6 +87,13 @@ namespace LongNight.Rules
         public AuraKind To { get; }
     }
 
+    /// <summary>A Veteran shoots his hook along a yaw of the rules.</summary>
+    public sealed class HookMessage : ClientMessage
+    {
+        public HookMessage(double yaw) => Yaw = yaw;
+        public double Yaw { get; }
+    }
+
     public sealed class EquipMessage : ClientMessage
     {
         public EquipMessage(WeaponId weapon) => Weapon = weapon;

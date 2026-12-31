@@ -119,6 +119,37 @@ namespace LongNight.Rules
         public const double HerbHeals = 25, HerbTakes = 8, HerbRadius = 5;
     }
 
+    /// <summary>What a blade does that is made for the point. The strokes are in <see cref="Weapons"/>.</summary>
+    public static class Fencing
+    {
+        /// <summary>Seconds after a parry in which the next light stroke is a riposte, and how much harder than an ordinary thrust it hits.</summary>
+        public const double RiposteTime = 0.8, Riposte = 1.6;
+        /// <summary>A little more than most have by their calling, and less than a soldier.</summary>
+        public const double ParryTime = 0.26;
+    }
+
+    /// <summary>The hook of the Veteran. Metres and seconds.</summary>
+    public static class Hooking
+    {
+        /// <summary>The arm is raised for so long before the hook leaves it, and is free again after so long.</summary>
+        public const double Leaves = 0.3, Time = 0.5;
+        public const double Speed = 28, Reach = 12, Breath = 18;
+        /// <summary>What it does by itself, and how it shakes what it takes hold of.</summary>
+        public const double Harm = 5, Stagger = 0.3;
+        /// <summary>Until it can be shot again, and the same when it met nothing.</summary>
+        public const double Wait = 7, WaitMissed = 3.5;
+        /// <summary>So near to its line a body is caught, beyond its own radius.</summary>
+        public const double Width = 0.3;
+        /// <summary>A small one is with him after about so long, this far before him, and off its feet for so long after that.</summary>
+        public const double DragTime = 0.45, Before = 1.5, Sprawl = 0.5;
+        /// <summary>A leader comes so far, in so long, and never nearer than the last.</summary>
+        public const double LeaderComes = 2, LeaderTime = 0.3, LeaderBefore = 1.6;
+        /// <summary>How fast a great beast brings him, for how long at most, and how much room is left between the two.</summary>
+        public const double HaulSpeed = 15, HaulTime = 1.3, HaulBefore = 1.1;
+        /// <summary>It lets go by itself, whatever happens, for instance when nothing more is heard of him.</summary>
+        public const double MostTime = 2.5;
+    }
+
     /// <summary>Encounters with the named beasts.</summary>
     public static class Hunting
     {

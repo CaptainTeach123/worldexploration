@@ -64,7 +64,7 @@ namespace LongNight.Motion.Tests
                     case "strafe": _strafes = true; _speed = N(1, 1.7f); _way = Way(w[1], _way); Play("move", N(2, 1), dt, each); break;
                     case "wait": _speed = 0; Play("move", N(1, 1), dt, each); break;
                     case "face": _face = N(1, 0) * Turn.Pi / 180; _strafes = true; break;
-                    case "on": case "off": bool on = w[0] == "on"; if (w[1] == "lantern") Now.Lantern = on; else if (w[1] == "alert") Now.Alert = on; else if (w[1] == "talk") Now.Talking = on; else if (w[1] == "crouch") Now.Crouching = on; else if (w[1] == "shadow") Now.Shade = on ? 1 : 0; break;
+                    case "on": case "off": bool on = w[0] == "on"; if (w[1] == "lantern") Now.Lantern = on; else if (w[1] == "alert") Now.Alert = on; else if (w[1] == "talk") Now.Talking = on; else if (w[1] == "crouch") Now.Crouching = on; else if (w[1] == "shadow") Now.Shade = on ? 1 : 0; else if (w[1] == "hook") Now.HookOut = on; else if (w[1] == "taut") Now.HookTaut = on; else if (w[1] == "press") Now.Press = on ? N(2, 1) : 0; break;
                     case "look": Now.HasLookAt = true; Now.LookAt = Now.Place + Vector3.Transform(new Vector3(0, N(2, 1.6f), 4), Turn.Yaw(N(1, 0) * Turn.Pi / 180)); break;
                     case "prop": Now.Prop = w.Length > 1 ? w[1] : null; break;
                     case "hurt": Figure.Hurt(Vector3.Transform(Vector3.UnitZ, Turn.Yaw(Way(w[1], 0) + Now.Yaw)), N(1, 0.4f)); Now.Health = Math.Max(0.01f, Now.Health - 0.1f); break;
@@ -83,7 +83,7 @@ namespace LongNight.Motion.Tests
             Attack? attack = Arsenal.IsBlow(Now.Weapon, act) ? Arsenal.AttackOf(Now.Weapon!, act) : null; Vector3 lunge = act is "hound_pounce" or "hound_course" ? new Vector3(0, 0, act == "hound_pounce" ? 9 : 16) : Vector3.Zero;
             while (t < end - 1e-4f)
             {
-                t += dt; Time += dt; if (act == Arts.TurnShadow) Now.Shade = Turn.Clamp(t / Arts.TurnSeconds); else if (act == Arts.TurnLight) Now.Shade = 1 - Turn.Clamp(t / Arts.TurnSeconds); float rate = 14; Vector3 want = walks || act == "block" ? Vector3.Transform(new Vector3(0, 0, act == "block" ? Math.Min(_speed, 1.5f) : _speed), Turn.Yaw(_way)) : Vector3.Zero;
+                t += dt; Time += dt; if (act == Arts.TurnShadow) Now.Shade = Turn.Clamp(t / Arts.TurnSeconds); else if (act == Arts.TurnLight) Now.Shade = 1 - Turn.Clamp(t / Arts.TurnSeconds); float rate = 14; Vector3 want = walks || act == "block" || act == "haul" ? Vector3.Transform(new Vector3(0, 0, act == "block" ? Math.Min(_speed, 1.5f) : _speed), Turn.Yaw(_way)) : Vector3.Zero;
                 if (act == "dodge") { want = Vector3.Transform(new Vector3(0, 0, 8.2f * (1 - Turn.Clamp(t / 0.42f) * 0.7f)), Turn.Yaw(_dodge)); rate = 60; }
                 else if (attack != null) want = Vector3.Transform(new Vector3(0, 0, t > attack.Windup * 0.55 && t < attack.Windup + attack.Active ? (float)attack.Lunge * 2.1f : 0), Turn.Yaw(Now.Yaw));
                 else if (lunge != Vector3.Zero) { Vector3 times = BeastTimes.Of(act); want = t > times.X && t < times.X + times.Y ? Vector3.Transform(lunge / times.Y, Turn.Yaw(Now.Yaw)) : Vector3.Zero; rate = 90; }

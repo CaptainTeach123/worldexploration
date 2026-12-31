@@ -119,6 +119,7 @@ namespace LongNight.Rules
         /// <summary>The player whom the present spell is for, and the last one whom a spell reached.</summary>
         public int CastOn { get; set; }
         public int LastHealed { get; set; }
+        /// <summary>For the hook of a Veteran as well. Nobody has both.</summary>
         public double SpellReadyAt { get; set; }
         public double AuraReadyAt { get; set; }
         /// <summary>What the shadow has taken from her since she became it.</summary>
@@ -131,6 +132,14 @@ namespace LongNight.Rules
 
         /// <summary>Whether this aura goes out from them now. Nothing goes out from the fallen or the absent.</summary>
         public bool Casts(AuraKind kind) => CallingId == CallingId.Professor && Body.Aura == kind && IsUp && IsHere;
+
+        // The hook of the Veteran.
+        /// <summary>What everybody sees of it while it is out, or null, and since when.</summary>
+        public Thing? HookThing { get; set; }
+        public double HookSince { get; set; }
+        /// <summary>It has taken hold of somebody on this flight. Metres per second at which it drags a small one, and metres that a leader still has to come.</summary>
+        public bool HookBit { get; set; }
+        public double HookPull { get; set; }
 
         // What they are busy with.
         /// <summary>The companion being raised, or 0.</summary>

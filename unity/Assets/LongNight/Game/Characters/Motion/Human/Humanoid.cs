@@ -63,13 +63,13 @@ namespace LongNight.Motion
             _rest = new Quaternion[n]; for (int i = 0; i < n; i++) _rest[i] = rig.Joints[i].Rotation;
             _tall = rig.Joints[_ra].Position.Y / 0.80f; _h = rig.HipHeight; _seed = Turn.Repeat(seed * 0.618034f + 0.13f);
             _clock = _seed * 40; _phase = _seed; _glanceAt = _clock + 1 + _seed * 3; _random = (uint)(seed * 747796405 + 12345) | 1; _count = seed & 0xff;
-            _palm = new Vector3(0, 0.047f, 0.016f) * _tall;
+            _palm = new Vector3(0, 0.047f, 0.016f) * _tall; Measure();
         }
 
         private uint _random;
         private float Chance() { _random ^= _random << 13; _random ^= _random >> 17; _random ^= _random << 5; return (_random & 0xffffff) / (float)0x1000000; }
 
-        public void Forget() { _born = false; _fresh = true; _key = default; _feet.Forget(); Cloth.Forget(); _inertia.Forget(); _rightEase.Forget(); _leftEase.Forget(); foreach (Hinge h in _hinges) h.Forget(); }
+        public void Forget() { _born = false; _liesNow = Quaternion.Identity; _fresh = true; _key = default; _feet.Forget(); Cloth.Forget(); _inertia.Forget(); _rightEase.Forget(); _leftEase.Forget(); foreach (Hinge h in _hinges) h.Forget(); }
 
         public void Update(in ActorFrame told, float dt, IGround? ground)
         {
@@ -78,6 +78,8 @@ namespace LongNight.Motion
             Vector3 step = f.Place - _place; float speed = Turn.Length(f.Velocity.X, f.Velocity.Z);
             // After a gap the body is simply somewhere else, and feet must not stretch across it.
             if (!_born || Turn.Length(step.X, step.Z) > 0.6f + speed * dt * 3) { Forget(); _born = true; step = Vector3.Zero; _speed = speed; _yaw = f.Yaw; _act = ""; _air = 0; }
+            // At the end of a chain nobody runs. Whatever follows from a pace is that of a run, and not of something thrown.
+            if (act == "haul" && speed > 6) { f.Velocity *= 6 / speed; speed = 6; }
             Vector3 velocity = f.Velocity; float covered = Turn.Length(step.X, step.Z) / dt;
             if (speed < 0.05f && covered > 0.3f) { velocity = step / dt; speed = covered; }
             _move = step; _turned = Turn.Wrap(f.Yaw - _yaw); _place = f.Place; _yaw = f.Yaw; if (!_style.Falls || act != "still" && act != "stare" && act != "tilt") _clock += dt; // A shade that stands does not breathe.
@@ -88,6 +90,7 @@ namespace LongNight.Motion
             Temper(f, act, dt);
             float walk = Travel(f, act, own, dt);
             MotionKey key = Perform(f, act, walk, dt);
+            Limp(walk); OneArm(f, act, walk, dt);
             Lean(velocity, before, own, dt);
             Look(f, own, dt);
 
@@ -101,6 +104,7 @@ namespace LongNight.Motion
             Stand(f, ground, own, walk, dt);
             _body.Update();
             Hold(f, act, walk, dt); foreach (Hinge h in _hinges) h.Calm(_s, dt);
+            Seat();
             Turnabout(f, act, dt);
             if (!f.Far) { _body.Update(); Cloth.Simple = f.Plain; Cloth.Update(f.Place, Turn.Yaw(Facing), dt, _air < 0.5f ? ground : null); } else for (int j = _s.Core; j < _s.P.Length; j++) _s.Follow(j);
             bool limp = Single.IsFall(act) && !_style.Falls; float claws = _style.Beast != null ? 0.12f : _art != null ? _artHands : Turn.Mix(0.3f, 0.52f, _shade); if (_style.Beast != null && Blow != null && f.ActTime < Blow.Warn) claws = 0;
