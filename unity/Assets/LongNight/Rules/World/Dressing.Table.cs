@@ -110,13 +110,16 @@ namespace LongNight.Rules
             "m_clutter@-57.3,-6.3",
             "sacks@-89.0,-6.3",
             "m_clutter@-90.5,-6.3",
+            "banner@-26.3,7.4",
+            "crates@-25.0,-10.0",
+            "crates@-50.0,0.3",
+            "sacks@4.7,-66.8",
         };
 
         private static IEnumerable<Placement> List()
         {
             yield return new Placement("coffins", -4.42, 24, -97.78136843997449, 3.141592653589793, 0.9, 27700307, new Sizes { ["n"] = 2 });
             yield return new Placement("coffins", -26.04, 24, -27.02, 1.5707963267948966, 0.9, 827622280, new Sizes { ["n"] = 2 });
-            yield return new Placement("vigil", -26.58, 24, 17.2, 1.5707963267948966, 1, 518960403);
             yield return new Placement("vigil", 26.58, 24, 4.8, -1.5707963267948966, 1, 787053769);
             yield return new Placement("coffins", 26.02, 24, 17.05, 0, 0.9, 973532499, new Sizes { ["n"] = 2 });
             yield return new Placement("vigil", -97.19, 24, 0.5799999999999992, 3.141592653589793, 1, 143332550);
@@ -206,7 +209,6 @@ namespace LongNight.Rules
             yield return new Placement("dead", 102.6, 24.75, -3, 5.3267428376711905, 0.8, 6335107);
             yield return new Placement("statue", 100, 24, -3, -1.5707963267948966, 1.15, 388210875, new Sizes { ["pose"] = 3 });
             yield return new Placement("vigil", 99, 24, -0.9, -1.5707963267948966, 1, 390201720);
-            yield return new Placement("cage", 65.6, 24, -0.9, 0, 1, 383376242);
             yield return new Placement("statue", 36.5, 24, 50.6, 3.141592653589793, 1.35, 50383841, new Sizes { ["pose"] = 3 });
             yield return new Placement("bed", 32.322429230902344, 24, 43.828500086208805, 0, 1, 265358441, new Sizes { ["w"] = 0.9, ["d"] = 1.5 });
             yield return new Placement("kneeler", 27.935817419551313, 24, 34.644178240094334, 0, 0.6, 8138613);
@@ -1165,6 +1167,9 @@ namespace LongNight.Rules
             yield return new Placement("corner", -39.4, 24, 0.5, 2.6, 1, 31);
             yield return new Placement("gateway", 31, 24, -3, 1.5707963267948966, 1, 91, new Sizes { ["len"] = 8 });
             yield return new Placement("gateway", -31, 24, -3, 1.5707963267948966, 1, 91, new Sizes { ["len"] = 8 });
+            yield return new Placement("shoppost", -23.4, 24, 11.6, 0, 1, 951, new Sizes { ["v"] = 1, ["turn"] = -0.7853981633974483 });
+            yield return new Placement("shoppost", -23.4, 24, -21.6, 0, 1, 952, new Sizes { ["v"] = 2, ["turn"] = -0.7853981633974483 });
+            yield return new Placement("shoppost", 24.1, 24, -9, 0, 1, 953, new Sizes { ["v"] = 3, ["turn"] = -0.7853981633974483 });
         }
     }
 }
