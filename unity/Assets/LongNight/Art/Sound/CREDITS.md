@@ -222,3 +222,13 @@ Existing voices: Lily (Captain Ysolde), George (Bram), Jeanette (Mother Tansy), 
 - **taunt_swarm_merchant_1.ogg** (a man): [whispering] [slowly] Eleven people. Are you still counting wagons?
 - **taunt_swarm_professor_1.ogg** (a woman): [whispering] [slowly] Tell us what it is, Professor. Tell us which leaf.
 - **taunt_swarm_soldier_1.ogg** (a man): [whispering] [slowly] Hold the gate, soldier. Hold it as he did.
+- **taunt_chosen_veteran_1.ogg** (a woman): [whispering] [slowly] Thirty-one years. You may put it down now, Sergeant.
+- **taunt_hurt_veteran_1.ogg** (a man): [whispering] [slowly] You know how this is done. One piece at a time.
+- **taunt_stalked_veteran_1.ogg** (a man): [whispering] [slowly] Something in the river still has you by the hand, Sergeant.
+- **taunt_swarm_veteran_1.ogg** (a woman): [whispering] [slowly] You taught them how to hold. Who taught you how to let go?
+- **say_apothecary_hail_veteran.mp3**: [tired] [quietly] Does it still ache, the hand? It will, before rain, and before worse than rain. I would listen to it. I have paid good coin for poorer almanacs.
+- **say_innkeep_hail_veteran.mp3**: [tired] [warmly] Sergeant. A cup with a handle, as always, and I will cut the bread for you. Keep the hook off my counter. Last time it took the counter.
+- **say_prior_hail_veteran.mp3**: [tired] [quietly] One of our brothers left a foot on the pass. He says that the cold comes into it from somewhere else. Sit down by the fire, Sergeant. Nobody here will ask you to lift anything.
+- **say_smith_hail_veteran.mp3**: [tired] [gruffly] How does she draw? Oil the drum after rain, and never stand in the loop. And if it takes hold of something that is too big to come to you, then you will be going to it. I did tell you.
+- **say_warden_captain_hail_veteran.mp3**: [tired] [quietly] You have my boots on. I will not ask. Watch the shoulder and not the blade: you told me that every morning for two years. Come back, and tell me again.
+- **story_veteran.mp3**: [tired] [slowly] She cut where you told her to. Thirty-one years a Warden, and the last nine of them teaching recruits which end to hold. One of them was called Ysolde. One winter, at the toll bridge, something in the river took you by the left hand and did not mean to give it back. She was nineteen, and she had a hatchet. She has never asked whether she did right, and you have never told her. Harrow built what hangs there now: a drum, thirteen yards of thin chain, and a grapnel that was meant for wells. It does not hold a cup. Last week you saw the captain greasing her boots for the north road, with a gate to keep and nobody to keep it for her. So you are going instead, in her boots. She can be angry when you are back.

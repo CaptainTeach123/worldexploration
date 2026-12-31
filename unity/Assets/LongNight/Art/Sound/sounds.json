@@ -7123,6 +7123,126 @@
    "true_peak_dbtp": -4.65,
    "group": "speech",
    "trim_db": 0.5
+  },
+  {
+   "cue": "taunt_chosen_veteran_1",
+   "take": 1,
+   "file": "Voice/taunt_chosen_veteran_1.ogg",
+   "seconds": 4.41,
+   "channels": 1,
+   "loop": false,
+   "lufs": -27.4,
+   "true_peak_dbtp": -1.92,
+   "group": "speech",
+   "trim_db": 4.9
+  },
+  {
+   "cue": "taunt_hurt_veteran_1",
+   "take": 1,
+   "file": "Voice/taunt_hurt_veteran_1.ogg",
+   "seconds": 4.22,
+   "channels": 1,
+   "loop": false,
+   "lufs": -22.9,
+   "true_peak_dbtp": -4.95,
+   "group": "speech",
+   "trim_db": 0.4
+  },
+  {
+   "cue": "taunt_stalked_veteran_1",
+   "take": 1,
+   "file": "Voice/taunt_stalked_veteran_1.ogg",
+   "seconds": 3.6,
+   "channels": 1,
+   "loop": false,
+   "lufs": -23.1,
+   "true_peak_dbtp": -2.64,
+   "group": "speech",
+   "trim_db": 0.6
+  },
+  {
+   "cue": "taunt_swarm_veteran_1",
+   "take": 1,
+   "file": "Voice/taunt_swarm_veteran_1.ogg",
+   "seconds": 4.42,
+   "channels": 1,
+   "loop": false,
+   "lufs": -24.8,
+   "true_peak_dbtp": -2.02,
+   "group": "speech",
+   "trim_db": 2.3
+  },
+  {
+   "cue": "say_apothecary_hail_veteran",
+   "take": 1,
+   "file": "Voice/say_apothecary_hail_veteran.mp3",
+   "seconds": 10.96,
+   "channels": 1,
+   "loop": false,
+   "lufs": -24.8,
+   "true_peak_dbtp": -7.28,
+   "group": "speech",
+   "trim_db": 2.3
+  },
+  {
+   "cue": "say_innkeep_hail_veteran",
+   "take": 1,
+   "file": "Voice/say_innkeep_hail_veteran.mp3",
+   "seconds": 9.12,
+   "channels": 1,
+   "loop": false,
+   "lufs": -22.6,
+   "true_peak_dbtp": -2.33,
+   "group": "speech",
+   "trim_db": 0.1
+  },
+  {
+   "cue": "say_prior_hail_veteran",
+   "take": 1,
+   "file": "Voice/say_prior_hail_veteran.mp3",
+   "seconds": 9.6,
+   "channels": 1,
+   "loop": false,
+   "lufs": -25.8,
+   "true_peak_dbtp": -4.99,
+   "group": "speech",
+   "trim_db": 3.3
+  },
+  {
+   "cue": "say_smith_hail_veteran",
+   "take": 1,
+   "file": "Voice/say_smith_hail_veteran.mp3",
+   "seconds": 12.64,
+   "channels": 1,
+   "loop": false,
+   "lufs": -28.2,
+   "true_peak_dbtp": -6.78,
+   "group": "speech",
+   "trim_db": 5.7
+  },
+  {
+   "cue": "say_warden_captain_hail_veteran",
+   "take": 1,
+   "file": "Voice/say_warden_captain_hail_veteran.mp3",
+   "seconds": 10.88,
+   "channels": 1,
+   "loop": false,
+   "lufs": -26.0,
+   "true_peak_dbtp": -7.03,
+   "group": "speech",
+   "trim_db": 3.5
+  },
+  {
+   "cue": "story_veteran",
+   "take": 1,
+   "file": "Voice/story_veteran.mp3",
+   "seconds": 50.48,
+   "channels": 1,
+   "loop": false,
+   "lufs": -20.2,
+   "true_peak_dbtp": -2.72,
+   "group": "speech",
+   "trim_db": -2.3
   }
  ]
 }

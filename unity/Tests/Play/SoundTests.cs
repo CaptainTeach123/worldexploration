@@ -141,17 +141,13 @@ namespace LongNight.Play.Tests
             var have = new HashSet<string>(Recordings().Select(r => Levels.CueOf(r).Cue));
             // Each line of a shade has its own words on the screen, so the game asks for that one and never for any of its moment.
             string[] taunts = LongNight.Session.TauntBook.All.Select(l => l.Name).ToArray();
-            // The Veteran came after the last session with the voices. These ten lines are written and shown, and only wait for
-            // their recordings. When they have them, this list has to go: each of them must be missing, and nothing else may be.
-            string[] unspoken = { "story_veteran", "say_warden_captain_hail_veteran", "say_innkeep_hail_veteran", "say_apothecary_hail_veteran", "say_smith_hail_veteran", "say_prior_hail_veteran", "taunt_stalked_veteran_1", "taunt_chosen_veteran_1", "taunt_hurt_veteran_1", "taunt_swarm_veteran_1" };
-            played.UnionWith(taunts); Assert.That(unspoken.Where(c => have.Contains(c) || !played.Contains(c)), Is.Empty, "recorded by now, or never said");
-            Assert.That(taunts.Except(have), Is.EquivalentTo(unspoken.Where(c => c.StartsWith("taunt_"))), "taunts without a recording");
+            played.UnionWith(taunts); Assert.That(taunts.Except(have), Is.Empty, "taunts without a recording");
             CueTable table = Table();
             string[] idle = have.Where(c => !played.Contains(c) && !code.Contains($"\"{c}\"")).ToArray();
             Assert.That(idle, Is.Empty, "recordings that nothing plays");
             // The sounds of the street are ordered and not made yet. The game asks for them only when there is a recording.
             Assert.That(table.Cues.Keys.Where(c => c != "say_line" && !c.StartsWith("street_") && !have.Contains(c)), Is.Empty, "cues without a recording");
-            Assert.That(played.Where(c => (c.Contains("_hail_") || c.StartsWith("story_")) && !have.Contains(c)), Is.EquivalentTo(unspoken.Where(c => !c.StartsWith("taunt_"))), "greetings and stories without a recording");
+            Assert.That(played.Where(c => (c.Contains("_hail_") || c.StartsWith("story_")) && !have.Contains(c)), Is.Empty, "greetings and stories without a recording");
         }
 
         [Test]

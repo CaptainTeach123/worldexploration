@@ -13,7 +13,7 @@ namespace LongNight.Editor.Play
     /// <summary>Gathers the recordings of Art/Sound into the library, by the names of their files: cue_1, cue_2 and so on.</summary>
     public static class SoundStep
     {
-        [BuildStep(520, "Sounds and mixing desk", Version = 5, Optional = true)]
+        [BuildStep(520, "Sounds and mixing desk", Version = 6, Optional = true)]
         public static void Run()
         {
             SoundLibrary library = PlayPaths.Open<SoundLibrary>(PlayPaths.Library);

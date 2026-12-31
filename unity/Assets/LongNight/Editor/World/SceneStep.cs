@@ -23,7 +23,7 @@ namespace LongNight.Editor.World
     {
         private const float Block = 128;
 
-        [BuildStep(700, "Scene of the world", Version = 7)]
+        [BuildStep(700, "Scene of the world", Version = 8)]
         public static IEnumerator Run()
         {
             WorldFile world = JsonFile.Read<WorldFile>(Paths.World + "world.json");
@@ -36,6 +36,10 @@ namespace LongNight.Editor.World
             // Made beside whatever is open, so that nobody loses a scene. Unity refuses that next to an untitled scene,
             // which is what a project opens with. Then the new scene takes its place.
             bool alone = Enumerable.Range(0, SceneManager.sceneCount).Any(i => SceneManager.GetSceneAt(i).path.Length == 0);
+            // The world itself may be what is open. It gives way to the new one when that is ready, because Unity writes no
+            // scene over an open one, and the new one stays open in its place.
+            Scene before = SceneManager.GetSceneByPath(Paths.Scene);
+            bool replaces = false;
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, alone ? NewSceneMode.Single : NewSceneMode.Additive);
             try
             {
@@ -86,9 +90,10 @@ namespace LongNight.Editor.World
                 root.AddComponent<NightWorld>().Assign(library, gate);
                 DetailStep.AddTo(root);
 
+                replaces = before.IsValid() && before.isLoaded && EditorSceneManager.CloseScene(before, true);
                 if (!EditorSceneManager.SaveScene(scene, Paths.Scene)) throw new InvalidOperationException($"{Paths.Scene} could not be written.");
             }
-            finally { if (!alone) EditorSceneManager.CloseScene(scene, true); }
+            finally { if (!alone && !replaces) EditorSceneManager.CloseScene(scene, true); }
             AddToBuild();
         }
 

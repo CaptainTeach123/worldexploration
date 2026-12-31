@@ -4,6 +4,7 @@
     "references": [
         "LongNight.Rules",
         "LongNight.Contracts",
+        "LongNight.Characters",
         "LongNight.World",
         "LongNight.Detail",
         "LongNight.Editor.Build",

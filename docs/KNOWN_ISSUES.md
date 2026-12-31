@@ -39,7 +39,6 @@
 - **The drum of the launcher does not turn.** The crank does, with his fist on it.
 - **Whoever starts to sprint in the very moment in which a stagger ends** throws one leg ahead within a twentieth of a second. That is so for everybody, and only without a weapon has it been measured.
 - **A blow that strikes the Veteran off his chain cannot be foretold.** At 200 ms he has seen himself fly up to three metres further, and is set back once.
-- **What the Veteran says and is told has no recordings.** Six lines are missing, and four of the taunts.
 
 - **The circles of the dark on the map have not been seen in Unity.** They were drawn in a web browser from the same triangles. At the smallest zoom some of their names find no room and are left out.
 - **Only walked through so far.** Fights, beasts, trade and company have not been played in Unity. `unity/README.md` says what was checked outside.
