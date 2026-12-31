@@ -55,9 +55,11 @@ namespace LongNight.Rules
         }
 
         /// <summary>The same, but only the nearest so many of them, the nearest first.</summary>
-        internal List<IFoe> NearestFoes(double x, double z, double radius, int most)
+        /// <param name="pastBars">False leaves out every demon that a fire or a ring of salt keeps away from that place.</param>
+        internal List<IFoe> NearestFoes(double x, double z, double radius, int most, bool pastBars = true)
         {
             List<IFoe> found = Foes(x, z, radius);
+            if (!pastBars) for (int i = found.Count - 1; i >= 0; i--) if (found[i] is Fiend f && f.Pack.IsHeldOff(f, x, z)) found.RemoveAt(i);
             for (int i = 0; i < most && i < found.Count - 1; i++)
             {
                 int best = i;

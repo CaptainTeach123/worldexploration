@@ -174,7 +174,8 @@ namespace LongNight.Rules
             p.Health -= cost; p.ShadowTook += cost;
             // Settlements hold working wards. Nobody hunts from behind them.
             if (Map.IsSanctuary(b.X, b.Z)) return;
-            foreach (IFoe c in NearestFoes(b.X, b.Z, p.Means.ShadowReach, p.Means.ShadowMouths)) Drain(c, p, p.Means.ShadowHarm(c.Rank) * Dt, HarmKind.Shadow);
+            // Nor from behind a fire or a ring of salt: what cannot come to her, she cannot feed on.
+            foreach (IFoe c in NearestFoes(b.X, b.Z, p.Means.ShadowReach, p.Means.ShadowMouths, false)) Drain(c, p, p.Means.ShadowHarm(c.Rank) * Dt, HarmKind.Shadow);
         }
 
         private string? BeginTurn(ServerPlayer p, AuraKind to)

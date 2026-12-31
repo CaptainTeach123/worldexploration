@@ -17,7 +17,7 @@ Paths: `R/` is `unity/Assets/LongNight/Rules/`, `G/` is `unity/Assets/LongNight/
 2. **A night comes in three waves**, with a breath between. A wave is one to three packs of at most 8. The most alive at once is 24.
 3. **Three small demons**: Ribling (four legs, fast), Snuffer (puts out light), Gleaner (hooks and drags). **Two elites**: Reeve (leads, parts a company), Sexton (heavy, from step III).
 4. **One mind for each pack**, five thoughts a second, on a shared blackboard. It scores how weak each traveller is, chooses one, and shows whom it chose.
-5. **Turns.** Few may strike at one person at once. Standing within 4 m of a friend takes a turn away from them. Being alone gives them two more.
+5. **Turns.** Few may strike at one person at once. Standing within 4 m of a friend takes a turn away from them. Being alone gives them two more. *(Built differently since: in steps I and II there is always one, see `README.md`.)*
 6. **They stand still while you look at them**, but not for ever. That is the horror and also the defence.
 7. **First light burns them**, wherever they are. What burns pays nothing.
 8. The five great beasts stay, rarer. When one comes, the packs go quiet and leave.

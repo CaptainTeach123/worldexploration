@@ -134,6 +134,8 @@ namespace LongNight.Rules
             double damage = guarded ? TakeOnGuard(p, blow, rooted, foe.Rank == FoeRank.Small ? Stamina.BlockHit * 0.4 : Stamina.BlockHit) : blow;
             // Two of them cannot keep somebody off balance for ever. The second blow still hurts.
             bool staggers = !guarded && (fiend == null || Now - p.StaggeredAt > Turns.NoSecondStagger);
+            // What rises in her is stronger than anything small. It hurts her, and only a leader or a great beast strikes her out of the change.
+            if (foe.Rank == FoeRank.Small && b.Action == ActionId.TurnShadow) staggers = false;
             if (fiend != null) Turns.HasStruck(p.Id);
             if (staggers && _charms.IsFirm(p)) staggers = false;
             if (staggers)

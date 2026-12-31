@@ -20,7 +20,7 @@ namespace LongNight.Session
         /// <summary>Further than this from one snapshot to the next is no walk.</summary>
         private const double Fastest = 25;
 
-        private readonly HashSet<int> _thrown = new HashSet<int>();
+        private readonly HashSet<int> _thrown = new HashSet<int>(), _waders = new HashSet<int>();
 
         /// <summary>For the next command.</summary>
         public Crowd Ahead { get; } = new Crowd();
@@ -43,7 +43,7 @@ namespace LongNight.Session
 
         private void Gather(SnapshotMessage m, Dictionary<int, Remote> before, double seconds, double reach)
         {
-            Ahead.Clear(); _thrown.Clear();
+            Ahead.Clear(); _thrown.Clear(); _waders.Clear();
             Body b = m.Self.Body;
             if (m.Self.HasHook) (Quarry ??= new Crowd(Hooking.Quarry)).Clear(); else Quarry = null;
             double sight = Quarry == null ? reach : Math.Max(reach, Hooking.Reach + 3);
@@ -63,6 +63,7 @@ namespace LongNight.Session
                     double vx = (e.X - r.State.X) / seconds, vz = (e.Z - r.State.Z) / seconds;
                     if (vx * vx + vz * vz < Fastest * Fastest) { f.VelocityX = vx; f.VelocityZ = vz; }
                 }
+                if (kind == FiendKind.Murmur) _waders.Add(e.Id);
                 if (e.Animation == "thrown" || e.Animation == "stumble") _thrown.Add(e.Id);
                 Quarry?.Add(f);
                 // Only a touch asks who is level with him. The hook follows the ground, and the server lets it take hold of whoever stands higher or lower.
@@ -86,12 +87,17 @@ namespace LongNight.Session
         }
 
         /// <summary>One step further, after the player has taken theirs.</summary>
-        public void Step(Body b)
+        /// <param name="physics">What the server asks as well, so that nobody is foretold to go where a trunk stands.</param>
+        public void Step(Body b, IPhysics physics)
         {
             const double dt = Simulation.Step;
+            Weapon weapon = Weapons.Get(b.Weapon);
+            Attack? stroke = weapon.Ranged ? null : weapon.AttackFor(b.Action);
+            if (stroke != null && !stroke.Lands(b.ActionTime)) stroke = null;
             for (int i = 0; i < Ahead.Count; i++)
             {
                 ref Bulk f = ref Ahead[i];
+                if (stroke != null && f.Presses && f.IsSmall && IsStruck(b, stroke, f)) Fell(ref f, b, stroke);
                 f.X += f.VelocityX * dt; f.Z += f.VelocityZ * dt;
                 double fades = _thrown.Contains(f.Id) ? ThrownFades : Fades;
                 f.VelocityX *= fades; f.VelocityZ *= fades;
@@ -104,10 +110,43 @@ namespace LongNight.Session
                 if (f.IsSmall && Bodies.GiveWay(b, f.Id, f.X, f.Z, f.Radius, f.Weight, out double mx, out double mz, out double tx, out double tz))
                 {
                     if ((tx != 0 || tz != 0) && _thrown.Add(f.Id)) { f.VelocityX = tx * 7; f.VelocityZ = tz * 7; f.Presses = false; }
-                    f.X += mx; f.Z += mz;
+                    Nudge(ref f, mx, mz, physics);
                 }
             }
             if (Quarry != null) StepQuarry(Quarry);
         }
+
+        private static bool IsStruck(Body b, Attack stroke, in Bulk f)
+        {
+            double dx = f.X - b.X, dz = f.Z - b.Z;
+            return Math.Sqrt(dx * dx + dz * dz) - f.Radius <= stroke.Reach && Math.Abs(GameMath.WrapAngle(GameMath.Heading(dx, dz) - b.Yaw)) <= stroke.Arc + 0.25;
+        }
+
+        /// <summary>
+        /// The player's own stroke finds one that leans on them: a heavy stroke throws it, and a light one that takes
+        /// enough of it makes it reel, and then it leans no more. Without this the player was drawn as still pushed by those
+        /// whom they had just thrown off.
+        /// </summary>
+        private void Fell(ref Bulk f, Body b, Attack stroke)
+        {
+            bool isHeavy = b.Action == ActionId.Heavy;
+            double health = FiendNature.Of(_waders.Contains(f.Id) ? FiendKind.Murmur : FiendKind.Ribling).Health * Depth.Of(Depth.StepAt(b.X, b.Z)).SmallHealth;
+            if (!isHeavy && stroke.Damage < health * Bodies.FootingShare) return;
+            f.Presses = false;
+            if (!isHeavy || !_thrown.Add(f.Id)) return;
+            double dx = f.X - b.X, dz = f.Z - b.Z, d = Math.Max(1e-6, Math.Sqrt(dx * dx + dz * dz));
+            double metres = Bodies.HeavyThrow * Callings.Get(b.Calling).Push;
+            f.VelocityX = dx / d * metres * 7; f.VelocityZ = dz / d * metres * 7;
+        }
+
+        /// <summary>As far as there is room, and along a wall when not straight on: the same as the server does with it.</summary>
+        private void Nudge(ref Bulk f, double dx, double dz, IPhysics physics)
+        {
+            if (IsClosed(f, f.X, f.Z, physics) || !IsClosed(f, f.X + dx, f.Z + dz, physics)) { f.X += dx; f.Z += dz; }
+            else if (!IsClosed(f, f.X + dx, f.Z, physics)) f.X += dx;
+            else if (!IsClosed(f, f.X, f.Z + dz, physics)) f.Z += dz;
+        }
+
+        private bool IsClosed(in Bulk f, double x, double z, IPhysics physics) => _waders.Contains(f.Id) ? physics.IsWalled(x, z, f.Radius) : physics.IsBlocked(x, z, f.Radius);
     }
 }

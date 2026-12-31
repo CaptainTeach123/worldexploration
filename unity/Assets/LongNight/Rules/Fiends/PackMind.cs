@@ -5,7 +5,7 @@ using System.Collections.Generic;
 namespace LongNight.Rules
 {
     /// <summary>
-    /// What a pack thinks. It creeps up, looks for whoever is weakest, falls silent, and comes. Then two or three strike
+    /// What a pack thinks. It creeps up, looks for whoever is weakest, falls silent, and comes. Then one strikes at a time, and deeper in the dark two or three
     /// in turns, and everybody else presses: they shut the ring, stand between friends, and walk the one whom they want
     /// away from the others. A thought is made five times a second for all members together.
     /// </summary>
@@ -375,8 +375,8 @@ namespace LongNight.Rules
             bool lures = k.MayLure && friends > 0;
             double away = friends > 0 ? GameMath.Heading(p.X - fx / friends, p.Z - fz / friends) : 0;
 
-            // Those who strike now, or go in to.
-            int rank = k.Rank, wanted = rank > 1 ? 0 : w.Turns.For(p, k.Step), strikers = 0, free = 0;
+            // Those who strike now, or go in to. For a turn that nobody has yet two go in, and whoever is first has it.
+            int rank = k.Rank, wanted = rank > 1 ? 0 : Math.Max(w.Turns.For(p, k.Step), w.Turns.On(p.Id) == 0 ? 2 : 1), strikers = 0, free = 0;
             foreach (Fiend f in k.Members)
             {
                 if (f.Now == Fiend.State.Act) { if (!f.Nature.IsLeader) strikers++; continue; }
@@ -414,7 +414,7 @@ namespace LongNight.Rules
             double ahead = GameMath.Heading(p.VelocityX, p.VelocityZ);
             double lead = friends > 0 ? GameMath.Heading(fx / friends - p.X, fz / friends - p.Z) : first != null ? GameMath.Heading(p.X - first.X, p.Z - first.Z) : p.Gaze + Math.PI;
             int left = 0;
-            foreach (Fiend f in k.Members) if (!f.IsSent && f.IsFree && !f.Nature.IsLeader) left++;
+            foreach (Fiend f in k.Members) if (!f.IsSent && f.IsFree && !f.IsSpent && !f.Nature.IsLeader) left++;
             int holders = friend != null && least < 9 ? Math.Min(MostHold, left / 2) : 0, pressers = Math.Min(friend != null && least < 9 ? PressBesideFriend : MostPress, left - holders);
             if (!k.MayPress || rank > 1) holders = pressers = 0;
             if (walks && pressers > 1) { Lean(k, p, ahead); pressers--; }
@@ -434,14 +434,14 @@ namespace LongNight.Rules
             }
         }
 
-        /// <summary>Sends the nearest one that has nothing to do to lean on somebody from one side.</summary>
+        /// <summary>Sends the nearest one that has nothing to do and is not spent to lean on somebody from one side.</summary>
         private static void Lean(Pack k, Prey p, double side)
         {
             Fiend? best = null;
             double least = 9, x = p.X + StableMath.Sin(side) * 0.8, z = p.Z + StableMath.Cos(side) * 0.8;
             foreach (Fiend f in k.Members)
             {
-                if (f.IsSent || !f.IsFree || f.Nature.IsLeader || (f.IsBadlyHurt && k.Temper != PackTemper.Hunters)) continue;
+                if (f.IsSent || !f.IsFree || f.IsSpent || f.Nature.IsLeader || (f.IsBadlyHurt && k.Temper != PackTemper.Hunters)) continue;
                 double d = GameMath.Distance(f.X, f.Z, x, z) - (f.Order.Gait == Gait.Press && f.Order.Prey == p.Id ? 1 : 0);
                 if (d < least) { least = d; best = f; }
             }

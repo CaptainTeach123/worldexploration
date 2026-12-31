@@ -29,7 +29,7 @@ For Windows 10 or 11 with a graphics card like the RTX 3080. You need about 30 G
 
 - Before you press Play, the scene shows the houses in a plain afternoon light on a bare ground, and a line at the top says that this only stands in. Trees, weather, people and the real light are made when the game starts.
 - In the first minutes many things may be plain blue for a moment, because Unity compiles each shader when it is first seen. Look around, wait, and play again.
-- On the title page, choose who you are and then *Walk alone*. W A S D walk, and you look where the mouse points. The left mouse button strikes, I opens your pack, M opens the map, O shows the way out of the city, Escape opens the menu, and F3 shows the pictures per second.
+- On the title page, choose who you are and then *Walk alone*. W A S D walk, and you look where the mouse points. The left mouse button strikes, I opens your pack, M opens the map, O shows the way out of the city, Escape opens the menu, and F3 shows the pictures per second. In the editor, alone, F2 puts you out on the road and back into the city.
 - Set the size of the Game window (the menu that says *Free Aspect*) to *Full HD* or *QHD*. Left alone, the game is drawn as small as the window and stretched, which looks soft and grainy. The editor is slower than the finished game, so judge the speed there.
 
 **6. Make a game that runs without Unity.** Choose *Long Night > Make a Windows Game*. Or close Unity, open PowerShell in the folder `unity`, and run:

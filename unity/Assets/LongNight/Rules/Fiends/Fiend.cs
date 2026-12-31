@@ -44,8 +44,8 @@ namespace LongNight.Rules
         /// <summary>Ways to slide around an obstacle, tried in this order.</summary>
         private static readonly double[] Detours = { 0.6, -0.6, 1.2, -1.2, 1.9, -1.9 };
 
-        /// <summary>Of its full health in blows: from then on it loses its footing. And a single blow that throws it off its feet.</summary>
-        private const double FootingShare = 0.4, HeavyShare = 0.34;
+        /// <summary>Of its full health: a single blow that throws it off its feet.</summary>
+        private const double HeavyShare = 0.34;
         /// <summary>From this weight on a blow is a heavy one: every heavy stroke and every quarrel, and no light stroke.</summary>
         private const double HeavyStagger = 0.65;
         /// <summary>Seconds in which a small one, and a leader, cannot be robbed of another blow.</summary>
@@ -208,8 +208,9 @@ namespace LongNight.Rules
         private void Drag(Prey? p, double dt)
         {
             bool stands = World.Now < _spentAt + (_spentUntil - _spentAt) * SpentStands || Order.Gait == Gait.Hold || Order.Gait == Gait.Press || Order.Gait == Gait.Strike;
-            if (!stands && !Walk(Order.X, Order.Z, Nature.Creep * SpentPace, 0.4, dt)) { Play("creep"); return; }
-            Play("spent"); if (p != null) Face(p.X, p.Z, dt, 1.2);
+            // The same act while it goes: its feet go along under a head that hangs.
+            Play("spent");
+            if (stands || Walk(Order.X, Order.Z, Nature.Creep * SpentPace, 0.4, dt)) { if (p != null) Face(p.X, p.Z, dt, 1.2); }
         }
 
         private void GoTo(double x, double z, double speed, double stop, Prey? look, double dt)
@@ -363,13 +364,19 @@ namespace LongNight.Rules
             double since = _clock - m.Windup;
             if (since < m.Active) { if (m.Lunge > 0) Surge(m.Lunge / m.Active * dt); return; }
             if (since < m.Active + m.Recover * Pack.Numbers.Pause) return;
-            Prey? prey = Pack.FindPrey(Order.Prey);
-            double spent = (Nature.IsLeader ? LeaderSpentTime : SpentTime) * Pack.Numbers.Pause;
-            _spentAt = World.Now; _spentUntil = World.Now + spent;
-            Rest(spent + World.PackRandom.Range(0.1, 0.7) * Pack.Numbers.Pause * (prey != null && prey.Party > 1 && prey.Apart > 8 ? 0.5 : 1));
+            Now = State.Free; Move = null; Blow = null;
+            Tire(World.Now, World.Now);
         }
 
-        private void Rest(double seconds) { Now = State.Free; Move = null; Blow = null; RestsUntil = World.Now + seconds; }
+        /// <summary>Its blow has landed, however that went for it, and it is spent.</summary>
+        /// <param name="at">When it is back on its feet, and stands there spent.</param>
+        /// <param name="from">From when its time counts: never before its blow would have run its course.</param>
+        private void Tire(double at, double from)
+        {
+            Prey? prey = Pack.FindPrey(Order.Prey);
+            _spentAt = at; _spentUntil = from + (Nature.IsLeader ? LeaderSpentTime : SpentTime) * Pack.Numbers.Pause;
+            RestsUntil = _spentUntil + World.PackRandom.Range(0.1, 0.7) * Pack.Numbers.Pause * (prey != null && prey.Party > 1 && prey.Apart > 8 ? 0.5 : 1);
+        }
 
         /// <summary>Carried ahead by its own leap. It stops against whatever stands there, and against whoever.</summary>
         private void Surge(double metres)
@@ -412,11 +419,11 @@ namespace LongNight.Rules
             {
                 // Whoever has just been robbed of a blow sets its feet for the next one, and stands.
                 bool stands = IsWindingUp && World.Now < LostUntil;
-                Shove(dx, dz, stands ? 0.25 : 1.5 * by.Calling.Push);
+                Shove(dx, dz, stands ? 0.25 : Bodies.HeavyThrow * by.Calling.Push);
                 if (!Lose(State.Thrown, "thrown", Kind == FiendKind.Murmur ? PersonThrownTime : ThrownTime, SmallRest, false)) Trip();
                 _loss = 0;
             }
-            else if (_loss >= FullHealth * FootingShare) { Shove(dx, dz, 0.4); Lose(State.Reel, "reel", ReelTime, SmallRest, false); _loss = 0; }
+            else if (_loss >= FullHealth * Bodies.FootingShare) { Shove(dx, dz, 0.4); Lose(State.Reel, "reel", ReelTime, SmallRest, false); _loss = 0; }
             else Shove(dx, dz, 0.15);
         }
 
@@ -427,11 +434,14 @@ namespace LongNight.Rules
             if (Now == State.Burn || Now == State.Out) return false;
             // Whoever lies on the ground cannot stagger. A blow only shoves it.
             if (Now == State.Thrown && (state == State.Reel || World.Now < AnimationStart + (_until - AnimationStart) * LiesFor)) return false;
-            bool hadBlow = IsWindingUp;
+            bool hadBlow = IsWindingUp, hasStruck = Now == State.Act && !hadBlow;
             if (hadBlow && !isTurnedAside && World.Now < LostUntil) return false;
             if (hadBlow) { TakeBack(); if (!isTurnedAside) LostUntil = World.Now + rest; }
+            double over = hasStruck ? World.Now - _clock + Move!.Windup + Move.Active + Move.Recover * Pack.Numbers.Pause : 0;
             Move = null; Blow = null; _isBursting = false;
-            Now = state; _until = World.Now + seconds; RestsUntil = Math.Max(RestsUntil, _until + 0.4);
+            Now = state; _until = World.Now + seconds;
+            // Parried or cut after its own blow it is no sooner itself again than when it is left alone, or the best answer would earn the least time.
+            if (hasStruck) Tire(_until, Math.Max(_until, over)); else RestsUntil = Math.Max(RestsUntil, _until + 0.4);
             Replay(animation);
             return true;
         }
@@ -448,8 +458,7 @@ namespace LongNight.Rules
         {
             bool had = IsWindingUp || Now == State.Act;
             if (!had) return false;
-            // The blow has landed already when it is turned aside, and the rest of it comes to nothing.
-            World.Turns.Drop(this);
+            // The blow has landed already when it is turned aside, and the rest of it comes to nothing. It keeps its turn as after any other.
             Lose(State.Reel, "reel", Nature.IsLeader ? Exchange.ThrownTime : 0.9, 0, true);
             if (by != null) Shove(X - by.Body.X, Z - by.Body.Z, Nature.IsLeader ? 0.3 : 0.8);
             return true;

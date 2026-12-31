@@ -153,6 +153,29 @@ namespace LongNight.Rules.Tests
             t.BecomeTheShadow();
         }
 
+        /// <summary>Surrounded by small ones she could never become the shadow, which is when she needs it. They still hurt her.</summary>
+        [TestCase(FiendKind.Ribling, "ribling_nip", true)] [TestCase(FiendKind.Ribling, "ribling_spring", true)] [TestCase(FiendKind.Murmur, "murmur_grasp", true)] [TestCase(FiendKind.Reeve, "reeve_crook", false)]
+        public void OnlyALeaderOrAGreatBeastStrikesHerOutOfTheChange(FiendKind kind, string blow, bool goesOn)
+        {
+            (GameServer s, Bot a, ServerPlayer p) = Demons.Road(CallingId.Professor);
+            Fiend f = s.Puppets(p, kind, (0, 1.2)).Members[0];
+            f.Order = new Order { Gait = Gait.Hold, Prey = p.Id };
+            a.Send(new AuraMessage(AuraKind.Shadow)); s.Run(0.5, () => a.Aim(0));
+            Assert.That(p.Body.Action, Is.EqualTo(ActionId.TurnShadow));
+            for (int i = 0; i < 2; i++)
+            {
+                double before = p.Health;
+                s.Strike(f, new Telegraph(-1 - i, f.Id, Moves.Get(blow), f.X, f.Z, Math.PI, s.Now, null) { X = f.X, Z = f.Z });
+                Assert.That(p.Health, Is.LessThan(before), "it hurts all the same");
+                if (!goesOn) { Assert.That(p.Body.Action, Is.Not.EqualTo(ActionId.TurnShadow)); s.Run(2, () => a.Aim(0)); Assert.That(p.Body.Aura, Is.EqualTo(AuraKind.Mending)); return; }
+                Assert.That(p.Body.Action, Is.EqualTo(ActionId.TurnShadow)); s.Run(0.3, () => a.Aim(0));
+            }
+            s.Run(0.6, () => a.Aim(0));
+            Assert.That(p.Body.Aura, Is.EqualTo(AuraKind.Shadow));
+            s.Strike(f, new Telegraph(-9, f.Id, Moves.Get(blow), f.X, f.Z, Math.PI, s.Now, null) { X = f.X, Z = f.Z });
+            Assert.That(p.Body.Action, Is.EqualTo(ActionId.Stagger), "as the shadow she is thrown off balance like anybody");
+        }
+
         [Test]
         public void ItCannotBeChangedAgainAtOnce()
         {

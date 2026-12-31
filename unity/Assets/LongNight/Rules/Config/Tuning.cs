@@ -79,6 +79,9 @@ namespace LongNight.Rules
         /// <summary>Pieces of wood that begin a camp, and the most that a fire holds.</summary>
         public const int FireStartWood = 3, FireMostWood = 5;
         public const double WardRadius = 5.5;
+        /// <summary>How far a ring of salt, and a fire with this share of its fuel, keep packs off. Two pieces of wood make it the wider one.</summary>
+        public const double WardHolds = WardRadius + 0.3;
+        public static double FireHolds(double share) => share <= 0 ? 0 : share >= 2.0 / FireMostWood ? 7 : 4;
         /// <summary>Health that a bandage gives, and seconds for which an edge stays silvered.</summary>
         public const double BandageHeals = 45, SilverLasts = 240;
         public const double BleedOut = 60;

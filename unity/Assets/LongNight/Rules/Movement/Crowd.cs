@@ -36,6 +36,8 @@ namespace LongNight.Rules
         internal const double ShoulderBreath = 11;
         /// <summary>Metres by which a run, and a dodge, throw a small one aside, and seconds for which it stumbles.</summary>
         internal const double ShoulderThrow = 0.8, DodgeThrow = 1.5, Stumble = 0.3;
+        /// <summary>A small one that has lost this share of its full health in blows reels and leans no more, and so many metres is one thrown by a heavy stroke. The client foretells both.</summary>
+        public const double FootingShare = 0.4, HeavyThrow = 1.5;
         /// <summary>Whoever has moved less than the last number of metres in so many seconds, although they wanted to, may dodge without breath and through everything but a great beast.</summary>
         public const double HemmedTime = 1.5, HemmedMove = 0.5;
 

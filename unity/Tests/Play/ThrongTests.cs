@@ -81,10 +81,11 @@ namespace LongNight.Play.Tests
         /// circle through eight Riblings nine answers of ten move the player by less than 3 cm on the same machine, 8 at a
         /// round trip of 66 ms, 13 at 200, and 18 when one message in fifty is lost besides. Whoever stands there is moved by
         /// less than 3 in every case. Without the crowd in the prediction the circle gave 11, 14, 16 and 18 already when the
-        /// packs pressed much less. At one place a demon may be wedged between the player and a trunk, which costs one jolt
-        /// of 20 to 30 cm in 40 s. So walking is judged at five places: the usual error at each, and the worst by the middle one.
+        /// packs pressed much less. A trunk behind a demon, and the player's own stroke among those who lean on them, are
+        /// foretold too. Walking is judged at five places, each by the same limits. The largest single answers were 10 cm on the
+        /// same machine and 23 at 66 ms before demons were spent after a blow, and are 11 and 23 since.
         /// </summary>
-        [TestCase(0, 0.0, 0.03, 0.10), TestCase(1, 0.0, 0.09, 0.2), TestCase(3, 0.0, 0.15, 0.75), TestCase(3, 0.02, 0.22, 0.95)]
+        [TestCase(0, 0.0, 0.03, 0.12), TestCase(1, 0.0, 0.09, 0.24), TestCase(3, 0.0, 0.14, 0.75), TestCase(3, 0.02, 0.22, 0.95)]
         public void ThePushOfAPackIsForetold(int delay, double loss, double usual, double worst)
         {
             foreach ((string kind, int count) in new[] { ("ribling", 8), ("murmur", 6), ("ribling", 12) })
@@ -92,9 +93,11 @@ namespace LongNight.Play.Tests
                 Result walk = Fight(delay, loss, kind, count, (time, _) => new Intent { MoveX = Math.Sin(time * 0.5), MoveZ = Math.Cos(time * 0.5) }, harmless: true);
                 Result wander = Fight(delay, loss, kind, count, Wander, harmless: true), stand = Fight(delay, loss, kind, count, (_, _) => default, harmless: true);
                 TestContext.Out.WriteLine($"{delay * 2 * 33} ms, {loss:P0} lost, {count} {kind}\n  walking  {walk}\n  anything {wander}\n  standing {stand}");
-                Result[] walks = new[] { 820.0, 1000, 1420, 1610 }.Select(at => Fight(delay, loss, kind, count, (time, _) => new Intent { MoveX = Math.Sin(time * 0.5), MoveZ = Math.Cos(time * 0.5) }, harmless: true, along: at)).Append(walk).OrderBy(r => r.Worst).ToArray();
-                foreach (Result r in walks.Append(wander).Append(stand)) Assert.That(r.Ninety, Is.LessThan(usual));
-                foreach (Result r in new[] { walks[2], wander, stand }) Assert.That(r.Worst, Is.LessThan(worst));
+                IEnumerable<Result> elsewhere = new[] { 820.0, 1000, 1420, 1610 }.Select(at => Fight(delay, loss, kind, count, (time, _) => new Intent { MoveX = Math.Sin(time * 0.5), MoveZ = Math.Cos(time * 0.5) }, harmless: true, along: at));
+                foreach (Result r in new[] { walk, wander, stand }.Concat(elsewhere))
+                {
+                    Assert.That(r.Ninety, Is.LessThan(usual), r.ToString()); Assert.That(r.Worst, Is.LessThan(worst), r.ToString());
+                }
                 // Somebody who only stands there is pushed evenly.
                 Assert.That(stand.Tremble, Is.LessThan(0.006));
                 // Nobody is drawn inside somebody who walks, however slow the line. A dodge goes through them on purpose.

@@ -155,7 +155,7 @@ namespace LongNight.Rules
                 Thing t = _things[i];
                 bool isFire = t.IsBurning;
                 if ((!isFire && t.Kind != EntityKind.Ward) || (t.Until != 0 && Now > t.Until) || GameMath.Distance(t.X, t.Z, x, z) > 50) continue;
-                into.Add(new PackBar(t.X, t.Z, isFire ? t.Fuel >= 2 * _pace.FirePerWood ? 7 : 4 : Survival.WardRadius + 0.3, isFire));
+                into.Add(new PackBar(t.X, t.Z, isFire ? Survival.FireHolds(t.Fuel / _pace.FireFuelMax) : Survival.WardHolds, isFire));
             }
         }
 

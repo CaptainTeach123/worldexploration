@@ -55,7 +55,7 @@ namespace LongNight.Session
             _around.Enqueue(around);
             _quarry.Enqueue(Throng.Quarry == null ? null : Copy(Throng.Quarry));
             PlayerStep.Run(Body, command, _physics, Throng.Ahead, Throng.Quarry);
-            Throng.Step(Body);
+            Throng.Step(Body, _physics);
         }
 
         private Crowd Copy(Crowd one)
@@ -93,7 +93,7 @@ namespace LongNight.Session
             {
                 around.MoveNext(); quarry.MoveNext();
                 PlayerStep.Run(truth, c, _physics, around.Current, quarry.Current);
-                Throng.Step(truth);
+                Throng.Step(truth, _physics);
                 for (; next < _asked.Count && _asked[next].After <= c.Sequence; next++) PlayerStep.Begin(truth, _asked[next].Act, _asked[next].Yaw);
             }
             double dx = Body.X - truth.X, dy = Body.Y - truth.Y, dz = Body.Z - truth.Z;

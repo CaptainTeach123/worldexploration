@@ -26,6 +26,7 @@ namespace LongNight.Play
         private readonly InputReader _input;
         private readonly Material? _material;
         private readonly GroundRing _choice;
+        private readonly ShadowPrey _prey = new ShadowPrey();
         private float _chosen;
         private Vector3 _chosenAt;
 
@@ -52,9 +53,9 @@ namespace LongNight.Play
         public void Step(ClientSession session, float dt)
         {
             SnapshotMessage s = session.Snapshot!;
-            if (s.Self.Aura != null && session.Body != null) Show(session.Id, _stage.Self, session.Body.Aura, s.Self.Health > 0, true, session, dt);
+            if (s.Self.Aura != null && session.Body != null) Show(session.Id, _stage.Self, new GroundPoint(s.Self.Body.X, s.Self.Body.Z), session.Body.Aura, s.Self.Health > 0, true, session, dt);
             foreach (KeyValuePair<int, Remote> pair in session.Remotes)
-                if (pair.Value.State.Aura is AuraKind kind) Show(pair.Key, _stage.Find(pair.Key, session.Id), kind, pair.Value.State.Health > 0, false, session, dt);
+                if (pair.Value.State.Aura is AuraKind kind) Show(pair.Key, _stage.Find(pair.Key, session.Id), new GroundPoint(pair.Value.State.X, pair.Value.State.Z), kind, pair.Value.State.Health > 0, false, session, dt);
             _over.Clear();
             foreach (KeyValuePair<int, Aura> a in _auras) if (a.Value.Seen != Time.frameCount) _over.Add(a.Key);
             foreach (int id in _over) { End(_auras[id]); _auras.Remove(id); }
@@ -63,7 +64,8 @@ namespace LongNight.Play
 
         // --- The ring ---
 
-        private void Show(int id, Actor? actor, AuraKind kind, bool isUp, bool isSelf, ClientSession session, float dt)
+        /// <param name="she">Where she stood in the newest snapshot, in the measures of the rules.</param>
+        private void Show(int id, Actor? actor, GroundPoint she, AuraKind kind, bool isUp, bool isSelf, ClientSession session, float dt)
         {
             if (actor == null) return;
             if (!_auras.TryGetValue(id, out Aura? a))
@@ -97,7 +99,7 @@ namespace LongNight.Play
             // The dark form throws a little light of its own at the ground, or nobody would see it at night.
             a.Glow.Step(a.Level * (shadow * 3 + a.Flash * 26), 0.25f, dt);
             if (shadow * a.Level > 0.5f) _stage.Sound.Loop(-1000 - id, "lamp_loop", at + Vector3.up * 0.4f, 1.6f * a.Level, 0.42f);
-            if (away < FarAway && isUp) { Drift(a, actor, at, shadow, dt); if (kind == AuraKind.Shadow && shadow > 0.5f) Feed(at, session, dt); }
+            if (away < FarAway && isUp) { Drift(a, actor, at, shadow, dt); if (kind == AuraKind.Shadow && shadow > 0.5f) Feed(at, she, session, dt); }
         }
 
         private static bool IsNeeded(Vector3 at, ClientSession session)
@@ -153,15 +155,15 @@ namespace LongNight.Play
             }
         }
 
-        /// <summary>Whatever the shadow feeds on can be seen to lose something: violet sparks that are drawn out of it and to her.</summary>
-        private void Feed(Vector3 at, ClientSession session, float dt)
+        /// <summary>Whatever the shadow feeds on can be seen to lose something: violet sparks that are drawn out of it and to her, and out of nobody else.</summary>
+        private void Feed(Vector3 at, GroundPoint she, ClientSession session, float dt)
         {
-            foreach (KeyValuePair<int, Remote> pair in session.Remotes)
+            _prey.Look(session.Remotes, session.Map, she.X, she.Z);
+            for (int i = 0; i < _prey.Count; i++)
             {
-                EntityState e = pair.Value.State;
-                if (!Targets.IsFoe(e.Kind) || !(e.Health > 0) || Random.value > dt * 26) continue;
-                Vector3 p = Space.Point(pair.Value.Pose);
-                if (!IsWithin(at, p)) continue;
+                if (Random.value > dt * 26) continue;
+                EntityState e = _prey[i].State;
+                Vector3 p = Space.Point(_prey[i].Pose);
                 Vector3 from = p + new Vector3(Random.Range(-0.25f, 0.25f), Random.Range(0.25f, e.Kind == EntityKind.Ribling ? 0.6f : 1.4f), Random.Range(-0.25f, 0.25f)), to = at + Vector3.up * 1.1f - from;
                 _stage.Specks.Throw(Speck.Violet, from, to * 1.5f + Vector3.up * 0.5f, 0.15f, 1, 0.055f, 0.8f);
                 if (Random.value < 0.25f) _stage.Specks.Throw(Speck.Gloom, from, to * 0.9f, 0.1f, 1, 0.35f, 0.9f);

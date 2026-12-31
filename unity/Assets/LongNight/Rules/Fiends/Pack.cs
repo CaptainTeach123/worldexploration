@@ -44,6 +44,7 @@ namespace LongNight.Rules
         public readonly double X, Z, Radius;
         public readonly bool IsFire;
         public PackBar(double x, double z, double radius, bool isFire) { X = x; Z = z; Radius = radius; IsFire = isFire; }
+        public bool Holds(double x, double z) => GameMath.Distance(x, z, X, Z) < Radius;
     }
 
     /// <summary>
@@ -195,6 +196,13 @@ namespace LongNight.Rules
                 if (d < b.Radius && d < GameMath.Distance(f.X, f.Z, b.X, b.Z)) return true;
             }
             return LeastStep > 1 && Depth.StepAt(x, z) < LeastStep && Depth.StepAt(f.X, f.Z) >= LeastStep;
+        }
+
+        /// <summary>Whether a fire or a ring of salt lies between one of them and a place inside it.</summary>
+        public bool IsHeldOff(Fiend f, double x, double z)
+        {
+            for (int i = 0; i < _bars.Count; i++) if (_bars[i].Holds(x, z) && !_bars[i].Holds(f.X, f.Z)) return true;
+            return false;
         }
 
         /// <summary>Moves a place out of whatever they will not cross.</summary>
