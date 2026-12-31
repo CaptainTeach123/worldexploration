@@ -41,10 +41,14 @@ namespace LongNight.Rules
         /// <summary>Blows on their way, and those that have only just landed.</summary>
         public int Count => _turns.Count;
 
-        /// <summary>How many may strike at somebody at once, as they stand now.</summary>
+        /// <summary>
+        /// How many may strike at somebody at once, as they stand now. In the first two steps it is one, whoever stands where:
+        /// between two that strike in a pair there is no time to strike back at either.
+        /// </summary>
         public int For(Prey p, int step)
         {
             int turns = Depth.Of(step).Turns;
+            if (turns <= 1) return 1;
             if (p.Party <= 1) turns = 2;
             else if (p.Apart < Beside) turns = Math.Max(1, turns - 1);
             else if (p.Apart > Alone) turns += ForTheLonely;
@@ -71,7 +75,7 @@ namespace LongNight.Rules
                 onThem++;
                 if (Math.Abs(_turns[i].LandsAt - lands) < gap) return false;
             }
-            // Leaders take nobody's turn, and are bound by the gaps alone.
+            // A leader waits for nobody's turn, only for the gaps. His own blow counts like any other, so while he strikes and is spent the small ones hold back.
             if (by.Nature.IsLeader) return true;
             return onThem < For(p, by.Pack.Step) && _turns.Count < Math.Min(MostAtOnce, _world.PlayerCount + by.Pack.Step + 1 + (p.Apart > Alone ? ForTheLonely : 0));
         }

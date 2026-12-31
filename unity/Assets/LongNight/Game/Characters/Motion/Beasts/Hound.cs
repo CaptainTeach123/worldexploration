@@ -50,7 +50,7 @@ namespace LongNight.Motion
             Vector3 way = f.Velocity; if (speed < 0.05f && Turn.Length(move.X, move.Z) / dt > 0.3f) { way = move / dt; speed = Turn.Length(way.X, way.Z); }
             _place = f.Place; _yaw = f.Yaw; Facing = f.Yaw; _speed = Turn.Damp(_speed, speed, speed > 9 ? 40 : 9, dt); float c = Turn.Cos(f.Yaw), s = Turn.Sin(f.Yaw), v = _speed;
 
-            Track? track = (_isRibling ? RiblingActs.Of(act) : null) ?? HoundActs.Of(act); Blow = track; bool runs = act == "press" || act == "hound_course" && track != null && f.ActTime > track.Warn && f.ActTime < track.Warn + track.Active; if (track != null) { track.Sample(f.ActTime, _v); if (_mirrors) Mirror(); Tremble(track, f.ActTime); if (!_isRibling) Pant(track, f.ActTime, isDead); } else Array.Clear(_v, 0, _v.Length);
+            Track? track = (_isRibling ? RiblingActs.Of(act) : null) ?? HoundActs.Of(act); Blow = track; bool runs = act == "press" || act == "spent" || act == "hound_course" && track != null && f.ActTime > track.Warn && f.ActTime < track.Warn + track.Active; if (track != null) { track.Sample(f.ActTime, _v); if (_mirrors) Mirror(); Tremble(track, f.ActTime); if (!_isRibling) Pant(track, f.ActTime, isDead); } else Array.Clear(_v, 0, _v.Length);
             Vector3 body = At(Key.HipsAt), pelvis = At(Key.HipTurn), chest = At(Key.ChestTurn), head = At(Key.HeadTurn), neck = At(Key.RightAt), tail = At(Key.LeftAt);
 
             // So small a body gives way as a whole: ribs, hips and the nearer legs.

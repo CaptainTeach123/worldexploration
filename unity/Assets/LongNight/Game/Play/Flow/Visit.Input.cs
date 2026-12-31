@@ -131,7 +131,7 @@ namespace LongNight.Play
         }
 
         /// <summary>
-        /// F2 puts whoever plays alone in the editor on the road outside the city, and with Shift back into it.
+        /// F2 puts whoever plays alone in the editor on the road outside the city, and from anywhere outside back into it.
         /// For trying the night out, only in the editor, alone, and while the measurements are shown (F3): F6 is nightfall, F7
         /// calls a wave, with Shift the third one, F4 calls 12 at once,
         /// and at each press twice as many, up to 192, with Shift it sends all of them away, F8 is half a minute before first light, and F9 makes whole again.
@@ -139,11 +139,11 @@ namespace LongNight.Play
         private void ReadShortcuts(bool up)
         {
             UnityEngine.InputSystem.Keyboard? keys = UnityEngine.InputSystem.Keyboard.current;
-            if (!Application.isEditor || keys == null || _t.Interface.IsBusy) return;
-            if (keys.f2Key.wasPressedThisFrame)
+            if (!HasShortcuts || keys == null || _t.Interface.IsBusy) return;
+            if (keys.f2Key.wasPressedThisFrame && up)
             {
-                bool home = keys.shiftKey.isPressed;
-                _session.Send(home ? new DevMessage("tp", 0, -8) : new DevMessage("road", 600)); _t.Interface.Hud.Note(home ? "Back in the city." : "Out on the road. Shift and F2 brings you back.");
+                bool home = !_session.Map.IsSanctuary(_session.View.X, _session.View.Z);
+                _session.Send(home ? new DevMessage("tp", 0, -8) : new DevMessage("road", 600)); _t.Interface.Hud.Note(home ? "Back in the city." : "Out on the road. F2 again brings you back.");
             }
             if (!_t.Settings.ShowsMeasure) return;
             void Say(string command, double a = 0) { _session.Send(new DevMessage(command, a)); _t.Interface.Hud.Note(command + (a == 0 ? "" : " " + a)); }
@@ -155,6 +155,9 @@ namespace LongNight.Play
         }
 
         private int _swarm;
+
+        /// <summary>The server listens to them: only in the editor, and in a world of one's own that is not open to others.</summary>
+        public bool HasShortcuts { get; set; }
 
         private BeltPlaces Places => _t.Interface.Pages.Belt;
 

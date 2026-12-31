@@ -56,14 +56,16 @@ namespace LongNight.Rules.Tests
         public void StandingTogetherTakesATurnFromThemAndStandingAloneGivesThemTwo()
         {
             GameServer s = Demons.Road().Server;
-            foreach (int step in new[] { 1, 2, 3, 4 })
+            // In the first two steps there is one turn, wherever anybody stands, so that each blow can be answered.
+            foreach (int step in new[] { 1, 2 }) foreach (double apart in new[] { 2, 6, 20, double.PositiveInfinity }) Assert.That(s.Turns.For(Of(p => { p.Apart = apart; p.Party = double.IsInfinity(apart) ? 1 : 4; }), step), Is.EqualTo(1));
+            foreach (int step in new[] { 3, 4 })
             {
                 int usual = Depth.Of(step).Turns;
                 Assert.That(s.Turns.For(Of(p => p.Apart = 6), step), Is.EqualTo(usual)); Assert.That(s.Turns.For(Of(p => p.Apart = 2), step), Is.EqualTo(Math.Max(1, usual - 1)));
                 Assert.That(s.Turns.For(Of(p => p.Apart = 20), step), Is.EqualTo(usual + 2)); Assert.That(s.Turns.For(Of(p => { p.Party = 1; p.Apart = double.PositiveInfinity; }), step), Is.EqualTo(2));
             }
             for (int i = 0; i < 3; i++) s.Turns.HasStruck(1);
-            Assert.That(s.Turns.For(Of(p => p.Apart = 20), 2), Is.EqualTo(1), "whoever is overwhelmed gets a breath"); Assert.That(s.Turns.For(Of(p => p.Apart = 20), 4), Is.GreaterThan(1), "but not out there");
+            Assert.That(s.Turns.For(Of(p => p.Apart = 20), 3), Is.EqualTo(1), "whoever is overwhelmed gets a breath"); Assert.That(s.Turns.For(Of(p => p.Apart = 20), 4), Is.GreaterThan(1), "but not out there");
         }
 
         /// <summary>

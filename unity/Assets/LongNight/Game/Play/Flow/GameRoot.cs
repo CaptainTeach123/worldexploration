@@ -24,6 +24,7 @@ namespace LongNight.Play
         private TitleScene? _title;
         private Visit? _visit;
         private ServerLoop? _server;
+        private bool _hasShortcuts;
         private FileSaves? _saves;
         private State _state;
         private string _world = Profile.Solo, _address = "";
@@ -218,7 +219,7 @@ namespace LongNight.Play
             _server = new ServerLoop(new ServerLoopOptions
             {
                 World = world, Port = toOthers ? NetHost.DefaultPort : (int?)null,
-                Game = new GameServerOptions { Persistence = saves, Seed = (uint)Environment.TickCount, AllowDevCommands = Application.isEditor && !toOthers },
+                Game = new GameServerOptions { Persistence = saves, Seed = (uint)Environment.TickCount, AllowDevCommands = _hasShortcuts = Application.isEditor && !toOthers },
             });
             IServerLink link = _server.Join();
             while (!_server.IsReady) await Task.Yield();
@@ -235,7 +236,7 @@ namespace LongNight.Play
             InterfaceRoot ui = _t.Interface;
             ui.Title.Show(false);
             _title?.Dispose(); _title = null;
-            _visit = new Visit(_t, session, _world, Leave, Quit);
+            _visit = new Visit(_t, session, _world, Leave, Quit) { HasShortcuts = _hasShortcuts };
             session.Died += Died;
             session.Closed += LostConnection;
             session.Joined += _ => { if (_visit != null && ui.Moments.IsDeathOpen) { _visit.Begin(); ui.Moments.HideDeath(); _t.Sound.Play("quest"); } };
@@ -380,7 +381,7 @@ namespace LongNight.Play
         {
             _visit?.Dispose(); _visit = null;
             if (_t.Sound != null) _t.Sound.Menu = false;
-            _server?.Dispose(); _server = null;
+            _server?.Dispose(); _server = null; _hasShortcuts = false;
             _saves?.Flush(); _saves = null;
         }
 

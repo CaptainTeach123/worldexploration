@@ -278,13 +278,13 @@ The aura was balanced against one great beast. Against a pack it would take 2.5 
 
 | | Reach | From each, a second | How many | Costs her |
 |---|---|---|---|---|
-| As she begins | 5 m | 6 | 5 | 1.5 |
-| The Long Shadow | 7 m | 6 | 5 | 1.5 |
-| and More Mouths | 7 m | 7 | 6 | 1.5 |
-| and A Cheaper Bargain | 7 m | 7 | 6 | 0.9 |
-| and No Longer Late | 9 m | 8 | 8 | 0.9 |
+| As she begins | 5 m | 6 | 3 | 1.5 |
+| The Long Shadow | 7 m | 6 | 3 | 1.5 |
+| and More Mouths | 7 m | 7 | 4 | 1.5 |
+| and A Cheaper Bargain | 7 m | 7 | 4 | 0.9 |
+| and No Longer Late | 9 m | 8 | 6 | 0.9 |
 
-These are not the numbers that this design began with (2.5 from three, up to 4 from six). The owner played those and found them too weak. What stands below about her share of the harm was worked out with the old ones, and has to be worked out again when the skills are built.
+These are not the numbers that this design began with (2.5 from each, up to 4). The owner played those and found them too weak. How many she feeds on is as it was: with five from the start she was stronger among many than the cook, measured with `-- ring` in `unity/Tools/Balance`. What stands below about her share of the harm was worked out with the old ones, and has to be worked out again when the skills are built, and so has the lid on great beasts in 5.5.
 
 "Nearest" is by distance less radius, great beasts count as one, chosen anew in every tick without allocation (an array of 6 kept in `GameServer`, filled by insertion).
 
@@ -306,7 +306,7 @@ The truth to tell the player:
 - **A Professor of the garden stays the weakest arm to the end.** Her worth is that the others do not fall.
 - **A Professor of the shadow becomes the best of the company against many at once,** and only average against one strong enemy. She bears the least of all, must stand in the middle to do it, and can close no wound. The nodes of soldier and farmer, not in this table, bring those two near her against a ring.
 
-The lid of the gear design (12 a second from one demon and 8 from one great beast, for fire, barbs and all shadows together) is never reached by one shadow.
+The lid of the gear design (12 a second from one demon and 8 from one great beast, for fire, barbs and all shadows together) was set when a shadow took 2.5 to 4. From a demon one shadow still never reaches it. From a great beast one takes 9 now, so that lid has to be 14 or more when it is built, or it would undo what the owner asked for.
 
 Tune by `ShadowMouths` first and `ShadowHarm` second. The target is in section 14.
 
