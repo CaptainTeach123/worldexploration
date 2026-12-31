@@ -22,6 +22,7 @@ namespace LongNight.Rules
                 case "hitch": Box(p, into, 0, 0.4, 0, 0.88, 0.4, 0.14); return true;
                 case "scaffold": Box(p, into, 0, 1.2, 1.25, 1.85, 1.2, 0.12); return true;
                 case "pier": Box(p, into, 0, 2.1, 0.5, 0.4, 2.1, 0.5); return true;
+                case "gateway": Box(p, into, -3.6, 1.5, 0, 0.4, 1.5, 0.4); Box(p, into, 3.6, 1.5, 0, 0.4, 1.5, 0.4); return true;
                 // Stairs against the fronts, and saints on the corners of streets: tools/unity/streets.
                 case "stair": into.Add(Solid.Cylinder(p.X, p.Y + 4.2 * p.Scale, p.Z, 1.3 * p.Scale, 4.2 * p.Scale)); return true;
                 case "corner": into.Add(Solid.Cylinder(p.X, p.Y + 1.9 * p.Scale, p.Z, 0.42 * p.Scale, 1.9 * p.Scale)); return true;

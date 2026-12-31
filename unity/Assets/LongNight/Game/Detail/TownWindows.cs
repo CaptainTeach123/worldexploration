@@ -9,8 +9,9 @@ namespace LongNight.Detail
     /// <summary>
     /// How brightly the windows of each house burn, as a picture of the city with one texel for each metre. The shader of the
     /// panes looks up the house behind it, so houses keep sharing their materials. Written again only when something changes.
-    /// The second channel says how many metres a place lies inside of a house, from -1.5 to 1.5, for the cutaway. The last two say
-    /// which way the front of that house looks. unity/Tools/ClipAudit/cut.py paints the same picture.
+    /// The second channel says how many metres a place lies inside of a house, from -1.5 to 1.5, for the cutaway. The third says
+    /// which way the front of that house looks, in 256ths of a turn, and the last is its number in <see cref="SunkHouses"/> and one more.
+    /// unity/Tools/ClipAudit/cut.py paints the same picture.
     /// </summary>
     public sealed class TownWindows : IDisposable
     {
@@ -33,7 +34,7 @@ namespace LongNight.Detail
             var depth = new float[Size * Size];
             for (int i = 0; i < depth.Length; i++) depth[i] = -Reach;
             // Where no house stands there are churches, and their windows glow through every night.
-            for (int i = 0; i < dark.Length; i++) dark[i] = (byte)(i % 4 == 0 ? 255 : i % 4 == 1 ? 0 : 128);
+            for (int i = 0; i < dark.Length; i++) dark[i] = (byte)(i % 4 == 0 ? 255 : 0);
             _homes = new Home[file.homes.Length];
             var texels = new System.Collections.Generic.List<int>();
             for (int i = 0; i < _homes.Length; i++)
@@ -41,7 +42,8 @@ namespace LongNight.Detail
                 HomeEntry e = file.homes[i];
                 var home = new Home { At = DetailFile.Point(e.position), Told = -1, First = texels.Count, Order = Order(e, i), Shown = -1, Empty = e.open == "stripped" };
                 Quaternion back = Quaternion.Inverse(Quaternion.Euler(0, e.yaw, 0));
-                Vector3 at = home.At, front = Quaternion.Euler(0, e.yaw, 0) * Vector3.forward;
+                Vector3 at = home.At;
+                byte turn = (byte)Mathf.RoundToInt(Mathf.Repeat(e.yaw / 360, 1) * 256);
                 float half = Mathf.Max(e.size[0], e.size[1]) + Reach;
                 for (int z = Mathf.FloorToInt(at.z - half - Corner); z <= at.z + half - Corner; z++)
                 {
@@ -57,8 +59,8 @@ namespace LongNight.Detail
                         if (inside <= depth[texel]) continue;
                         depth[texel] = inside;
                         dark[cover] = (byte)Mathf.RoundToInt((Mathf.Clamp(inside / (2 * Reach), -0.5f, 0.5f) + 0.5f) * 255);
-                        dark[cover + 1] = (byte)Mathf.RoundToInt((front.x * 0.5f + 0.5f) * 255);
-                        dark[cover + 2] = (byte)Mathf.RoundToInt((front.z * 0.5f + 0.5f) * 255);
+                        dark[cover + 1] = turn;
+                        dark[cover + 2] = (byte)(i < SunkHouses.Most ? i + 1 : 0);
                     }
                 }
                 home.Count = texels.Count - home.First;

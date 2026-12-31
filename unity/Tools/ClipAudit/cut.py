@@ -8,29 +8,30 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[3]; GAME = ROOT / 'unity/Assets/LongNight'
-_cut, _surface, _windows, _camera = ((GAME / f).read_text(encoding='utf8') for f in ('Shaders/NightCut.hlsl', 'Shaders/NightSurface.hlsl', 'Game/Detail/TownWindows.cs', 'Game/World/Cutaway.cs'))
-BOXES = np.array([[float(v) for v in m.split(',')] for m in re.findall(r'^\s+float4\(([^)]*)\),', _cut, re.M)]); HANGS, STAGE = (int(re.search(n + r' (\d+)', _cut)[1]) for n in ('LN_HANGS', 'LN_STAGE'))
-_one = lambda name, text: float(re.search(name + r' = ([\d.]+)f?', text)[1]); HIP, OPEN, ASIDE, BODY = (_one(n, _cut) for n in ('LN_HIP', 'LN_OPEN', 'LN_ASIDE', 'LN_BODY')); REACH, SEAM = _one('Reach', _windows), _one('Seam', _windows)
+_cut, _windows, _camera, _houses = ((GAME / f).read_text(encoding='utf8') for f in ('Shaders/NightCut.hlsl', 'Game/Detail/TownWindows.cs', 'Game/World/Cutaway.cs', 'Game/Detail/SunkHouses.cs'))
+_rows = lambda name: np.array([[float(v) for v in m.split(',')] for m in re.findall(r'float4\(([^)]*)\)', re.search(name + r'\b[^;]*;', _cut)[0])])
+BOXES, SPANS, TREE = _rows('float4 NightBoxes'), _rows('float4 NightSpans'), _rows('float4 NightTree')[0]; HANGS, STAGE, SPAN = (int(re.search(n + r' (\d+)', _cut)[1]) for n in ('LN_HANGS', 'LN_STAGE', 'LN_SPAN'))
+_one = lambda name, text: float(re.search(name + r' = ([\d.]+)f?', text)[1]); HIP, OPEN, ASIDE, BODY, LOW, CITY, PIECES, PIECES_SIDE, STUB = (_one(n, _cut) for n in ('LN_HIP', 'LN_OPEN', 'LN_ASIDE', 'LN_BODY', 'LN_LOW', 'LN_CITY', 'LN_PIECE_MAIN', 'LN_PIECE_SIDE', 'LN_STUB')); BEHIND, PLAY, TURNED, TURNED_PLAY = (_one(r'\b' + n, _houses) for n in ('Behind', 'Play', 'Turned', 'TurnedPlay')); REACH, SEAM = _one('Reach', _windows), _one('Seam', _windows)
 RADIUS, INDOORS = _one('Radius', _camera), _one('RadiusInside', _camera); SINKS = tuple(int(re.search(n + r' (\d+)', _cut)[1]) for n in ('LN_ARCH', 'LN_PIER', 'LN_STAIR')); TREES = ('bark', 'leaf_oak', 'leaf_bough', 'leaf_pine', 'leaf_beard', 'leaf_twig')
-assert len(BOXES) == 16
+assert len(BOXES) == 16 and len(SPANS) == 11
 clip = lambda v: np.clip(v, 0, 1)
 def smooth(a, b, v): t = clip((np.asarray(v, 'f8') - a) / (b - a)); return t * t * (3 - 2 * t)
 
 
 class Homes:
-    """The picture of the city: metres inside of the nearest house, and the way that its front looks."""
+    """The picture of the city: metres inside of the nearest house, and which one that is."""
     N = 256
     def __init__(self, homes=None):
-        homes = homes or json.loads((GAME / 'World/detail.json').read_text())['homes']; n = self.N; X, Z = np.meshgrid(np.arange(n) + 0.5 - n / 2, np.arange(n) + 0.5 - n / 2); self.deep = np.full((n, n), -REACH); self.front = np.zeros((n, n, 2))
-        for h in homes:
-            a = math.radians(h['yaw']); s, c = math.sin(a), math.cos(a); x, z = X - h['position'][0], Z - h['position'][2]; d = np.minimum(h['size'][0] / 2 + SEAM - np.abs(x * c - z * s), h['size'][1] / 2 - np.abs(x * s + z * c)); m = d > self.deep; self.deep[m] = d[m]; self.front[m] = (s, c)
+        homes = homes or json.loads((GAME / 'World/detail.json').read_text())['homes']; n = self.N; X, Z = np.meshgrid(np.arange(n) + 0.5 - n / 2, np.arange(n) + 0.5 - n / 2); self.deep = np.full((n, n), -REACH); self.number = np.full((n, n), -1); self.list = [(h['position'][0], h['position'][2], round(math.sin(math.radians(h['yaw'])), 6), round(math.cos(math.radians(h['yaw'])), 6), h['size'][1] / 2) for h in homes]
+        for k, h in enumerate(homes):
+            a = math.radians(h['yaw']); s, c = math.sin(a), math.cos(a); x, z = X - h['position'][0], Z - h['position'][2]; d = np.minimum(h['size'][0] / 2 + SEAM - np.abs(x * c - z * s), h['size'][1] / 2 - np.abs(x * s + z * c)); m = d > self.deep; self.deep[m] = d[m]; self.number[m] = k
         self.byte = np.round((np.clip(self.deep / (2 * REACH), -0.5, 0.5) + 0.5) * 255)
 
     def inside(self, x, z):
-        """As the card reads it: between four texels, and the front from the nearest."""
+        """As the card reads it: between four texels, and the number of the house from the nearest."""
         x, z = np.broadcast_arrays(np.asarray(x, 'f8'), np.asarray(z, 'f8')); n = self.N; u, v = x + n / 2, z + n / 2; ok = (u >= 0) & (u < n) & (v >= 0) & (v < n); i, j = np.clip(u.astype(int), 0, n - 1), np.clip(v.astype(int), 0, n - 1)
         a, b = np.clip(u - 0.5, 0, n - 1.001), np.clip(v - 0.5, 0, n - 1.001); p, q = a.astype(int), b.astype(int); a, b = a - p, b - q; t = self.byte; d = ((t[q, p] * (1 - a) + t[q, p + 1] * a) * (1 - b) + (t[q + 1, p] * (1 - a) + t[q + 1, p + 1] * a) * b) / 255 * 2 * REACH - REACH
-        return np.where(ok, d, -REACH), np.where(ok[..., None], self.front[j, i], 0)
+        return np.where(ok, d, -REACH), np.where(ok, self.number[j, i], -1)
 
 
 _homes = None
@@ -42,37 +43,58 @@ def city():
 
 class View:
     """One look of the camera at a player whose feet stand at `at`."""
-    def __init__(self, at, cam, homes=None, inside=False):
-        self.at, self.cam = np.array(at, 'f8'), np.array(cam, 'f8'); self.focus = self.at + [0, 1, 0]; d = (self.cam - self.focus)[[0, 2]]; self.long = max(np.hypot(*d), 0.01); self.to = d / self.long; self.homes = homes or city(); self.radius = INDOORS if inside else RADIUS; self.lens = 6 * float(smooth(-1.2, -0.4, self.homes.inside(self.cam[0], self.cam[2])[0]))
+    def __init__(self, at, cam, homes=None, inside=False, was=None):
+        self.was = was; self.at, self.cam = np.array(at, 'f8'), np.array(cam, 'f8'); self.focus = self.at + [0, 1, 0]; d = (self.cam - self.focus)[[0, 2]]; self.long = max(np.hypot(*d), 0.01); self.to = d / self.long; self.homes = homes or city(); self.radius = INDOORS if inside else RADIUS; self.lens = 6 * float(smooth(-1.2, -0.4, self.homes.inside(self.cam[0], self.cam[2])[0]))
 
-    def sunk(self, mx, mz, front):
-        """How far the house at the place has sunk to the hip."""
-        fx, fz = front; faces = fx * self.to[0] + fz * self.to[1]; before = (self.focus[0] - mx) * fx + (self.focus[2] - mz) * fz; ahead = (mx - self.focus[0]) * self.to[0] + (mz - self.focus[2]) * self.to[1]
-        return float(max(smooth(0.2, 0.4, -faces) * smooth(-1, 1, before), smooth(0.2, 0.4, faces) * smooth(1, -1, before)) * clip((ahead + self.long * 1.6 + 4) / 4))
+    def sunk(self, number):
+        """1 when the house has made way, 0 when it stands. `was` of the view is what all did before, for the play of SunkHouses.cs."""
+        mx, mz, fx, fz, half = self.homes.list[number]; way = 0 if self.was is None else -1 if self.was else 1; faces = fx * self.to[0] + fz * self.to[1]; before = (self.focus[0] - mx) * fx + (self.focus[2] - mz) * fz - half + BEHIND; turned = TURNED + way * TURNED_PLAY
+        if (mx - self.focus[0]) * self.to[0] + (mz - self.focus[2]) * self.to[1] + self.long * 1.6 + 4 < 1 + way: return 0.0
+        return float((-faces > turned and before > way * PLAY) or (faces > turned and before < -way * PLAY))
 
     def wide(self, front):
         """Metres of street round the player that a house with this front may not hide."""
         return float(ASIDE + (OPEN - ASIDE) * smooth(0.2, 0.5, abs(front[0] * self.to[0] + front[1] * self.to[1])))
 
-    def hides(self, kind, p, yaw, size=1.0):
-        """How much a thing that goes as a whole stands in the lines of sight."""
-        hx, hz, lo, hi = BOXES[kind]; a = math.radians(yaw); right = np.array([math.cos(a), -math.sin(a)]); on = np.array([math.sin(a), math.cos(a)]); o = self.focus[[0, 2]] - np.array([p[0], p[2]]); o = np.array([o @ right, o @ on]); d = np.array([self.to @ right, self.to @ on]); d[np.abs(d) < 1e-3] = 1e-3
-        e = np.array([hx, hz]) * size + 0.55; u, v = (-e - o) / d, (e - o) / d; enter = max(np.minimum(u, v).max(), 0); leave = np.maximum(u, v).min(); slope = (self.cam[1] - self.focus[1]) / self.long; knee, crown = self.focus[1] - 0.5, self.focus[1] + 0.9
-        return float(clip((leave - enter) * 2.5) * clip((leave - 0.8) * 3) * clip((p[1] + hi * size + 0.1 - knee - slope * enter) * 3) * clip((crown + slope * leave - p[1] - lo * size) * 3))
+    def axes(self, p, yaw):
+        """The player seen from a thing, and the way to the camera, in its own axes."""
+        a = math.radians(yaw); right, on = np.array([math.cos(a), -math.sin(a)]), np.array([math.sin(a), math.cos(a)]); o = self.focus[[0, 2]] - np.array([p[0], p[2]]); return np.array([o @ right, o @ on]), np.array([self.to @ right, self.to @ on]), (self.cam[1] - self.focus[1]) / self.long, self.focus[1] - p[1]
+
+    def hides(self, kind, p, yaw, size=1.0, box=None):
+        """Whether a thing that goes as a whole stands in the lines of sight."""
+        hx, hz, lo, hi = BOXES[kind] if box is None else box; o, d, slope, tall = self.axes(p, yaw); d = np.where(np.abs(d) < 1e-3, 1e-3, d); e = np.array([hx, hz]) * size + 0.4; u, v = (-e - o) / d, (e - o) / d; enter = max(np.minimum(u, v).max(), 0); leave = np.maximum(u, v).min()
+        return float(leave >= enter + 0.2 and leave >= 1 and hi * size >= tall - 0.5 + slope * enter and tall + 0.9 + slope * leave >= lo * size)
+
+    def gap(self, which, p, yaw):
+        """The part of a bridge that gives way, from and to along its length."""
+        H, deep, under, top = SPANS[which]; o, d, slope, tall = self.axes(p, yaw); slope = max(slope, 0.05); dx, dy = (v if abs(v) >= 1e-3 else 1e-3 for v in d); wide, pad, knee, crown = deep + 0.12, 0.26 / max(abs(d[1]), 0.3), tall - 0.5, tall + 0.8; q = sorted(((-wide - o[1]) / dy, (wide - o[1]) / dy)); q[0] = max(q[0], 0.1)
+        a, b = max(q[0], (under - crown) / slope), min(q[1], (top - knee) / slope); lo, hi = 99.0, -99.0
+        if a < b: x = o[0] + d[0] * a, o[0] + d[0] * b; lo, hi = min(x) - pad, max(x) + pad
+        for s in (-1, 1):
+            f = sorted(((s * (H - 0.24) - 0.42 - o[0]) / dx, (s * (H - 0.24) + 0.42 - o[0]) / dx))
+            if max(q[0], f[0]) < min(q[1], f[1], (under - knee) / slope): lo, hi = min(lo, s * (H - 0.05)), max(hi, s * (H - 0.05))
+        if lo < hi and under > 3.5: lo, hi = -H if lo + H < STUB else lo, H if H - hi < STUB else hi
+        return lo, hi
+
+    def hole(self, which, p, yaw):
+        """The same, to the ends of the pieces that go."""
+        H = SPANS[which][0]; n = int(PIECES if H > 5 else PIECES_SIDE); lo, hi = self.gap(which, p, yaw); e = (np.arange(n + 1) / n * 2 - 1) * H; k = np.flatnonzero((e[1:] >= lo) & (e[:-1] <= hi)); return (e[k[0]] - (k[0] == 0), e[k[-1] + 1] + (k[-1] == n - 1)) if len(k) else (99.0, -99.0)
 
     def belongs(self, kind, p):
-        """The front of the house to which a thing is fixed, or None."""
+        """The number of the house to which a thing is fixed, or None."""
         if kind not in (0, HANGS, STAGE, *SINKS): return None
-        _, f = self.homes.inside(p[0], p[2]); f = np.asarray(f, 'f8'); k = 1.3 if kind or p[1] > self.focus[1] + 1.5 else 0.4
-        if not f.any(): return None
-        d, f = self.homes.inside(p[0] - f[0] * k, p[2] - f[1] * k); return np.asarray(f, 'f8') if d > 0 else None
+        k = int(self.homes.inside(p[0], p[2])[1])
+        if k < 0: return None
+        f = self.homes.list[k][2:4]; w = 1.3 if kind or p[1] > self.focus[1] + 1.5 else 0.4; d, k = self.homes.inside(p[0] - f[0] * w, p[2] - f[1] * w); return int(k) if d > 0 and k >= 0 else None
 
-    def fate(self, kind, p, yaw=0.0, size=1.0, tree=False, hollow=True):
-        """What happens to one thing: ('house', sunk, front), ('fades', share), ('sinks', share) or ('tube', wide)."""
-        front = None if tree else self.belongs(kind, p); back = 5.0 if front is not None and self.homes.inside(p[0], p[2])[0] < 1.4 else 0.0
-        if kind in SINKS: return 'sinks', max(self.hides(kind, p, yaw, size), self.sunk(p[0] - front[0] * back, p[2] - front[1] * back, front) if front is not None else 0)
-        if kind == STAGE: return 'fades', max(self.hides(kind, p, yaw, size), self.sunk(p[0] - front[0] * back, p[2] - front[1] * back, front) if front is not None else 0)
-        if front is not None: return 'house', self.sunk(p[0] - front[0] * back, p[2] - front[1] * back, front), front
+    def fate(self, kind, p, yaw=0.0, size=1.0, tree=False, hollow=True, which=0):
+        """What happens to one thing: ('house', sunk, front), ('fades', share), ('sinks', share), ('gap', from, to, place, yaw) or ('tube', wide)."""
+        home = None if tree else self.belongs(kind, p); sunk = self.sunk(home) if home is not None else 0.0
+        if tree and max(abs(p[0]), abs(p[2])) < CITY: return 'fades', self.hides(0, p, yaw, size, TREE)
+        if kind in SINKS: return 'sinks', max(self.hides(kind, p, yaw, size), sunk)
+        if kind == STAGE: return 'fades', max(self.hides(kind, p, yaw, size), sunk)
+        if kind == SPAN: return ('gap', *self.hole(which, p, yaw), p, yaw)
+        if home is not None: return 'house', sunk, np.array(self.homes.list[home][2:4])
         if kind == HANGS:
             v = self.focus - self.cam; t = float((np.asarray(p, 'f8') - self.cam) @ v / (v @ v)); miss = float(np.linalg.norm(np.asarray(p, 'f8') - self.cam - v * t))
             if t < 0.965 and miss < max(self.radius, 13 * t * float(smooth(0, 1, (0.92 - t) / 0.22))) + 0.4: return 'fades', 1.0
@@ -83,9 +105,10 @@ class View:
         """Which points of one thing are taken away."""
         q = np.asarray(q, 'f8'); f, c, hip = self.focus, self.cam, self.at[1] + HIP; v = f - c; along = (q - c) @ v / (v @ v); away = np.linalg.norm(q - c - along[:, None] * v, axis=1); near = 0.45 + 0.55 * clip(along); y = q[:, 1]
         if fate[0] == 'fades': return np.full(len(q), fate[1] > 0.5)
+        if fate[0] == 'gap': a = math.radians(fate[4]); x = (q[:, 0] - fate[3][0]) * math.cos(a) - (q[:, 2] - fate[3][2]) * math.sin(a); return (x > fate[1]) & (x < fate[2])
         if fate[0] == 'sinks': return (y > hip + 12 * (1 - fate[1]) ** 2) & (fate[1] > 0.02)
         if fate[0] == 'house':
-            sunk, front = fate[1], fate[2]; out = (y > hip + 30 * (1 - sunk) ** 2) & (sunk > 0.02); k = (c[1] - f[1] + 1) / np.maximum(c[1] - y, 0.05); g = c[[0, 2]] + (q[:, [0, 2]] - c[[0, 2]]) * k[:, None]
+            sunk, front = fate[1], fate[2]; out = (y > hip - LOW * (self.homes.inside(q[:, 0], q[:, 2])[0] > 0.55)) & (sunk > 0.5); k = (c[1] - f[1] + 1) / np.maximum(c[1] - y, 0.05); g = c[[0, 2]] + (q[:, [0, 2]] - c[[0, 2]]) * k[:, None]
             open_ = (np.hypot(*(g - f[[0, 2]]).T) < self.wide(front) - 0.25) & (self.homes.inside(g[:, 0], g[:, 1])[0] < 0) & (along < 0.99); free = np.minimum((f[[0, 2]] - q[:, [0, 2]]) @ front, (c[[0, 2]] - q[:, [0, 2]]) @ front) > 0.1
             open_ |= (away < BODY * near - 0.06) & (along < 0.965) & ~free; open_ |= np.linalg.norm(q - c, axis=1) < self.lens - 0.25; return out | (open_ & (y > hip))
         r = self.radius * near
@@ -94,6 +117,11 @@ class View:
 
 
 _kinds = {}
+def which(kind, name):
+    """Which of the bridges this is. tools/unity/meshes.ts numbers them as streets/kit.ts does."""
+    return 0 if kind != SPAN else 10 if name.startswith('gateway') else int(name.rsplit('_', 1)[1])
+
+
 def kind_of(name, catalog, lnm):
     """The number that the vertices of a mesh carry, or that of its material."""
     if name not in _kinds:

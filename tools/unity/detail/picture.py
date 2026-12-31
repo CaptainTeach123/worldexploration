@@ -133,6 +133,9 @@ def material(name):
         if d.get('vertexColour') and d['kind'] != 'unlit': L.new(times(t, col.outputs[0], tuple(c)), b.inputs['Base Color'])
         if d['kind'] == 'unlit': e = N.new('ShaderNodeEmission'); e.inputs[0].default_value = (*c, 1); L.new(knob(t, 'flame'), e.inputs[1]); last = e.outputs[0]
         elif name == 'ember': L.new(times(t, (1, 0.22, 0.04), calc(t, 'MULTIPLY', knob(t, 'flame'), 0.35)), b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1
+    if d.get('lid'):
+        # As in NightGlow: the light of the open sky, and enough of the sun or the moon to tell a wall from a floor.
+        g = N.new('ShaderNodeNewGeometry'); s = N.new('ShaderNodeSeparateXYZ'); L.new(g.outputs['Normal'], s.inputs[0]); dv = N.new('ShaderNodeVectorMath'); dv.operation = 'DOT_PRODUCT'; L.new(g.outputs['Normal'], dv.inputs[0]); L.new(knob(t, 'keyWay', True), dv.inputs[1]); shine = times(t, times(t, knob(t, 'lidSky', True), calc(t, 'ADD', 0.35, calc(t, 'MULTIPLY', s.outputs[2], 0.25))), times(t, knob(t, 'lidKey', True), calc(t, 'MAXIMUM', dv.outputs['Value'], 0)), 'ADD'); L.new(times(t, c, shine), b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1
     if not d.get('doubleSided') and d['kind'] not in ('beam', 'unlit'):
         # Seen from behind these faces vanish in the game, but for the feet of walls that were cut.
         g = N.new('ShaderNodeNewGeometry'); lp = N.new('ShaderNodeLightPath'); z_ = N.new('ShaderNodeSeparateXYZ'); L.new(g.outputs['Position'], z_.inputs[0]); oi = N.new('ShaderNodeObjectInfo'); foot = calc(t, 'MULTIPLY', calc(t, 'GREATER_THAN', oi.outputs['Object Index'], 0.5), calc(t, 'LESS_THAN', z_.outputs[2], at[1] + 0.6)); inner = N.new('ShaderNodeBsdfDiffuse'); inner.inputs[0].default_value = (0.012, 0.011, 0.010, 1); hide = N.new('ShaderNodeMixShader'); L.new(calc(t, 'MULTIPLY', g.outputs['Backfacing'], foot), hide.inputs[0]); L.new(last, hide.inputs[1]); L.new(inner.outputs[0], hide.inputs[2]); last = hide.outputs[0]
@@ -159,16 +162,17 @@ def mesh(name, level):
 HOMES = json.loads((BASE / 'World/detail.json').read_text())['homes']; city = cut.Homes(HOMES); seen_as = None
 
 
-def place(me, p=(0, 0, 0), yaw=0, s=(1, 1, 1), tilt=None, kind=0, tree=False, hollow=True):
+def place(me, p=(0, 0, 0), yaw=0, s=(1, 1, 1), tilt=None, kind=0, tree=False, hollow=True, which=0):
     """Puts a mesh into the picture. What the cutaway does with it is decided here for the whole thing, and carried out by the nodes at the end."""
     o = bpy.data.objects.new(me.name, me); q = spin(yaw)
     if tilt: q = Vector((0, 0, 1)).rotation_difference(to((tilt[0], 1, tilt[1])).normalized()) @ q
-    o.matrix_world = Matrix.LocRotScale(to(p), q, Vector((s[0], s[2], s[1]))); bpy.context.collection.objects.link(o); o['top'], o['open'], o['tube'], o['fx'], o['fz'] = 1e6, 0.0, 0.0, 0.0, 0.0; o['wide'] = 0.0
+    o.matrix_world = Matrix.LocRotScale(to(p), q, Vector((s[0], s[2], s[1]))); bpy.context.collection.objects.link(o); o['top'], o['open'], o['tube'], o['fx'], o['fz'] = 1e6, 0.0, 0.0, 0.0, 0.0; o['wide'] = 0.0; o['from'], o['to'] = 99.0, -99.0
     if not CUT or not seen_as: return o
-    f = seen_as.fate(kind, p, yaw, s[0], tree); hip = floor + cut.HIP
+    f = seen_as.fate(kind, p, yaw, s[0], tree, which=which); hip = floor + cut.HIP
     if f[0] == 'fades': o.visible_camera = f[1] < 0.5
+    elif f[0] == 'gap': o['from'], o['to'] = float(f[1]), float(f[2])
     elif f[0] == 'sinks': o['top'] = hip + 12 * (1 - f[1]) ** 2 if f[1] > 0.02 else 1e6
-    elif f[0] == 'house': o['top'], o['open'], o['fx'], o['fz'] = hip + 30 * (1 - f[1]) ** 2 if f[1] > 0.02 else 1e6, 1.0, float(f[2][0]), float(f[2][1]); o['wide'] = seen_as.wide(f[2]) - 0.25
+    elif f[0] == 'house': o['top'], o['open'], o['fx'], o['fz'] = hip if f[1] > 0.5 else 1e6, 1.0, float(f[2][0]), float(f[2][1]); o['wide'] = seen_as.wide(f[2]) - 0.25
     else: o['tube'] = 1.0; o.pass_index = 1
     return o
 
@@ -176,7 +180,7 @@ def place(me, p=(0, 0, 0), yaw=0, s=(1, 1, 1), tilt=None, kind=0, tree=False, ho
 def lid(name, p):
     """The lid over the houses that have sunk, and over no other. Its colours say to which house each corner belongs."""
     _, lods = lnm.read(BASE / 'Art/Meshes' / CAT[name]['file']); m = lods[0]; k = (m.i[:, 0]); f = np.round(m.c[k, :2] * 2 - 1); q = m.p[k][:, [0, 2]] - (m.c[k, 2:3] - 0.5) * 16 * f - (m.c[k, 3:4] - 0.5) * 16 * np.column_stack([f[:, 1], -f[:, 0]]); known = {}
-    keep = np.array([known.setdefault((round(a), round(b)), seen_as.sunk(a, b, g)) > 0.97 for (a, b), g in zip(q, f)], bool); me = bpy.data.meshes.new('lid'); F = m.i[keep][:, [0, 2, 1]]
+    keep = np.array([known.setdefault((round(a), round(b)), seen_as.sunk(int(city.inside(a, b)[1]))) > 0.5 for a, b in q], bool); me = bpy.data.meshes.new('lid'); F = m.i[keep][:, [0, 2, 1]]
     if not len(F): return
     fill(me, np.column_stack([-m.p[:, 0], -m.p[:, 2], m.p[:, 1]]), F, m.uv, m.c); part = np.zeros(len(m.i), 'i4')
     for j, r in enumerate(m.parts): me.materials.append(material(r['material'])); part[r['indexStart'] // 3:(r['indexStart'] + r['indexCount']) // 3] = j
@@ -242,7 +246,7 @@ for p in read('placements.json')['placements']:
     size = CAT[p['mesh']]['size']; r = max(size) * p['scale'] * 0.7; mid = (p['position'][0], p['position'][1] + size[1] / 2, p['position'][2])
     if not seen(mid, r + (min(9, size[1]) if size[1] > 2 else 0.4)): continue
     k = lod(p['mesh'], max(0, near(p['position']) - max(size) / 2))
-    if k is not None: place(mesh(p['mesh'], k), p['position'], p['yaw'], (p['scale'],) * 3, p.get('lean'), cut.kind_of(p['mesh'], CAT, lnm)); count += 1
+    if k is not None: place(mesh(p['mesh'], k), p['position'], p['yaw'], (p['scale'],) * 3, p.get('lean'), kind_ := cut.kind_of(p['mesh'], CAT, lnm), which=cut.which(kind_, p['mesh'])); count += 1
 I = read('instances.json'); tr = np.fromfile(BASE / 'World/trees.bytes', dtype=[('p', '<f4', 3), ('yaw', '<f4'), ('s', '<f4'), ('h', '<f4'), ('mesh', '<u2'), ('tint', '<u2')])
 for q in tr[np.hypot(tr['p'][:, 0] - FX, tr['p'][:, 2] - FZ) < R + 6]:
     if seen(tuple(q['p']), 9): name = I['trees']['meshes'][q['mesh']]; place(mesh(name, lod(name, near(q['p'])) or 0), q['p'], q['yaw'], (q['s'], q['h'], q['s']), tree=True); count += 1
@@ -280,6 +284,7 @@ for l in HELD + read('lights.json')['lights'] + [{**r, 'kind': 'candle', 'always
     if not seen(l['position'], l['radius']): continue
     p = bpy.data.objects.new('L', bpy.data.lights.new('L', 'POINT')); p.data.shadow_soft_size = 0.07; p.data.color = l['color']; p.location = to(l['position']); bpy.context.collection.objects.link(p); lamps.append((l, p))
 for o in bpy.data.objects:
+    if 'from' not in o: o['from'], o['to'] = 99.0, -99.0
     if 'top' not in o: o['top'], o['open'], o['tube'], o['fx'], o['fz'] = 1e6, 0.0, 0.0, 0.0, 0.0
 if CUT:
     V, F = to(eye), to(at); ax = F - V; hip = floor + cut.HIP; plot = bpy.data.images.new('homes', cut.Homes.N, cut.Homes.N, float_buffer=True, is_data=True); plot.pixels.foreach_set(np.repeat(city.byte.ravel()[:, None] / 255, 4, 1).astype('f4').ravel())
@@ -305,6 +310,9 @@ if CUT:
         ahead = lambda q: calc(t, 'ADD', calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', sz.outputs[0], q.x), own('fx')), calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', sz.outputs[1], q.y), own('fz'))); hides = less(calc(t, 'MINIMUM', ahead(F), ahead(V)), 0.1)
         hole = calc(t, 'MAXIMUM', both(ring, street, less(al, 0.99)), calc(t, 'MAXIMUM', both(less(away, calc(t, 'SUBTRACT', calc(t, 'MULTIPLY', cut.BODY, near_), 0.06)), less(al, 0.965), hides), less(vec('DISTANCE', P_, tuple(V), 'Value'), max(0.0, seen_as.lens - 0.25))))
         gone = calc(t, 'MAXIMUM', calc(t, 'MAXIMUM', tube, both(own('open'), hole, calc(t, 'GREATER_THAN', up, hip))), calc(t, 'GREATER_THAN', up, own('top')))
+        # Within the walls of a house that has sunk nothing stands up through the floor of the lid, and a bridge gives way piece by piece.
+        ty = t.nodes.new('ShaderNodeTexImage'); ty.image = plot; ty.extension = 'CLIP'; t.links.new(vec('ADD', vec('MULTIPLY', P_, (-1 / 256, -1 / 256, 0)), (0.5, 0.5, 0)), ty.inputs[0]); gone = calc(t, 'MAXIMUM', gone, both(own('open'), calc(t, 'GREATER_THAN', ty.outputs[0], 0.5 + 0.55 / (2 * cut.REACH)), calc(t, 'GREATER_THAN', up, calc(t, 'SUBTRACT', own('top'), cut.LOW))))
+        lx = t.nodes.new('ShaderNodeSeparateXYZ'); t.links.new(t.nodes.new('ShaderNodeTexCoord').outputs['Object'], lx.inputs[0]); inward = calc(t, 'MULTIPLY', lx.outputs[0], -1); gone = calc(t, 'MAXIMUM', gone, both(calc(t, 'GREATER_THAN', inward, own('from')), less(inward, own('to'))))
         mx = t.nodes.new('ShaderNodeMixShader'); t.links.new(both(t.nodes.new('ShaderNodeLightPath').outputs['Is Camera Ray'], calc(t, 'GREATER_THAN', gone, 0.5)), mx.inputs[0]); t.links.new(src, mx.inputs[1]); t.links.new(t.nodes.new('ShaderNodeBsdfTransparent').outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], o.inputs[0])
 print(count, 'objects', len(lamps), 'lamps', flush=True)
 
@@ -318,6 +326,9 @@ for minute in TIMES:
     key.data.energy = E; rim.data.energy = 0.10 * v['moonLux']; key.data.color = tint; q = towards(lit[0], max(lit[1], 5)); key.rotation_euler = to(q).to_track_quat('Z', 'Y').to_euler(); bg.inputs[1].default_value = v['skyNits']
     for e, (pos_, name) in zip(ramp.color_ramp.elements, ((0, 'skyLow'), (0.4, 'skyMiddle'), (1, 'skyTop'))): e.position = pos_; e.color = (*v[name], 1)
     scale = 2 ** v['ev'] * 1.2
+    lift = lambda q: (*q, 1); way_ = to(towards(lit[0], max(lit[1], 5))); lit_ = cut._one('LN_LIT', cut._cut)
+    for name, val in (('keyWay', lift(way_)), ('lidSky', lift([v['skyMiddle'][i] * v['skyNits'] * 0.6 for i in range(3)])), ('lidKey', lift([tint[i] * E * lit_ / math.pi for i in range(3)]))):
+        for s in knobs.get(name, []): s.default_value = val
     for name, val in (('wet', min(1, 0.25 + v['dew'] * 0.6 + (0.25 if cycle > 0.6 else 0))), ('frost', v['frost'] * (0.42 + 0.58 * min(1, max(0, -FZ / 4200)))), ('windows', win * 7.5), ('flame', 26 if cycle > 0.5 or cycle < 0.05 else 60)):
         for s in knobs.get(name, []): s.default_value = val
     for l, p in lamps: k = 1 if l.get('always') or l['kind'] in ('candle', 'torch', 'forge') else lamp; p.data.energy = l['intensity'] * LAMPS * 4 * math.pi * k

@@ -4,35 +4,41 @@ What stands, leans and lies in Main, East and West street, and how houses make w
 
 ## The cut
 
-`NightCutaway` in `Shaders/NightSurface.hlsl`, with the sums for whole things in `Shaders/NightCut.hlsl`. `unity/Tools/ClipAudit/cut.py` does the same sums and reads the numbers out of those files. Change both together.
+`NightCutaway` in `Shaders/NightSurface.hlsl`, with the sums for whole things in `Shaders/NightCut.hlsl`. Which house gives way is decided in `Game/Detail/SunkHouses.cs`. `unity/Tools/ClipAudit/cut.py` does the same sums and reads the numbers out of those files. Change them together.
 
 | What | Rule |
 |---|---|
-| House that shows the player or the camera its back, and stands between them (`NightSunk`) | Sinks to 0.9 m above his feet, along the whole row, under a **lid** |
+| House that shows the camera its back while he is before its front, or its front while he is behind that (`SunkHouses.cs`) | Sinks to 0.9 m above his feet, with all that hangs on it, along the whole row. It takes 0.7 s, and there is half a metre of play before it turns back, so it never stops half way. The line lies 1 m behind the front, not in the middle of the house |
 | Any other house | Whole to the roof. It opens only where it hides street within 4.5 m of him (2.1 m where he looks along the front), and within 6 m of a camera that hangs inside it |
-| A thing of its own: lamp, statue, cage, market stall, chain, washing, bridge | Whole, or faded as a whole. A box for its kind (`NightBoxes`) is held against the lines of sight to his body |
+| A thing of its own: lamp, statue, cage, market stall, chain, washing, tree in the city | Whole, or faded as a whole. A box for its kind (`NightBoxes`) is held against the lines of sight to his body |
+| Bridge, gate of iron | In 11 pieces over Main and 9 over a side street, each closed with a sawn face (`closed` in `kit.ts`). Only the pieces in his way go (`NightGap`), with the shafts below an end when he stands behind those. A rest of less than 2.5 m on shafts alone goes too |
 | Stair tower, pier, the old archway | Sinks to a stump with a cap of stone |
-| Scaffold, sign, bracket, downpipe | Goes with the front that it is fixed to |
-| Churches, walls, trees | As before: a hole round the line of sight |
+| Scaffold, sign, bracket, downpipe | Goes with the front that it is fixed to, by the number of that house |
+| Churches, walls, trees of the woods | As before: a hole round the line of sight |
 
-**Which box** a thing has is written into its vertices: `tools/unity/streets/cut.ts` lists the kinds, `meshes.ts` puts the number into the upper half of the vertex alpha, and materials say `cut: -1` when they read it. The lower half is still the wind. This is the way of the shader, not the list in `Cutaway.cs`: no material was split and no object needs a script. The place comes from the object matrix, also for things that the GPU Resident Drawer draws.
+**Fading goes by time.** `Cutaway.cs` tells the shaders where player and camera were at five moments of the last quarter of a second. A thing is gone as far as those moments agree that it hides him. So nothing stays half dissolved while he stands still, and no script has to know the things.
 
-**The lid** is one mesh (`Streets/lid_00`) over all houses: dark slate, with the thickness of the walls round it in worn stone. Its vertex colours say to which house each corner belongs, so each part shows only while that house has sunk. It has no shadow, and is missing over a room that the player stands in.
+**Which box** a thing has is written into its vertices: `tools/unity/streets/cut.ts` lists the kinds, `meshes.ts` puts the number into the upper half of the vertex alpha, and materials say `cut: -1` when they read it. The lower half is still the wind, or on a bridge its row in `NightSpans`. No material was split and no object needs a script. The place comes from the object matrix, also for things that the GPU Resident Drawer draws.
 
-**The picture of the houses** (`TownWindows.cs`, second channel) now holds metres inside of a house from -1.5 to 1.5, not full and half.
+**The lid** is one mesh (`Streets/lid_00`, 54,000 triangles) over all houses. It is what is left of them: walls of single stones, some higher and some lower, and 0.4 m below their tops a floor of slate with beams, a wall with a doorway, the foot of a chimney and rubble. Its vertex colours say to which house each corner belongs. Each part comes down with the cut of its house, and lies folded away while that house stands (`NightMotion.hlsl`). The house over it still throws its shadow, so the lid gets light of its own from the sky and the sun or moon (`NightGlow`, `LN_LIT`). It throws none itself, and is missing over a room that the player stands in.
 
-| Measured | Before | Now |
+**The picture of the houses** (`TownWindows.cs`): green holds metres inside of a house from -1.5 to 1.5, blue the way of its front in 256ths of a turn, and alpha its number.
+
+| Measured with ClipAudit | Before | Now |
 |---|---|---|
-| Of 200 places at eight turns, those where half of the player can be hidden, camera at 16 m | 0 | 0 |
-| 88 places in the city, camera at 12 m and at 28 m | | 0 and 0. The worst: 7% of the body |
-| Pieces that the cut leaves in the air, 72 views | not counted | 0 |
+| Of 200 places at eight turns, those where half of the player can be hidden, camera at 16 m | 0 | 0, the worst 20% |
+| 230 places close by bridges, gates, stairs, piers and saints, camera at 16 m; every second one also at 12 and 28 m | not measured, one of them 73% | 0, the worst 27%, behind a stair tower |
+| Pieces that the cut leaves in the air, 96 views, now also at the usual turn | | 0 |
+| Down the middle of a street at turns -45, 0 and 45: places where a bridge in the picture has vanished | 33 of about 90 | 0. On average 82 to 95% of it stands |
+
+Near the line where a house gives way it may be up or down, and the audit asks for both.
 
 ## The ground
 
 - Gone: ten `wheelway`, every `mend` in the three streets, one group of `slabs`, and the red and the film in every `gutter`.
 - `World/Terrain/streets.png`, made by `tools/unity/streets/ground.ts`: place across the street, wear, water, street or not. The shader of the ground gets from it larger, paler setts in the middle, moss by the kerb, two worn tracks that give out in places, pale setts before twelve doors, soot at lamps and forge, water under spouts and bridges, and none at the foot of a lamp. The crown is only in the normal: the land is as flat as it was, for feet and rules.
 - Water is never darker than an albedo of 0.02, and its edges are softer.
-- One long trench at (1.0, -72), filled with setts laid the wrong way. A sunk channel under each bridge.
+- A sunk channel under each bridge. The repaired trench at (1.0, -72) looked like a wrong tile and is gone.
 
 ## What was built
 
@@ -46,7 +52,8 @@ Kit: `tools/unity/streets/kit.ts`. Places: `tools/unity/streets/plan.ts`, which 
 | `stair` | Five towers: (4.6, -98.5), (4.6, -50.8), (56.3, 0.3), (-63.6, 0.3), (-79.6, 0.3) |
 | `pier` | Thirteen, on both rows |
 | `oriel` | Seven, on houses 12, 15, 16, 31, 34, 50, 52 |
-| `corner` | Saints at (5.95, -27.45), (26.45, 3.45), (39.35, 0.5), (-39.4, 0.5) |
+| `gateway` | Gates of iron between two piers, at the mouths of both side streets (x 31 and -31). Each pier has a solid, and 6.4 m between them stay free |
+| `corner` | Saints at (5.95, -27.45), (-5.95, -27.45), (26.45, 3.45), (39.35, 0.5), (-39.4, 0.5) |
 | `ironarm`, `turret` | Iron over the pavement of the far rows, never on a shop. Two spires on the near row, seen only as shadows |
 
 - Bridges leave 4.2 m or more over the middle of the street, and the lantern below each hangs at 3.35 m. Slender shafts carry their ends, so that they rest on something when the house of the near row has sunk. The shafts stand out of the wall by less than a hand and have no solid.
@@ -61,10 +68,11 @@ Settings, "The view follows the street", **off**. `Game/Camera/StreetView.cs`: a
 
 ## Cost
 
-By `budget.py`, at 28 m and the worst of four turns: up to 84,000 triangles more in the picture, 70,000 more in the shadow of the sun, 12 more draws, 16 MB more of meshes. Milliseconds have not been measured. The cut reads the picture of the houses several times for each pixel of a house, in the depth pass and again in the GBuffer. That is the first thing to look at if the graphics card is slower than before.
+By `budget.py`, at 28 m and the worst of four turns: up to about 130,000 triangles more in the picture than before the streets were rebuilt (45,000 of them are the lid with its walls and beams), 12 to 20 more draws and about 23 MB more of meshes. Milliseconds have not been measured. The cut still reads the picture of the houses several times for each pixel of a house, in the depth pass and again in the GBuffer, though the question whether a house sinks is now a number and not a sum. That is the first thing to look at if the graphics card is slower than before.
 
 ## For whoever merges
 
+- `Cutaway.cs` and `NightCutaway` were changed here and by the shops. Their block for the room (`NightShopCut`) goes after the line `float lift`, with `NightTowards().xy` for `towards`. `detail.json` must keep a house of a shop in `homes`.
 - Rules changed (solids), so `Protocol.Version` must rise.
 - `unity/README.md`, "The cutaway", and the scraps in `docs/KNOWN_ISSUES.md` tell of the old cut.
 - A room of a shop: `Interior` lifts the lid over it. A shop front that is widened keeps its house in `homes` of `detail.json`, or it would never sink.

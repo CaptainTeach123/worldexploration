@@ -5,10 +5,11 @@
 #include "NightCut.hlsl"
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Cutaway. Whatever is a thing of its own goes whole or stays whole, and fades in passing. Houses that stand between the camera
-// and the player sink to his hip along their whole row, under a lid that shows how thick their walls are. All others stand to
-// the roof, and open only where they hide the street round him. Churches, walls and trees open round the line of sight, and a
-// roof is lifted while the player is under it. Only passes that the camera sees are cut, so shadows, reflections and bounced
+// Cutaway. Whatever is a thing of its own goes whole or stays whole, and fades in a quarter of a second. Bridges give way piece by
+// piece. Houses that stand between the camera and the player sink to his hip along their whole row, and a lid shows the floor and
+// the thick walls that are left. All others stand to the roof, and open only where they hide the street round him. Churches, walls
+// and the trees of the woods open round the line of sight, and a roof is lifted while the player is under it. Only passes that the
+// camera sees are cut, so shadows, reflections and bounced
 // light stay whole. The sums that hold for a whole thing are in NightCut.hlsl.
 // ---------------------------------------------------------------------------------------------------------------------
 void NightCutaway(FragInputs input, PositionInputs posInput)
@@ -32,48 +33,58 @@ void NightCutaway(FragInputs input, PositionInputs posInput)
         float cut = 0, fade = 0;
 
         // A number in the vertices, or that of the material, says what kind of box holds the thing. A sign belongs to its house.
-        int kind = _Cut < 0 ? min((int)(input.color.a * 255 / 16 + 0.01), LN_BOXES - 1) : (int)_Cut;
-        float2 front = 0;
-        bool house = _Lid > 0.5;
-        float2 middle = pivot.xz;
-        bool sinks = kind == LN_ARCH || kind == LN_PIER || kind == LN_STAIR, leans = false;
-        if (!house && _Body < 0.5 && (kind == 0 || kind == LN_HANGS || kind == LN_STAGE || sinks))
+        float told = input.color.a * 255 / 16 + 0.01;
+        int kind = _Cut < 0 ? min((int)told, LN_BOXES - 1) : (int)_Cut;
+        bool house = false, sinks = kind == LN_ARCH || kind == LN_PIER || kind == LN_STAIR;
+        float3 home = 0;
+        if (_Lid < 0.5 && _Body < 0.5 && (kind == 0 || kind == LN_HANGS || kind == LN_STAGE || sinks))
         {
-            // What hangs on a front sinks at the same moment as the house, whose middle lies five metres behind it.
-            if (NightInside(pivot.xz, front) < 1.4) middle -= front * 5;
+            home = NightHouse(pivot.xz);
             // Above every head hangs only what belongs to the wall behind it, and a person who walks by a wall does not.
-            leans = NightInside(pivot.xz - front * (kind == 0 && pivot.y < _LN_CutFocus.y + 1.5 ? 0.4 : 1.3), front) > 0;
-            house = leans && !sinks && kind != LN_STAGE;
+            float2 behind = pivot.xz - home.xy * (kind == 0 && pivot.y < _LN_CutFocus.y + 1.5 ? 0.4 : 1.3);
+            home = any(home.xy != 0) && NightInside(behind) > 0 ? NightHouse(behind) : 0;
+            house = any(home.xy != 0) && !sinks && kind != LN_STAGE;
         }
+        float2 front = home.xy;
+        float sunk = home.z;
+        bool tree = kind == 0 && !house && _Crown > 0.5 && max(abs(pivot.x), abs(pivot.z)) < LN_CITY;
 
         if (_Lid > 0.5)
         {
-            // One mesh for the whole city. Its colours hold the way of the front, and the place inside of the house.
-            float2 facing = round(input.color.rg * 2 - 1);
-            middle = p.xz - (input.color.b - 0.5) * 16 * facing - (input.color.a - 0.5) * 16 * float2(facing.y, -facing.x);
-            if (NightSunk(middle, facing) < 0.97) clip(-1);
+            // One mesh for the whole city. NightMotion.hlsl lets each part sink with the house to which it belongs.
+            sunk = NightLidded(input.color, p.xz);
+            if (sunk < 0.02 || NightSinking(sunk) > 6) clip(-1);
         }
         else if (house)
         {
-            float sunk = NightSunk(middle, front);
-            cut = step(hip + 30 * (1 - sunk) * (1 - sunk) + ragged * 0.12, p.y) * step(0.02, sunk);
+            // Within the walls the floor of the lid lies lower, and nothing may stand up through it.
+            cut = step(0.02, sunk);
+            UNITY_BRANCH if (sunk > 0.02) cut = step(hip + NightSinking(sunk) - (NightInside(p.xz) > 0.55 ? LN_LOW : 0) + ragged * 0.12, p.y);
             // Where the line of sight through this point would reach the ground. If that is street, and close to him, he gets to see it.
-            float2 ground = _LN_CutCamera.xz + (p.xz - _LN_CutCamera.xz) * (_LN_CutCamera.y - _LN_CutFocus.y + 1) / max(_LN_CutCamera.y - p.y, 0.05), other;
+            float2 ground = _LN_CutCamera.xz + (p.xz - _LN_CutCamera.xz) * (_LN_CutCamera.y - _LN_CutFocus.y + 1) / max(_LN_CutCamera.y - p.y, 0.05);
             float wide = lerp(LN_ASIDE, LN_OPEN, smoothstep(0.2, 0.5, abs(dot(front, NightTowards().xy))));
-            float open = saturate((wide - length(ground - _LN_CutFocus.xz)) * 2 + ragged) * step(NightInside(ground, other), 0) * step(along, 0.99);
+            float open = saturate((wide - length(ground - _LN_CutFocus.xz)) * 2 + ragged) * step(NightInside(ground), 0) * step(along, 0.99);
             // A front before which both of them stand cannot hide him, however near he is to it.
             float free = step(0.1, min(dot(_LN_CutFocus.xz - p.xz, front), dot(_LN_CutCamera.xz - p.xz, front)));
             open = max(open, saturate((LN_BODY * (0.45 + 0.55 * saturate(along)) - away) * 8 + ragged) * step(along, 0.965) * (1 - free));
             // The camera may hang inside of an upper floor.
-            open = max(open, saturate((6 * smoothstep(-1.2, -0.4, NightInside(_LN_CutCamera.xz, other)) - length(p - _LN_CutCamera.xyz)) * 2 + ragged));
+            open = max(open, saturate((6 * smoothstep(-1.2, -0.4, NightInside(_LN_CutCamera.xz)) - length(p - _LN_CutCamera.xyz)) * 2 + ragged));
             cut = max(cut, open * step(hip, p.y) * _LN_CutCamera.w);
         }
-        else if (kind > 0)
+        else if (kind > 0 || tree)
         {
-            float hides = NightHides(kind, pivot);
+            int which = -1;
+            float place = 0;
+            if (kind == LN_SPAN)
+            {
+                float2 axis = normalize(GetObjectToWorldMatrix()._m00_m20);
+                place = dot(p.xz - pivot.xz, axis);
+                which = _Sway != 0 ? (abs(axis.x) > 0.7 ? 8 : 9) : min((int)(frac(told) * 16), 10);
+            }
+            float hides = NightHides(tree ? NightTree : NightBoxes[kind], pivot, which, place);
             // What carries its own weight sinks to a stump with a cap of stone, also together with the house against which it leans. All else fades,
             // and a scaffold does so with the front that it was built for.
-            if (leans) hides = max(hides, NightSunk(middle, front));
+            hides = max(hides, sunk);
             if (kind == LN_HANGS)
             {
                 // A sign on a wall that is no house, such as the smithy, goes when that wall opens behind it.
@@ -100,7 +111,7 @@ void NightCutaway(FragInputs input, PositionInputs posInput)
         cut = max(max(step(0.5, cut), step(0.5, lift) * _LN_Roof.w), fade);
         clip(1 - cut - 0.001 - 0.998 * InterleavedGradientNoise(posInput.positionSS.xy, 0));
         // Behind a hole in the near wall lies the far one. Higher up its back would hang in the air as a black scrap.
-        if (!house && kind == 0 && away < radius * 1.15 && along < 1.02 && p.y < _LN_CutFocus.y + 0.35) shell = false;
+        if (!house && !tree && _Lid < 0.5 && kind == 0 && away < radius * 1.15 && along < 1.02 && p.y < _LN_CutFocus.y + 0.35) shell = false;
     }
 #endif
     if (shell) clip(-1);
@@ -427,6 +438,14 @@ void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, in
 
 void NightGlow(FragInputs input, float2 uv, SurfaceData s, inout BuiltinData b)
 {
+    if (_Lid > 0.5)
+    {
+        // The house over it still throws its shadow, and would leave the lid black. It gets the light of the open sky, and enough of
+        // the sun or the moon to tell a wall from a floor.
+        float3 n = input.tangentToWorld[2];
+        b.emissiveColor += s.baseColor / PI * (_LN_SkyLight.rgb * (0.35 + 0.25 * n.y) + _LN_KeyLight.rgb * saturate(dot(n, _LN_KeyDirection.xyz)) * LN_LIT);
+        return;
+    }
     if (_Glow < 0.5 || _Glow > 4.5) return;
     float3 p = GetAbsolutePositionWS(input.positionRWS);
     float3 light = _GlowColor.rgb;

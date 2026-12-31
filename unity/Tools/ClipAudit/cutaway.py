@@ -36,9 +36,20 @@ def places(s):
 BODY = np.array([(dx, h) for h in (0.15, 0.5, 0.9, 1.3, 1.65) for dx in (-0.2, 0, 0.2)])
 
 
+def beside(s):
+    """Where people walk close by what stands in the streets: at both ends of each bridge, and round stairs, piers and saints."""
+    out = []; free = lambda u, v: all(c[9] - c[8] < 0.8 or away(c, u, v) > 0.36 for c in s.solids if abs(c[2] - u) < 30 and abs(c[3] - v) < 30)
+    for i in s.items:
+        if i.kind in ('span', 'gateway'): H = cut.SPANS[cut.which(cut.SPAN, i.name)][0]; q = [(e * (H - o), k) for e in (-1, 1) for k in (-2.2, -1.2, 0, 1.2, 2.2) for o in (0.75, 1.3)]
+        elif i.kind in ('stair', 'pier', 'corner'): r = {'stair': 1.7, 'pier': 1.5, 'corner': 0.95}[i.kind]; q = [(math.sin(a) * r, math.cos(a) * r) for a in np.linspace(0, 6.2832, 9)[:-1]]
+        else: continue
+        p = i.out(np.array([[x, 0, z] for x, z in q])); out += [('beside ' + i.name, float(u), float(v)) for u, _, v in p if free(u, v)]
+    return out
+
+
 def fates(g, view):
     """What the cutaway does with each thing of a region, in the order of its items."""
-    return [view.fate(cut.kind_of(i.name, S.CATALOG, S.lnm) if i.group != 'tree' else 0, i.p, i.yaw, i.k[0], i.group == 'tree') for i in g.items]
+    kinds = [cut.kind_of(i.name, S.CATALOG, S.lnm) if i.group != 'tree' else 0 for i in g.items]; return [view.fate(k, i.p, i.yaw, i.k[0], i.group == 'tree', which=cut.which(k, i.name)) for k, i in zip(kinds, g.items)]
 
 
 def skipper(g, view, f, r, roof=None):
@@ -56,8 +67,15 @@ def measure(s, place, turns=(0, 45, 90, 135, 180, 225, 270, 315), d=16.0):
     name, x, z = place; g = S.Region(s, x, z, 17); y = float(s.ground.height(x, z)); t, w, n = g.cast(np.array([[x, y + 1.6, z]]), np.array([0, -1.0, 0]), 4)
     if np.isfinite(t[0]) and n[0, 1] > 0.7: y = max(y, y + 1.6 - float(t[0]))
     roof = next((i for i in g.items if i.kind == 'church' and (i.lo[[0, 2]] < [x, z]).all() and (i.hi[[0, 2]] > [x, z]).all()), None); worst = None
+    looks = []
     for turn in turns:
-        a = math.radians(turn); cam = S.eye((x, y, z), a, d); view = cut.View((x, y, z), cam, inside=roof is not None); f = fates(g, view); side = np.array([math.cos(a), 0, -math.sin(a)]); q = np.array([x, y, z]) + side * BODY[:, :1] + np.array([0, 1, 0]) * BODY[:, 1:]; r = q - cam; far = np.linalg.norm(r, axis=1); r = r / far[:, None]
+        # Near the line where a house makes way it may be up or down, and he has to be seen both ways.
+        v = [cut.View((x, y, z), S.eye((x, y, z), math.radians(turn), d), inside=roof is not None, was=w) for w in (None, True, False)]; near = [k for k, h in enumerate(v[0].homes.list) if abs(h[0] - x) + abs(h[1] - z) < 40]; known = []
+        for view in v:
+            state = [view.sunk(k) for k in near]
+            if state not in known: known.append(state); looks.append((turn, view))
+    for turn, view in looks:
+        a = math.radians(turn); cam = view.cam; f = fates(g, view); side = np.array([math.cos(a), 0, -math.sin(a)]); q = np.array([x, y, z]) + side * BODY[:, :1] + np.array([0, 1, 0]) * BODY[:, 1:]; r = q - cam; far = np.linalg.norm(r, axis=1); r = r / far[:, None]
         T, W, _ = g.through(cam[None] + 0 * q, r, far - 0.25, skipper(g, view, f, r, y + CEILING if roof is not None else None)); hid = W > -2; T0, W0, _ = g.through(cam[None] + 0 * q, r, far - 0.25, lambda k, w, n, p: (n * r[k]).sum(1) > 0)
         row = dict(name=name, at=np.array([x, y, z]), turn=turn, hidden=float(hid.mean()), before=float((W0 > -2).mean()), by='ground' if hid.any() and np.bincount(W[hid] + 1).argmax() == 0 else g.items[np.bincount(W[hid] + 1).argmax() - 1] if hid.any() else None)
         if worst is None or row['hidden'] > worst['hidden']: worst = row
@@ -90,6 +108,8 @@ def scraps(s, place, turn, d, r=13.0, step=0.22):
     for k in np.unique(piece[bad]):
         m = bad & (piece == k)
         if m.sum() < 6: continue
+        # A cage on its own pole, from which nothing was cut, only lost the neighbour that it touched.
+        if all(f[j][0] == 'fades' and g.items[j].lo[1] < y + 0.3 for j in set(w[m])): continue
         v = cam - p[m]; far = np.linalg.norm(v, axis=1); T, _, _ = g.through(p[m] + v / far[:, None] * 0.05, v / far[:, None], far - 0.3, skipper(g, view, f, v / far[:, None])); share = float(np.isinf(T).mean())
         if share > 0.2: out.append(dict(at=p[m].mean(0), size=float(np.linalg.norm(np.ptp(p[m], 0))), items=sorted({g.items[j].name for j in w[m]}), seen=share))
     return out

@@ -16,7 +16,7 @@ export const ORDER: { solid: Placement[]; flat: Placement[] } = { solid: [], fla
 /** Kinds of ./kit.ts and how far each level of detail is drawn. */
 export const STREET_KINDS: Record<string, { ends: [number, number, number] }> = {
   span: { ends: [48, 110, 400] }, stair: { ends: [48, 110, 500] }, pier: { ends: [40, 90, 260] }, oriel: { ends: [44, 100, 300] }, corner: { ends: [36, 80, 220] }, ironarm: { ends: [30, 70, 130] },
-  turret: { ends: [60, 140, 750] }, sluice: { ends: [30, 70, 120] }, trench: { ends: [30, 70, 120] }, teeth: { ends: [44, 100, 260] }, lid: { ends: [400, 700, 750] },
+  turret: { ends: [60, 140, 750] }, sluice: { ends: [30, 70, 120] }, gateway: { ends: [44, 100, 300] }, teeth: { ends: [44, 100, 260] }, lid: { ends: [400, 700, 750] },
 };
 
 const HP = Math.PI / 2;
@@ -36,7 +36,9 @@ export const PIERS: [x: number, z: number, yaw: number][] = [
   [64.1, 1.05, Math.PI], [90.6, 1.05, Math.PI], [-56.75, 1.05, Math.PI], [-70.9, 1.05, Math.PI], [-88.55, 1.05, Math.PI], [73.45, -7.0, 0], [90.7, -7.0, 0], [-58.1, -7.0, 0], [-89.75, -7.0, 0],
 ];
 const ORIELS: [x: number, z: number][] = [[10, -78], [10.6, -46.8], [10.7, -38.9], [-84, 6.4], [-60.1, 5.9], [78.1, 5.7], [60.2, 5.9]];
-const CORNERS: [x: number, z: number, yaw: number][] = [[5.95, -27.45, -0.5], [26.45, 3.45, -2.2], [39.35, 0.5, -2.6], [-39.4, 0.5, 2.6]];
+const CORNERS: [x: number, z: number, yaw: number][] = [[5.95, -27.45, -0.5], [-5.95, -27.45, 0.5], [26.45, 3.45, -2.2], [39.35, 0.5, -2.6], [-39.4, 0.5, 2.6]];
+/** Gates of iron where the side streets leave the square. */
+export const GATES: [x: number, z: number][] = [[31, -3], [-31, -3]];
 /** Shops have signs and awnings of their own, so no iron reaches out of them. */
 const SHOPS: [x: number, z: number][] = [[-32.5, 11], [-33, -17], [10.7, -38.9], [10.3, -69.6], [-53, 6.5], [68.7, 6.5], [32.5, 11]];
 
@@ -74,6 +76,8 @@ export function streets(d: Detail): Detail {
   for (const s of SPANS) clear((p) => (Math.abs(s.x) < 1 ? inMain(p.x, p.z) && Math.abs(p.z - s.z) < 4.6 : inSide(p.x, p.z) && Math.abs(p.x - s.x) < 4.6), new Set(['washing']));
   for (const [x, z] of STAIRS) { clear((p) => Math.hypot(p.x - x, p.z - z) < 1.95); clear((p) => Math.hypot(p.x - x, p.z - z) < 1.75, FIXED); } for (const [x, z, yaw] of PIERS) clear((p) => Math.hypot(p.x - x - Math.sin(yaw) * 0.5, p.z - z - Math.cos(yaw) * 0.5) < 1.25); for (const [x, z] of PIERS) clear((p) => Math.hypot(p.x - x, p.z - z) < 1.05, FIXED); for (const [x, z] of CORNERS) clear((p) => Math.hypot(p.x - x, p.z - z) < 1.1);
 
+  for (const [x, z] of GATES) for (const e of [-3.6, 3.6]) clear((p) => Math.hypot(p.x - x, p.z - z - e) < 0.95);
+
   // Room for the shafts that carry them.
   for (const s of SPANS) for (const e of [-1, 1]) for (const f of [-1, 1]) { const k = f * SHAFTS[s.v][0], [x, z] = Math.abs(s.x) < 1 ? [e * 5.37, s.z + k] : [s.x + k, s.z + e * 3.95], at = (r: number) => (p: Placement): boolean => Math.hypot(p.x - x, p.z - z) < r; clear(at(0.7), FIXED); clear(at(0.55)); }
   // The water below spouts and bridges is in World/Terrain/streets.png, so that the setts show through it.
@@ -86,6 +90,7 @@ export function streets(d: Detail): Detail {
   STAIRS.forEach(([x, z, yaw, n], i) => { solid('stair', x, z, yaw, 11 + (i % 2), { n }); if (n) { const s = Math.sin(yaw), c = Math.cos(yaw); glow(x + s * 1.5, 2.5, z + c * 1.5); d.tools.mark('wax', x + s * 1.75, z + c * 1.75, 0.9); } });
   PIERS.forEach(([x, z, yaw], i) => { solid('pier', x, z, yaw, 21 + (i % 2)); });
   for (const [x, z, yaw] of CORNERS) { solid('corner', x, z, yaw, 31); glow(x + Math.sin(yaw) * 0.4, 2.55, z + Math.cos(yaw) * 0.4); d.tools.mark('wax', x + Math.sin(yaw) * 0.7, z + Math.cos(yaw) * 0.7, 1.2); }
+  for (const [x, z] of GATES) { solid('gateway', x, z, HP, 91, { len: 8 }); glow(x, LANTERN + 0.35, z); }
   const bays = new Map<Placement, number>();
   for (const [x, z] of ORIELS) {
     // Over the window that is furthest from the door, unless stairs or a bridge are in the way there.
@@ -105,7 +110,7 @@ export function streets(d: Detail): Detail {
   for (const z of [-83, -43]) flat('turret', -7.4, 0, z, 0, 71, { y: 11 });
 
   // --- Underfoot -----------------------------------------------------------------------------------------------------------
-  flat('trench', 1.0, 0, -72, HP, 81, { len: 5.2 }); for (const [x, z] of [[-3.2, -36.4], [-2.9, -31.6], [44.6, -4.2], [-86.4, -1.9]]) d.tools.mark('straw', x, z, 2.6);
+  for (const [x, z] of [[-3.2, -36.4], [-2.9, -31.6], [44.6, -4.2], [-86.4, -1.9]]) d.tools.mark('straw', x, z, 2.6);
 
   // --- The lid over the houses that the cutaway sinks ----------------------------------------------------------------------
   for (const h of houses) HOMES.push({ x: h.x, z: h.z, yaw: h.yaw, w: h.p!.w, d: h.p!.d, left: !!h.p!.left, right: !!h.p!.right });

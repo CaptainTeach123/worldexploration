@@ -16,7 +16,7 @@ Object.assign(TILES, { marble: 1.7, grille: 1.2, soil: 3.1, film: 1, leaf_bloom:
 /** Those of the detail pass: cloth that the wind moves, silk, running water, and things that swing from a hinge. */
 Object.assign(TILES, { linen: 1, web: 1, stream: 1, glaze: 1, hang_iron: 1.2, hang_board: 1.1, hang_cloth: 1, hang_wax: 1, hang_flame: 1, hang_leaf: 1 });
 /** Those of the streets: the lid over houses that the cutaway sinks, and ivy on bridges. */
-Object.assign(TILES, { lid: 2.8, lidstone: 1.7, leaf_span: 1 });
+Object.assign(TILES, { lid: 2.8, lidstone: 1.7, lidwood: 1.5, leaf_span: 1 });
 
 /** A few white flowers in the dark leaves that grow between them. */
 function flowers(b: MeshBuilder, p: Placement): void {

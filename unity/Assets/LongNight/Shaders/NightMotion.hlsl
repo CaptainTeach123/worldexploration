@@ -2,10 +2,20 @@
 #define LONG_NIGHT_MOTION
 
 #include "NightCommon.hlsl"
+#include "NightCut.hlsl"
 
 // Wind. Vertex alpha says how far a vertex may move: 0 at the root, 1 at the tip.
 void ApplyVertexModification(AttributesMesh input, float3 normalWS, inout float3 positionRWS, float3 timeParameters)
 {
+#ifndef LN_GROUND
+    if (_Lid > 0.5)
+    {
+        // The lid sinks with its house. Where the house stands, it is folded away under the ground.
+        float sunk = NightLidded(input.color, GetAbsolutePositionWS(positionRWS).xz);
+        positionRWS.y = sunk < 0.02 ? -1e4 : positionRWS.y + NightSinking(sunk);
+        return;
+    }
+#endif
     // Where the vertices also say what the cutaway does with the thing, that takes the upper half of the byte.
     float reached = _Cut < 0 ? frac(input.color.a * 255 / 16 + 0.001) * 16 / 15 : input.color.a;
     if (_Sway < 0)

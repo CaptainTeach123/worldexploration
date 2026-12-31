@@ -29,13 +29,13 @@ import { OPEN } from './detail/open';
 import type { Placement } from '@tln/game/world/types';
 import { placementId } from '@tln/game/world/worldMap';
 import { scene } from './prototypes';
-import { cutOf, stamp } from './streets/cut';
+import { stamp } from './streets/cut';
 import { STREET_KINDS } from './streets/plan';
 
 const { VARIANTS, TURN } = borrow('apps/client/src/view/flora.ts', 'const VARIANTS', 'const WHITE', ['VARIANTS', 'TURN']) as { VARIANTS: Record<string, number>; TURN: Record<string, number[][]> };
 const { SURF } = borrow('apps/client/src/view/library.ts', 'const SURF', '/** Every material in the game', ['SURF'], {}, (s) => s) as { SURF: Record<string, { tile: number }> };
 /** Tiled surfaces get UVs in metres. Cards of foliage, glass and flames keep 0..1 across the picture. */
-const METRES: Record<string, number> = { ...Object.fromEntries(Object.entries(SURF).map(([k, v]) => [k, v.tile])), stained: TILES.stained, pane: TILES.pane, marble: TILES.marble, grille: TILES.grille, soil: TILES.soil, linen: TILES.linen, stream: TILES.stream, hang_iron: TILES.hang_iron, hang_board: TILES.hang_board, hang_cloth: TILES.hang_cloth, lid: TILES.lid, lidstone: TILES.lidstone };
+const METRES: Record<string, number> = { ...Object.fromEntries(Object.entries(SURF).map(([k, v]) => [k, v.tile])), stained: TILES.stained, pane: TILES.pane, marble: TILES.marble, grille: TILES.grille, soil: TILES.soil, linen: TILES.linen, stream: TILES.stream, hang_iron: TILES.hang_iron, hang_board: TILES.hang_board, hang_cloth: TILES.hang_cloth, lid: TILES.lid, lidstone: TILES.lidstone, lidwood: TILES.lidwood };
 
 const only = process.argv[2] as 'dressing' | 'detail' | 'streets' | 'buildings' | 'props' | undefined, out = `${ART}Meshes/`, partly = only !== undefined; if (!partly) rmSync(out, { recursive: true, force: true });
 const catalog: Record<string, unknown>[] = []; let bytes = 0;
@@ -119,7 +119,7 @@ if (partly) {
 }
 for (const [name, p] of list) {
   if (partly && old.some((c) => c.name === name) && !renew(p.kind) && !opened.has(name)) continue;
-  const made = ([2, 1, 0] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; build(b, p); return { parts: stamp(parts(b, p), cutOf(p), reads), marks: b.marks }; }), big = BIG.includes(p.kind);
+  const made = ([2, 1, 0] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; build(b, p); return { parts: stamp(parts(b, p), p, reads), marks: b.marks }; }), big = BIG.includes(p.kind);
   save(isDetail(p.kind) ? 'Detail' : p.kind in STREET_KINDS ? 'Streets' : big ? 'Buildings' : DRESSING.includes(p.kind) ? 'Dressing' : 'Props', name, made.map((m) => m.parts), big ? [78, 170, 750] : STREET_KINDS[p.kind]?.ends ?? DETAIL_KINDS[p.kind]?.ends ?? [40, 110, 260], made[0].marks, { kind: p.kind });
 }
 for (const [name, make] of Object.entries(ANIMALS)) save('Detail', name, ([2, 1] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; make(b); return parts(b); }), [20, 60], [], { kind: name });

@@ -20,18 +20,22 @@ const KINDS: Record<string, number> = {
   barrel: LOW, brazier: LOW, sacks: LOW, m_clutter: LOW, grave: LOW, barricade: POST, coffins: LOW, vigil: LOW, kneeler: LOW,
   barrow: LOW, chattel: LOW, coffinwork: LOW, exvoto: LOW, goods: LOW, hitch: LOW, meal: LOW, mortar: LOW,
   // What tools/unity/streets adds.
-  span: SPAN, stair: TURRET, pier: PIER, niche: POST, corner: STATUE, streetlamp: POST,
+  span: SPAN, gateway: SPAN, stair: TURRET, pier: PIER, niche: POST, corner: STATUE, streetlamp: POST,
 };
 /** The number for one placement, 0 for what the pixel cuts. */
 export const cutOf = (p: Placement): number => KINDS[p.kind] ?? 0;
 
-/** Writes the number into every part whose material reads it (`cut` below 0 in Art/materials.json). */
-export function stamp(parts: Part[], cut: number, reads: (mat: string) => { sway: boolean } | null): Part[] {
+/**
+ * Writes the number into every part whose material reads it (`cut` below 0 in Art/materials.json). The lower half holds the wind, or
+ * where nothing moves the row of NightSpans for a bridge.
+ */
+export function stamp(parts: Part[], p: Placement, reads: (mat: string) => { sway: boolean } | null): Part[] {
+  const cut = cutOf(p), low = p.kind === 'span' ? p.p!.v : p.kind === 'gateway' ? 10 : 0;
   for (const q of parts) {
     // Ivy keeps all of its alpha for the wind, but not where it would stay behind in the air.
     if (cut && q.mat === 'leaf_ivy') q.mat = 'leaf_span';
     const m = reads(q.mat); if (!m) continue;
-    const n = q.attrs.position.a.length / 3, old = q.attrs.sway?.a; q.attrs.sway = { n: 1, a: Float32Array.from({ length: n }, (_, i) => (cut * 16 + (m.sway && old ? Math.round(Math.min(1, Math.max(0, old[i])) * 15) : 0)) / 255) };
+    const n = q.attrs.position.a.length / 3, old = q.attrs.sway?.a; q.attrs.sway = { n: 1, a: Float32Array.from({ length: n }, (_, i) => (cut * 16 + (m.sway && old ? Math.round(Math.min(1, Math.max(0, old[i])) * 15) : low)) / 255) };
   }
   return parts;
 }

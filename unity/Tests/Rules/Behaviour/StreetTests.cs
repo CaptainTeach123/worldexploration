@@ -17,7 +17,8 @@ namespace LongNight.Rules.Tests
         {
             var bad = new List<string>();
             for (double z = -117; z < -29; z += 0.5) if (Physics.IsBlocked(0, z, 1.5)) bad.Add($"main {z}");
-            for (double x = 40; x < 98; x += 0.5) foreach (int side in new[] { -1, 1 }) if (Physics.IsBlocked(x * side, -3, 1.5)) bad.Add($"side {x * side}");
+            // The side streets begin at the gates of iron, x 31.
+            for (double x = 27; x < 98; x += 0.5) foreach (int side in new[] { -1, 1 }) if (Physics.IsBlocked(x * side, -3, 1.5)) bad.Add($"side {x * side}");
             Assert.That(bad, Is.Empty);
         }
 
@@ -26,11 +27,15 @@ namespace LongNight.Rules.Tests
         public void WhoWakesInsideNewStoneCanWalkOutOfIt()
         {
             var before = new PlainPhysics(World.Map);
-            Placement[] stones = Map.Settlements.Where(p => Stone.Contains(p.Kind)).ToArray();
-            Assert.That(stones, Has.Length.EqualTo(22));
+            // A gate has two piers, across the street from one another.
+            var stones = Map.Settlements.Where(p => Stone.Contains(p.Kind)).Select(p => (p.Kind, p.X, p.Y, p.Z)).ToList();
+            Assert.That(stones, Has.Count.EqualTo(23));
+            Placement[] gates = Map.Settlements.Where(p => p.Kind == "gateway").ToArray();
+            Assert.That(gates, Has.Length.EqualTo(2));
+            foreach (Placement g in gates) foreach (double e in new[] { -3.6, 3.6 }) stones.Add((g.Kind, g.X, g.Y, g.Z + e));
             var stuck = new List<string>();
             int tried = 0, far = 0;
-            foreach (Placement p in stones)
+            foreach ((string Kind, double X, double Y, double Z) p in stones)
             {
                 for (double ox = -1.4; ox <= 1.4; ox += 0.2)
                 {

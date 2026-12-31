@@ -179,9 +179,41 @@ const SPANS: ((b: MeshBuilder, r: Rng, L: number) => void)[] = [
   },
 ];
 
+/** Pieces of a bridge that the cutaway takes away one by one. Shaders/NightCut.hlsl has the same numbers. */
+export const PIECES = (L: number): number => (L > 10 ? 11 : 9);
+/** What a bridge is made of where it is sawn through: half depth, underside, top of the wall and of the roof, and the room inside. */
+interface Cut { w: number; y0: number; y1: number; ridge?: number; room?: [y0: number, y1: number]; wood?: boolean }
+function sawn(v: number, L: number, x: number): Cut[] {
+  const H = L / 2, a = Math.abs(x), arch = (gap: number, spring: number, rise: number): number => { const t = Math.min(1, a / ((L - gap) / 2)); return spring + rise * (0.72 * (1 - t ** 2.4) + 0.28 * (1 - t)); };
+  switch (v) {
+    case 0: { const t = (x + H) / L; return [{ w: 0.35, y0: arch(0.4, 4.05, 1) + t * 0.55, y1: 5.55 + t * 1.5 + 0.06 }]; }
+    case 1: return [{ w: 1.18, y0: arch(0.5, 3.95, 0.62), y1: 6.15, ridge: 7.42, room: [5.12, 6.1] }];
+    case 2: return [{ w: 0.6, y0: arch(0.5, 3.95, 1.45), y1: 6.2 + 0.85 * Math.max(0, 1 - a / 2.2) }];
+    case 3: return [{ w: 0.31, y0: arch(0.4, 4, 1.35), y1: 5.5 + 1.15 * (1 - a / H) ** 1.35 }, ...(a < 0.6 ? [{ w: 0.34, y0: 4.95, y1: 6.45 }] : [])];
+    case 4: return [{ w: 0.75, y0: arch(0.5, 3.95, 0.9), y1: 5.32 }, ...(a < 1.45 ? [{ w: 0.93, y0: 5.32, y1: 6.5, ridge: 7.5, room: [5.5, 6.5] as [number, number] }] : [])];
+    case 5: { const y = 4.72 - 0.2 * (1 - (x / H) ** 2); return [{ w: 0.93, y0: y - 0.28, y1: y + 0.04, wood: true }, { w: 0.93, y0: 5.96, y1: 6.0, ridge: 6.86, wood: true }]; }
+    case 6: return [{ w: 0.65, y0: arch(0.5, 3.95, 1.25), y1: 6.0 }];
+    default: return [{ w: 1.08, y0: arch(0.5, 3.95, 0.55), y1: 6.35, ridge: 7.06, room: [4.98, 6.2] }];
+  }
+}
+/** Closes every piece on both sides with the stone inside, so that a hole in a bridge shows a thick wall and no hollow shell. */
+function closed(b: MeshBuilder, r: Rng, v: number, L: number): void {
+  const n = PIECES(L); b.grimeBase = null;
+  for (let k = 1; k < n; k++) for (const s of [-1, 1]) {
+    const x = -L / 2 + (L * k) / n; b.push().rotY((s * Math.PI) / 2); const z = s * x - 0.006;
+    for (const c of sawn(v, L, x)) {
+      const roof = (y: number, w: number): V2[] => (c.ridge ? [[w, y], [0, c.ridge], [-w, y]] : [[w, y], [-w, y]]); b.uvShift = [r() * 9, r() * 9];
+      b.mat(c.wood ? 'timber' : 'ashlar').tint(...(c.wood ? ([0.5, 0.44, 0.36] as const) : ([1.02, 1, 0.95] as const))).extrude([[-c.w, c.y0], [c.w, c.y0], ...roof(c.y1, c.w)], [], z - 0.05, z, { back: false, edges: false });
+      if (c.room) b.mat('plaster').tint(0.62, 0.55, 0.45).extrude([[-c.w + 0.24, c.room[0]], [c.w - 0.24, c.room[0]], [c.w - 0.24, c.room[1]], [0, c.room[1] + (c.ridge! - c.y1) * 0.55], [-c.w + 0.24, c.room[1]]], [], z - 0.04, z + 0.004, { back: false, edges: false });
+    }
+    b.pop();
+  }
+  b.uvShift = [0, 0];
+}
+
 export const STREETS: Record<string, Build> = {
   span: (b, r, pl) => {
-    const v = pl.p!.v, crown = [5.3, 4.55, 5.35, 4.42, 4.8, 4.36, 5.15, 4.45][v]; SPANS[v](b, r, pl.p!.len);
+    const v = pl.p!.v, crown = [5.3, 4.55, 5.35, 4.42, 4.8, 4.36, 5.15, 4.45][v]; SPANS[v](b, r, pl.p!.len); closed(b, r, v, pl.p!.len);
     // Slender shafts stand below the brackets, so that the end in the near row still rests on something when its house has sunk.
     const [deep, foot] = SHAFTS[v], H = pl.p!.len / 2; b.grimeBase = 0;
     for (const s of [-1, 1]) for (const z of [-deep, deep]) stone(b, r, 0.98).lathe(s * (H - 0.08), z, [[0.17, 0], [0.17, 0.2], [0.12, 0.28], [0.085, 0.36], [0.085, 1.62], [0.125, 1.67], [0.125, 1.74], [0.085, 1.8], [0.085, foot - 0.3], [0.11, foot - 0.26], [0.1, foot - 0.2], [0.17, foot - 0.05], [0.17, foot]], b.close ? 8 : 5); b.grimeBase = null; b.uvShift = [0, 0];
@@ -247,10 +279,24 @@ export const STREETS: Record<string, Build> = {
     const L = pl.p!.len, N = Math.max(1, Math.round(L / 0.7)); for (const s of [-1, 1]) for (let i = 0; i < N; i++) { const x0 = -L / 2 + (L * i) / N, x1 = x0 + L / N, h = 0.03 + r() * 0.01; stone(b, r, 0.85); const z0 = s * 0.03, z1 = s * 0.13, z2 = s * 0.24, q = (za: number, zb: number, a: number, c: number): void => { if (s > 0) b.quad([x0 + 0.006, c, zb], [x1 - 0.006, c, zb], [x1 - 0.006, a, za], [x0 + 0.006, a, za]); else b.quad([x0 + 0.006, a, za], [x1 - 0.006, a, za], [x1 - 0.006, c, zb], [x0 + 0.006, c, zb]); }; q(z0, z1, 0.006, h); q(z1, z2, h, h - 0.004); }
     for (let i = 0; i < N; i += 1 + (r() < 0.4 ? 1 : 0)) { const x0 = -L / 2 + (L * i) / N, x1 = x0 + L / N; b.mat('film').quad([x0, 0.012, 0.05], [x1, 0.012, 0.05], [x1, 0.012, -0.05], [x0, 0.012, -0.05]); } b.uvShift = [0, 0];
   },
-  /** One long trench across the setts, filled again by somebody who laid them the wrong way. Local X is its length. */
-  trench: (b, r, pl) => {
-    const L = pl.p!.len, W = 0.85; for (let x = -L / 2; x < L / 2 - 0.05;) { const w = range(r, 0.13, 0.19); for (let z = -W / 2; z < W / 2 - 0.05;) { const d = Math.min(W / 2 - z, range(r, 0.2, 0.34)), sag = -0.012 * Math.cos((x / L) * 9); if (r() > 0.03) { b.push().move(x + w / 2, 0.026 + sag + r() * 0.012, z + d / 2).rotX((r() - 0.5) * 0.08).rotZ((r() - 0.5) * 0.08).rotX(-Math.PI / 2); const t = stoneTone(r, range(r, 0.5, 0.8), 0.6); b.uvShift = [r() * 9, r() * 9]; b.mat(b.close ? 'block' : 'flag').tint(...t).prism(rect(-w / 2 + 0.008, -d / 2 + 0.008, w / 2 - 0.008, d / 2 - 0.008), -0.05, 0, 0.018, { joint: 0.4, round: 0.5 }); b.pop(); } z += d; } x += w; }
-    b.uvShift = [0, 0]; b.mat('block').tint(0.2, 0.18, 0.15).quad([-L / 2, 0.008, W / 2], [L / 2, 0.008, W / 2], [L / 2, 0.008, -W / 2], [-L / 2, 0.008, -W / 2]);
+  /**
+   * Gate of iron at the mouth of a street: two piers of stone, and a pointed arch of bars and scrolls between them with a lantern below
+   * its crown. It has no leaves. Local X runs across the street.
+   */
+  gateway: (b, r, pl) => {
+    const L = pl.p!.len, H = L / 2 - 0.4, y0 = 2.95; b.grimeBase = 0;
+    for (const s of [-1, 1]) {
+      b.push().move(s * H, 0, 0); stone(b, r, 0.9).box(0, 0, 0, 0.8, 0.3, 0.8, 0.05); stone(b, r, 0.98).box(0, 0.3, 0, 0.7, 0.14, 0.7, 0.05); for (let k = 0; k < 6; k++) stone(b, r, 1).box(0, 0.44 + k * 0.4, 0, 0.6, 0.392, 0.6, 0.03);
+      for (let q = 0; q < 4; q++) { b.push().rotY((q * Math.PI) / 2); b.mat('dark').extrude(shift(archPath(0.26, 1.3, 1.1, 3), 0, 1.05), [], 0.3, 0.318, { back: false, edges: false }); b.mat(b.close ? 'dressed' : 'ashlar', 1.08).moulding(shift(archPath(0.26, 1.3, 1.1, 3), 0, 1.05), 0.06, 0.28, 0.34); stone(b, r, 1.08).prism([[-0.36, 2.98], [0.36, 2.98], [0, 3.62]], 0.26, 0.37, 0.02, { sides: true }); pinnacle(b, 0.31, 2.98, 0.31, 0.15, 0.85); b.pop(); }
+      stone(b, r, 1.1).box(0, 2.84, 0, 0.8, 0.15, 0.8, 0.05, false); b.grimeBase = null; pinnacle(b, 0, 2.98, 0, 0.44, 2.15); b.grimeBase = 0; b.pop();
+    }
+    b.grimeBase = null; b.uvShift = [0, 0];
+    // Two bows with a lattice between them, thorns on top, and a scroll at each springing.
+    const w = H - 0.3, low = flatArch(w * 2, y0 + 0.15, 1.55, 9), high = flatArch(w * 2, y0 + 0.62, 1.75, 9), bar = (ps: V2[], q: number): void => { spike(b, 1.15).tube(ps.map(([x, y]): V3 => [x, y, 0]), ps.map(() => q), b.close ? 6 : 4); }; bar(low, 0.035); bar(high, 0.028);
+    for (let i = 0; i < low.length; i++) { const [x, y] = high[i]; b.beam([low[i][0], low[i][1], 0], [x, y, 0], 0.022); if (i && b.fine) b.beam([low[i - 1][0], low[i - 1][1], 0], [x, y, 0], 0.016).beam([high[i - 1][0], high[i - 1][1], 0], [low[i][0], low[i][1], 0], 0.016); b.lathe(x, 0, [[0.014, y], [0.014, y + 0.16], [0.038, y + 0.22], [0, y + 0.42]], 4, false); }
+    for (const s of [-1, 1]) if (b.close) b.tube(Array.from({ length: 14 }, (_, i): V3 => { const a = (i / 13) * 6.8, q = 0.34 * (1 - (i / 13) * 0.8); return [s * (w - 0.42 + Math.cos(a) * q), y0 - 0.05 + Math.sin(a) * q, 0]; }), Array.from({ length: 14 }, (_, i) => 0.02 - i * 0.0008), 5);
+    const top = y0 + 2.37; b.lathe(0, 0, [[0.03, top - 0.05], [0.09, top + 0.08], [0.03, top + 0.2], [0.02, top + 0.62], [0, top + 0.8]], 6).box(0, top + 0.4, 0, 0.34, 0.045, 0.045); crow(b, -1.35, y0 + 1.95, 0, 0.8);
+    chain(b, [0, y0 + 1.72, 0], [0, LANTERN + 0.95, 0], 0, 0.07); lanternHead(b, 0, LANTERN, 0, 1.25);
   },
   /** Teeth of a portcullis, chains and two saints for the arch that stands on the main street already. Local X runs across. */
   teeth: (b, r) => {
@@ -260,31 +306,38 @@ export const STREETS: Record<string, Build> = {
     // What the cutaway shows of the arch when it stands before the player: two stumps with a cap.
     for (const s of [-1, 1]) b.mat(b.close ? 'dressed' : 'ashlar', 0.6).quad([s * 5.35 - 0.52, HIP, 0.58], [s * 5.35 + 0.52, HIP, 0.58], [s * 5.35 + 0.52, HIP, -0.58], [s * 5.35 - 0.52, HIP, -0.58]);
   },
-  /** The top of every house as the cutaway shows it: a dark lid, and round it the thickness of the walls in worn stone. */
+  /** What is left of every house as the cutaway shows it: the thick walls to the hip, and between them a floor with beams and rubble. */
   lid: (b, r) => lids(b, r),
 };
 
 /** Houses under the lid, set by ./plan.ts before anything is built. In the browser's space. */
 export const HOMES: { x: number; z: number; yaw: number; w: number; d: number; left: boolean; right: boolean }[] = [];
+/** The floor between the walls lies this much lower than their tops. LN_LOW in Shaders/NightCut.hlsl takes away what would stand up through it. */
+const FLOOR = HIP - 0.375;
 function lids(b: MeshBuilder, r: Rng): void {
-  const y = HIP;
+  const bufs = (b as unknown as { bufs: Map<string, { p: number[]; c: number[]; s: number[] }> }).bufs, plain = (m: string): void => { b.uvShift = [r() * 9, r() * 9]; b.mat(m); };
   for (const h of HOMES) {
-    b.push().move(h.x, 0, h.z).rotY(h.yaw); const X = h.w / 2, Z = h.d / 2, F = 0.45, S = 0.25;
-    // Colours are data here: the way of the front, and the place inside of the house, in Unity's space. The shader reads them.
-    const fx = -Math.sin(h.yaw), fz = Math.cos(h.yaw), poly = (ps: V2[], yy: number): void => { const c = ps.map(([x, z]) => [fx * 0.5 + 0.5, fz * 0.5 + 0.5, z / 16 + 0.5, -x / 16 + 0.5]); tinted(b, ps.map(([x, z]): V3 => [x, yy, z]), c); };
-    b.uvShift = [r() * 5, r() * 5]; b.mat('lid'); poly([[-X + S * 0.5, Z - F * 0.6], [X - S * 0.5, Z - F * 0.6], [X - S * 0.5, -Z + S * 0.5], [-X + S * 0.5, -Z + S * 0.5]], y - 0.02);
-    const run = (n: V2, a: number, c: number, off: number, wide: number): void => {
-      // Stones along one wall. `n` looks out of the house, `off` is how far that wall stands from the middle.
-      for (let t = a; t < c - 0.02;) { let e = t + range(r, 0.38, 0.95); if (c - e < 0.3) e = c; const inn = wide * range(r, 0.78, 1.12), u = r() < 0.16 ? range(r, 0.05, 0.14) : 0, g = 0.012, lift = r() * 0.02, P = (l: number, o: number): V2 => [n[1] * l + n[0] * o, -n[0] * l + n[1] * o]; b.uvShift = [r() * 9, r() * 9]; b.mat('lidstone'); if (r() < 0.035) { t = e; continue; } const q: V2[] = [P(t + g, off - u), P(e - g, off), P(e - g, off - inn), P(t + g, off - inn * range(r, 0.85, 1))]; poly(ccw(q), y + lift); t = e; }
+    const had = new Map([...bufs].map(([k, q]) => [k, q.p.length])); b.push().move(h.x, 0, h.z).rotY(h.yaw); const X = h.w / 2, Z = h.d / 2, F = 0.45, S = 0.25;
+    plain('lid'); b.quad([-X + S * 0.5, FLOOR, Z - F * 0.6], [X - S * 0.5, FLOOR, Z - F * 0.6], [X - S * 0.5, FLOOR, -Z + S * 0.5], [-X + S * 0.5, FLOOR, -Z + S * 0.5]);
+    // Stones along one wall, each of its own height. `n` looks out of the house, `off` is how far that wall stands from the middle.
+    const run = (n: V2, a: number, c: number, off: number, wide: number, both = false): void => {
+      for (let t = a; t < c - 0.02;) {
+        let e = t + range(r, 0.45, 1.05); if (c - e < 0.35) e = c; const q = r(), up = q < 0.24 ? range(r, 0.05, 0.13) : q < 0.33 ? -range(r, 0.06, 0.16) : r() * 0.02, inn = wide * range(r, 0.86, 1.1), out = r() < 0.16 ? range(r, 0.03, 0.09) : 0, y = HIP + up, g = 0.008, P = (l: number, o: number, yy: number): V3 => [n[1] * l + n[0] * o, yy, -n[0] * l + n[1] * o], a0 = t + g, a1 = e - g, o1 = off - out, o0 = off - inn; plain('lidstone');
+        b.quad(P(a0, o0, y), P(a0, o1, y), P(a1, o1, y), P(a1, o0, y)).quad(P(a1, o0, FLOOR), P(a0, o0, FLOOR), P(a0, o0, y), P(a1, o0, y));
+        if (Math.abs(up) > 0.03 || both) { const f = both ? FLOOR : HIP - 0.18; b.quad(P(a0, o0, f), P(a0, o1, f), P(a0, o1, y), P(a0, o0, y)).quad(P(a1, o1, f), P(a1, o0, f), P(a1, o0, y), P(a1, o1, y)).quad(P(a0, o1, f), P(a1, o1, f), P(a1, o1, y), P(a0, o1, y)); }
+        t = e;
+      }
     };
-    run([0, 1], -X, X, Z, F); run([0, -1], -X, X, Z, S); run([1, 0], -Z + S, Z - F, X, S * (h.right ? 1 : 0.6)); run([-1, 0], -Z + S, Z - F, X, S * (h.left ? 1 : 0.6)); b.pop();
+    run([0, 1], -X, X, Z, F); run([0, -1], -X, X, Z, S); run([1, 0], -Z + S, Z - F, X, S * (h.right ? 1 : 0.6)); run([-1, 0], -Z + S, Z - F, X, S * (h.left ? 1 : 0.6));
+    // One wall across the house with a doorway in it, and beams from there to the front. Some have come down.
+    const at = -Z + h.d * range(r, 0.36, 0.5), door = range(r, -X * 0.5, X * 0.5); run([0, 1], -X + S, door - 0.55, at, 0.26, true); run([0, 1], door + 0.55, X - S, at, 0.26, true);
+    const n = Math.max(4, Math.round((h.w - 1) / 1.15)); for (let i = 0; i < n; i++) { const x = -X + 0.7 + ((h.w - 1.4) * i) / (n - 1), q = r(); if (q < 0.12) continue; const z1 = Z - F, z0 = q < 0.32 ? z1 - (z1 - at) * range(r, 0.25, 0.6) : at; plain('lidwood'); b.push().move(x, FLOOR - 0.03, (z0 + z1) / 2).rotY((r() - 0.5) * 0.03).box(0, 0, 0, range(r, 0.15, 0.21), range(r, 0.17, 0.23), z1 - z0, 0); b.pop(); }
+    // The foot of the chimney on one party wall, with its black flue, and what fell from it.
+    const s = r() < 0.5 ? -1 : 1, cz = at - (at + Z) * 0.45, cx = s * (X - S - 0.32); plain('lidstone'); for (const [x, z, w, d] of [[0, 0.42, 0.72, 0.2], [0, -0.42, 0.72, 0.2], [0.26, 0, 0.2, 0.64], [-0.26, 0, 0.2, 0.64]]) b.box(cx + x, FLOOR, cz + z, w, HIP + range(r, 0.14, 0.26) - FLOOR, d, 0); plain('lid'); b.quad([cx - 0.16, FLOOR + 0.05, cz + 0.32], [cx + 0.16, FLOOR + 0.05, cz + 0.32], [cx + 0.16, FLOOR + 0.05, cz - 0.32], [cx - 0.16, FLOOR + 0.05, cz - 0.32]);
+    for (let k = 0; k < 3; k++) { const px = range(r, -X + 0.9, X - 0.9), pz = range(r, -Z + 0.8, Z - 0.9); for (let i = 0; i < 6; i++) { const w = range(r, 0.12, 0.4); plain(r() < 0.8 ? 'lidstone' : 'lidwood'); b.push().move(Math.max(-X + 0.5, Math.min(X - 0.5, px + (r() - 0.5) * 1.3)), FLOOR - 0.05, Math.max(-Z + 0.5, Math.min(Z - 0.7, pz + (r() - 0.5) * 1.1))).rotY(r() * 3).rotX((r() - 0.5) * 0.5).box(0, 0, 0, w, w * range(r, 0.5, 0.8), w * range(r, 0.6, 1.1), 0); b.pop(); } }
+    b.pop();
+    // Colours are data here: the way of the front, and the place inside of the house, in Unity's space. The shader reads them.
+    const co = Math.cos(h.yaw), si = Math.sin(h.yaw); for (const [m, q] of bufs) for (let v = (had.get(m) ?? 0) / 3; v < q.p.length / 3; v++) { const dx = q.p[v * 3] - h.x, dz = q.p[v * 3 + 2] - h.z; q.c[v * 3] = 0.5 - si * 0.5; q.c[v * 3 + 1] = 0.5 + co * 0.5; q.c[v * 3 + 2] = (dx * si + dz * co) / 16 + 0.5; q.s[v] = 0.5 - (dx * co - dz * si) / 16; }
   }
   b.uvShift = [0, 0];
-}
-/** Counter-clockwise seen from above, where z runs towards the eye. */
-const ccw = (q: V2[]): V2[] => (q.reduce((s, [x, z], i) => { const [u, v] = q[(i + 1) % q.length]; return s + (u - x) * (v + z); }, 0) > 0 ? q : [...q].reverse());
-/** A flat piece whose corners each have four numbers of their own, the last of them in the channel of the wind. */
-function tinted(b: MeshBuilder, ps: V3[], c: number[][]): void {
-  const inner = b as unknown as { b: { p: number[]; c: number[]; s: number[] } }, at = inner.b.p.length / 3; b.poly(ps); const buf = inner.b;
-  for (let i = 0; i < c.length; i++) { for (let k = 0; k < 3; k++) buf.c[(at + i) * 3 + k] = c[i][k]; buf.s[at + i] = c[i][3]; }
 }
