@@ -159,7 +159,7 @@ namespace LongNight.Play
             bool shade = f.Actor.Kind == EntityKind.Murmur;
             float wanted = dt * (f.Age > lies ? 34 : f.ByShadow ? 40 : shade ? 12 : 0);
             for (; wanted > UnityEngine.Random.value; wanted--)
-                Specks.Throw(f.ByShadow && UnityEngine.Random.value < 0.4f ? Speck.Violet : shade || f.ByShadow ? Speck.Gloom : f.Actor.Kind == EntityKind.Reeve ? Speck.Leaf : Speck.Dust, f.Actor.Inside(UnityEngine.Random.value), Vector3.up * 0.6f, 0.35f, 1, shade ? 0.5f : f.Actor.Kind == EntityKind.Reeve ? 0.1f : 0.32f, 1.3f, 0.25f);
+                { bool isSpark = f.ByShadow && UnityEngine.Random.value < 0.6f; Specks.Throw(isSpark ? Speck.Violet : shade || f.ByShadow ? Speck.Gloom : f.Actor.Kind == EntityKind.Reeve ? Speck.Leaf : Speck.Dust, f.Actor.Inside(UnityEngine.Random.value), Vector3.up * 0.6f, 0.35f, 1, isSpark ? 0.05f : shade ? 0.5f : f.Actor.Kind == EntityKind.Reeve ? 0.1f : 0.32f, 1.3f, 0.25f); }
             return f.Age < gone;
         }
 
