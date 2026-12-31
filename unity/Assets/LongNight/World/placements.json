@@ -1421,9 +1421,12 @@
   {"mesh":"pier_01","kind":"pier","position":[58.1,24,-7],"yaw":0,"scale":1,"id":"pier@-58.1,-7.0","seed":22},
   {"mesh":"pier_00","kind":"pier","position":[89.75,24,-7],"yaw":0,"scale":1,"id":"pier@-89.8,-7.0","seed":21},
   {"mesh":"corner_00","kind":"corner","position":[-5.95,24,-27.45],"yaw":28.648,"scale":1,"id":"corner@6.0,-27.4","seed":31},
+  {"mesh":"corner_00","kind":"corner","position":[5.95,24,-27.45],"yaw":331.352,"scale":1,"id":"corner@-6.0,-27.4","seed":31},
   {"mesh":"corner_00","kind":"corner","position":[-26.45,24,3.45],"yaw":126.051,"scale":1,"id":"corner@26.4,3.5","seed":31},
   {"mesh":"corner_00","kind":"corner","position":[-39.35,24,0.5],"yaw":148.969,"scale":1,"id":"corner@39.4,0.5","seed":31},
   {"mesh":"corner_00","kind":"corner","position":[39.4,24,0.5],"yaw":211.031,"scale":1,"id":"corner@-39.4,0.5","seed":31},
+  {"mesh":"gateway_00","kind":"gateway","position":[-31,24,-3],"yaw":270,"scale":1,"id":"gateway@31.0,-3.0","seed":91,"shape":{"len":8}},
+  {"mesh":"gateway_00","kind":"gateway","position":[31,24,-3],"yaw":270,"scale":1,"id":"gateway@-31.0,-3.0","seed":91,"shape":{"len":8}},
   {"mesh":"gutter_00","kind":"gutter","position":[-3.36,24,-108],"yaw":90,"scale":1,"id":"gutter@3.4,-108.0","seed":691901048,"shape":{"len":8,"red":0}},
   {"mesh":"gutter_01","kind":"gutter","position":[3.36,24,-108],"yaw":90,"scale":1,"id":"gutter@-3.4,-108.0","seed":306420669,"shape":{"len":8,"red":0}},
   {"mesh":"gutter_02","kind":"gutter","position":[-3.36,24,-100],"yaw":90,"scale":1,"id":"gutter@3.4,-100.0","seed":535782186,"shape":{"len":8,"red":0}},
@@ -2829,7 +2832,6 @@
   {"mesh":"shoes_01","kind":"shoes","position":[7.302,24.008,-9.3256],"yaw":35.69,"scale":1,"id":"shoes@-7.3,-9.3","seed":931929266,"shape":{"v":0}},
   {"mesh":"vermin_00","kind":"vermin","position":[-2.2424,24.008,-8.7674],"yaw":31.406,"scale":1,"id":"vermin@2.2,-8.8","seed":196422039,"shape":{"v":0}},
   {"mesh":"drain_01","kind":"drain","position":[2.6398,24.008,4.7745],"yaw":180,"scale":1,"id":"drain@-2.6,4.8","seed":729375704},
-  {"mesh":"vermin_01","kind":"vermin","position":[5.2411,24.008,-27.6815],"yaw":296.108,"scale":1,"id":"vermin@-5.2,-27.7","seed":939669189,"shape":{"v":0}},
   {"mesh":"clutch_03","kind":"clutch","position":[-10.4421,24.008,-1.1015],"yaw":0,"scale":1,"id":"clutch@10.4,-1.1","seed":540405186,"shape":{"v":1}},
   {"mesh":"dropped_05","kind":"dropped","position":[11.2403,24.008,-24.8962],"yaw":307.397,"scale":1,"id":"dropped@-11.2,-24.9","seed":497575717,"shape":{"v":4}},
   {"mesh":"vermin_03","kind":"vermin","position":[-19.1779,24.008,-18.3702],"yaw":224.32,"scale":1,"id":"vermin@19.2,-18.4","seed":215207159,"shape":{"v":1}},
@@ -3605,7 +3607,6 @@
   {"mesh":"ironarm_03","kind":"ironarm","position":[-48.8084,24,0.99],"yaw":180,"scale":1,"id":"ironarm@48.8,1.0","seed":61,"shape":{"v":3}},
   {"mesh":"turret_00","kind":"turret","position":[7.4,24,-83],"yaw":0,"scale":1,"id":"turret@-7.4,-83.0","seed":71,"shape":{"y":11}},
   {"mesh":"turret_00","kind":"turret","position":[7.4,24,-43],"yaw":0,"scale":1,"id":"turret@-7.4,-43.0","seed":71,"shape":{"y":11}},
-  {"mesh":"trench_00","kind":"trench","position":[-1,24,-72],"yaw":270,"scale":1,"id":"trench@1.0,-72.0","seed":81,"shape":{"len":5.2}},
   {"mesh":"lid_00","kind":"lid","position":[0,24,0],"yaw":0,"scale":1,"id":"lid@0.0,0.0","seed":5}
  ]
 }

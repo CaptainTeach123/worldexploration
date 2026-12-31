@@ -1159,9 +1159,12 @@ namespace LongNight.Rules
             yield return new Placement("pier", -58.1, 24, -7, 0, 1, 22);
             yield return new Placement("pier", -89.75, 24, -7, 0, 1, 21);
             yield return new Placement("corner", 5.95, 24, -27.45, -0.5, 1, 31);
+            yield return new Placement("corner", -5.95, 24, -27.45, 0.5, 1, 31);
             yield return new Placement("corner", 26.45, 24, 3.45, -2.2, 1, 31);
             yield return new Placement("corner", 39.35, 24, 0.5, -2.6, 1, 31);
             yield return new Placement("corner", -39.4, 24, 0.5, 2.6, 1, 31);
+            yield return new Placement("gateway", 31, 24, -3, 1.5707963267948966, 1, 91, new Sizes { ["len"] = 8 });
+            yield return new Placement("gateway", -31, 24, -3, 1.5707963267948966, 1, 91, new Sizes { ["len"] = 8 });
         }
     }
 }
