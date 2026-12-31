@@ -300,6 +300,14 @@ namespace LongNight.Play.Tests
                     }
         }
 
+        /// <summary>The page of the pack came after him, and shows a picture of whoever opens it.</summary>
+        [Test]
+        public void EveryCallingHasAFigureInThePack()
+        {
+            var at = new System.IO.DirectoryInfo(AppContext.BaseDirectory); while (!System.IO.Directory.Exists(System.IO.Path.Combine(at.FullName, "unity", "Assets"))) at = at.Parent!;
+            foreach (CallingId c in Rules.Names.Callings.All) Assert.That(System.IO.File.Exists(System.IO.Path.Combine(at.FullName, "unity/Assets/LongNight/Game/Interface/Resources/LongNight/Interface/Figures", c.Name() + ".png")), c.Name());
+        }
+
         [Test]
         public void TheHookIsHeardAsWhatItIs()
         {
