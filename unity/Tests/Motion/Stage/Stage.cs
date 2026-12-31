@@ -79,7 +79,7 @@ namespace LongNight.Motion.Tests
 
         private void Play(string act, float seconds, float dt, Action<Stage>? each)
         {
-            float t = 0; bool walks = act == "move" || act == "walk" || act == "run" || act == "crouch" || act == "stare" || act == "creep" || act == "press" || act == "dart"; if (walks && act == Now.Act) t = Now.ActTime; float end = t + seconds; Now.Act = act;
+            float t = 0; bool walks = act == "move" || act == "walk" || act == "run" || act == "crouch" || act == "stare" || act == "creep" || act == "press" || act == "spent" || act == "dart"; if (walks && act == Now.Act) t = Now.ActTime; float end = t + seconds; Now.Act = act;
             Attack? attack = Arsenal.IsBlow(Now.Weapon, act) ? Arsenal.AttackOf(Now.Weapon!, act) : null; Vector3 lunge = act is "hound_pounce" or "hound_course" ? new Vector3(0, 0, act == "hound_pounce" ? 9 : 16) : Vector3.Zero;
             while (t < end - 1e-4f)
             {

@@ -180,6 +180,28 @@ namespace LongNight.Motion.Tests
             Assert.That(hurt.Sinks, Is.GreaterThan(whole.Sinks + 0.02f)); Assert.That(hurt.Low, Is.GreaterThan(-0.03f));
         }
 
+        /// <summary>
+        /// Whoever has struck hangs its head, lower than when it stands there, and keeps it so until it is itself again: it does
+        /// not stand up between the blow and that, nor while it drags itself along. And nothing jumps, whatever comes next.
+        /// </summary>
+        [TestCaseSource(nameof(Kinds))]
+        public void WhoeverHasStruckHangsItsHeadUntilItIsItselfAgain(string kind)
+        {
+            Names.Fiends.TryParse(kind, out FiendKind k); var c = System.Globalization.CultureInfo.InvariantCulture;
+            foreach (Move m in FiendMoves.Of(k)) foreach (float pause in new[] { 1, 0.7f }) foreach (string next in new[] { "act creep 0.6 0.9", "act run 0.6 4", "act press 0.6 0.5", "act reel 0.5", "act stumble 0.3" })
+            {
+                var s = new Stage(kind, kind == "reeve" ? "crook" : null, 0); var w = new Watch(); int head = s.Figure.Bones.Rig.Of("Head"); string what = $"{m.Id} at {pause}, then {next}";
+                float Head() => s.Figure.Bones.P[head].Y; float tall = s.Figure.Bones.Rig.Height;
+                s.Run("act still 0.8", Dt); float stands = Head(), least = 99, rises = 0, highest = 0;
+                float over = (float)(m.Windup + m.Active + m.Recover * pause);
+                s.Run($"act {m.Id} {over.ToString(c)}", Dt, q => { if (q.Now.ActTime < over - 0.45f) return; w.Smooth(q, Dt, "Head"); least = Math.Min(least, Head()); rises = Math.Max(rises, Head() - least); });
+                s.Run("act spent 0.7", Dt, q => { w.Smooth(q, Dt, "Head"); least = Math.Min(least, Head()); rises = Math.Max(rises, Head() - least); if (q.Now.ActTime > 0.3f) highest = Math.Max(highest, Head()); });
+                s.Run("act spent 0.6 0.9", Dt, q => { w.Smooth(q, Dt, "Head"); w.Feet(q); highest = Math.Max(highest, Head()); });
+                Assert.That(rises / tall, Is.LessThan(0.05f), $"{what}: it stands up before it is spent"); Assert.That((stands - highest) / tall, Is.GreaterThan(0.035f), $"{what}: nothing hangs");
+                s.Run(next, Dt, q => w.Smooth(q, Dt, "Head")); Assert.That(w.Jump, Is.LessThan(14), $"{what}: {w.JumpAt}"); Assert.That(w.Slide, Is.LessThan(0.02f), $"{what}: {w.SlideAt}");
+            }
+        }
+
         /// <summary>They walk while they press, or their feet would slide under whoever is pushed.</summary>
         [Test]
         public void TheirFeetGoAlongWhileTheyPress()

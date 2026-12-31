@@ -162,7 +162,7 @@ namespace LongNight.Play
         {
             _frameTime = Mathf.Lerp(_frameTime, Time.smoothDeltaTime, 0.5f);
             Prediction? p = _session.Prediction;
-            return $"{1 / Mathf.Max(0.0001f, _frameTime):0} pictures a second, {_frameTime * 1000:0.0} ms\nanswer in {_session.Ping:0} ms, {p?.Pending ?? 0} steps ahead\n{p?.Corrections ?? 0} corrections, last {(p?.Error ?? 0) * 100:0.0} cm\n{_session.Remotes.Count} things near{(Application.isEditor ? "\nF2 out on the road (Shift: back into the city)\nF6 night, F7 a wave (Shift: the third), F8 first light, F9 whole again\nF4 a swarm, twice as many each time (Shift: send them away)" : "")}\nat {_session.View.X:0}, {_session.View.Y:0}, {_session.View.Z:0}, {_place}";
+            return $"{1 / Mathf.Max(0.0001f, _frameTime):0} pictures a second, {_frameTime * 1000:0.0} ms\nanswer in {_session.Ping:0} ms, {p?.Pending ?? 0} steps ahead\n{p?.Corrections ?? 0} corrections, last {(p?.Error ?? 0) * 100:0.0} cm\n{_session.Remotes.Count} things near{(HasShortcuts ? "\nF2 out on the road, and back into the city\nF6 night, F7 a wave (Shift: the third), F8 first light, F9 whole again\nF4 a swarm, twice as many each time (Shift: send them away)" : "")}\nat {_session.View.X:0}, {_session.View.Y:0}, {_session.View.Z:0}, {_place}";
         }
 
         /// <summary>The trophy comes when the dust has settled, and never during a fight.</summary>

@@ -52,7 +52,7 @@ namespace LongNight.Session
             around.CopyFrom(Throng.Ahead);
             _around.Enqueue(around);
             PlayerStep.Run(Body, command, _physics, Throng.Ahead);
-            Throng.Step(Body);
+            Throng.Step(Body, _physics);
         }
 
         /// <summary>The oldest command needs no answer any more.</summary>
@@ -82,7 +82,7 @@ namespace LongNight.Session
             {
                 around.MoveNext();
                 PlayerStep.Run(truth, c, _physics, around.Current);
-                Throng.Step(truth);
+                Throng.Step(truth, _physics);
                 for (; next < _asked.Count && _asked[next].After <= c.Sequence; next++) PlayerStep.Begin(truth, _asked[next].Act, _asked[next].Yaw);
             }
             double dx = Body.X - truth.X, dy = Body.Y - truth.Y, dz = Body.Z - truth.Z;

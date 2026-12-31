@@ -104,21 +104,40 @@ namespace LongNight.Rules.Tests
         }
 
         [Test]
-        public void TheShadowFeedsOnTheNearestFiveAndTakesLessFromSmallOnes()
+        public void TheShadowFeedsOnTheNearestThreeAndTakesLessFromSmallOnes()
         {
             (GameServer s, Bot a, ServerPlayer p) = Road(CallingId.Professor);
             Dummy far = Put(s, p, 4, 0), great = Put(s, p, 0, 3, FoeRank.Great), near = Put(s, p, 1, 0), second = Put(s, p, 0, 2), hidden = Put(s, p, 0.5, 0), beyond = Put(s, p, 9, 0);
-            Dummy third = Put(s, p, -1.5, 0), fourth = Put(s, p, 0, -1.5);
             hidden.CanBeStruck = false;
             p.Body.Aura = AuraKind.Shadow;
             s.Run(1);
             Assert.That(1000 - near.Health, Is.EqualTo(Healing.ShadowHarmSmall).Within(1e-6));
             Assert.That(1000 - second.Health, Is.EqualTo(Healing.ShadowHarmSmall).Within(1e-6));
-            foreach (Dummy d in new[] { third, fourth }) Assert.That(1000 - d.Health, Is.EqualTo(Healing.ShadowHarmSmall).Within(1e-6));
             Assert.That(1000 - great.Health, Is.EqualTo(Healing.ShadowHarm).Within(1e-6));
             Assert.That(new[] { far.Health, hidden.Health, beyond.Health }, Is.All.EqualTo(1000));
             Assert.That(near.Suffered.Select(x => (x.Stagger, x.How)).Distinct(), Is.EqualTo(new[] { (0.0, HarmKind.Shadow) }));
             Assert.That(a.Events.OfType<HitEvent>(), Is.Empty, "Harm without a blow stops nobody and shakes nothing.");
+        }
+
+        /// <summary>From behind salt and a fire she would slay whole packs that cannot come to her.</summary>
+        [TestCase(true), TestCase(false)]
+        public void TheShadowDoesNotCrossSaltOrAFire(bool isSalt)
+        {
+            (GameServer s, Bot a, ServerPlayer p) = Demons.Road(CallingId.Professor);
+            if (isSalt) { p.Pack[ItemId.Salt] = 1; a.Send(new UseMessage(ItemId.Salt)); } else { p.Pack[ItemId.Wood] = 5; a.Send(new CampMessage()); }
+            s.Run(0.2);
+            Thing bar = Enumerable.Range(0, s.Things.Count).Select(i => s.Things[i]).First(t => isSalt ? t.Kind == EntityKind.Ward : t.IsBurning);
+            double holds = isSalt ? Survival.WardHolds : Survival.FireHolds(1);
+            Pack k = s.Puppets(p, FiendKind.Ribling, (0, 12)); Fiend f = k.Members[0];
+            double Lost(double she, double it)
+            {
+                p.Body.X = bar.X; p.Body.Z = bar.Z + she; f.PutAt(bar.X, bar.Z + it, 0, 100); k.Look();
+                f.Order = new Order { Gait = Gait.Hold, X = f.X, Z = f.Z }; p.Health = p.FullHealth; p.Body.Aura = AuraKind.Shadow;
+                s.Tick(a); return 100 - f.Health;
+            }
+            Assert.That(Lost(holds - 0.5, holds + 0.5), Is.Zero, "it stands outside and she within");
+            Assert.That(Lost(holds + 0.5, holds + 2), Is.GreaterThan(0), "both stand outside");
+            Assert.That(Lost(holds - 2, holds - 1), Is.GreaterThan(0), "both stand within");
         }
 
         [Test]

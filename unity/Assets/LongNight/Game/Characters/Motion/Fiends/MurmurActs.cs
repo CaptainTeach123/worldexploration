@@ -18,6 +18,9 @@ namespace LongNight.Motion
         private static Blow Base(string name, float ease = 0.18f) => new Blow(name) { Ease = ease }.Stance(-0.055f, 0.02f, 0, 0.055f, -0.03f, 0.05f);
         private static Key Hang(this Key k) => k.Hips(0, 0, 0).Hip(0.03f, 0).Chest(0.14f, 0).Head(0.10f, 0, 0.12f).Right(0.13f, 0.41f, 0.05f).Left(-0.13f, 0.40f, 0.04f).Elbows(0, 0);
 
+        /// <summary>Folded over its own arms. So every blow ends, and so it is spent, and in between it does not stand up again.</summary>
+        private static Key Worn(this Key k) => k.Hips(0.01f, -0.07f, -0.03f).Hip(0.18f, 0).Chest(0.78f, 0.05f, 0.05f).Head(0.70f, 0, 0.15f).Right(0.12f, 0.33f, 0.20f).Left(-0.12f, 0.32f, 0.19f).Elbows(0, 0);
+
         private static Blow Idle() { Blow b = Base("murmur stands", 0.3f); b.At(0).Still().Hang(); b.At(1).Still(); return b; }
         /// <summary>It has raised its face.</summary>
         private static Blow Stare() { Blow b = Base("murmur looks", 0.1f); b.At(0).Still().Hang().Chest(0.05f, 0).Head(-0.18f, 0, 0.05f); b.At(1).Still(); return b; }
@@ -33,8 +36,8 @@ namespace LongNight.Motion
         /// <summary>Folded over its own arms, which hang down before it, and it sways.</summary>
         private static Blow Spent()
         {
-            Blow b = Base("murmur is spent", 0.28f); b.At(0).Hips(0.01f, -0.06f, -0.02f).Hip(0.16f, 0).Chest(0.62f, 0.05f, 0.05f).Head(0.55f, 0, 0.15f).Right(0.12f, 0.33f, 0.20f).Left(-0.12f, 0.32f, 0.19f).Elbows(0, 0);
-            b.At(0.5f).Hips(-0.01f, -0.045f, -0.02f).Chest(0.54f, -0.05f, -0.05f).Head(0.48f, 0, -0.05f).Right(0.12f, 0.35f, 0.18f).Left(-0.12f, 0.34f, 0.18f); b.Again(1, 0); return b;
+            Blow b = Base("murmur is spent", 0.28f); b.At(0).Worn();
+            b.At(0.5f).Hips(-0.01f, -0.06f, -0.03f).Chest(0.72f, -0.05f, -0.05f).Head(0.64f, 0, -0.05f).Right(0.12f, 0.35f, 0.18f).Left(-0.12f, 0.34f, 0.18f); b.Again(1, 0); return b;
         }
 
         private static Blow Grasp()
@@ -42,7 +45,7 @@ namespace LongNight.Motion
             Blow b = Base("murmur grasps"); b.Strain = 0.6f;
             b.At(0).Hang(); b.At(0.35f).Still().Hips(0, 0.01f, -0.04f).Hip(-0.08f, 0).Chest(-0.12f, 0.1f).Head(-0.15f, 0, 0.5f).Right(0.24f, 0.84f, 0.14f).Left(-0.24f, 0.80f, 0.16f).Elbows(0.9f, 0.9f); b.At(0.85f).Still().Hips(0, 0.02f, -0.06f).Chest(-0.18f, 0.12f).Right(0.27f, 0.89f, 0.08f).Left(-0.27f, 0.85f, 0.10f);
             b.At(1.25f).Hips(0, -0.06f, 0.10f).Hip(0.18f, 0).Chest(0.5f, 0).Head(0.1f, 0, 0.1f).Right(0.05f, 0.72f, 0.40f).Left(-0.05f, 0.68f, 0.41f).Elbows(0.6f, 0.6f); b.At(2.1f).Still().Hips(0, -0.08f, 0.07f).Chest(0.62f, -0.1f).Head(0.35f, 0, -0.2f).Right(0.03f, 0.58f, 0.27f).Left(-0.03f, 0.55f, 0.27f);
-            b.At(3).Hang(); return b;
+            b.At(3).Worn(); return b;
         }
 
         /// <summary>It leans in as one does to tell somebody a secret, with a hand beside its mouth.</summary>
@@ -50,7 +53,7 @@ namespace LongNight.Motion
         {
             Blow b = Base("murmur whispers"); b.Lands = 1.05f;
             b.At(0).Hang(); b.At(0.4f).Still().Hips(0.02f, -0.02f, 0.05f).Hip(0.15f, 0).Chest(0.40f, -0.25f, 0.1f).Head(0.25f, -0.35f, -0.35f).Right(0.09f, 0.77f, 0.15f).Left(-0.14f, 0.42f, 0.10f).Elbows(0.5f, 0.1f); b.At(0.95f).Still().Hips(0.02f, -0.03f, 0.08f).Chest(0.46f, -0.28f, 0.12f).Head(0.3f, -0.4f, -0.45f);
-            b.At(1.1f).Head(0.2f, -0.35f, -0.5f).Right(0.08f, 0.76f, 0.19f); b.At(2.1f).Still().Head(0.22f, -0.3f, -0.4f); b.At(3).Hang(); return b;
+            b.At(1.1f).Head(0.2f, -0.35f, -0.5f).Right(0.08f, 0.76f, 0.19f); b.At(2.1f).Still().Head(0.22f, -0.3f, -0.4f); b.At(3).Worn(); return b;
         }
 
         private static Blow Reel()
@@ -80,6 +83,9 @@ namespace LongNight.Motion
         private static Blow Base(string name, float ease = 0.25f) => new Blow(name) { Ease = ease }.Stance(-0.08f, 0.04f, -0.1f, 0.08f, -0.03f, 0.2f);
         private static Key Stand(this Key k) => k.Hips(0, 0, 0).Hip(0, 0).Chest(0.10f, 0.05f).Head(0.2f, 0, 0.08f).Right(0.24f, 0.64f, 0.16f).Aim(0.03f, 1, 0.03f).Left(-0.14f, 0.47f, 0.06f).Elbows(0.4f, 0.1f);
 
+        /// <summary>Bent over the staff, with both hands on it and the head nearly down to them. So every blow of his ends.</summary>
+        private static Key Worn(this Key k) => k.Hips(0, -0.10f, -0.02f).Hip(0.15f, 0).Chest(0.80f, 0.05f).Head(0.60f, 0, 0.1f).Right(0.08f, 0.62f, 0.36f).Aim(0.03f, 1, 0.03f).Left(0.00f, 0.70f, 0.36f).Elbows(0.7f, 0.6f);
+
         private static Blow Idle(float tilt)
         {
             Blow b = Base("reeve counts", 0.4f); b.At(0).Still().Stand().Head(0.15f, -0.35f, 0.1f + tilt).Left(-0.12f, 0.60f, 0.20f); b.At(0.3f).Still().Head(0.15f, -0.1f, 0.1f + tilt).Left(-0.10f, 0.63f, 0.21f); b.At(0.6f).Still().Head(0.15f, 0.2f, 0.1f + tilt).Left(-0.12f, 0.60f, 0.20f); b.At(0.8f).Still().Head(0.3f, 0.4f, 0.2f + tilt); b.Again(1, 0).Still(); return b;
@@ -88,21 +94,21 @@ namespace LongNight.Motion
         /// <summary>He leans on the staff like an old man, for as long as an old man would.</summary>
         private static Blow Spent()
         {
-            Blow b = Base("reeve is spent", 0.3f); b.At(0).Stand().Hips(0, -0.05f, 0).Hip(0.10f, 0).Chest(0.46f, 0.10f).Head(0.45f, 0, 0.1f).Right(0.20f, 0.56f, 0.26f).Left(-0.08f, 0.50f, 0.24f).Elbows(0.5f, 0.3f);
-            b.At(0.5f).Hips(0, -0.04f, 0).Chest(0.40f, 0.08f).Head(0.38f, 0, 0.05f); b.Again(1, 0); return b;
+            Blow b = Base("reeve is spent", 0.3f); b.At(0).Worn();
+            b.At(0.5f).Hips(0, -0.09f, -0.02f).Chest(0.72f, 0.04f).Head(0.52f, 0, 0.05f); b.Again(1, 0); return b;
         }
 
         private static Blow Crook()
         {
             Blow b = Base("reeve's crook"); b.Strain = 0.5f; b.At(0).Stand(); b.At(0.6f).Hips(0.02f, 0.01f, -0.05f).Hip(-0.05f, 0.5f).Chest(-0.1f, 0.95f, -0.15f).Head(0.1f, 0, 0.2f).Right(0.36f, 0.86f, -0.14f).Aim(0.7f, 0.5f, -0.5f).Left(-0.05f, 0.62f, 0.26f).Elbows(0.9f, 0.5f); b.At(0.88f).Still().Chest(-0.12f, 1.05f, -0.18f).Right(0.36f, 0.88f, -0.18f);
-            b.At(1.3f).Hips(0, -0.05f, 0.08f).Hip(0.12f, -0.2f).Chest(0.35f, -0.3f).Head(0, 0, 0).Right(0.10f, 0.58f, 0.38f).Aim(-0.3f, 0.05f, 1).Left(-0.24f, 0.60f, 0.02f); b.At(2).Hips(-0.02f, -0.06f, 0.07f).Chest(0.38f, -0.85f).Right(-0.18f, 0.50f, 0.28f).Aim(-1, 0, 0.3f); b.At(2.35f).Still().Chest(0.36f, -0.95f).Right(-0.22f, 0.50f, 0.22f); b.At(3).Stand(); return b;
+            b.At(1.3f).Hips(0, -0.05f, 0.08f).Hip(0.12f, -0.2f).Chest(0.35f, -0.3f).Head(0, 0, 0).Right(0.10f, 0.58f, 0.38f).Aim(-0.3f, 0.05f, 1).Left(-0.24f, 0.60f, 0.02f); b.At(2).Hips(-0.02f, -0.06f, 0.07f).Chest(0.38f, -0.85f).Right(-0.18f, 0.50f, 0.28f).Aim(-1, 0, 0.3f); b.At(2.35f).Still().Chest(0.36f, -0.95f).Right(-0.22f, 0.50f, 0.22f); b.At(3).Worn(); return b;
         }
 
         /// <summary>He lifts the staff in both hands and sets it down between them.</summary>
         private static Blow Part()
         {
             Blow b = Base("the Parting"); b.Strain = 0.8f; b.Lands = 1.1f; b.At(0).Stand(); b.At(0.45f).Hips(0, 0.03f, -0.05f).Hip(-0.08f, 0).Chest(-0.25f, 0).Head(-0.2f, 0, 0).Right(0.10f, 1.06f, 0.10f).Aim(0, 0.95f, -0.3f).Left(-0.08f, 0.96f, 0.14f).Elbows(1, 1); b.At(0.9f).Still().Hips(0, 0.04f, -0.06f).Chest(-0.32f, 0).Right(0.10f, 1.10f, 0.05f).Aim(0, 0.8f, -0.6f);
-            b.At(1.1f).Hips(0, -0.12f, 0.12f).Hip(0.2f, 0).Chest(0.7f, 0).Head(0.1f, 0, 0).Right(0.05f, 0.42f, 0.38f).Aim(0, -0.15f, 1).Left(-0.07f, 0.44f, 0.32f).Elbows(0.6f, 0.6f); b.At(2.2f).Still().Chest(0.74f, 0).Head(-0.3f, 0, 0.15f); b.At(3).Stand(); return b;
+            b.At(1.1f).Hips(0, -0.12f, 0.12f).Hip(0.2f, 0).Chest(0.7f, 0).Head(0.1f, 0, 0).Right(0.05f, 0.42f, 0.38f).Aim(0, -0.15f, 1).Left(-0.07f, 0.44f, 0.32f).Elbows(0.6f, 0.6f); b.At(2.2f).Still().Chest(0.74f, 0).Head(-0.3f, 0, 0.15f); b.At(3).Worn(); return b;
         }
 
         private static Blow Reel()

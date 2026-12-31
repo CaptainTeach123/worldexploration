@@ -79,8 +79,8 @@ namespace LongNight.Rules
             // Nothing rises on hallowed ground.
             default,
             // health of small ones, of leaders, harm; pause, stands, turns, gap; wave pause, bodies, siege, lets go; nerve, opening; worth, below; coin, materials, iron, charms; piece, edges, two qualities, named
-            new DepthNumbers((1, 1, 1), (1, 1.6, 2, 0.75), (60, 0.85, 30, 24), (1, 1), (60, 5), (10, 1.4, 0.2, 0.25), (0.10, 1, 0, 0, 0, 0)),
-            new DepthNumbers((1.25, 1.2, 1.3), (0.9, 1.3, 2, 0.65), (50, 1, 40, 24), (1.25, 0.7), (80, 8), (14, 1.9, 0.3, 0.35), (0.18, 0.8, 0.2, 0, 0.08, 0.10)),
+            new DepthNumbers((1, 1, 1), (1, 1.6, 1, 0.75), (60, 0.85, 30, 24), (1, 1), (60, 5), (10, 1.4, 0.2, 0.25), (0.10, 1, 0, 0, 0, 0)),
+            new DepthNumbers((1.25, 1.2, 1.3), (0.9, 1.3, 1, 0.65), (50, 1, 40, 24), (1.25, 0.7), (80, 8), (14, 1.9, 0.3, 0.35), (0.18, 0.8, 0.2, 0, 0.08, 0.10)),
             new DepthNumbers((1.8, 1.7, 1.8), (0.8, 1, 3, 0.55), (40, 1.15, 50, 35), (1.6, 0.4), (115, 12), (19, 2.5, 0.45, 0.45), (0.28, 0.45, 0.45, 0.1, 0.20, 0.17)),
             new DepthNumbers((3, 2.6, 2.5), (0.7, 0.7, 3, 0.5), (30, 1.3, 60, 50), (2, 0.2), (170, 12), (26, 3.2, 0.6, 0.6), (0.42, 0.1, 0.45, 0.45, 0.40, 0.25)),
         };

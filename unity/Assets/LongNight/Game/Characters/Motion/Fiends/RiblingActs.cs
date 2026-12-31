@@ -60,6 +60,9 @@ namespace LongNight.Motion
         private static Blow New(string name, float ease = 0.1f, float strain = 0) => All[name] = new Blow(name) { Ease = ease, Strain = strain };
         private static Key Rest(this Key k) => k.Body(0, -0.12f, 0).Pelvis(0).Chest(0.05f, 0).Neck(0.35f).Head(-0.15f, 0).Tail(0.2f).Paws(0, 0);
 
+        /// <summary>Head and ribs hang. So every blow ends, and so it is spent, and in between it does not stand up again.</summary>
+        private static Key Worn(this Key k) => k.Body(0, -0.26f, -0.06f).Pelvis(0.10f, 0, 0.06f).Chest(0.26f, 0).Neck(0.85f, 0.10f).Head(0.30f, 0, 0.12f).Tail(-0.3f, 0.2f, 0.1f).Paws(0, 0);
+
         /// <summary>The head goes back until it nearly lies on the ribs. It is there for a long time, and then it is not.</summary>
         private static void Nip(string name, float s)
         {
@@ -70,7 +73,7 @@ namespace LongNight.Motion
             b.At(1.2f).Body(0.04f * s, -0.06f, 0.42f).Pelvis(-0.2f, -0.1f * s).Chest(0.05f, 0.1f * s).Neck(0.35f, -0.1f * s, -0.2f * s).Head(-0.05f, -0.1f * s, -0.6f * s).Tail(1.3f).Paws(0.16f, 0.05f, 0.24f, 0.05f);
             // It shakes what it has caught.
             b.At(1.6f).Neck(0.4f, 0.55f * s, 0.3f * s).Head(0, 0.4f * s, 0.6f * s).Paws(0, 0); b.At(1.95f).Neck(0.4f, -0.55f * s, -0.3f * s).Head(0, -0.4f * s, -0.6f * s); b.At(2.2f).Still().Body(0, -0.16f, 0.2f).Neck(0.55f, 0.2f * s).Head(0, 0.1f * s);
-            b.At(3).Rest();
+            b.At(3).Worn();
         }
 
         private static void Spring()
@@ -79,7 +82,7 @@ namespace LongNight.Motion
             b.At(0).Rest();
             b.At(0.35f).Still().Body(0, -0.44f, -0.30f).Pelvis(-0.2f).Chest(0.34f, 0).Neck(0.35f).Head(-0.6f, 0, 0.3f).Tail(1.4f, 0, 0.6f); b.At(0.88f).Still().Body(0, -0.48f, -0.40f).Pelvis(-0.28f).Chest(0.4f, 0).Head(-0.65f, 0, -0.3f);
             b.At(1.12f).Body(0, 0.26f, 0.10f).Pelvis(-0.6f).Chest(-0.25f, 0).Neck(0).Head(0.05f, 0).Tail(0.2f).Paws(0.5f, 0.45f, 0.45f, 0.38f); b.At(1.6f).Body(0, 0.28f, 0.16f).Pelvis(0.05f).Neck(0.1f).Head(0.25f, 0).Paws(0.34f, 0.3f, 0.5f, 0.45f);
-            b.At(2.0f).Body(0, -0.22f, 0.06f).Pelvis(0.34f).Chest(0.1f, 0).Neck(0.6f).Head(0.2f, 0).Tail(1).Paws(0, 0); b.At(2.35f).Still().Body(0, -0.3f, -0.04f).Pelvis(0.1f, 0.2f).Neck(0.6f, 0.4f).Head(0, 0.3f, 0.3f); b.At(3).Rest();
+            b.At(2.0f).Body(0, -0.22f, 0.06f).Pelvis(0.34f).Chest(0.1f, 0).Neck(0.6f).Head(0.2f, 0).Tail(1).Paws(0, 0); b.At(2.35f).Still().Body(0, -0.3f, -0.04f).Pelvis(0.1f, 0.2f).Neck(0.6f, 0.4f).Head(0, 0.3f, 0.3f); b.At(3).Worn();
         }
 
         /// <summary>All of them at once, to the same side, as at a word that nobody else has heard.</summary>
@@ -94,7 +97,7 @@ namespace LongNight.Motion
         /// <summary>It has struck. Its head hangs between its forelegs, and its ribs go in and out, the only breath that it ever draws.</summary>
         private static void Spent()
         {
-            Blow b = New("spent", 0.22f); b.At(0).Body(0, -0.26f, -0.06f).Pelvis(0.10f, 0, 0.06f).Chest(0.26f, 0).Neck(0.85f, 0.10f).Head(0.30f, 0, 0.12f).Tail(-0.3f, 0.2f, 0.1f).Paws(0, 0);
+            Blow b = New("spent", 0.22f); b.At(0).Worn();
             b.At(0.5f).Body(0, -0.20f, -0.05f).Chest(0.16f, 0).Neck(0.76f, 0.05f).Head(0.24f, 0, 0.08f).Tail(-0.2f, 0.2f, 0.6f); b.Again(1, 0);
         }
 

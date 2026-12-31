@@ -213,7 +213,7 @@ namespace LongNight.Motion
             {
                 Track l = t ?? idle; float period = l.Warn * (1 - 0.35f * Turn.Clamp(1 - f.Health)); l.Sample(Turn.Repeat(_clock / period) * l.Warn, _v);
                 float run = Turn.Smooth(2.2f, 4.5f, _speed);
-                Prowl(kind, walk, run); Strange(kind, -1); Strike(_v, 1 - 0.25f * walk, 1 - walk, 1 - 0.45f * walk * (kind == "warden" ? 1 : 0), _style.Holds != null);
+                Prowl(kind, walk, run); Strange(kind, -1); Strike(_v, act == "spent" ? 1 : 1 - 0.25f * walk, 1 - walk, 1 - 0.45f * walk * (kind == "warden" ? 1 : 0), _style.Holds != null);
                 Footing(l, 0); _stance = Turn.Damp(_stance, (1 - walk) * (_style.Glide ? 0 : 1), 6, dt); _ease = 0.55f; return new MotionKey(t == null ? act == "rooted" ? "rooted" : "idle" : act);
             }
             Blow = t; Play(t!, f.ActTime, 1, false); Footing(t!, f.ActTime); _stance = Turn.Damp(_stance, 1, 9, dt); _ease = Math.Min(t!.Blow.Ease, t.Warn * 0.4f); return new MotionKey(act, _count);

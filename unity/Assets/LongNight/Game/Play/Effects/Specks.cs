@@ -33,7 +33,7 @@ namespace LongNight.Play
             Make(parent, assets, Speck.Herb, "leaf", 260, 0.02f, 1.2f, wander: 0.9f, spin: true, tint: new Color(2.4f, 15, 9, 1).gamma);
             Make(parent, assets, Speck.Mote, "spark", 520, -0.03f, 1.4f, wander: 0.45f, tint: new Color(1.7f, 2.1f, 0.6f, 1).gamma);
             Make(parent, assets, Speck.Gloom, "dust", 320, -0.01f, 1.3f, sheet: 4, grow: 2.2f, wander: 0.35f, tint: new Color(0.10f, 0.05f, 0.16f, 0.6f));
-            Make(parent, assets, Speck.Violet, "spark", 900, -0.05f, 1.1f, wander: 0.8f, tint: new Color(1.1f, 0.4f, 2.4f, 1).gamma);
+            Make(parent, assets, Speck.Violet, "spark", 400, -0.05f, 1.1f, wander: 0.8f, tint: new Color(1.1f, 0.4f, 2.4f, 1).gamma);
         }
 
         private void Make(Transform parent, PlayAssets assets, Speck kind, string material, int most, float gravity, float drag, float stretch = 0, bool collide = false, float wander = 0, int sheet = 1, float grow = 0, bool spin = false, bool upright = false, Color? tint = null)
