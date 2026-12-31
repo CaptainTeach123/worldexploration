@@ -11,7 +11,7 @@ What moves in the city, who decides it, and how to change it. Built outside Unit
 | Pigeons, dogs, cats, hens | `Rules/Wild/WildLife.Town.cs` on each client | Nothing |
 | Bells of the day | `Rules/Town/TownDay.cs`, asked by `Game/Session/Scene/Streets.cs` | Nothing. Curfew is still rung by the server |
 
-All clients see the same people on the same errands, because the plan of a day follows from the seed of the world and the number of the day, and where somebody should be follows from the clock. Small things differ: whoever is held up by one player is behind for the other, and catches up. In seven trials of two players 4 m apart for 100 seconds, 0 to 1% of the people in the picture were missing for the other one, 1 to 14% stood more than 1 m elsewhere, and at most 1% more than 3 m. The worst was 4.2 m. **Both ends must run the same version, so `Protocol.Version` has to rise when this is merged.**
+All clients see the same people on the same errands, because the plan of a day follows from the seed of the world and the number of the day, and where somebody should be follows from the clock. Small things differ: whoever is held up by one player is behind for the other, and catches up. In seven trials of two players 4 m apart for 100 seconds, 0 to 1% of the people in the picture were missing for the other one, 1 to 14% stood more than 1 m elsewhere, and at most 1% more than 3 m. The worst was 4.2 m. Both ends must run the same version, which `Protocol.Version` sees to.
 
 ## The day (seconds of the usual twelve minutes)
 
@@ -37,15 +37,15 @@ All clients see the same people on the same errands, because the plan of a day f
 
 - `CrowdSpots` finds on the map where one can lean, sit, pray, buy, talk and work. A pier or a tower that is built there later is simply avoided. **Fronts of shops are in the table `Shops`**: nobody stops there.
 - `CrowdPlanner` gives out errands along the clock, **by picture and not by quarter**: `CrowdViews` lists about 50 places in the streets with what the camera sees from there, and the next errand goes to the emptiest picture. `Wanted` is how many should be in one picture at which second, `InRain` is the part of them that also comes in the rain, and `Gather` is how many people there are. These are the numbers to turn first.
-- `Crowd` moves at most 64 of them, and 8 more for a procession, within 36 m. `CrowdStage` gives a body only to those within 25.5 m of the player, which is just outside the picture at the widest zoom. They come and go through doors or beyond 28 m. They step aside for players, for people with names and for a procession, go round what blocks them, and run for the nearest door when a hunt comes before the wall.
+- `StreetCrowd` moves at most 64 of them, and 8 more for a procession, within 36 m. `CrowdStage` gives a body only to those within 25.5 m of the player, which is just outside the picture at the widest zoom. They come and go through doors or beyond 28 m. They step aside for players, for people with names and for a procession, go round what blocks them, and run for the nearest door when a hunt comes before the wall.
 - Those who carry something together (`IsTogether`) go as one body.
-- `Crowd.Walking.cs`: `Skirt` goes round whoever stands, `Dodge` steps out of the line of whoever comes fast. `Crowd.Care.cs`: whoever is far behind the plan is put right out of sight. Whoever gets no further for 14 seconds (3 in the evening) goes on through walls and the crowd, but round players. After 435 s nobody is kept who is out of the picture.
+- `StreetCrowd.Walking.cs`: `Skirt` goes round whoever stands, `Dodge` steps out of the line of whoever comes fast. `StreetCrowd.Care.cs`: whoever is far behind the plan is put right out of sight. Whoever gets no further for 14 seconds (3 in the evening) goes on through walls and the crowd, but round players. After 435 s nobody is kept who is out of the picture.
 - When a hunt comes during a funeral, the four let the coffin down where they are and run. It lies there until the next day, and none appears at the grave.
 - Looks 80 to 133 in `Cast.cs`. Some women wear a shawl, a kerchief or a straw hat over the cloth of their body. The planner keeps two of one look out of the same corner if it can. Each comes in five washings and heights, chosen by the number of the person.
 
 ## Movements
 
-40 new acts in `Motion/Human/StreetWorks.cs`. What two do together is written as two halves of the same length, and those run at the same rate for everybody (`KeepsTime`). `Humanoid.Bearing.cs` lies over everything else: hunched in rain, bent with a limp, grieving, and small signs such as a nod to somebody who passes. The coffin is a thing of its own (`Crowd.TryCoffin`, `CrowdStage`). New gear comes from `tools/unity/life/gear.py`, new animals from `tools/unity/life/animals.ts`.
+40 new acts in `Motion/Human/StreetWorks.cs`. What two do together is written as two halves of the same length, and those run at the same rate for everybody (`KeepsTime`). `Humanoid.Bearing.cs` lies over everything else: hunched in rain, bent with a limp, grieving, and small signs such as a nod to somebody who passes. The coffin is a thing of its own (`StreetCrowd.TryCoffin`, `CrowdStage`). New gear comes from `tools/unity/life/gear.py`, new animals from `tools/unity/life/animals.ts`.
 
 ## Sounds
 

@@ -20,6 +20,8 @@ namespace LongNight.Rules
         private const int Roomy = 3;
 
         private readonly SolidIndex _solids;
+        /// <summary>Workshops with an open side, for those who have no business in them. Null when everybody may go through.</summary>
+        private readonly IReadOnlyList<ShopRoom>? _shunned;
         private readonly int _width;
         private readonly double _x0, _z0;
         /// <summary>How many cells away the nearest obstacle is, up to 7. Zero cannot be walked on.</summary>
@@ -38,9 +40,9 @@ namespace LongNight.Rules
         private readonly List<GroundPoint> _raw = new List<GroundPoint>(), _plain = new List<GroundPoint>();
         private int _search, _goalX, _goalZ, _mark;
 
-        public TownGrid(SolidIndex solids, double x, double z, double radius, double fromX, double fromZ, IReadOnlyList<ShopRoom>? rooms = null)
+        public TownGrid(SolidIndex solids, double x, double z, double radius, double fromX, double fromZ, IReadOnlyList<ShopRoom>? rooms = null, bool isForStrangers = false)
         {
-            _solids = solids;
+            _solids = solids; _shunned = isForStrangers ? rooms : null;
             _width = (int)(radius * 2 / Cell) + 1; _x0 = x - radius; _z0 = z - radius;
             int n = _width * _width;
             _room = new byte[n]; _reached = new bool[n]; _littered = new bool[n]; _cost = new float[n]; _estimate = new float[n]; _from = new int[n]; _seen = new int[n]; _closed = new int[n]; _marked = new int[n];
@@ -49,7 +51,7 @@ namespace LongNight.Rules
                 for (int i = 0; i < _width; i++)
                 {
                     double px = XOf(i), pz = ZOf(j);
-                    if (GameMath.Distance(px, pz, x, z) < radius && !solids.IsBlocked(px, pz, Room) && !IsIndoors(rooms, px, pz)) _room[j * _width + i] = 7;
+                    if (GameMath.Distance(px, pz, x, z) < radius && !solids.IsBlocked(px, pz, Room) && !IsIndoors(rooms, px, pz, isForStrangers)) _room[j * _width + i] = 7;
                 }
             }
             MeasureRoom();
@@ -58,10 +60,10 @@ namespace LongNight.Rules
             Flood(CellAt(fromX, fromZ));
         }
 
-        /// <summary>Shops have ways of their own. Nobody else is sent to stand in one, or takes a turn through it.</summary>
-        private static bool IsIndoors(IReadOnlyList<ShopRoom>? rooms, double x, double z)
+        /// <summary>Shops have ways of their own. Nobody else is sent to stand in one, or takes a turn through it. Those who have no business there do not cut through a workshop either.</summary>
+        private static bool IsIndoors(IReadOnlyList<ShopRoom>? rooms, double x, double z, bool isForStrangers)
         {
-            if (rooms != null) foreach (ShopRoom r in rooms) if (!r.IsWorkshop && r.Contains(x, z)) return true;
+            if (rooms != null) foreach (ShopRoom r in rooms) if ((isForStrangers || !r.IsWorkshop) && r.Contains(x, z)) return true;
             return false;
         }
 
@@ -307,7 +309,7 @@ namespace LongNight.Rules
         public bool IsClear(GroundPoint a, GroundPoint b)
         {
             int n = (int)Math.Ceiling(a.DistanceTo(b.X, b.Z) / 0.25);
-            for (int i = 1; i < Math.Max(2, n); i++) { double t = (double)i / Math.Max(2, n); if (_solids.IsBlocked(a.X + (b.X - a.X) * t, a.Z + (b.Z - a.Z) * t, Margin)) return false; }
+            for (int i = 1; i < Math.Max(2, n); i++) { double t = (double)i / Math.Max(2, n), x = a.X + (b.X - a.X) * t, z = a.Z + (b.Z - a.Z) * t; if (_solids.IsBlocked(x, z, Margin) || (_shunned != null && IsIndoors(_shunned, x, z, true))) return false; }
             return true;
         }
 

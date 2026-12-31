@@ -115,7 +115,8 @@ namespace LongNight.Rules
                 new Duty(Dawn(0.5 + number * 0.14), stops) { Loops = true, Speed = 1.2 },
             };
             if (number < 3) duties.Add(new Duty(Day(0.76 + number * 0.03), new[] { Into(ShopId.Innkeep, 400) }) { Speed = 1.25 });
-            Hour bed = number < 3 ? Night(0.5 + number * 0.05) : Dusk(0.05);
+            // The furthest has a hundred metres to walk, and is behind her door long before the first light.
+            Hour bed = number < 3 ? Night(0.36 + number * 0.05) : Dusk(0.05);
             duties.Add(new Duty(bed, new[] { new Stop(home.Step, home.Yaw + Math.PI, Pastime.Shutter, 2, Chore.CloseShutters, home.Number) }) { MustFinish = true, Speed = 1.4 });
             duties.Add(AtHome(new Hour(bed.Part, bed.Share + 0.03)));
             _all.Add(new Timetable(who, home, duties.ToArray()) { Shop = new ShopRole(null) });

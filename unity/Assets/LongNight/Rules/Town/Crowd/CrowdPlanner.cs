@@ -51,7 +51,7 @@ namespace LongNight.Rules
         public CrowdPlanner(WorldMap map, TownPlan town, TownGrid? grid, SolidIndex solids)
         {
             _map = map; _town = town; Solids = solids; Grid = grid!;
-            if (grid == null) { Grid = new TownGrid(Solids, 0, 0, Gravehaven.WallRadius - 5, Gravehaven.SpawnX, Gravehaven.SpawnZ); Grid.Strew(Litter.InTown); }
+            if (grid == null) { Grid = new TownGrid(Solids, 0, 0, Gravehaven.WallRadius - 5, Gravehaven.SpawnX, Gravehaven.SpawnZ, ShopRoom.In(map), true); Grid.Strew(Litter.InTown); }
             _spots = new CrowdSpots(map, _town, Grid, Solids);
         }
 

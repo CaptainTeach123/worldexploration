@@ -70,10 +70,10 @@ Settings, "The view follows the street", **off**. `Game/Camera/StreetView.cs`: a
 
 By `budget.py`, at 28 m and the worst of four turns: up to about 130,000 triangles more in the picture than before the streets were rebuilt (45,000 of them are the lid with its walls and beams), 12 to 20 more draws and about 23 MB more of meshes. Milliseconds have not been measured. The cut still reads the picture of the houses several times for each pixel of a house, in the depth pass and again in the GBuffer, though the question whether a house sinks is now a number and not a sum. That is the first thing to look at if the graphics card is slower than before.
 
-## For whoever merges
+## Joined with shops and life
 
-- `Cutaway.cs` and `NightCutaway` were changed here and by the shops. Their block for the room (`NightShopCut`) goes after the line `float lift`, with `NightTowards().xy` for `towards`. `detail.json` must keep a house of a shop in `homes`.
-- Rules changed (solids), so `Protocol.Version` must rise.
-- `unity/README.md`, "The cutaway", and the scraps in `docs/KNOWN_ISSUES.md` tell of the old cut.
-- A room of a shop: `Interior` lifts the lid over it. A shop front that is widened keeps its house in `homes` of `detail.json`, or it would never sink.
-- After the merge run the exports once. `streets/ground.ts` runs after `world.ts`, which empties the folder.
+- `NightShopCut` stands after the line `float lift` of `NightCutaway` and gets `NightTowards().xy`. In the house whose room is lifted it takes back whatever sinks or fades there, and no lid lies over that house. `cut.py` does the same sums (`Room`), so the audit also looks into the shops.
+- Signs and awnings of shops go with their house, their posts and lines of flags as a whole (`cut.ts`). Door leaves and flaps, which the game hangs, carry the kind of a sign. Goods are cut as the house in which they lie.
+- The piers and bays that touch the front of a shop stay: piers stand where two houses meet, and bays begin at 3.15 m.
+- `streets/ground.ts` runs after `world.ts`, which empties the folder.
+- The pictures of the first builders were drawn from the opposite side: `picture.py` took its turn for the way to the camera. What they call -45 is seen in the game at 135. The audit measures both, and the tool now turns as the game does.

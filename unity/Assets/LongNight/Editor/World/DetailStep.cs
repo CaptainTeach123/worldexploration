@@ -14,7 +14,7 @@ namespace LongNight.Editor.World
     {
         private const string Life = Paths.Materials + "small_life.mat";
 
-        [BuildStep(135, "Smoke, moths and animals", Version = 2)]
+        [BuildStep(135, "Smoke, moths and animals", Version = 3)]
         public static void Run()
         {
             Shader shader = Shader.Find("LongNight/SmallLife");

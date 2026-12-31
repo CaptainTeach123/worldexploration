@@ -12,7 +12,7 @@ _cut, _windows, _camera, _houses = ((GAME / f).read_text(encoding='utf8') for f 
 _rows = lambda name: np.array([[float(v) for v in m.split(',')] for m in re.findall(r'float4\(([^)]*)\)', re.search(name + r'\b[^;]*;', _cut)[0])])
 BOXES, SPANS, TREE = _rows('float4 NightBoxes'), _rows('float4 NightSpans'), _rows('float4 NightTree')[0]; HANGS, STAGE, SPAN = (int(re.search(n + r' (\d+)', _cut)[1]) for n in ('LN_HANGS', 'LN_STAGE', 'LN_SPAN'))
 _one = lambda name, text: float(re.search(name + r' = ([\d.]+)f?', text)[1]); HIP, OPEN, ASIDE, BODY, LOW, CITY, PIECES, PIECES_SIDE, STUB = (_one(n, _cut) for n in ('LN_HIP', 'LN_OPEN', 'LN_ASIDE', 'LN_BODY', 'LN_LOW', 'LN_CITY', 'LN_PIECE_MAIN', 'LN_PIECE_SIDE', 'LN_STUB')); BEHIND, PLAY, TURNED, TURNED_PLAY = (_one(r'\b' + n, _houses) for n in ('Behind', 'Play', 'Turned', 'TurnedPlay')); REACH, SEAM = _one('Reach', _windows), _one('Seam', _windows)
-RADIUS, INDOORS = _one('Radius', _camera), _one('RadiusInside', _camera); SINKS = tuple(int(re.search(n + r' (\d+)', _cut)[1]) for n in ('LN_ARCH', 'LN_PIER', 'LN_STAIR')); TREES = ('bark', 'leaf_oak', 'leaf_bough', 'leaf_pine', 'leaf_beard', 'leaf_twig')
+RADIUS, INDOORS, ROOM = _one('Radius', _camera), _one('RadiusInside', _camera), _one(r'\bLow', _camera); SINKS = tuple(int(re.search(n + r' (\d+)', _cut)[1]) for n in ('LN_ARCH', 'LN_PIER', 'LN_STAIR')); TREES = ('bark', 'leaf_oak', 'leaf_bough', 'leaf_pine', 'leaf_beard', 'leaf_twig')
 assert len(BOXES) == 16 and len(SPANS) == 11
 clip = lambda v: np.clip(v, 0, 1)
 def smooth(a, b, v): t = clip((np.asarray(v, 'f8') - a) / (b - a)); return t * t * (3 - 2 * t)
@@ -41,10 +41,27 @@ def city():
     return _homes
 
 
+EAVES = _one('float Eaves', (GAME / 'Editor/World/LibraryStep.cs').read_text(encoding='utf-8-sig'))
+
+
+class Room:
+    """The room of a shop as Editor/World/LibraryStep.cs measures it: its floor, and the shell of all that is cut together with it."""
+    def __init__(self, s):
+        a = math.radians(s['yaw']); self.key, self.floor, self.sin, self.cos = s['key'], s['position'][1], math.sin(a), math.cos(a); x0, x1, z0, z1 = s['room']; back, front = -s['size'][1] / 2 - EAVES, s['size'][1] / 2 + 2.3; low, high = (e * (s['size'][0] / 2 + (EAVES if f else 0.02)) for e, f in zip((-1, 1), s['free']))
+        self.at, self.middle, self.half, self.top, self.shell = np.array([s['position'][0], s['position'][2]]), np.array([(x0 + x1) / 2, (z0 + z1) / 2]), np.array([(x1 - x0) / 2, (z1 - z0) / 2]), s['height'], ((low + high) / 2, (back + front) / 2, (high - low) / 2, (front - back) / 2)
+
+    def into(self, x, z): x, z = np.asarray(x, 'f8') - self.at[0], np.asarray(z, 'f8') - self.at[1]; return np.stack([x * self.cos - z * self.sin, x * self.sin + z * self.cos], -1)
+    def out(self, x, z): return float(self.at[0] + x * self.cos + z * self.sin), float(self.at[1] - x * self.sin + z * self.cos)
+    def holds(self, x, z): q = self.into(x, z) - self.middle; return bool(abs(q[0]) <= self.half[0] and -self.half[1] <= q[1] <= self.half[1] + 0.3)
+
+
+def rooms(): return [Room(s) for s in json.loads((GAME / 'World/shops.json').read_text())['shops'] if not s.get('isOpen')]
+
+
 class View:
     """One look of the camera at a player whose feet stand at `at`."""
-    def __init__(self, at, cam, homes=None, inside=False, was=None):
-        self.was = was; self.at, self.cam = np.array(at, 'f8'), np.array(cam, 'f8'); self.focus = self.at + [0, 1, 0]; d = (self.cam - self.focus)[[0, 2]]; self.long = max(np.hypot(*d), 0.01); self.to = d / self.long; self.homes = homes or city(); self.radius = INDOORS if inside else RADIUS; self.lens = 6 * float(smooth(-1.2, -0.4, self.homes.inside(self.cam[0], self.cam[2])[0]))
+    def __init__(self, at, cam, homes=None, inside=False, was=None, room=None):
+        self.room = room; inside = inside or room is not None; self.was = was; self.at, self.cam = np.array(at, 'f8'), np.array(cam, 'f8'); self.focus = self.at + [0, 1, 0]; d = (self.cam - self.focus)[[0, 2]]; self.long = max(np.hypot(*d), 0.01); self.to = d / self.long; self.homes = homes or city(); self.radius = INDOORS if inside else RADIUS; self.lens = 6 * float(smooth(-1.2, -0.4, self.homes.inside(self.cam[0], self.cam[2])[0]))
 
     def sunk(self, number):
         """1 when the house has made way, 0 when it stands. `was` of the view is what all did before, for the play of SunkHouses.cs."""
@@ -103,6 +120,16 @@ class View:
 
     def cut(self, fate, q):
         """Which points of one thing are taken away."""
+        out = self.outside(fate, q)
+        if self.room is None: return out
+        # NightShopCut: above the ceiling everything goes, and above the hip what stands in the walls towards the camera. The furniture stays.
+        r = self.room; q = np.asarray(q, 'f8'); at = r.into(q[:, 0], q[:, 2]); own = (np.abs(at - r.shell[:2]) < r.shell[2:]).all(1); high = q[:, 1] > r.floor + ROOM; from_ = at - r.middle; way = np.array([self.to[0] * r.cos - self.to[1] * r.sin, self.to[0] * r.sin + self.to[1] * r.cos])
+        near = ((np.abs(from_) - r.half > -0.62) & (way * np.sign(from_) > 0.3)).any(1); room = (q[:, 1] > r.floor + r.top) | (near & high)
+        if fate[0] == 'house': k = (r.floor - self.cam[1]) / np.minimum(q[:, 1] - self.cam[1], -0.01); g = r.into(self.cam[0] + (q[:, 0] - self.cam[0]) * k, self.cam[2] + (q[:, 2] - self.cam[2]) * k) - r.middle; out = out | (((np.abs(g) - r.half).max(1) <= 0.3) & high)
+        return np.where(own, room, out)
+
+    def outside(self, fate, q):
+        """The same without a room."""
         q = np.asarray(q, 'f8'); f, c, hip = self.focus, self.cam, self.at[1] + HIP; v = f - c; along = (q - c) @ v / (v @ v); away = np.linalg.norm(q - c - along[:, None] * v, axis=1); near = 0.45 + 0.55 * clip(along); y = q[:, 1]
         if fate[0] == 'fades': return np.full(len(q), fate[1] > 0.5)
         if fate[0] == 'gap': a = math.radians(fate[4]); x = (q[:, 0] - fate[3][0]) * math.cos(a) - (q[:, 2] - fate[3][2]) * math.sin(a); return (x > fate[1]) & (x < fate[2])

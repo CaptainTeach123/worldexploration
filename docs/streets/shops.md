@@ -57,32 +57,12 @@ After an edit of the table: `meshes.ts shops`, `shops/rules.ts`, `ClipAudit/fit.
 - **Selling materials:** `Prices.Sell` decides what a shop takes and for how much, and `PurseOf` what it can spend.
 - **An inventory page** is not part of this. It could share the rows of `ShopPage`.
 
-## For whoever merges
+## Joined with streets and life
 
-1. Raise `Protocol.Version`: `ShopId` has four new members, `TownState.Shops` eight places instead of four, and there are fourteen new names of acts.
-2. Drop no commit. Exports lie in `Exports (shops)` and in the one before it called *Unfinished*, which also holds edits by hand (tools, notes, `ClipAudit/People/Perform/Program.cs`). Merge all of it, take either side where exported files conflict, and run the exports once, after streets and before life. `Rules/Town/ShopRooms.Table.cs` is one of them, and nothing compiles without it.
-3. `NightShopCut` sets `cut` and `plan` back inside the house. If the cut of the streets has other names for them, those two lines change. A lid of the streets must not lie over a house whose room is lifted, which is while `_LN_RoomLow.y` is 1.
-4. `Residents.cs` has two calls: `Traders();` in the place of the three keepers, and `Newcomers();` after `Children();`, so that new people come after the 45.
-5. Rooms, signs, lanterns and goods need new prefabs, and build steps run again only when their number rises. This branch has prefabs 6, library 5 and scene 6. Take the highest number of all branches and add one, if another branch was built in between, or the scene step stops with *"… is missing"*.
-6. The lid of the streets (0.88 m) covers the two near shops like all other houses, so their rooms are seen only from inside. The pictures of their fronts here are drawn without that lid.
-7. The solids of shops reach 0.72 m on to the pavement, where a bench stands under each window by day and by night.
-
-**The map** (`w-map`). In `Goals`, below the innkeeper, and with the door step instead of the place of the keeper:
-
-```csharp
-House("baker", "Marthe’s bakery", "pretzel", ShopId.Baker);
-House("merchant", "Reeve, general goods", "sack", ShopId.Merchant);
-House("pawnbroker", "Quill, pledges", "scales", ShopId.Pawnbroker);
-House("chandler", "Tallow, chandler", "candle", ShopId.Chandler);
-// In House(...): these four are not in People.In(map), and nobody stands before his door any more.
-GroundPoint at = shop is ShopId s && ShopRoom.In(map).FirstOrDefault(r => r.Shop == s) is ShopRoom r ? r.Doorstep : new GroundPoint(p.X, p.Z);
-```
-
-And in `ChartSigns`, 48 by 48, a width for a line and `!` for a filled shape:
-
-```csharp
-["pretzel"] = "3.4 M14 41 C17 33 23 27 31 17 C36 10 44 14 43 23 C42 33 33 40 24 40 C15 40 6 33 5 23 C4 14 12 10 17 17 C25 27 31 33 34 41",
-["sack"] = "!M10 42 C4 34 8 22 19 18 H29 C40 22 44 34 38 42 Z;!M18 16 L13 6 L20 9 L24 5 L28 9 L35 6 L30 16 Z",
-["scales"] = "2.2 M24 6 V42 M14 43 H34 M8 13 L40 11;1.4 M8 13 L3 28 M8 13 L14 28 M40 11 L34 26 M40 11 L45 26;!M2 28 H15 C14 34 3 34 2 28 Z;!M33 26 H46 C45 32 34 32 33 26 Z",
-["candle"] = "!M18 22 H30 V40 H18 Z;!M10 40 H38 V44 H10 Z;!M24 4 C27 9 29 12 28 15 C27 19 21 19 20 15 C19 12 22 9 24 4 Z",
-```
+- `ShopId` has four new members, `TownState.Shops` eight places, and there are fourteen new names of acts: `Protocol.Version` rose for it.
+- The crowd never stops on the pavement before a shop, goes in at no door of one, and does not cut through the smithy (`TownGrid`, `isForStrangers`). `CrowdSpots.IsShopFront` holds the fronts, and a test compares them with the rooms.
+- The four customers keep the days of everybody else: they stand still for the noon bell and the dead, and stay at home in a storm. The last of them is behind her door well before first light.
+- The four new traders are on the map, and all marks of shops lead to the door step (`Goal.cs`, `ChartSigns.cs`).
+- The lights of the rooms name `DrawLayers.All`, or people in them would be dark.
+- The lid of the streets covers the near shops like all other houses, so their rooms are seen only from inside.
+- The solids of shops reach 0.72 m on to the pavement, where a bench stands under each window by day and by night.

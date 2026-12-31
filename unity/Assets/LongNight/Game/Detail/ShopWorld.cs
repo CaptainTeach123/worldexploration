@@ -198,6 +198,8 @@ namespace LongNight.Detail
             l.color = new Color(from.color[0], from.color[1], from.color[2]); l.range = from.radius;
             HDAdditionalLightData d = o.AddComponent<HDAdditionalLightData>();
             d.affectsVolumetric = true; d.volumetricDimmer = 0.25f;
+            // Whoever stands in the room is lit as well as the room. See DrawLayers.
+            d.SetLightLayer((UnityEngine.Rendering.HighDefinition.RenderingLayerMask)DrawLayers.All, (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)DrawLayers.All);
             return l;
         }
 

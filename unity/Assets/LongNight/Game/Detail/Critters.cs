@@ -66,7 +66,7 @@ namespace LongNight.Detail
             foreach (Batch b in _batches)
             {
                 if (b.Count == 0 || b.Mesh == null) continue;
-                var p = new RenderParams(_material) { worldBounds = around, camera = camera, shadowCastingMode = ShadowCastingMode.On, receiveShadows = true, motionVectorMode = MotionVectorGenerationMode.Object };
+                var p = new RenderParams(_material) { worldBounds = around, camera = camera, shadowCastingMode = ShadowCastingMode.On, receiveShadows = true, motionVectorMode = MotionVectorGenerationMode.Object, renderingLayerMask = DrawLayers.People };
                 Graphics.RenderMeshInstanced(p, b.Mesh, 0, b.Parts, b.Count);
             }
         }

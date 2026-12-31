@@ -95,12 +95,13 @@ namespace LongNight.Rules
             StreetLamp[] east = Round(l => l.Lamp.X > 25 && l.Lamp.Z < 20, l => -l.Lamp.X).Concat(Round(l => l.Lamp.X > 25 && l.Lamp.Z > 20, l => l.Lamp.Z)).ToArray();
             StreetLamp[] west = Round(l => l.Lamp.X < -25 && l.Lamp.Z < 20, l => l.Lamp.X).Concat(Round(l => l.Lamp.X < -25 && l.Lamp.Z > 20, l => l.Lamp.Z)).ToArray();
             Lamplighter("folk4", Home(4.25, -87.6), main);
-            Lamplighter("folk14", Home(4.25, -32.6), square);
+            // The posts and benches of the shops make the round of the square longer, so he sets out a few seconds before the others.
+            Lamplighter("folk14", Home(4.25, -32.6), square, 0.91);
             Lamplighter("folk9", Home(94.4, -5.85), east);
             Lamplighter("folk19", Home(-94.96, -5.85), west);
         }
 
-        private void Lamplighter(string id, HouseDoor home, StreetLamp[] round)
+        private void Lamplighter(string id, HouseDoor home, StreetLamp[] round, double sets = 0.93)
         {
             Stop[] Each(string act, Chore chore, double seconds) => round.Select(l => new Stop(l.Stand, Towards(l.Stand, l.Lamp), act, seconds, chore, Array.IndexOf(_plan.Lamps.ToArray(), l))).ToArray();
             // By day they trim wicks and stand about like anybody else.
@@ -108,7 +109,7 @@ namespace LongNight.Rules
             Add(Known(id), home,
                 AtHome(Day(0.12)),
                 At(Day(0.45), new Stop(idle, _random.Range(-3, 3), Pastime.Stand, 40), new Stop(round[0].Stand, Towards(round[0].Stand, round[0].Lamp), Pastime.Look, 12)).With(d => d.Loops = true),
-                new Duty(Day(0.93), Each(Pastime.Light, Chore.LightLamp, 1.7)) { MustFinish = true, Speed = 1.55, Prop = TownProp.Pole },
+                new Duty(Day(sets), Each(Pastime.Light, Chore.LightLamp, 1.7)) { MustFinish = true, Speed = 1.55, Prop = TownProp.Pole },
                 AtHome(Dusk(0.95)),
                 new Duty(Night(0.86), Each(Pastime.Douse, Chore.DouseLamp, 1.1)) { MustFinish = true, Speed = 1.55, Prop = TownProp.Pole });
         }

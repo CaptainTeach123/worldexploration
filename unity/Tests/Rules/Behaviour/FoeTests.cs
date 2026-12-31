@@ -60,13 +60,15 @@ namespace LongNight.Rules.Tests
         /// <summary>
         /// Recorded with the rules as they were before foes were joined (commit c71d43e). When a number of a beast, a weapon
         /// or a calling is changed on purpose, these change as well: then record them again. Otherwise a fight has changed
-        /// that should not have.
+        /// that should not have. Recorded again when eight people came into the town with the shops: everybody after them has another
+        /// number, and the places of all townsfolk are counted here too. Without those eight in the town and in the count, all five
+        /// fights were the same to the last bit before and after.
         /// </summary>
-        [TestCase(CreatureKind.Hound, 0xe4764509u, 3975, CallingId.Soldier)]
-        [TestCase(CreatureKind.Marrow, 0x29e19fdau, 10856, CallingId.Soldier, CallingId.Merchant, CallingId.Farmer, CallingId.Professor)]
-        [TestCase(CreatureKind.Warden, 0x7e413303u, 7713, CallingId.Soldier, CallingId.Merchant, CallingId.Farmer, CallingId.Professor)]
-        [TestCase(CreatureKind.Voice, 0x4dd09588u, 4825, CallingId.Soldier, CallingId.Merchant, CallingId.Farmer, CallingId.Professor)]
-        [TestCase(CreatureKind.Saint, 0xdf90877cu, 10868, CallingId.Farmer, CallingId.Cook)]
+        [TestCase(CreatureKind.Hound, 0xd24c5ec7u, 3975, CallingId.Soldier)]
+        [TestCase(CreatureKind.Marrow, 0x26ecc47cu, 10856, CallingId.Soldier, CallingId.Merchant, CallingId.Farmer, CallingId.Professor)]
+        [TestCase(CreatureKind.Warden, 0xceac2cb0u, 7713, CallingId.Soldier, CallingId.Merchant, CallingId.Farmer, CallingId.Professor)]
+        [TestCase(CreatureKind.Voice, 0x6697c20cu, 4825, CallingId.Soldier, CallingId.Merchant, CallingId.Farmer, CallingId.Professor)]
+        [TestCase(CreatureKind.Saint, 0x1317b72cu, 10868, CallingId.Farmer, CallingId.Cook)]
         public void AFightIsTheSameToTheLastBit(CreatureKind kind, uint hash, int ticks, params CallingId[] team)
         {
             var fight = FightHash.Play(new WorldMap(), new GameServerOptions().OldNight(), kind, team, Temper.Practised, 11 + (int)kind);

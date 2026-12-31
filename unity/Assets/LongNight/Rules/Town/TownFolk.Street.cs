@@ -58,6 +58,8 @@ namespace LongNight.Rules
             Walker? o = PartnerOf(s);
             if (o != null && o.Phase == Phase.Busy && o.Goal?.With == w.Table.Who.Id && !o.IsAlone && GameMath.Distance(o.N.X, o.N.Z, w.N.X, w.N.Z) < 2.6)
             {
+                // Both have to stand still, or one would begin their half some steps after the other.
+                if (w.N.Speed >= 0.1 || o.N.Speed >= 0.1) return false;
                 w.HasMet = o.HasMet = true; w.IsAlone = o.IsAlone = false; w.Time = o.Time = 0;
                 Meetings++;
                 return true;
@@ -65,6 +67,13 @@ namespace LongNight.Rules
             if (w.Time < Waits) return false;
             w.HasMet = w.IsAlone = true; w.Time = 0;
             return true;
+        }
+
+        /// <summary>Whoever had to step aside in the middle of a talk comes in again where the other one is, and not at the beginning.</summary>
+        private void KeepTime(Walker w)
+        {
+            if (!w.HasMet || w.IsAlone || w.Goal?.With == null || PartnerOf(w.Goal) is not Walker o || o.Phase != Phase.Busy || o.N.Act != Pastime.HalfOf(w.N.Act) || o.N.ActSince >= w.N.ActSince) return;
+            w.N.ActSince = o.N.ActSince;
         }
 
         /// <summary>How many have met since the server began. For tests.</summary>

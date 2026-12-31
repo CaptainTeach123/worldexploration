@@ -29,7 +29,7 @@ namespace LongNight.Editor.World
 
         private static readonly Vector4 FoliageGrade = new Vector4(0.62f, 0.16f, 0.58f, 0.90f);
 
-        [BuildStep(110, "Materials", Version = 6)]
+        [BuildStep(110, "Materials", Version = 7)]
         public static IEnumerator Run()
         {
             Paths.Make(Paths.Materials);

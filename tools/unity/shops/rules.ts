@@ -16,6 +16,8 @@ const rows = SHOPS.map((s) => {
   const h = map.settlements.find((p) => (p.kind === 'house' || p.kind === 'forge') && placementId(p) === s.house)!, at = (x: number, y: number, z: number): [number, number, number] => { const [a, c] = toWorld(h.x, h.z, h.yaw, x, z); return pos(a, h.y + y, c); }, turn = (a: number): number => yaw(h.yaw + a);
   return {
     shop: s.shop, key: s.key, house: s.house, position: pos(h.x, h.y, h.z), yaw: yaw(h.yaw), isOpen: s.open, size: [r(s.w), r(s.d)],
+    // Sides on which no neighbour leans, towards -x and +x.
+    free: [!!h.p!.right, !!h.p!.left],
     // Of the house in Unity's space, where x runs the other way.
     room: [r(-s.room[1]), r(-s.room[0]), r(s.room[2]), r(s.room[3])], height: s.h, middle: at((s.room[0] + s.room[1]) / 2, 0, (s.room[2] + s.room[3]) / 2),
     door: { left: at(s.door.x - s.door.w / 2, 0, s.d / 2 - 0.17), right: at(s.door.x + s.door.w / 2, 0, s.d / 2 - 0.17), step: at(s.door.x, 0, s.d / 2 + 1), width: s.door.w, x: s.door.x },

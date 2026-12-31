@@ -14,7 +14,7 @@ namespace LongNight.Editor.World
     /// <summary>Gathers everything that is brought to the player while he walks into one asset, Built/World.asset.</summary>
     public static class LibraryStep
     {
-        [BuildStep(130, "Library of the world", Version = 5)]
+        [BuildStep(130, "Library of the world", Version = 6)]
         public static void Run()
         {
             WorldFile world = JsonFile.Read<WorldFile>(Paths.World + "world.json");
@@ -102,6 +102,9 @@ namespace LongNight.Editor.World
             };
         }
 
+        /// <summary>How far the roof of a house stands out over its walls, with a little to spare.</summary>
+        private const float Eaves = 0.9f;
+
         /// <summary>Buildings that can be entered. Houses are solid.</summary>
         private static Interior? Inside(PlacedObject p, CatalogMesh mesh)
         {
@@ -123,9 +126,10 @@ namespace LongNight.Editor.World
                     inside.middle = new Vector2(-(Size("x0") + Size("x1")) / 2, (Size("z0") + Size("z1")) / 2);
                     inside.half = new Vector2((Size("x1") - Size("x0")) / 2, (Size("z1") - Size("z0")) / 2);
                     inside.ceiling = Size("h"); inside.floor = Size("wood") > 0 ? "wood" : "stone";
-                    // The whole house, a hand's breadth beyond its party walls, and before its front whatever hangs there.
-                    float back = -Size("d") / 2 - 0.02f, front = Size("d") / 2 + 2.3f;
-                    inside.shell = new Vector4(0, (back + front) / 2, Size("w") / 2 + 0.02f, (front - back) / 2);
+                    // The whole house: a hand's breadth beyond its party walls, as far as the eaves reach where no neighbour stands, and before its
+                    // front whatever hangs there. What is "left" in the space of the browser game lies towards +x here.
+                    float back = -Size("d") / 2 - Eaves, front = Size("d") / 2 + 2.3f, low = -Size("w") / 2 - (Size("right") > 0 ? Eaves : 0.02f), high = Size("w") / 2 + (Size("left") > 0 ? Eaves : 0.02f);
+                    inside.shell = new Vector4((low + high) / 2, (back + front) / 2, (high - low) / 2, (front - back) / 2);
                     return inside;
                 default: return null;
             }

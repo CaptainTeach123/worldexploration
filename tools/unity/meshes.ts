@@ -133,7 +133,7 @@ for (const [name, p] of list) {
 }
 if (only !== 'shops') for (const [name, make] of Object.entries(ANIMALS)) save('Detail', name, ([2, 1] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; make(b); return parts(b); }), [20, 60], [], { kind: name });
 // Goods on shelves, and the doors and flaps of shops, which the game sets in their places. See World/shops.json.
-if (!partly || loose) for (const [name, make] of [...Object.entries(WARES).map(([n, m]) => [`ware_${n}`, m] as const), ...SHOPS.flatMap((s) => Object.entries(movingParts(s)))]) save('Shops', name, ([2, 1] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; make(b); return stamp(parts(b), { kind: 'ware' } as Placement, reads); }), name.startsWith('ware_') ? [24, 42] : [30, 90], [], { kind: name });
+if (!partly || loose) for (const [name, make] of [...Object.entries(WARES).map(([n, m]) => [`ware_${n}`, m] as const), ...SHOPS.flatMap((s) => Object.entries(movingParts(s)))]) save('Shops', name, ([2, 1] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; make(b); return stamp(parts(b), { kind: /^shop(leaf|low|high)/.test(name) ? 'shopsign' : 'ware' } as Placement, reads); }), name.startsWith('ware_') ? [24, 42] : [30, 90], [], { kind: name });
 if (!only || only === 'dressing') for (const [kind, d] of Object.entries(STREWN)) d.list.forEach((q, i) => {
   const levels = ([2, 1] as const).map((level) => { const b = new MeshBuilder(TILES); b.level = level; build(b, { kind, x: 0, y: 0, z: 0, yaw: 0, scale: 1, ...q }); return parts(b); });
   save('Undergrowth', `${kind}_${i}`, levels, [24, 60], [], { kind, flat: kind === 'flowers' ? undefined : true, tints: [[1, 1, 1]] });

@@ -121,7 +121,7 @@ def part_living(k, n):
 
 def part_cutaway(k, n):
     out = []
-    for p in (cutaway.places(s) + cutaway.beside(s))[k::n]: r = cutaway.measure(s, p); out.append(row('hidden beside' if p[0].startswith('beside') else 'hidden', r['hidden'], r['at'], p[0], None, math.radians(r['turn']), before=r['before'], by=label(r['by']) if r['by'] is not None else ''))
+    for p in (cutaway.places(s) + cutaway.beside(s) + cutaway.indoors(s))[k::n]: r = cutaway.measure(s, p); out.append(row('hidden beside' if p[0].startswith('beside') else 'hidden in a shop' if p[0].startswith('room') else 'hidden', r['hidden'], r['at'], p[0], None, math.radians(r['turn']), before=r['before'], by=label(r['by']) if r['by'] is not None else ''))
     for place, turn, d in [(p, t, d) for p in cutaway.VIEWS for t in (315, 135, 180, 90) for d in (18, 26)][k::n]:
         for c in cutaway.scraps(s, place, turn, d): out.append(row('scrap', c['size'], c['at'], place[0], None, math.radians(turn), of=', '.join(c['items']), distance=d))
     return out
@@ -150,7 +150,7 @@ def numbers(rows):
     q['trees near the road that hang by more than 5 cm'] = len(w('tree hangs')); q['trees in the road'] = len(w('tree in the road'))
     q['plants with their root in a thing or building'] = int(sum(r['size'] for r in w('plants in'))); q['tall plants on the track'] = len(w('plant on the track'))
     q['places of people, clues and gathering without room'] = len(w('no room for')); q['townsfolk who walk through things on more than 2% of their ground'] = len(w('walks through', lambda r: r['size'] > 0.02)); q['townsfolk who cannot walk'] = len(w('walks through', lambda r: r['stuck'] or r['room'] < 0.15))
-    q['of 200 places, those where half of the player can be hidden'] = len(w('hidden', lambda r: r['size'] > 0.45)); q['places close by bridges, stairs, piers and saints where half of him can be hidden'] = len(w('hidden beside', lambda r: r['size'] > 0.45)); q['pieces that the cutaway leaves in the air, in 96 views of the city'] = len(w('scrap')); return q
+    q['of 200 places, those where half of the player can be hidden'] = len(w('hidden', lambda r: r['size'] > 0.45)); q['places close by bridges, stairs, piers and saints where half of him can be hidden'] = len(w('hidden beside', lambda r: r['size'] > 0.45)); q['places in the rooms of the shops where half of him can be hidden'] = len(w('hidden in a shop', lambda r: r['size'] > 0.45)); q['pieces that the cutaway leaves in the air, in 96 views of the city'] = len(w('scrap')); return q
 
 
 def main():

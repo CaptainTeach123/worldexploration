@@ -23,7 +23,7 @@ namespace LongNight.Editor.World
     {
         private const float Block = 128;
 
-        [BuildStep(700, "Scene of the world", Version = 6)]
+        [BuildStep(700, "Scene of the world", Version = 7)]
         public static IEnumerator Run()
         {
             WorldFile world = JsonFile.Read<WorldFile>(Paths.World + "world.json");

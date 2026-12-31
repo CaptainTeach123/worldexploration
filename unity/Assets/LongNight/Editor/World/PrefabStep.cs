@@ -17,7 +17,7 @@ namespace LongNight.Editor.World
         /// <summary>The lens of the game's camera, half its angle.</summary>
         private const float HalfLens = 13;
 
-        [BuildStep(120, "Prefabs of buildings, props and trees", Version = 6)]
+        [BuildStep(120, "Prefabs of buildings, props and trees", Version = 7)]
         public static IEnumerator Run()
         {
             Catalog catalog = JsonFile.Read<Catalog>(Paths.Catalog);

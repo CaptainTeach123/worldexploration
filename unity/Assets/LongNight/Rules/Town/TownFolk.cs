@@ -189,6 +189,7 @@ namespace LongNight.Rules
             Pull(w);
             n.Prop = w.Prop;
             n.Play(w.Phase == Phase.Busy && n.Speed < 0.1 && w.Stop < w.Now.Stops.Count ? ActOf(w, w.Now.Stops[w.Stop]) : "move", _now);
+            KeepTime(w);
         }
 
         // --- The timetable ---

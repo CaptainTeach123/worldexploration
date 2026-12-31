@@ -47,6 +47,15 @@ def beside(s):
     return out
 
 
+def indoors(s):
+    """Where a player can stand in the rooms of the shops, a metre apart."""
+    free = lambda u, v: all(c[9] - c[8] < 0.5 or away(c, u, v) > 0.37 for c in s.solids if abs(c[2] - u) < 30 and abs(c[3] - v) < 30); out = []
+    for r in cut.rooms():
+        for x in np.arange(-r.half[0] + 0.4, r.half[0] - 0.3, 1.0):
+            for z in np.arange(-r.half[1] + 0.4, r.half[1] - 0.3, 1.0): u, v = r.out(r.middle[0] + x, r.middle[1] + z); free(u, v) and out.append(('room ' + r.key, u, v))
+    return out
+
+
 def fates(g, view):
     """What the cutaway does with each thing of a region, in the order of its items."""
     kinds = [cut.kind_of(i.name, S.CATALOG, S.lnm) if i.group != 'tree' else 0 for i in g.items]; return [view.fate(k, i.p, i.yaw, i.k[0], i.group == 'tree', which=cut.which(k, i.name)) for k, i in zip(kinds, g.items)]
@@ -66,11 +75,11 @@ def measure(s, place, turns=(0, 45, 90, 135, 180, 225, 270, 315), d=16.0):
     """Worst share of the body that stays hidden over the turns of the camera, by whom, with and without the cut."""
     name, x, z = place; g = S.Region(s, x, z, 17); y = float(s.ground.height(x, z)); t, w, n = g.cast(np.array([[x, y + 1.6, z]]), np.array([0, -1.0, 0]), 4)
     if np.isfinite(t[0]) and n[0, 1] > 0.7: y = max(y, y + 1.6 - float(t[0]))
-    roof = next((i for i in g.items if i.kind == 'church' and (i.lo[[0, 2]] < [x, z]).all() and (i.hi[[0, 2]] > [x, z]).all()), None); worst = None
+    room = next((r for r in cut.rooms() if r.holds(x, z)), None); roof = next((i for i in g.items if i.kind == 'church' and (i.lo[[0, 2]] < [x, z]).all() and (i.hi[[0, 2]] > [x, z]).all()), None); worst = None
     looks = []
     for turn in turns:
         # Near the line where a house makes way it may be up or down, and he has to be seen both ways.
-        v = [cut.View((x, y, z), S.eye((x, y, z), math.radians(turn), d), inside=roof is not None, was=w) for w in (None, True, False)]; near = [k for k, h in enumerate(v[0].homes.list) if abs(h[0] - x) + abs(h[1] - z) < 40]; known = []
+        v = [cut.View((x, y, z), S.eye((x, y, z), math.radians(turn), d), inside=roof is not None, was=w, room=room) for w in (None, True, False)]; near = [k for k, h in enumerate(v[0].homes.list) if abs(h[0] - x) + abs(h[1] - z) < 40]; known = []
         for view in v:
             state = [view.sunk(k) for k in near]
             if state not in known: known.append(state); looks.append((turn, view))
