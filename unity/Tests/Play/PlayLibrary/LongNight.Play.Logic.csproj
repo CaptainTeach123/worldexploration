@@ -14,6 +14,7 @@
     <Compile Include="../../../Assets/LongNight/Game/Session/**/*.cs" LinkBase="Session" />
     <Compile Include="../../../Assets/LongNight/Game/Sound/Logic/**/*.cs" LinkBase="Sound" />
     <Compile Include="../../../Assets/LongNight/Game/Interface/Logic/**/*.cs" LinkBase="Interface" />
+    <Compile Include="../../../Assets/LongNight/Game/Camera/StreetView.cs" LinkBase="Camera" />
     <ProjectReference Include="../../Rules/RulesLibrary/LongNight.Rules.csproj" />
   </ItemGroup>
 </Project>

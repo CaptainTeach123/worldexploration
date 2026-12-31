@@ -29,6 +29,7 @@ namespace LongNight.Detail
         private SmallLife _life = null!;
         private Critters _animals = null!;
         private TownWindows _windows = null!;
+        private SunkHouses _sunk = null!;
         private Light[] _rooms = Array.Empty<Light>();
         private float[] _roomLight = Array.Empty<float>();
 
@@ -46,6 +47,7 @@ namespace LongNight.Detail
             _life = new SmallLife(detail, smallLife);
             _animals = new Critters(critters);
             _windows = new TownWindows(detail, _world.Curve);
+            _sunk = new SunkHouses(detail);
             _world.HouseTold += Told;
             _world.LampTold += _life.TellLamp;
             _world.TellAgain();
@@ -92,6 +94,7 @@ namespace LongNight.Detail
             Camera? camera = Camera.main;
             float dt = Time.deltaTime;
             _windows.Show(_world.Cycle, dt);
+            _sunk.Show(dt);
             _life.Draw(ground, camera);
             if (_world.Wild != null) _animals.Draw(_world.Wild, ground, dt, camera);
             for (int i = 0; i < _rooms.Length; i++)

@@ -44,7 +44,7 @@ def part_standing(k, n):
     out = []
     for i in s.items[k::n]:
         if i.kind in standing.HUNG or (i.kind == 'nest' and i.lo[1] > float(s.ground.height(i.p[0], i.p[2])) + 0.6):
-            if i.kind in ('web', 'garland', 'banner', 'm_gargoyle'): continue
+            if i.kind in ('web', 'garland', 'banner', 'm_gargoyle', 'lid'): continue
             # What hangs has to touch something that it can hang from.
             near = np.inf
             for o in s.items:
@@ -121,7 +121,9 @@ def part_living(k, n):
 
 def part_cutaway(k, n):
     out = []
-    for p in cutaway.places(s)[k::n]: r = cutaway.measure(s, p); out.append(row('hidden', r['hidden'], r['at'], p[0], None, math.radians(r['turn']), before=r['before'], by=label(r['by']) if r['by'] is not None else ''))
+    for p in (cutaway.places(s) + cutaway.beside(s))[k::n]: r = cutaway.measure(s, p); out.append(row('hidden beside' if p[0].startswith('beside') else 'hidden', r['hidden'], r['at'], p[0], None, math.radians(r['turn']), before=r['before'], by=label(r['by']) if r['by'] is not None else ''))
+    for place, turn, d in [(p, t, d) for p in cutaway.VIEWS for t in (315, 135, 180, 90) for d in (18, 26)][k::n]:
+        for c in cutaway.scraps(s, place, turn, d): out.append(row('scrap', c['size'], c['at'], place[0], None, math.radians(turn), of=', '.join(c['items']), distance=d))
     return out
 
 
@@ -148,13 +150,13 @@ def numbers(rows):
     q['trees near the road that hang by more than 5 cm'] = len(w('tree hangs')); q['trees in the road'] = len(w('tree in the road'))
     q['plants with their root in a thing or building'] = int(sum(r['size'] for r in w('plants in'))); q['tall plants on the track'] = len(w('plant on the track'))
     q['places of people, clues and gathering without room'] = len(w('no room for')); q['townsfolk who walk through things on more than 2% of their ground'] = len(w('walks through', lambda r: r['size'] > 0.02)); q['townsfolk who cannot walk'] = len(w('walks through', lambda r: r['stuck'] or r['room'] < 0.15))
-    q['of 200 places, those where half of the player can be hidden'] = len(w('hidden', lambda r: r['size'] > 0.45)); return q
+    q['of 200 places, those where half of the player can be hidden'] = len(w('hidden', lambda r: r['size'] > 0.45)); q['places close by bridges, stairs, piers and saints where half of him can be hidden'] = len(w('hidden beside', lambda r: r['size'] > 0.45)); q['pieces that the cutaway leaves in the air, in 96 views of the city'] = len(w('scrap')); return q
 
 
 def main():
     a = argparse.ArgumentParser(); a.add_argument('--out', default=str(S.ROOT / 'unity/Tools/ClipAudit/out')); a.add_argument('--only', nargs='*'); a.add_argument('--pictures', type=int, default=0); a.add_argument('--jobs', type=int, default=2); a.add_argument('--no-fail', action='store_true'); a = a.parse_args(); out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
-    shares = {'overlaps': 8, 'standing': 4, 'twins': 4, 'solids': 6, 'growth': 1, 'living': 2, 'cutaway': 4}; jobs = [(p, k, n) for p, n in shares.items() if not a.only or p in a.only for k in range(n)]; rows = {}
-    with mp.get_context('fork').Pool(a.jobs, start, maxtasksperchild=3) as pool:
+    shares = {'overlaps': 8, 'standing': 4, 'twins': 4, 'solids': 6, 'growth': 1, 'living': 2, 'cutaway': 6}; jobs = [(p, k, n) for p, n in shares.items() if not a.only or p in a.only for k in range(n)]; rows = {}
+    with mp.get_context('fork' if 'fork' in mp.get_all_start_methods() else 'spawn').Pool(a.jobs, start, maxtasksperchild=3) as pool:
         for p, r in pool.imap_unordered(work, jobs): rows.setdefault(p, []).extend(r)
     for p, r in rows.items(): r.sort(key=lambda r: (r['what'], -r['size'], r['a'], r['b'])); (out / f'{p}.json').write_text('[\n' + ',\n'.join(json.dumps(x, ensure_ascii=False) for x in r) + '\n]\n')
     every = [r for p in shares if (out / f'{p}.json').exists() for r in json.loads((out / f'{p}.json').read_text())]; q = numbers(every); f = HERE / 'limits.json'; limits = json.loads(f.read_text()) if f.exists() else {}; bad = 0

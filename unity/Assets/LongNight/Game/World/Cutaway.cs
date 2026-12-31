@@ -16,6 +16,15 @@ namespace LongNight.World
         private Interior _building;
         private float _lift, _open;
 
+        /// <summary>
+        /// A thing that hides the player fades within this time. Shaders ask at each of these moments whether it does, and it is gone as
+        /// far as they agree. So it fades as time passes and not as he walks, and never stays half dissolved.
+        /// </summary>
+        private const float Passing = 0.25f;
+        private const int Moments = 5;
+        private readonly Vector4[] _pastFocus = new Vector4[Moments], _pastCamera = new Vector4[Moments];
+        private float _beat = -1;
+
         public Cutaway(WorldLibrary library) => _library = library;
 
         /// <summary>True while the point lies inside a building that can be entered. <paramref name="floor"/> then says what one walks on.</summary>
@@ -32,6 +41,26 @@ namespace LongNight.World
             return false;
         }
 
+        private void Remember(Vector3 focus, Vector3 eye, float dt)
+        {
+            Vector4 a = focus, b = eye;
+            if (_beat < 0 || (focus - (Vector3)_pastFocus[0]).sqrMagnitude > 64)
+            {
+                for (int i = 0; i < Moments; i++) { _pastFocus[i] = a; _pastCamera[i] = b; }
+                _beat = 0;
+            }
+            _beat += Mathf.Min(dt / Passing, 1) * (Moments - 1);
+            for (; _beat >= 1; _beat--)
+            {
+                for (int i = Moments - 1; i > 0; i--) { _pastFocus[i] = _pastFocus[i - 1]; _pastCamera[i] = _pastCamera[i - 1]; }
+                _pastFocus[0] = a; _pastCamera[0] = b;
+            }
+            // The newest moment comes in as the oldest goes out, and all together make 1.
+            for (int i = 0; i < Moments; i++) _pastFocus[i].w = (i == 0 ? _beat : i == Moments - 1 ? 1 - _beat : 1) / (Moments - 1);
+            Shader.SetGlobalVectorArray(ShaderIds.PastFocus, _pastFocus);
+            Shader.SetGlobalVectorArray(ShaderIds.PastCamera, _pastCamera);
+        }
+
         /// <summary>Returns how much of the roof is lifted, from 0 to 1.</summary>
         public float Update(Vector3 focus, Camera? camera, float dt)
         {
@@ -44,6 +73,7 @@ namespace LongNight.World
             Vector3 eye = camera != null ? camera.transform.position : focus + Vector3.up * 50;
             Shader.SetGlobalVector(ShaderIds.CutFocus, new Vector4(focus.x, focus.y + 1, focus.z, Mathf.Lerp(Radius, RadiusInside, _lift)));
             Shader.SetGlobalVector(ShaderIds.CutCamera, new Vector4(eye.x, eye.y, eye.z, _open));
+            Remember(focus + Vector3.up, eye, dt);
             float yaw = _building.yaw * Mathf.Deg2Rad;
             Vector3 middle = _building.position + Quaternion.Euler(0, _building.yaw, 0) * new Vector3(_building.middle.x, 0, _building.middle.y);
             Shader.SetGlobalVector(ShaderIds.Roof, new Vector4(middle.x, _building.position.y + _building.ceiling, middle.z, _lift * _open));

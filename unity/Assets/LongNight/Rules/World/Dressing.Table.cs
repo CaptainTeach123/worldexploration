@@ -88,31 +88,43 @@ namespace LongNight.Rules
             "ruinwall@-292.6,-715.9",
             "ruinwall@-269.1,-1519.8",
             "ruinwall@29.3,-3385.5",
+            "garland@0.0,-101.0",
+            "garland@0.0,-80.0",
+            "garland@0.0,-52.0",
+            "garland@0.0,-33.0",
+            "garland@47.0,-3.0",
+            "garland@81.0,-3.0",
+            "garland@-47.0,-3.0",
+            "garland@-81.0,-3.0",
+            "barrel@4.7,-99.3",
+            "m_clutter@57.1,0.3",
+            "crates@-64.0,0.1",
+            "woodpile@4.7,-73.9",
+            "barrel@63.2,0.3",
+            "crates@64.0,0.1",
+            "m_clutter@-70.2,0.3",
+            "m_clutter@-89.3,0.3",
+            "sacks@-87.8,0.3",
+            "sacks@74.2,-6.3",
+            "m_clutter@89.9,-6.3",
+            "m_clutter@-57.3,-6.3",
+            "sacks@-89.0,-6.3",
+            "m_clutter@-90.5,-6.3",
         };
 
         private static IEnumerable<Placement> List()
         {
             yield return new Placement("coffins", -4.42, 24, -97.78136843997449, 3.141592653589793, 0.9, 27700307, new Sizes { ["n"] = 2 });
-            yield return new Placement("coffins", -4.42, 24, -44.188519532348096, 3.141592653589793, 0.9, 96277855, new Sizes { ["n"] = 2 });
-            yield return new Placement("urn", -4.680000000000001, 24, -42.268519532348094, 1.5707963267948966, 1, 216603685);
-            yield return new Placement("vigil", 4.98, 24, -83.71510706742743, -1.5707963267948966, 1, 510246741);
-            yield return new Placement("coffins", 4.42, 24, -49.83166660893944, 0, 0.9, 605524078, new Sizes { ["n"] = 2 });
             yield return new Placement("coffins", -26.04, 24, -27.02, 1.5707963267948966, 0.9, 827622280, new Sizes { ["n"] = 2 });
             yield return new Placement("vigil", -26.58, 24, 17.2, 1.5707963267948966, 1, 518960403);
             yield return new Placement("vigil", 26.58, 24, 4.8, -1.5707963267948966, 1, 787053769);
             yield return new Placement("coffins", 26.02, 24, 17.05, 0, 0.9, 973532499, new Sizes { ["n"] = 2 });
             yield return new Placement("vigil", -97.19, 24, 0.5799999999999992, 3.141592653589793, 1, 143332550);
-            yield return new Placement("urn", -80.5040498138687, 24, 0.28000000000000025, 3.141592653589793, 1, 562471557);
-            yield return new Placement("urn", -71.86337152242899, 24, 0.28000000000000025, 3.141592653589793, 1, 114208374);
-            yield return new Placement("urn", -55.73280083285937, 24, 0.28000000000000025, 3.141592653589793, 1, 333416366);
             yield return new Placement("vigil", -51.806464818530856, 24, -33.58, 0, 1, 231464368);
             yield return new Placement("urn", -43.25964514177229, 24, -33.28, 0, 1, 635139585);
             yield return new Placement("vigil", -35.41305376567894, 24, -33.58, 0, 1, 51580488);
             yield return new Placement("vigil", 49.115414713118, 24, -6.58, 0, 1, 323479485);
-            yield return new Placement("vigil", 56.85872412660613, 24, -6.58, 0, 1, 36188270);
             yield return new Placement("coffins", 80.32587814133727, 24, -6.02, 1.5707963267948966, 0.9, 329527910, new Sizes { ["n"] = 2 });
-            yield return new Placement("urn", 89.58802264578364, 24, 0.28000000000000025, 3.141592653589793, 1, 183043011);
-            yield return new Placement("vigil", 55.56711669773101, 24, 0.580000000000001, 3.141592653589793, 1, 4759415);
             yield return new Placement("urn", 40.96000000000001, 24, 0.28000000000000025, 3.141592653589793, 1, 526882557);
             yield return new Placement("vigil", 59.19, 24, -33.58, 0, 1, 64906477);
             yield return new Placement("vigil", 44.82267527967819, 24, -33.58, 0, 1, 432991580);
@@ -1033,7 +1045,6 @@ namespace LongNight.Rules
             yield return new Placement("vigil", 35.6, 118.00435254401535, -4777.6, 0, 1, 281448328);
             yield return new Placement("vigil", 47.6, 117.98471862090196, -4777.6, 0, 1, 291096945);
             yield return new Placement("vigil", 54.8, 118.03392140979086, -4768.2, -0.4, 1, 147134254);
-            yield return new Placement("chattel", 3.2, 24, -99.2, -1.3707963267948966, 1, 941747204, new Sizes { ["v"] = 0 });
             yield return new Placement("coffinwork", 3.1500000000000004, 24, -74.4, 0, 1, 681293319, new Sizes { ["v"] = 0 });
             yield return new Placement("meal", 3.5000000000000004, 24, -52.75, -1.3707963267948966, 1, 631378535, new Sizes { ["v"] = 0 });
             yield return new Placement("chattel", 3.400000000000001, 24, -43.7, -1.2707963267948965, 1, 822672875, new Sizes { ["v"] = 1 });
@@ -1074,11 +1085,9 @@ namespace LongNight.Rules
             yield return new Placement("hitch", -17.994779300689697, 24, -26.45, 0, 1, 941017066);
             yield return new Placement("hitch", -88.71434445313197, 24, -5.45, 0, 1, 740695742);
             yield return new Placement("chattel", -72.99687704075832, 24, 0.25, 3.3438439962738236, 1, 87648469, new Sizes { ["v"] = 4 });
-            yield return new Placement("hitch", -62.33267047972256, 24, -0.5499999999999998, 3.141592653589793, 1, 179775665);
             yield return new Placement("goods", -41.36000000000001, 24, 0.3799999999999999, 3.141592653589793, 1, 963954625, new Sizes { ["v"] = 0 });
             yield return new Placement("chattel", 45.95009020967869, 24, -6.25, -0.25823997445404534, 1, 252741972, new Sizes { ["v"] = 4 });
             yield return new Placement("hitch", 91.5313868220996, 24, -5.45, 0, 1, 11309096);
-            yield return new Placement("hitch", 56.1493232858235, 24, -0.5499999999999989, 3.141592653589793, 1, 950800498);
             yield return new Placement("chattel", 29.02088282485544, 24, -33.25, 0.338861633464694, 1, 293366518, new Sizes { ["v"] = 0 });
             yield return new Placement("goods", 18.251576258678064, 24, 99.38, 3.141592653589793, 1, 440980789, new Sizes { ["v"] = 1 });
             yield return new Placement("goods", -59.38, 24, 86.64, 1.5707963267948966, 1, 762570487, new Sizes { ["v"] = 7 });
@@ -1131,6 +1140,31 @@ namespace LongNight.Rules
             yield return new Placement("chattel", -221.04583285743257, 39.036822574616345, -3304.8319682342308, 3.4120387654758986, 1, 656249896, new Sizes { ["v"] = 2 });
             yield return new Placement("chattel", 292.96806909693277, 29.691129273451335, -3556.3671034232652, 6.207351914448677, 1, 633049367, new Sizes { ["v"] = 1 });
             yield return new Placement("chattel", 281.5468907605462, 30.016807206425042, -3557.4785900834117, 5.170918511065851, 1, 178665326, new Sizes { ["v"] = 1 });
+            yield return new Placement("stair", 4.6, 24, -98.5, -1.5707963267948966, 1, 11, new Sizes { ["n"] = 1 });
+            yield return new Placement("stair", 4.6, 24, -50.8, -1.5707963267948966, 1, 12, new Sizes { ["n"] = 1 });
+            yield return new Placement("stair", 56.3, 24, 0.3, 3.141592653589793, 1, 11, new Sizes { ["n"] = 1 });
+            yield return new Placement("stair", -63.6, 24, 0.3, 3.141592653589793, 1, 12, new Sizes { ["n"] = 1 });
+            yield return new Placement("stair", -79.6, 24, 0.3, 3.141592653589793, 1, 11, new Sizes { ["n"] = 0 });
+            yield return new Placement("pier", 5.45, 24, -73.1, -1.5707963267948966, 1, 21);
+            yield return new Placement("pier", 5.45, 24, -42.8, -1.5707963267948966, 1, 22);
+            yield return new Placement("pier", -5.45, 24, -74.2, 1.5707963267948966, 1, 21);
+            yield return new Placement("pier", -5.45, 24, -43.25, 1.5707963267948966, 1, 22);
+            yield return new Placement("pier", 64.1, 24, 1.05, 3.141592653589793, 1, 21);
+            yield return new Placement("pier", 90.6, 24, 1.05, 3.141592653589793, 1, 22);
+            yield return new Placement("pier", -56.75, 24, 1.05, 3.141592653589793, 1, 21);
+            yield return new Placement("pier", -70.9, 24, 1.05, 3.141592653589793, 1, 22);
+            yield return new Placement("pier", -88.55, 24, 1.05, 3.141592653589793, 1, 21);
+            yield return new Placement("pier", 73.45, 24, -7, 0, 1, 22);
+            yield return new Placement("pier", 90.7, 24, -7, 0, 1, 21);
+            yield return new Placement("pier", -58.1, 24, -7, 0, 1, 22);
+            yield return new Placement("pier", -89.75, 24, -7, 0, 1, 21);
+            yield return new Placement("corner", 5.95, 24, -27.45, -0.5, 1, 31);
+            yield return new Placement("corner", -5.95, 24, -27.45, 0.5, 1, 31);
+            yield return new Placement("corner", 26.45, 24, 3.45, -2.2, 1, 31);
+            yield return new Placement("corner", 39.35, 24, 0.5, -2.6, 1, 31);
+            yield return new Placement("corner", -39.4, 24, 0.5, 2.6, 1, 31);
+            yield return new Placement("gateway", 31, 24, -3, 1.5707963267948966, 1, 91, new Sizes { ["len"] = 8 });
+            yield return new Placement("gateway", -31, 24, -3, 1.5707963267948966, 1, 91, new Sizes { ["len"] = 8 });
         }
     }
 }

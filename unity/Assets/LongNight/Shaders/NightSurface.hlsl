@@ -2,50 +2,116 @@
 #define LONG_NIGHT_SURFACE
 
 #include "NightCommon.hlsl"
-#include "NightDetail.hlsl"
+#include "NightCut.hlsl"
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Cutaway: what stands between the camera and the player opens along a narrow edge, and a roof is lifted while the player is under
-// it. In the city, houses between the camera and the player are drawn as a plan: their walls end at the hip of the player, so
-// that a narrow street lies open from every side and no eaves or rafters hang in the air. Only passes that the camera sees are cut, so shadows, reflections and bounced light stay whole.
+// Cutaway. Whatever is a thing of its own goes whole or stays whole, and fades in a quarter of a second. Bridges give way piece by
+// piece. Houses that stand between the camera and the player sink to his hip along their whole row, and a lid shows the floor and
+// the thick walls that are left. All others stand to the roof, and open only where they hide the street round him. Churches, walls
+// and the trees of the woods open round the line of sight, and a roof is lifted while the player is under it. Only passes that the
+// camera sees are cut, so shadows, reflections and bounced
+// light stay whole. The sums that hold for a whole thing are in NightCut.hlsl.
 // ---------------------------------------------------------------------------------------------------------------------
 void NightCutaway(FragInputs input, PositionInputs posInput)
 {
 #if !defined(SHADER_STAGE_RAY_TRACING) && !defined(LN_GROUND) && (SHADERPASS != SHADERPASS_LIGHT_TRANSPORT)
     // Walls and roofs are hollow shells whose backs must not be seen, except where the shell is open.
     bool back = _Hollow > 0.5 && !input.isFrontFace, shell = back;
+#if (SHADERPASS == SHADERPASS_SHADOWS)
+    // The lid of a sunken house is there for the eye alone.
+    if (_Lid > 0.5) clip(-1);
+#endif
 #if (SHADERPASS != SHADERPASS_SHADOWS) && !defined(SCENEPICKINGPASS) && !defined(SCENESELECTIONPASS)
+    if (_Lid > 0.5 && _LN_CutCamera.w < 0.001) clip(-1);
     if (_Whole < 0.5 && _LN_CutCamera.w + _LN_Roof.w > 0.001)
     {
-        float3 p = GetAbsolutePositionWS(input.positionRWS);
+        float3 p = GetAbsolutePositionWS(input.positionRWS), pivot = NightPivot();
         float3 view = _LN_CutFocus.xyz - _LN_CutCamera.xyz;
         float along = dot(p - _LN_CutCamera.xyz, view) / max(dot(view, view), 0.01);
         float away = length(p - _LN_CutCamera.xyz - view * along), radius = _LN_CutFocus.w * (0.45 + 0.55 * saturate(along));
-        // Crowns between the camera and the player would frame every view of the woods in black. They open as wide as the picture. So do
-        // walls and towers far on this side of him: the camera often stands inside them, and would see their ledges hang in the air.
-        if (_Crown + _Hollow > 0.5) radius = max(radius, 13 * along * smoothstep(0.92, 0.70, along));
-        float ragged = (NightNoise(float2(p.x + p.z, p.y) * 0.21).r - 0.5) * 0.35;
-        // The foot of a wall stays, so that it can still be seen where the wall is.
-        float cut = saturate((radius - away) / (radius * 0.12) + ragged) * saturate((0.965 - along) * 60) * saturate((p.y - _LN_CutFocus.y + 0.45) * 6) * _LN_CutCamera.w;
+        float ragged = (NightNoise(float2(p.x + p.z, p.y) * 0.21).r - 0.5) * 0.35, hip = _LN_CutFocus.y - 1 + LN_HIP;
+        float cut = 0, fade = 0;
 
-        // How far towards the camera from the player, and whether a house stands here or leans out over the place.
-        // Those that show the camera their back stand on its side of the street, and open along their whole length.
-        float2 towards = normalize(_LN_CutCamera.xz - _LN_CutFocus.xz + 1e-4), front;
-        float house = NightHouse(p, front), from = lerp(1.2, -16, smoothstep(0.1, 0.4, -dot(front, towards)));
-        float ahead = dot(p.xz - _LN_CutFocus.xz, towards), plan = saturate((ahead - from) * 6 + ragged) * house * _LN_CutCamera.w;
-        cut = max(cut, plan * saturate((p.y - _LN_CutFocus.y + 0.1) * 6));
-        // A chain across the street goes as a whole, or half of it would hang there without an end.
-        if (min(front.x, front.y) > 0.9) cut = max(cut, saturate((ahead - 0.5) * 0.7) * saturate((p.y - _LN_CutFocus.y - 2.6) * 2) * _LN_CutCamera.w);
+        // A number in the vertices, or that of the material, says what kind of box holds the thing. A sign belongs to its house.
+        float told = input.color.a * 255 / 16 + 0.01;
+        int kind = _Cut < 0 ? min((int)told, LN_BOXES - 1) : (int)_Cut;
+        bool house = false, sinks = kind == LN_ARCH || kind == LN_PIER || kind == LN_STAIR;
+        float3 home = 0;
+        if (_Lid < 0.5 && _Body < 0.5 && (kind == 0 || kind == LN_HANGS || kind == LN_STAGE || sinks))
+        {
+            home = NightHouse(pivot.xz);
+            // Above every head hangs only what belongs to the wall behind it, and a person who walks by a wall does not.
+            float2 behind = pivot.xz - home.xy * (kind == 0 && pivot.y < _LN_CutFocus.y + 1.5 ? 0.4 : 1.3);
+            home = any(home.xy != 0) && NightInside(behind) > 0 ? NightHouse(behind) : 0;
+            house = any(home.xy != 0) && !sinks && kind != LN_STAGE;
+        }
+        float2 front = home.xy;
+        float sunk = home.z;
+        bool tree = kind == 0 && !house && _Crown > 0.5 && max(abs(pivot.x), abs(pivot.z)) < LN_CITY;
+
+        if (_Lid > 0.5)
+        {
+            // One mesh for the whole city. NightMotion.hlsl lets each part sink with the house to which it belongs.
+            sunk = NightLidded(input.color, p.xz);
+            if (sunk < 0.02 || NightSinking(sunk) > 6) clip(-1);
+        }
+        else if (house)
+        {
+            // Within the walls the floor of the lid lies lower, and nothing may stand up through it.
+            cut = step(0.02, sunk);
+            UNITY_BRANCH if (sunk > 0.02) cut = step(hip + NightSinking(sunk) - (NightInside(p.xz) > 0.55 ? LN_LOW : 0) + ragged * 0.12, p.y);
+            // Where the line of sight through this point would reach the ground. If that is street, and close to him, he gets to see it.
+            float2 ground = _LN_CutCamera.xz + (p.xz - _LN_CutCamera.xz) * (_LN_CutCamera.y - _LN_CutFocus.y + 1) / max(_LN_CutCamera.y - p.y, 0.05);
+            float wide = lerp(LN_ASIDE, LN_OPEN, smoothstep(0.2, 0.5, abs(dot(front, NightTowards().xy))));
+            float open = saturate((wide - length(ground - _LN_CutFocus.xz)) * 2 + ragged) * step(NightInside(ground), 0) * step(along, 0.99);
+            // A front before which both of them stand cannot hide him, however near he is to it.
+            float free = step(0.1, min(dot(_LN_CutFocus.xz - p.xz, front), dot(_LN_CutCamera.xz - p.xz, front)));
+            open = max(open, saturate((LN_BODY * (0.45 + 0.55 * saturate(along)) - away) * 8 + ragged) * step(along, 0.965) * (1 - free));
+            // The camera may hang inside of an upper floor.
+            open = max(open, saturate((6 * smoothstep(-1.2, -0.4, NightInside(_LN_CutCamera.xz)) - length(p - _LN_CutCamera.xyz)) * 2 + ragged));
+            cut = max(cut, open * step(hip, p.y) * _LN_CutCamera.w);
+        }
+        else if (kind > 0 || tree)
+        {
+            int which = -1;
+            float place = 0;
+            if (kind == LN_SPAN)
+            {
+                float2 axis = normalize(GetObjectToWorldMatrix()._m00_m20);
+                place = dot(p.xz - pivot.xz, axis);
+                which = _Sway != 0 ? (abs(axis.x) > 0.7 ? 8 : 9) : min((int)(frac(told) * 16), 10);
+            }
+            float hides = NightHides(tree ? NightTree : NightBoxes[kind], pivot, which, place);
+            // What carries its own weight sinks to a stump with a cap of stone, also together with the house against which it leans. All else fades,
+            // and a scaffold does so with the front that it was built for.
+            hides = max(hides, sunk);
+            if (kind == LN_HANGS)
+            {
+                // A sign on a wall that is no house, such as the smithy, goes when that wall opens behind it.
+                float there = dot(pivot - _LN_CutCamera.xyz, view) / max(dot(view, view), 0.01);
+                hides = max(hides, step(length(pivot - _LN_CutCamera.xyz - view * there), max(_LN_CutFocus.w, 13 * there * smoothstep(0.92, 0.70, there)) + 0.4) * step(there, 0.965) * _LN_CutCamera.w);
+            }
+            if (sinks) cut = step(hip + 12 * (1 - hides) * (1 - hides), p.y) * step(0.02, hides); else fade = hides;
+        }
+        else
+        {
+            // Crowns between the camera and the player would frame every view of the woods in black. They open as wide as the picture. So do
+            // walls and towers far on this side of him: the camera often stands inside them, and would see their ledges hang in the air.
+            if (_Crown + _Hollow > 0.5) radius = max(radius, 13 * along * smoothstep(0.92, 0.70, along));
+            // The foot of a wall stays, so that it can still be seen where the wall is.
+            cut = saturate((radius - away) / (radius * 0.12) + ragged) * saturate((0.965 - along) * 60) * saturate((p.y - _LN_CutFocus.y + 0.45) * 6) * _LN_CutCamera.w;
+        }
 
         float2 q = p.xz - _LN_Roof.xz;
         float2 inside = _LN_RoofBox.xy - abs(float2(q.x * _LN_RoofBox.w - q.y * _LN_RoofBox.z, q.x * _LN_RoofBox.z + q.y * _LN_RoofBox.w));
         float lift = saturate(min(inside.x, inside.y) * 2 + 1) * saturate((p.y - _LN_Roof.y) * 6 + ragged);
-        // A clean edge, because dots show in any width. Only a roof dissolves for a moment while it is lifted.
-        cut = max(step(0.5, cut), step(0.5, lift) * _LN_Roof.w);
+        // No lid lies over the room that he stands in.
+        if (_Lid > 0.5 && min(inside.x, inside.y) > 0 && _LN_Roof.w > 0.01) clip(-1);
+        // A clean edge, because dots show in any width. Only a roof dissolves for a moment while it is lifted, and a thing in passing.
+        cut = max(max(step(0.5, cut), step(0.5, lift) * _LN_Roof.w), fade);
         clip(1 - cut - 0.001 - 0.998 * InterleavedGradientNoise(posInput.positionSS.xy, 0));
         // Behind a hole in the near wall lies the far one. Higher up its back would hang in the air as a black scrap.
-        if (away < radius * 1.15 && along < 1.02 && p.y < _LN_CutFocus.y + 0.35) shell = false;
-        if (plan > 0.5 && p.y < _LN_CutFocus.y + 0.6) shell = false;
+        if (!house && !tree && _Lid < 0.5 && kind == 0 && away < radius * 1.15 && along < 1.02 && p.y < _LN_CutFocus.y + 0.35) shell = false;
     }
 #endif
     if (shell) clip(-1);
@@ -124,8 +190,9 @@ void NightWeather(FragInputs input, float3 p, float height, float porous, float 
     float2 hollow = NightNoise(p.xz * 0.045);
     float level = (hollow.r * 0.75 + hollow.g * 0.35) * puddles * smoothstep(0.93, 0.99, up) + deeper;
     float depth = level + wet * 0.62 - dry;
-    float water = saturate((depth - (height - 0.5) * 0.3) * 7) * step(0.01, puddles);
-    s.baseColor *= lerp(1, 0.42, water);
+    float water = saturate((depth - (height - 0.5) * 0.3) * 5) * step(0.01, puddles);
+    // Deep water is dark, and never a black net between the stones.
+    s.baseColor = max(s.baseColor * lerp(1, 0.42, water), 0.02 * water);
     s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.95, water);
     s.ambientOcclusion = lerp(s.ambientOcclusion, 1, water * 0.6);
     NightFlatten(water * 0.94, normalTS);
@@ -148,6 +215,9 @@ void NightWeather(FragInputs input, float3 p, float height, float porous, float 
 
 TEXTURE2D(_GroundTile);
 TEXTURE2D(_GroundWay);
+// The paving of the city, see tools/unity/streets/ground.ts. Corner x and z, 1 / size, 1 when it is set.
+TEXTURE2D(_LN_Streets);
+float4 _LN_StreetsRect;
 TEXTURE2D(_LayerBase0); TEXTURE2D(_LayerBase1); TEXTURE2D(_LayerBase2); TEXTURE2D(_LayerBase3); TEXTURE2D(_LayerBase4);
 TEXTURE2D(_LayerNormal0); TEXTURE2D(_LayerNormal1); TEXTURE2D(_LayerNormal2); TEXTURE2D(_LayerNormal3); TEXTURE2D(_LayerNormal4);
 TEXTURE2D(_LayerMask0); TEXTURE2D(_LayerMask1); TEXTURE2D(_LayerMask2); TEXTURE2D(_LayerMask3); TEXTURE2D(_LayerMask4);
@@ -191,6 +261,15 @@ void NightLay(inout NightLayer under, NightLayer over, float share)
     under.mask = lerp(under.mask, over.mask, k);
 }
 
+/// Place across a street from -1 to 1, wear, wet (both from -1 to 1), and 1 inside of a street.
+float4 NightStreet(float2 at)
+{
+    float2 q = (at - _LN_StreetsRect.xy) * _LN_StreetsRect.z;
+    if (_LN_StreetsRect.w < 0.5 || any(q < 0) || any(q > 1)) return 0;
+    float4 w = SAMPLE_TEXTURE2D_LOD(_LN_Streets, s_linear_clamp_sampler, q, 0);
+    return float4(w.rgb * 2 - 1.0039, w.a);
+}
+
 void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, inout float3 normalTS)
 {
     float3 p = GetAbsolutePositionWS(input.positionRWS), n = input.tangentToWorld[2];
@@ -213,7 +292,12 @@ void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, in
     UNITY_BRANCH if (max(max(litter, mud), max(cobble, rock)) < 0.999) o = NightRead(_LayerBase0, _LayerNormal0, _LayerMask0, at * k.x, dx * k.x, dy * k.x);
     UNITY_BRANCH if (litter > 0.001) NightLay(o, NightRead(_LayerBase1, _LayerNormal1, _LayerMask1, at * k.y, dx * k.y, dy * k.y), litter);
     UNITY_BRANCH if (mud > 0.001) NightLay(o, NightRead(_LayerBase2, _LayerNormal2, _LayerMask2, at * k.z, dx * k.z, dy * k.z), mud);
+    float4 street = NightStreet(at);
+    street.yz *= cobble;
+    // Along the middle of a street lie larger setts, and small ones towards the kerb.
+    float broadway = street.w * smoothstep(0.62, 0.38, abs(street.x) + (close.x - 0.5) * 0.35);
     UNITY_BRANCH if (cobble > 0.001) NightLay(o, NightRead(_LayerBase3, _LayerNormal3, _LayerMask3, at * k.w, dx * k.w, dy * k.w), cobble);
+    UNITY_BRANCH if (broadway > 0.001) { float2 l = k.w * 0.68; NightLay(o, NightRead(_LayerBase3, _LayerNormal3, _LayerMask3, at.yx * l, dx.yx * l, dy.yx * l), broadway); }
     UNITY_BRANCH if (rock > 0.001)
     {
         // Steep ground is read from the side, or the picture would run down it in streaks.
@@ -234,6 +318,11 @@ void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, in
     float dull = o.mask.z;
     NightGrade(float4(lerp(0.80, 0.62, cobble), lerp(0.34, 0.5, max(cobble, rock)), lerp(0.60, 0.3, cobble), lerp(0.90, 0.84, cobble)), o.base, dull);
     s.baseColor = o.base * tone * (1 - 0.5 * max(damp, rut)) * lerp(float3(1.10, 1.0, 0.86), float3(0.92, 1.0, 1.05), max(cobble, smoothstep(0.42, 0.70, broad.y)));
+    // The city is paved in a cooler, darker stone than the road, so that fronts and people stand out from it. Feet and wheels polish
+    // it to a paler grey, soot blackens it, and what lies by the kerb is never swept.
+    float city = cobble * saturate((132 - length(at)) * 0.1), edge = street.w * smoothstep(0.35, 0.95, abs(street.x));
+    s.baseColor *= lerp(1, float3(0.76, 0.80, 0.85), city) * (1 + 0.34 * max(street.y, 0) + 0.62 * min(street.y, 0)) * (1 - 0.20 * edge);
+    dull = lerp(dull, min(dull + 0.16, 0.62), saturate(street.y) * o.mask.y);
     // Below a house lie the boards of its dark rooms, seen only where its walls are cut.
     float under = NightCellar(p), board = floor(at.x * 4.5), plank = at.y / 2.7 + NightHash(float2(board, 3)), joint = max(abs(frac(at.x * 4.5) - 0.5) * 2, abs(frac(plank) - 0.5) * 2.02);
     s.baseColor = lerp(s.baseColor, float3(0.034, 0.025, 0.018) * (0.55 + 0.9 * NightHash(float2(board, floor(plank)))) * (1 - 0.8 * smoothstep(0.90, 0.99, joint)), under);
@@ -256,12 +345,18 @@ void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, in
         tilt += normalize(across + 1e-4) * (lane > 0.80 ? -1 : 1) * (side < 0 ? -1 : 1) * rut * (1 - rut) * 1.6;
     }
 #endif
+    UNITY_BRANCH if (street.w > 0.01)
+    {
+        // The middle of a street stands higher than its kerbs. Only the light knows of it.
+        float2 slope = float2(NightStreet(at + float2(0.5, 0)).x, NightStreet(at + float2(0, 0.5)).x) - street.x;
+        tilt += slope / max(length(slope), 1e-3) * street.x * street.w * 0.07 * step(0.01, length(slope));
+    }
     NightTilt(input, tilt, normalTS);
 
     // Moss creeps along the joints of old paving.
-    float moss = cobble * saturate((broad.y + close.x * 0.5 - 0.72) * 4) * saturate(1.15 - relief * 1.1);
+    float moss = cobble * saturate((broad.y + close.x * 0.5 - 0.72 + 0.26 * edge - 0.2 * street.w * (1 - edge)) * 4) * saturate(1.15 - relief * 1.1);
     s.baseColor = lerp(s.baseColor, float3(0.030, 0.042, 0.020), moss * 0.8);
-    NightWeather(input, p, relief, lerp(0.7, 1, cobble), lerp(0.62, 1, max(mud * 0.5, cobble)) * (1 - under), mud * 0.12 + cobble * 0.1 + damp * 0.22, rut * 0.22 + damp * 0.07, lerp(0.98, 0.94, cobble), s, normalTS);
+    NightWeather(input, p, relief, lerp(0.7, 1, cobble), lerp(0.62, 1, max(mud * 0.5, cobble)) * (1 - under), mud * 0.12 + cobble * 0.1 + damp * 0.22 + 0.2 * max(street.z, 0), rut * 0.22 + damp * 0.07 + (street.z > 0 ? 0.20 : 0.9) * street.z, lerp(0.98, 0.94, cobble), s, normalTS);
 }
 
 void NightGlow(FragInputs input, float2 uv, SurfaceData s, inout BuiltinData b) { }
@@ -397,6 +492,14 @@ void NightSurface(FragInputs input, float3 V, float2 uv, inout SurfaceData s, in
 void NightGlow(FragInputs input, float2 uv, SurfaceData s, inout BuiltinData b)
 {
     UNITY_BRANCH if (_Shadow > 0) b.emissiveColor += NightSmoulder(GetAbsolutePositionWS(input.positionRWS), input.tangentToWorld[2], GetWorldSpaceNormalizeViewDir(input.positionRWS), s.ambientOcclusion) * GetInverseCurrentExposureMultiplier();
+    if (_Lid > 0.5)
+    {
+        // The house over it still throws its shadow, and would leave the lid black. It gets the light of the open sky, and enough of
+        // the sun or the moon to tell a wall from a floor.
+        float3 n = input.tangentToWorld[2];
+        b.emissiveColor += s.baseColor / PI * (_LN_SkyLight.rgb * (0.35 + 0.25 * n.y) + _LN_KeyLight.rgb * saturate(dot(n, _LN_KeyDirection.xyz)) * LN_LIT);
+        return;
+    }
     if (_Glow < 0.5 || _Glow > 4.5) return;
     float3 p = GetAbsolutePositionWS(input.positionRWS);
     float3 light = _GlowColor.rgb;

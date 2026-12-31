@@ -18,7 +18,7 @@ The exit code is 1 when a number is above its limit in `limits.json`. Lower a li
 | solids | Where the middle of a body (0.34 m, 1.8 m high) can be by the rules of `CapsuleMover`, and how deep it then reaches into something visible. And how far each solid reaches past what is seen. Below 42 cm counts as feet, not as a body |
 | growth | Trees and plants: roots inside things, on the track, off the ground |
 | living | Room for people, clues and things to gather where they stand; what townsfolk walk through on their rounds; room for beasts |
-| cutaway | 200 places, 8 turns of the camera, 15 points of a body, with the opening of `Shaders/NightSurface.hlsl` and `Game/World/Cutaway.cs`. Change both together with `cutaway.py` |
+| cutaway | 200 places, and all those close by bridges, stairs, piers and saints, 8 turns of the camera, 15 points of a body, with the cut of `Shaders/NightCut.hlsl` `Shaders/NightSurface.hlsl` and `Game/Detail/SunkHouses.cs`, near the line where a house gives way both up and down. And in 96 views of the city, pieces above a metre that the cut has left without anything to stand on. `cut.py` holds the sums and reads its numbers out of the game: change both together |
 
 Leaves, flames, light and dust have no body here. Things that are built into one another on purpose (towers and walls, gargoyles, garlands, trees in their planters) are listed as `joined` and not counted.
 

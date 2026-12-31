@@ -232,6 +232,8 @@ Shader "LongNight/Ground"
         [HDR] _GlowColor("Glow", Color) = (0, 0, 0, 1)
         [ToggleUI] _Whole("Never cut away", Float) = 0
         [ToggleUI] _Crown("Trees: opens over the whole view near the camera", Float) = 0
+        _Cut("What the cutaway does with the whole thing, -1: as the vertices say", Float) = 0
+        [ToggleUI] _Lid("Lies over the houses that were sunk", Float) = 0
         [ToggleUI] _Hollow("Backs show as solid masonry where a wall is cut", Float) = 0
         _Grade("Dark, crisp, colour, dull", Vector) = (1, 0, 1, 1)
         [ToggleUI] _Body("A living body: no grain and no streaks of the world", Float) = 0

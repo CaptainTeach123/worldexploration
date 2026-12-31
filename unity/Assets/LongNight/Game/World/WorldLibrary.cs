@@ -64,6 +64,8 @@ namespace LongNight.World
         public PlantKind[] plantKinds = Array.Empty<PlantKind>();
         public Material groundMaterial = null!, markMaterial = null!, wetMarkMaterial = null!, rainMaterial = null!, snowMaterial = null!, flameMaterial = null!, splashMaterial = null!;
         public Texture2D noise = null!;
+        /// <summary>Wear, water and shape of the paving in the city. See tools/unity/streets/ground.ts.</summary>
+        public Texture2D? streets;
         /// <summary>World/day.json: how the day looks from hour to hour.</summary>
         public TextAsset day = null!;
         public Texture3D mist = null!;

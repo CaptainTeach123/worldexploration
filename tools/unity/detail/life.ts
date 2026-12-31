@@ -10,10 +10,11 @@ import { TILES } from '../../../apps/client/src/view/library';
 import { build } from '../dressing/build';
 import { json, pos, put, r, ROOT, WORLD, yaw } from '../lib';
 import { scene } from '../prototypes';
+import { relit } from '../streets/plan';
 import { OPEN } from './open';
 import { WALL_MARKS, type Living } from './plan';
 
-const { map, dressing: d, items } = scene(), living: Living[] = [...d.living];
+const { map, dressing: d, items } = scene(), living: Living[] = d.living.map((l) => relit(l, map.terrain.cityY));
 // Smoke rises where a chimney has its mouth, and a fire in an open room makes a light of its own.
 const rooms: Record<string, unknown>[] = [];
 for (const p of items) {
@@ -28,8 +29,6 @@ put(`${WORLD}detail.json`, `${json({
   walls: d.walls.map((w) => ({ picture: w.i, position: pos(w.x, w.y, w.z), yaw: yaw(w.yaw), size: [r(w.w, 2), r(w.h, 2)] })),
   living: living.map((l) => ({ kind: l.kind, position: pos(l.x, l.y, l.z), yaw: yaw(l.yaw), size: r(l.size, 2) })),
   rooms, homes,
-  // Chains, lines of washing: whatever hangs across a street, for the cutaway.
-  across: items.filter((p) => p.kind === 'garland' || p.kind === 'washing').map((p) => ({ position: pos(p.x, p.y, p.z), yaw: yaw(p.yaw), size: [r(p.p!.len, 2)] })),
 }, 2)}\n`);
 
 const by = new Map<string, typeof d.told>(); for (const s of d.told) { const l = by.get(s.story.place); if (l) l.push(s); else by.set(s.story.place, [s]); }

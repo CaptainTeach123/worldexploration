@@ -31,6 +31,7 @@ import { STREWN } from './dressing/build';
 import { under, yard } from './dressing/plan';
 import { fitted, solidsFor } from './dressing/solids';
 import { scene, TREES } from './prototypes';
+import { relit } from './streets/plan';
 
 const TILE = 512, NX = 5, NZ = 13, X0 = -1280, Z0 = -5632;
 /** Heights are stored in 16 bits over this range, about 6 mm for each step. Checked against the land below. */
@@ -114,7 +115,7 @@ const placements = fixed.map((p, i) => {
 });
 put(`${WORLD}placements.json`, `${json({ version: 1, placements }, 2)}\n`);
 put(`${WORLD}colliders.json`, `${json({ version: 1, colliders, gate: collider(map.gateCollider()), trees: { ...Object.fromEntries(Object.entries(TREE_RADIUS).filter(([, v]) => v > 0).map(([k, v]) => [k, { radius: v, centreY: 3, height: 7, heightScales: false }])), rock: { radius: 1.05, centreY: 0.8, height: 1.6, heightScales: true } } }, 2)}\n`);
-put(`${WORLD}lights.json`, `${json({ version: 1, lights: [...map.lights, ...dressing.lights].map((l) => ({ kind: l.kind, position: pos(l.x, l.y, l.z), color: [r(l.r), r(l.g), r(l.b)], intensity: r(l.intensity), radius: r(l.radius), flicker: FLICKER[l.kind], always: l.kind !== 'lamp' && l.kind !== 'window' })), flames: map.settlements.filter((p) => p.kind === 'brazier').map((p) => ({ position: pos(p.x, p.y + 0.95, p.z), size: 0.85 })) }, 2)}\n`);
+put(`${WORLD}lights.json`, `${json({ version: 1, lights: [...map.lights, ...dressing.lights].map((q) => relit(q, T.cityY)).map((l) => ({ kind: l.kind, position: pos(l.x, l.y, l.z), color: [r(l.r), r(l.g), r(l.b)], intensity: r(l.intensity), radius: r(l.radius), flicker: FLICKER[l.kind], always: l.kind !== 'lamp' && l.kind !== 'window' })), flames: map.settlements.filter((p) => p.kind === 'brazier').map((p) => ({ position: pos(p.x, p.y + 0.95, p.z), size: 0.85 })) }, 2)}\n`);
 
 put(`${WORLD}marks.json`, `${json({ version: 1, marks: dressing.marks.map((m) => ({ picture: m.i, position: pos(m.x, m.y, m.z), yaw: yaw(m.yaw), size: [r(m.w, 2), r(m.l, 2)] })) }, 2)}\n`);
 const ob = new Obstacles(map), on = (x: number, z: number): [number, number, number] => pos(x, ob.ground(x, z), z), spot = (x: number, z: number): [number, number, number] => { const q = openGround(ob, x, z); return on(q.x, q.z); };
