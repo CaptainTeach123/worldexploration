@@ -159,9 +159,11 @@ namespace LongNight.Play
         private void Feed(Vector3 at, GroundPoint she, ClientSession session, float dt)
         {
             _prey.Look(session.Remotes, session.Map, she.X, she.Z);
+            // Among very many each gives a little less, or the last of them would get none at all: there is room for some 400 sparks.
+            float each = dt * 26 * Mathf.Min(1, 14f / Mathf.Max(1, _prey.Count));
             for (int i = 0; i < _prey.Count; i++)
             {
-                if (Random.value > dt * 26) continue;
+                if (Random.value > each) continue;
                 EntityState e = _prey[i].State;
                 Vector3 p = Space.Point(_prey[i].Pose);
                 Vector3 from = p + new Vector3(Random.Range(-0.25f, 0.25f), Random.Range(0.25f, e.Kind == EntityKind.Ribling ? 0.6f : 1.4f), Random.Range(-0.25f, 0.25f)), to = at + Vector3.up * 1.1f - from;

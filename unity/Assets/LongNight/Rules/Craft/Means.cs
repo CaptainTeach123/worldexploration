@@ -38,8 +38,6 @@ namespace LongNight.Rules
         public double HerbReach => Healing.HerbRadius;
         public double HerbHeals => Healing.HerbHeals;
         public double ShadowReach => Healing.AuraRadius;
-        /// <summary>From how many the shadow takes at once. The nearest come first.</summary>
-        public int ShadowMouths => 3;
         public double ShadowCost => Healing.ShadowCost;
         public double TurnWait => Healing.TurnWait;
 

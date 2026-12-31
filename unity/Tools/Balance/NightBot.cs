@@ -124,7 +124,7 @@ namespace LongNight.Balance
         /// <summary>Becomes the shadow while two or more are close and there is health to pay with, and lets go of it in time.</summary>
         private bool Darken(Body me, double now)
         {
-            if (!UsesShadow) return false;
+            if (!UsesShadow || OnlyWeapons) return false;
             if (me.Action == ActionId.TurnShadow || me.Action == ActionId.TurnLight) { Act(me.Yaw); return true; }
             SelfState s = _now!.Self; bool isDark = s.Aura == AuraKind.Shadow; if (isDark) Dark += Simulation.Step;
             if (now < _nextTurn || s.AuraWait > 0) return false;
@@ -134,6 +134,8 @@ namespace LongNight.Balance
         }
         private double _nextTurn;
         public static bool UsesShadow = true;
+        /// <summary>This one never becomes her shadow, to see what she does with a weapon alone.</summary>
+        public bool OnlyWeapons;
         public double Dark { get; private set; }
 
         private bool AnswerBlows(Body me)

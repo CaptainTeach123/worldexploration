@@ -54,24 +54,12 @@ namespace LongNight.Rules
             return _found;
         }
 
-        /// <summary>The same, but only the nearest so many of them, the nearest first.</summary>
-        /// <param name="pastBars">False leaves out every demon that a fire or a ring of salt keeps away from that place.</param>
-        internal List<IFoe> NearestFoes(double x, double z, double radius, int most, bool pastBars = true)
+        /// <summary>The same, without any demon that a fire or a ring of salt keeps away from that place.</summary>
+        internal List<IFoe> FoesWithinBars(double x, double z, double radius)
         {
             List<IFoe> found = Foes(x, z, radius);
-            if (!pastBars) for (int i = found.Count - 1; i >= 0; i--) if (found[i] is Fiend f && f.Pack.IsHeldOff(f, x, z)) found.RemoveAt(i);
-            for (int i = 0; i < most && i < found.Count - 1; i++)
-            {
-                int best = i;
-                double least = Gap(found[i]);
-                for (int k = i + 1; k < found.Count; k++) if (Gap(found[k]) is double d && d < least) { least = d; best = k; }
-                IFoe nearest = found[best];
-                found.RemoveAt(best); found.Insert(i, nearest);
-            }
-            if (found.Count > most) found.RemoveRange(most, found.Count - most);
+            for (int i = found.Count - 1; i >= 0; i--) if (found[i] is Fiend f && f.Pack.IsHeldOff(f, x, z)) found.RemoveAt(i);
             return found;
-
-            double Gap(IFoe f) => GameMath.Distance(x, z, f.X, f.Z) - f.Radius;
         }
 
         private IFoe? FoeAt(double x, double y, double z)

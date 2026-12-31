@@ -214,11 +214,11 @@ The packs must hold to this, or the user's wish is lost:
 | Node | Cost, needs | What the player reads | Exact rule | Where |
 |---|---|---|---|---|
 | **The Long Shadow**<br>`TheLongShadow`, icon `shade` | 1<br>none | As your shadow you reach 7 paces. | Shadow aura 7 m in place of 5. | `Means.ShadowReach`: Professor.cs:170 |
-| **More Mouths**<br>`MoreMouths`, icon `maw` | 1<br>The Long Shadow | Your shadow feeds on the four nearest in place of three, and bites deeper. | 3.25 health a second from each of the 4 nearest, in place of 2.5 from 3. | `Means.ShadowHarm`, `ShadowMouths` |
+| **More Mouths**<br>`MoreMouths`, icon `maw` | 1<br>The Long Shadow | Your shadow bites deeper. | 7 health a second from everybody within it, in place of 6. | `Means.ShadowHarm` |
 | **A Cheaper Bargain**<br>`CheaperBargain`, icon `scales` | 1<br>The Long Shadow | It takes less from you for each moment, and you may change twice as soon. | Costs 0.9 a second in place of 1.5. 3 s from one change to the next in place of 6. | `Means.ShadowCost`, `TurnWait`: Professor.cs:43, 160 |
 | **What Small Things Fear**<br>`WhatSmallThingsFear`, icon `eye` | 2<br>More Mouths or A Cheaper Bargain | When you become your shadow, the small ones within it run from you for 3 seconds, and the leaders hesitate. | At the end of `TurnShadow`: small demons within the shadow’s reach flee 3 s, leaders hold back 1.2 s. By `Ails.Frighten`, so each at most once in 12 s, together with fear from gear. Announced blows of those who flee are taken back. | `FollowActs` Professor.cs:38 → `Frighten` |
 | **Her Own Hands**<br>`HerOwnHands`, icon `claw` | 2<br>More Mouths or A Cheaper Bargain | As your shadow you strike with your own hands: further and harder, and while your strokes land it takes nothing from you. | As the shadow: Might × 1.6, reach + 0.5 m, and for 2 s after a stroke that lands the shadow costs nothing. | `Crafts.Dealt`, `ReachOf`; `StepShadow` |
-| **No Longer Late**<br>`NoLongerLate`, icon `deep` | 3<br>What Small Things Fear or Her Own Hands | Your shadow goes before you now. It reaches 9 paces, feeds on six, bites deeper still, and no small one can stagger you in it. No lantern burns in your hand while it lasts. | 9 m, the 6 nearest, 4 health a second from each. Small demons’ blows do not stagger or throw her as the shadow. Her lantern goes out when she becomes it and cannot be lit until she turns back. | `Means`; `Crafts.StandsFirm`; `LanternMessage` Requests.cs:19 |
+| **No Longer Late**<br>`NoLongerLate`, icon `deep` | 3<br>What Small Things Fear or Her Own Hands | Your shadow goes before you now. It reaches 9 paces, bites deeper still, and no small one can stagger you in it. No lantern burns in your hand while it lasts. | 9 m, 8 health a second from everybody within it. Small demons’ blows do not stagger or throw her as the shadow. Her lantern goes out when she becomes it and cannot be lit until she turns back. | `Means`; `Crafts.StandsFirm`; `LanternMessage` Requests.cs:19 |
 
 Text for the player stands in `Skills.cs` exactly as here. "Now" numbers of the Professor are those of `Healing` in R/Config/Tuning.cs.
 
@@ -274,19 +274,17 @@ At once with the crossing, without a node of its own. The page lists it under "W
 
 ### 5.4 The numbers of the shadow
 
-The aura was balanced against one great beast. Against a pack it would take 2.5 a second from every demon at once, without a stroke. So from now on **it feeds only on the nearest few**. Against a single beast nothing changes.
+The aura was balanced against one great beast. This design let it feed on the nearest few only. **The owner took that limit away: it feeds on everybody within its reach.** She is the weakest with weapons, not with her shadow. Wherever this page still speaks of the nearest three, four or six, that no longer holds.
 
-| | Reach | From each, a second | How many | Costs her |
-|---|---|---|---|---|
-| As she begins | 5 m | 6 | 3 | 1.5 |
-| The Long Shadow | 7 m | 6 | 3 | 1.5 |
-| and More Mouths | 7 m | 7 | 4 | 1.5 |
-| and A Cheaper Bargain | 7 m | 7 | 4 | 0.9 |
-| and No Longer Late | 9 m | 8 | 6 | 0.9 |
+| | Reach | From each, a second | Costs her |
+|---|---|---|---|
+| As she begins | 5 m | 6 | 1.5 |
+| The Long Shadow | 7 m | 6 | 1.5 |
+| and More Mouths | 7 m | 7 | 1.5 |
+| and A Cheaper Bargain | 7 m | 7 | 0.9 |
+| and No Longer Late | 9 m | 8 | 0.9 |
 
-These are not the numbers that this design began with (2.5 from each, up to 4). The owner played those and found them too weak. How many she feeds on is as it was: with five from the start she was stronger among many than the cook, measured with `-- ring` in `unity/Tools/Balance`. What stands below about her share of the harm was worked out with the old ones, and has to be worked out again when the skills are built, and so has the lid on great beasts in 5.5.
-
-"Nearest" is by distance less radius, great beasts count as one, chosen anew in every tick without allocation (an array of 6 kept in `GameServer`, filled by insertion).
+These are not the numbers that this design began with (2.5 from each, up to 4). The owner played those and found them too weak. What stands below about her share of the harm was worked out with the old ones, and has to be worked out again when the skills are built, and so has the lid on great beasts in 5.5.
 
 ### 5.5 Is she the weakest?
 
@@ -308,7 +306,7 @@ The truth to tell the player:
 
 The lid of the gear design (12 a second from one demon and 8 from one great beast, for fire, barbs and all shadows together) was set when a shadow took 2.5 to 4. From a demon one shadow still never reaches it. From a great beast one takes 9 now, so that lid has to be 14 or more when it is built, or it would undo what the owner asked for.
 
-Tune by `ShadowMouths` first and `ShadowHarm` second. The target is in section 14.
+Tune by the reach first and `ShadowHarm` second, and never by a limit on how many. The target is in section 14.
 
 ### 5.6 The words of the warning
 
@@ -463,8 +461,8 @@ private void StepShadow(ServerPlayer p)
     p.Health -= paid; p.ShadowTook += paid;
     if (Map.IsSanctuary(p.Body.X, p.Body.Z)) return;
     double share = blood <= 0 ? 1 : 1 - (blood - paid) / cost;
-    int n = NearestFoes(p.Body.X, p.Body.Z, m.ShadowReach, m.ShadowMouths, _mouths);   // the leash may add one that is further away
-    for (int i = 0; i < n; i++) Drain(_mouths[i], p, m.ShadowHarm * Dt * share, DrainSource.Shadow);
+    List<IFoe> mouths = FoesWithinBars(p.Body.X, p.Body.Z, m.ShadowReach);   // the leash may add one that is further away
+    foreach (IFoe f in mouths) Drain(f, p, m.ShadowHarm * Dt * share, DrainSource.Shadow);
 }
 ```
 
@@ -700,7 +698,7 @@ What bots must be able to do so that nodes count at all: hold the guard for a se
 | Last nodes, each taken out | Win rate falls by 3 to 12 points. More means too strong, less means that nobody will feel it |
 | Great beasts, level 1, no nodes | Same as today, to the last fight with the same seed |
 
-**What I expect to be too strong first,** and where to turn: More Mouths with No Longer Late (`ShadowMouths` 6 to 5), He Is Going to Eat for somebody alone (half life to a quarter), Hold the Gate with Eleven Winters' Mail (breath 12 to 16), Everything Has a Price if coin is plentiful (price).
+**What I expect to be too strong first,** and where to turn: More Mouths with No Longer Late (reach 9 to 8 m), He Is Going to Eat for somebody alone (half life to a quarter), Hold the Gate with Eleven Winters' Mail (breath 12 to 16), Everything Has a Price if coin is plentiful (price).
 
 ---
 
@@ -715,7 +713,7 @@ What bots must be able to do so that nodes count at all: hold the guard for a se
 - `T/Rules/Behaviour/SkillTests.cs`: each node does what its text says and nothing when it is not known, 52 cases. Learning refused in a fight, without points, for another calling, without its need.
 - **A closed Professor beside a wounded friend:** by each way of 5.2 and 6.1 nothing mends, and for each `Heal` in the rules a test names whether it has a doer. Search the source for `.Heal(` outside `Cure`, `Mend`, `StepMending`, `GiveSome`, `Rest`, so that a new way cannot slip in.
 - The deciding point without `Sure` is refused, with it is taken, told to all, and stays after saving and loading. Forgetting inside walls opens the hands, outside it is refused.
-- The shadow takes from the three nearest of eight. Against one beast the sum of 60 s is the same as before.
+- The shadow takes from all of eight. Against one beast the sum of 60 s is the same as before.
 - Shadow with closed hands: strength first, then blood, lets go at 12.
 - One stroke through eight wins back, pays, mends and gives breath once.
 - Old character and old world in, new save out, in again: the same. A list with too many points is cut from its end.
