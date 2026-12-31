@@ -14,7 +14,7 @@ namespace LongNight.Motion
         /// <summary>So many deaths there are.</summary>
         public const int Deaths = 4;
 
-        static RiblingActs() { Nip("ribling_nip", 1); Nip("ribling_worry", -1); Spring(); Tilt(); Press(); Reel(); Stumble(); Thrown(); Tumble(); Fold(); Crawl(); Burst(); Burn(); Rolls(); Shudders(); Rises(); }
+        static RiblingActs() { Nip("ribling_nip", 1); Nip("ribling_worry", -1); Spring(); Tilt(); Press(); Spent(); Reel(); Stumble(); Thrown(); Tumble(); Fold(); Crawl(); Burst(); Burn(); Rolls(); Shudders(); Rises(); }
 
         public static Track? Of(string act)
         {
@@ -89,6 +89,13 @@ namespace LongNight.Motion
         private static void Press()
         {
             Blow b = New("press", 0.16f, 0.6f); b.At(0).Rest(); b.At(0.6f).Body(0.02f, -0.16f, -0.12f).Pelvis(-0.14f, 0.1f).Chest(0.18f, -0.1f).Neck(0.35f, 0.15f, 0.2f).Head(0.45f, 0.1f, 0.35f).Tail(0.9f, 0.3f, 0.4f); b.At(1.6f).Body(-0.02f, -0.18f, -0.09f).Neck(0.4f, -0.15f, -0.2f).Head(0.45f, -0.1f, -0.35f); b.At(3).Still().Body(0.01f, -0.17f, -0.11f).Neck(0.38f, 0.1f, 0.1f).Head(0.45f, 0, 0.1f);
+        }
+
+        /// <summary>It has struck. Its head hangs between its forelegs, and its ribs go in and out, the only breath that it ever draws.</summary>
+        private static void Spent()
+        {
+            Blow b = New("spent", 0.22f); b.At(0).Body(0, -0.26f, -0.06f).Pelvis(0.10f, 0, 0.06f).Chest(0.26f, 0).Neck(0.85f, 0.10f).Head(0.30f, 0, 0.12f).Tail(-0.3f, 0.2f, 0.1f).Paws(0, 0);
+            b.At(0.5f).Body(0, -0.20f, -0.05f).Chest(0.16f, 0).Neck(0.76f, 0.05f).Head(0.24f, 0, 0.08f).Tail(-0.2f, 0.2f, 0.6f); b.Again(1, 0);
         }
 
         private static void Reel()

@@ -11,7 +11,7 @@ namespace LongNight.Motion
     {
         public static void Add(Dictionary<string, Blow> all)
         {
-            all["idle"] = Idle(); all["still"] = Idle(); all["stare"] = Stare(); all["tilt"] = Tilt(); all["press"] = Press(); all["murmur_grasp"] = Grasp(); all["murmur_whisper"] = Whisper();
+            all["idle"] = Idle(); all["still"] = Idle(); all["stare"] = Stare(); all["tilt"] = Tilt(); all["press"] = Press(); all["spent"] = Spent(); all["murmur_grasp"] = Grasp(); all["murmur_whisper"] = Whisper();
             all["reel"] = Reel(); all["stumble"] = Reel(); all["out"] = Out(); all["in"] = In(); all["burn"] = Burn();
         }
 
@@ -28,6 +28,13 @@ namespace LongNight.Motion
         {
             Blow b = Base("murmur presses", 0.2f); b.At(0).Hips(0, -0.03f, 0.04f).Hip(0.18f, 0.1f).Chest(0.42f, 0.12f).Head(0.10f, 0, 0.35f).Right(0.09f, 0.70f, 0.30f).Left(-0.10f, 0.66f, 0.31f).Elbows(0.5f, 0.6f);
             b.At(0.5f).Hips(0, -0.045f, 0.05f).Hip(0.2f, -0.1f).Chest(0.46f, -0.14f).Head(0.05f, 0.1f, 0.15f).Right(0.10f, 0.66f, 0.31f).Left(-0.09f, 0.71f, 0.30f); b.Again(1, 0); return b;
+        }
+
+        /// <summary>Folded over its own arms, which hang down before it, and it sways.</summary>
+        private static Blow Spent()
+        {
+            Blow b = Base("murmur is spent", 0.28f); b.At(0).Hips(0.01f, -0.06f, -0.02f).Hip(0.16f, 0).Chest(0.62f, 0.05f, 0.05f).Head(0.55f, 0, 0.15f).Right(0.12f, 0.33f, 0.20f).Left(-0.12f, 0.32f, 0.19f).Elbows(0, 0);
+            b.At(0.5f).Hips(-0.01f, -0.045f, -0.02f).Chest(0.54f, -0.05f, -0.05f).Head(0.48f, 0, -0.05f).Right(0.12f, 0.35f, 0.18f).Left(-0.12f, 0.34f, 0.18f); b.Again(1, 0); return b;
         }
 
         private static Blow Grasp()
@@ -67,7 +74,7 @@ namespace LongNight.Motion
     {
         public static void Add(Dictionary<string, Blow> all)
         {
-            all["idle"] = Idle(0); all["still"] = Idle(0); all["stare"] = Idle(-0.25f); all["tilt"] = Idle(0.6f); all["press"] = Idle(0); all["reeve_crook"] = Crook(); all["reeve_part"] = Part(); all["reel"] = Reel(); all["stumble"] = Reel(); all["burn"] = Kneel(true); all["dead_1"] = Kneel(false); all["dead_2"] = Topple(); all["dead"] = Kneel(false);
+            all["idle"] = Idle(0); all["still"] = Idle(0); all["stare"] = Idle(-0.25f); all["tilt"] = Idle(0.6f); all["press"] = Idle(0); all["spent"] = Spent(); all["reeve_crook"] = Crook(); all["reeve_part"] = Part(); all["reel"] = Reel(); all["stumble"] = Reel(); all["burn"] = Kneel(true); all["dead_1"] = Kneel(false); all["dead_2"] = Topple(); all["dead"] = Kneel(false);
         }
 
         private static Blow Base(string name, float ease = 0.25f) => new Blow(name) { Ease = ease }.Stance(-0.08f, 0.04f, -0.1f, 0.08f, -0.03f, 0.2f);
@@ -76,6 +83,13 @@ namespace LongNight.Motion
         private static Blow Idle(float tilt)
         {
             Blow b = Base("reeve counts", 0.4f); b.At(0).Still().Stand().Head(0.15f, -0.35f, 0.1f + tilt).Left(-0.12f, 0.60f, 0.20f); b.At(0.3f).Still().Head(0.15f, -0.1f, 0.1f + tilt).Left(-0.10f, 0.63f, 0.21f); b.At(0.6f).Still().Head(0.15f, 0.2f, 0.1f + tilt).Left(-0.12f, 0.60f, 0.20f); b.At(0.8f).Still().Head(0.3f, 0.4f, 0.2f + tilt); b.Again(1, 0).Still(); return b;
+        }
+
+        /// <summary>He leans on the staff like an old man, for as long as an old man would.</summary>
+        private static Blow Spent()
+        {
+            Blow b = Base("reeve is spent", 0.3f); b.At(0).Stand().Hips(0, -0.05f, 0).Hip(0.10f, 0).Chest(0.46f, 0.10f).Head(0.45f, 0, 0.1f).Right(0.20f, 0.56f, 0.26f).Left(-0.08f, 0.50f, 0.24f).Elbows(0.5f, 0.3f);
+            b.At(0.5f).Hips(0, -0.04f, 0).Chest(0.40f, 0.08f).Head(0.38f, 0, 0.05f); b.Again(1, 0); return b;
         }
 
         private static Blow Crook()

@@ -278,11 +278,13 @@ The aura was balanced against one great beast. Against a pack it would take 2.5 
 
 | | Reach | From each, a second | How many | Costs her |
 |---|---|---|---|---|
-| As she begins | 5 m | 2.5 | 3 | 1.5 |
-| The Long Shadow | 7 m | 2.5 | 3 | 1.5 |
-| and More Mouths | 7 m | 3.25 | 4 | 1.5 |
-| and A Cheaper Bargain | 7 m | 3.25 | 4 | 0.9 |
-| and No Longer Late | 9 m | 4 | 6 | 0.9 |
+| As she begins | 5 m | 6 | 5 | 1.5 |
+| The Long Shadow | 7 m | 6 | 5 | 1.5 |
+| and More Mouths | 7 m | 7 | 6 | 1.5 |
+| and A Cheaper Bargain | 7 m | 7 | 6 | 0.9 |
+| and No Longer Late | 9 m | 8 | 8 | 0.9 |
+
+These are not the numbers that this design began with (2.5 from three, up to 4 from six). The owner played those and found them too weak. What stands below about her share of the harm was worked out with the old ones, and has to be worked out again when the skills are built.
 
 "Nearest" is by distance less radius, great beasts count as one, chosen anew in every tick without allocation (an array of 6 kept in `GameServer`, filled by insertion).
 

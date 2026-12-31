@@ -413,7 +413,8 @@ namespace LongNight.Rules.Tests
                 if (a.Events.OfType<HitEvent>().Count(h => h.Target == p.Id) is int n && n > landed) { landed = n; if (last > 0) gaps.Add(s.Now - last); last = s.Now; }
             }
             Assert.That(landed, Is.GreaterThanOrEqualTo(5), "it still strikes");
-            Assert.That(gaps.Max(), Is.LessThan(11));
+            // One round of a Murmur, from warning to warning, takes about four seconds since it is spent after a blow, and two of three may be robbed.
+            Assert.That(gaps.Max(), Is.LessThan(14));
         }
 
         /// <summary>Whoever lies on the ground is shoved along by the next blow. It neither staggers there nor is it thrown again before it gets up.</summary>

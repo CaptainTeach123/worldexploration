@@ -99,11 +99,11 @@ namespace LongNight.Rules
         /// <summary>
         /// What the shadow takes from every beast in it, and from her. It leaves her this much, and then lets go of her.
         /// A beast has 950 to 1850 health for each hunter. With 2.5 from it every use of the shadow lost bots fights that
-        /// they would have won. With 6 it is a fair wager to finish something with, and folly to live in.
+        /// they would have won. With 6 it was a fair wager to finish something with, and too weak when it was played.
         /// </summary>
-        public const double ShadowHarm = 6, ShadowCost = 1.5, ShadowLeaves = 12;
-        /// <summary>The same from a demon, of which there are many. Asked through <see cref="Means"/>.</summary>
-        public const double ShadowHarmSmall = 2.5;
+        public const double ShadowHarm = 9, ShadowCost = 1.5, ShadowLeaves = 12;
+        /// <summary>The same from a demon, of which there are many: with 2.5 a Ribling lived for nine seconds in it. Asked through <see cref="Means"/>.</summary>
+        public const double ShadowHarmSmall = 6;
         /// <summary>Seconds that the change of aura takes, and that have to pass before the next one.</summary>
         public const double TurnTime = 1.5, TurnWait = 6;
 

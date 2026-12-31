@@ -25,8 +25,9 @@ namespace LongNight.Motion
             // Movements that strike nobody. Their three parts are only a way to lay out the keys.
             ["turn"] = T(1.1f, 0.6f, 1.1f), ["reel"] = T(0.6f, 0.5f, 1.3f), ["thrown"] = T(0.45f, 0.35f, 0.7f), ["bared"] = T(0.6f, 2, 2), ["bow"] = T(1.4f, 6, 2), ["reveal"] = T(0.9f, 0.4f, 0.4f), ["vanish"] = T(0.8f, 0.1f, 0.1f), ["dead"] = T(0.9f, 0.8f, 1.6f),
             // Demons are quicker about it. The lengths of reel, stumble, thrown and burn are those of LongNight.Rules.Fiend.
-            ["ribling_nip"] = T(0.75f, 0.1f, 0.8f), ["ribling_worry"] = T(0.85f, 0.1f, 0.9f), ["ribling_spring"] = T(0.95f, 0.22f, 1.05f), ["murmur_grasp"] = T(0.9f, 0.12f, 0.95f), ["murmur_whisper"] = T(1.25f, 0.12f, 1.1f), ["reeve_crook"] = T(1, 0.14f, 1.15f), ["reeve_part"] = T(1.35f, 0.2f, 1.5f),
+            ["ribling_nip"] = T(0.75f, 0.1f, 1.1f), ["ribling_worry"] = T(0.85f, 0.1f, 1.2f), ["ribling_spring"] = T(0.95f, 0.22f, 1.45f), ["murmur_grasp"] = T(0.9f, 0.12f, 1.3f), ["murmur_whisper"] = T(1.25f, 0.12f, 1.1f), ["reeve_crook"] = T(1, 0.14f, 1.45f), ["reeve_part"] = T(1.35f, 0.2f, 1.5f),
             ["ribling/reel"] = T(0.18f, 0.1f, 0.22f), ["murmur/reel"] = T(0.12f, 0.12f, 0.26f), ["ribling/stumble"] = T(0.1f, 0.08f, 0.12f), ["murmur/stumble"] = T(0.07f, 0.08f, 0.15f), ["ribling/thrown"] = T(0.35f, 0.25f, 0.45f), ["ribling/burn"] = T(0.45f, 0.5f, 0.65f), ["murmur/burn"] = T(0.5f, 0.6f, 0.5f), ["reeve/burn"] = T(0.9f, 0.7f, 1),
+            ["ribling/spent"] = T(1.1f, 1, 1), ["murmur/spent"] = T(1.7f, 1, 1), ["reeve/spent"] = T(2.2f, 1, 1),
             ["ribling/tilt"] = T(0.12f, 0.9f, 0.1f), ["ribling/press"] = T(0.5f, 0.5f, 0.5f), ["ribling/dead_1"] = T(0.35f, 0.3f, 0.4f), ["ribling/dead_2"] = T(0.32f, 0.35f, 0.4f), ["ribling/dead_3"] = T(1.5f, 0.6f, 0.5f), ["ribling/dead_4"] = T(0.55f, 0.35f, 0.4f), ["ribling/thrown_down"] = T(0.35f, 0.25f, 0.45f), ["ribling/dead_down_1"] = T(0.35f, 0.5f, 0.4f), ["ribling/dead_down_2"] = T(0.5f, 0.45f, 0.4f),
             ["murmur/idle"] = T(8, 1, 1), ["murmur/still"] = T(8, 1, 1), ["murmur/stare"] = T(8, 1, 1), ["murmur/tilt"] = T(8, 1, 1), ["murmur/press"] = T(1.3f, 1, 1), ["murmur/out"] = T(0.16f, 0.2f, 0.2f), ["murmur/in"] = T(0.3f, 0.1f, 0.1f),
             ["reeve/idle"] = T(5.5f, 1, 1), ["reeve/still"] = T(5.5f, 1, 1), ["reeve/stare"] = T(5.5f, 1, 1), ["reeve/tilt"] = T(5.5f, 1, 1), ["reeve/press"] = T(5.5f, 1, 1), ["reeve/reel"] = T(0.6f, 0.4f, 1), ["reeve/stumble"] = T(0.3f, 0.2f, 0.5f), ["reeve/dead_1"] = T(1.1f, 0.9f, 1.4f), ["reeve/dead_2"] = T(0.9f, 0.8f, 1.2f), ["reeve/dead"] = T(1.1f, 0.9f, 1.4f),
@@ -35,7 +36,7 @@ namespace LongNight.Motion
         private static Vector3 T(float warn, float active, float recover) => new Vector3(warn, active, recover);
 
         /// <summary>Movements that go round and round. Their length is the warning alone.</summary>
-        public static bool IsLoop(string act) => act == "idle" || act == "rooted" || act == "beckon" || act == "still" || act == "stare" || act == "tilt" || act == "press";
+        public static bool IsLoop(string act) => act == "idle" || act == "rooted" || act == "beckon" || act == "still" || act == "stare" || act == "tilt" || act == "press" || act == "spent";
         public static IEnumerable<string> Known => Own.Keys;
         /// <summary>The same act may take one kind longer than another.</summary>
         public static Vector3 Of(string kind, string act) => Own.TryGetValue(kind + "/" + act, out Vector3 t) ? t : Of(act);

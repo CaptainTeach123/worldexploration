@@ -63,8 +63,8 @@ namespace LongNight.Rules.Tests
         /// that should not have.
         /// </summary>
         [TestCase(CreatureKind.Hound, 0xe4764509u, 3975, CallingId.Soldier)]
-        [TestCase(CreatureKind.Marrow, 0x6710a418u, 10930, CallingId.Soldier, CallingId.Merchant, CallingId.Farmer, CallingId.Professor)]
-        [TestCase(CreatureKind.Warden, 0x647b8caeu, 7729, CallingId.Soldier, CallingId.Merchant, CallingId.Farmer, CallingId.Professor)]
+        [TestCase(CreatureKind.Marrow, 0x29e19fdau, 10856, CallingId.Soldier, CallingId.Merchant, CallingId.Farmer, CallingId.Professor)]
+        [TestCase(CreatureKind.Warden, 0x7e413303u, 7713, CallingId.Soldier, CallingId.Merchant, CallingId.Farmer, CallingId.Professor)]
         [TestCase(CreatureKind.Voice, 0x4dd09588u, 4825, CallingId.Soldier, CallingId.Merchant, CallingId.Farmer, CallingId.Professor)]
         [TestCase(CreatureKind.Saint, 0xdf90877cu, 10868, CallingId.Farmer, CallingId.Cook)]
         public void AFightIsTheSameToTheLastBit(CreatureKind kind, uint hash, int ticks, params CallingId[] team)
@@ -104,15 +104,17 @@ namespace LongNight.Rules.Tests
         }
 
         [Test]
-        public void TheShadowFeedsOnTheNearestThreeAndTakesLessFromSmallOnes()
+        public void TheShadowFeedsOnTheNearestFiveAndTakesLessFromSmallOnes()
         {
             (GameServer s, Bot a, ServerPlayer p) = Road(CallingId.Professor);
             Dummy far = Put(s, p, 4, 0), great = Put(s, p, 0, 3, FoeRank.Great), near = Put(s, p, 1, 0), second = Put(s, p, 0, 2), hidden = Put(s, p, 0.5, 0), beyond = Put(s, p, 9, 0);
+            Dummy third = Put(s, p, -1.5, 0), fourth = Put(s, p, 0, -1.5);
             hidden.CanBeStruck = false;
             p.Body.Aura = AuraKind.Shadow;
             s.Run(1);
             Assert.That(1000 - near.Health, Is.EqualTo(Healing.ShadowHarmSmall).Within(1e-6));
             Assert.That(1000 - second.Health, Is.EqualTo(Healing.ShadowHarmSmall).Within(1e-6));
+            foreach (Dummy d in new[] { third, fourth }) Assert.That(1000 - d.Health, Is.EqualTo(Healing.ShadowHarmSmall).Within(1e-6));
             Assert.That(1000 - great.Health, Is.EqualTo(Healing.ShadowHarm).Within(1e-6));
             Assert.That(new[] { far.Health, hidden.Health, beyond.Health }, Is.All.EqualTo(1000));
             Assert.That(near.Suffered.Select(x => (x.Stagger, x.How)).Distinct(), Is.EqualTo(new[] { (0.0, HarmKind.Shadow) }));

@@ -17,12 +17,17 @@ namespace LongNight.Rules
         internal const double AfterStagger = 0.9, NoSecondStagger = 1.1;
         /// <summary>Three blows within so many seconds overwhelm somebody. Then there is one turn for a while. Not in the last step.</summary>
         private const double Within = 4, Mercy = 2;
+        /// <summary>
+        /// For so long after its blow has landed a demon keeps its turn, multiplied by the pause of the depth. Without this the
+        /// next one would begin at once, and nobody could ever strike back at the one that is spent.
+        /// </summary>
+        internal const double Keeps = 1.6;
 
         private readonly struct Turn
         {
             public readonly int By, Prey;
-            public readonly double LandsAt;
-            public Turn(int by, int prey, double landsAt) { By = by; Prey = prey; LandsAt = landsAt; }
+            public readonly double LandsAt, EndsAt;
+            public Turn(int by, int prey, double landsAt, double endsAt) { By = by; Prey = prey; LandsAt = landsAt; EndsAt = endsAt; }
         }
 
         private readonly GameServer _world;
@@ -33,7 +38,7 @@ namespace LongNight.Rules
 
         public Turns(GameServer world) => _world = world;
 
-        /// <summary>Blows on their way.</summary>
+        /// <summary>Blows on their way, and those that have only just landed.</summary>
         public int Count => _turns.Count;
 
         /// <summary>How many may strike at somebody at once, as they stand now.</summary>
@@ -71,10 +76,10 @@ namespace LongNight.Rules
             return onThem < For(p, by.Pack.Step) && _turns.Count < Math.Min(MostAtOnce, _world.PlayerCount + by.Pack.Step + 1 + (p.Apart > Alone ? ForTheLonely : 0));
         }
 
-        public void Take(Fiend by, Prey p, Telegraph blow) => _turns.Add(new Turn(by.Id, p.Id, blow.LandsAt));
+        public void Take(Fiend by, Prey p, Telegraph blow) => _turns.Add(new Turn(by.Id, p.Id, blow.LandsAt, blow.LandsAt + Keeps * by.Pack.Numbers.Pause));
         public void Drop(Fiend by) { for (int i = _turns.Count - 1; i >= 0; i--) if (_turns[i].By == by.Id) _turns.RemoveAt(i); }
 
-        public void Step() { for (int i = _turns.Count - 1; i >= 0; i--) if (_world.Now > _turns[i].LandsAt + 0.1) _turns.RemoveAt(i); }
+        public void Step() { for (int i = _turns.Count - 1; i >= 0; i--) if (_world.Now > _turns[i].EndsAt) _turns.RemoveAt(i); }
 
         /// <summary>A blow of a demon has hurt somebody.</summary>
         public void HasStruck(int player)

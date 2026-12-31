@@ -107,18 +107,22 @@ namespace LongNight.Rules
                 if (d < 22 && score > best) { best = score; by = f; }
             }
             if (by == null) return false;
+            // Whoever is told of this voice hears it, so it waits until theirs has ended and been silent, too.
+            foreach (ServerPlayer q in _world.Players) if (q.Id != to.Id && Hears(q, by) && _world.Now < EarOf(q.Id).Next) return false;
             ear.Said[(int)moment] = _world.Now;
             double next = _world.Now + LineLasts + (swarms ? PauseSwarming : PauseStalking);
             // Whoever stands near hears it too, as a murmur. So it is a voice for them as well, and theirs has to wait.
             foreach (ServerPlayer q in _world.Players)
             {
-                if (q.Id != to.Id && q.DistanceTo(by.X, by.Z) >= 30) continue;
+                if (q.Id != to.Id && !Hears(q, by)) continue;
                 Ear e = EarOf(q.Id);
                 e.Next = Math.Max(e.Next, next); e.Until = _world.Now + LineLasts;
             }
             _world.Tell(new TauntEvent(moment, by.Id, to.Id, GameMath.RoundTo(by.X), GameMath.RoundTo(by.Y + 1.5), GameMath.RoundTo(by.Z)), by.X, by.Z, Simulation.DemonRadius);
             return true;
         }
+
+        private static bool Hears(ServerPlayer q, Fiend by) => q.DistanceTo(by.X, by.Z) < Simulation.DemonRadius;
 
         public void Clear() => _ears.Clear();
     }

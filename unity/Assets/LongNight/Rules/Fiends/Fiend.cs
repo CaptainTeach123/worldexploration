@@ -59,6 +59,11 @@ namespace LongNight.Rules
         private const double LiesFor = 0.8;
         /// <summary>How quickly a throw spends itself.</summary>
         private const double Slide = 7;
+        /// <summary>
+        /// After a blow it is spent: it stands with its head hanging, and then drags itself along, and leans on nobody. This is
+        /// when it is struck back. Seconds, multiplied by the pause of the depth, the share of them that it stands, and its pace.
+        /// </summary>
+        private const double SpentTime = 1.5, LeaderSpentTime = 1.1, SpentStands = 0.6, SpentPace = 0.6;
 
         private readonly double[] _readyAt;
         private readonly List<GroundPoint> _path = new List<GroundPoint>();
@@ -100,6 +105,9 @@ namespace LongNight.Rules
         public Move? Move { get; private set; }
         public Telegraph? Blow { get; private set; }
         private double _clock;
+        private double _spentAt, _spentUntil;
+        /// <summary>It has struck a moment ago and has not come to itself again.</summary>
+        public bool IsSpent => Now == State.Free && World.Now < _spentUntil;
         /// <summary>No new blow before then.</summary>
         public double RestsUntil { get; set; }
         /// <summary>Somebody looks at it, and it can still bear to stand still. See <see cref="LookBack"/>.</summary>
@@ -182,6 +190,7 @@ namespace LongNight.Rules
             Prey? p = Order.Prey == 0 ? null : Pack.FindPrey(Order.Prey);
             // It has only just come back, and stands there.
             if (Animation == "in" && World.Now < AnimationStart + 0.4) { if (p != null) Face(p.X, p.Z, dt, 4); return; }
+            if (IsSpent) { Drag(p, dt); return; }
             // Leaders turn their face to whoever looks, and go on. And so does whoever has come so far that it can lean on them.
             if (IsWatched && !Nature.IsLeader && Order.Gait != Gait.Run && Order.Gait != Gait.Press) { Play("stare"); if (p != null) Face(p.X, p.Z, dt, 2); return; }
             switch (Order.Gait)
@@ -194,6 +203,13 @@ namespace LongNight.Rules
                 case Gait.Press: if (p != null) LeanOn(p, dt); break;
                 case Gait.Strike: if (p != null) CloseIn(p, dt); break;
             }
+        }
+
+        private void Drag(Prey? p, double dt)
+        {
+            bool stands = World.Now < _spentAt + (_spentUntil - _spentAt) * SpentStands || Order.Gait == Gait.Hold || Order.Gait == Gait.Press || Order.Gait == Gait.Strike;
+            if (!stands && !Walk(Order.X, Order.Z, Nature.Creep * SpentPace, 0.4, dt)) { Play("creep"); return; }
+            Play("spent"); if (p != null) Face(p.X, p.Z, dt, 1.2);
         }
 
         private void GoTo(double x, double z, double speed, double stop, Prey? look, double dt)
@@ -275,7 +291,7 @@ namespace LongNight.Rules
         /// <summary>A shade is gone, and stands somewhere else a moment later. False when there is no such place.</summary>
         internal bool GoOut(double x, double z)
         {
-            if (Now != State.Free || Kind != FiendKind.Murmur) return false;
+            if (Now != State.Free || Kind != FiendKind.Murmur || IsSpent) return false;
             double d = GameMath.Distance(X, Z, x, z), k = d > OutFar ? OutFar / d : 1, tx = X + (x - X) * k, tz = Z + (z - Z) * k;
             if (!CanStand(tx, tz) || Pack.NearestGap(tx, tz) < OutClear) return false;
             Now = State.Out; _until = World.Now + OutTime; _outX = tx; _outZ = tz;
@@ -348,7 +364,9 @@ namespace LongNight.Rules
             if (since < m.Active) { if (m.Lunge > 0) Surge(m.Lunge / m.Active * dt); return; }
             if (since < m.Active + m.Recover * Pack.Numbers.Pause) return;
             Prey? prey = Pack.FindPrey(Order.Prey);
-            Rest(World.PackRandom.Range(0.7, 1.3) * Pack.Numbers.Pause * (prey != null && prey.Party > 1 && prey.Apart > 8 ? 0.5 : 1));
+            double spent = (Nature.IsLeader ? LeaderSpentTime : SpentTime) * Pack.Numbers.Pause;
+            _spentAt = World.Now; _spentUntil = World.Now + spent;
+            Rest(spent + World.PackRandom.Range(0.1, 0.7) * Pack.Numbers.Pause * (prey != null && prey.Party > 1 && prey.Apart > 8 ? 0.5 : 1));
         }
 
         private void Rest(double seconds) { Now = State.Free; Move = null; Blow = null; RestsUntil = World.Now + seconds; }

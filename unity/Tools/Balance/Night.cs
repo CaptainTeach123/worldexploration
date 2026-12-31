@@ -18,7 +18,7 @@ namespace LongNight.Balance
 
     /// <summary>
     /// Whole nights between bots and packs, with the real minds on the real land.
-    ///   dotnet run -c Release -- night [rounds] [step 1 to 4] [careful|careless] [walk|camp|stand] [1|2|4]
+    ///   dotnet run -c Release -- night [rounds] [step 1 to 4] [careful|careless] [walk|camp|stand] [1|2|4] [names of callings, for one alone] [unshaded]
     ///   dotnet run -c Release -- trace [step] [seed] [players] [file]     every place of everybody as text, to draw a hunt from above
     /// </summary>
     internal static class Night
@@ -133,6 +133,13 @@ namespace LongNight.Balance
                 foreach (int step in steps)
                     foreach (int players in teams)
                         Row(step, players.ToString(), Many(rounds, seed => Play(step, Teams[players], name == "careful" ? Temper.Careful : Temper.Careless, seed, stay, name == "careful" ? 3 : 7)));
+            }
+            foreach (CallingId c in Names.Callings.All)
+            {
+                if (!args.Contains(c.Name())) continue;
+                NightBot.UsesShadow = !args.Contains("unshaded");
+                Console.WriteLine($"\n{c.Name()}, alone, careful");
+                foreach (int step in steps) Row(step, c.Name().Substring(0, 4), Many(rounds, seed => Play(step, new[] { c }, Temper.Careful, seed, stay)));
             }
             if (args.Contains("apart"))
             {

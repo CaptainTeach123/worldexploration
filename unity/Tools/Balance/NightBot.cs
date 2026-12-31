@@ -91,6 +91,7 @@ namespace LongNight.Balance
                 double score = d + off * 0.4 - (1 - (e.Health ?? 1)) * 1.2 - (Moves.TryGet(e.Animation, out _) ? 0.6 : 0);
                 if (d < 16 && score < best) { best = score; foe = e; }
             }
+            if (Calling == CallingId.Professor && Darken(me, now)) return;
             Heal(me, foe.Id == 0 ? 99 : GameMath.Distance(foe.X, foe.Z, me.X, me.Z), now);
             if (AnswerBlows(me)) return;
             if (Raise(me, foe)) return;
@@ -119,6 +120,21 @@ namespace LongNight.Balance
             if (Stay == Stay.Walks && dist > 6) { GoOn(me, friend, apart, yaw); return; }
             Act(yaw);
         }
+
+        /// <summary>Becomes the shadow while two or more are close and there is health to pay with, and lets go of it in time.</summary>
+        private bool Darken(Body me, double now)
+        {
+            if (!UsesShadow) return false;
+            if (me.Action == ActionId.TurnShadow || me.Action == ActionId.TurnLight) { Act(me.Yaw); return true; }
+            SelfState s = _now!.Self; bool isDark = s.Aura == AuraKind.Shadow; if (isDark) Dark += Simulation.Step;
+            if (now < _nextTurn || s.AuraWait > 0) return false;
+            int close = 0; foreach (EntityState e in _now.Entities) if (FiendNature.KindOf(e.Kind) != null && e.Animation != "burn" && !e.Animation.StartsWith("dead") && GameMath.Distance(e.X, e.Z, me.X, me.Z) < 6) close++;
+            if (isDark ? close > 0 && s.Health > 26 : close < 2 || s.Health < 45) return false;
+            _nextTurn = now + 1; Say(new AuraMessage(isDark ? AuraKind.Mending : AuraKind.Shadow)); Act(me.Yaw); return true;
+        }
+        private double _nextTurn;
+        public static bool UsesShadow = true;
+        public double Dark { get; private set; }
 
         private bool AnswerBlows(Body me)
         {
