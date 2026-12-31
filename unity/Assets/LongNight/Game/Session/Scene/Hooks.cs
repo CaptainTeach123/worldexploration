@@ -45,23 +45,26 @@ namespace LongNight.Session
             return GameMath.Heading(best.Pose.X + best.VelocityX * time - at.X, best.Pose.Z + best.VelocityZ * time - at.Z);
         }
 
-        /// <summary>Whom a hook that flies along a yaw would meet first if everybody stood still, or null.</summary>
+        private static readonly Crowd InLine = new Crowd(Hooking.Quarry);
+        private static readonly Body Shoots = new Body();
+
+        /// <summary>Whom a hook that flies along a yaw would meet first if everybody stood still, or null. It flies as the real one does, up and down with the ground.</summary>
         public static Remote? Meets(Dictionary<int, Remote> remotes, in DrawnPose at, double yaw, IPhysics physics)
         {
-            double s = StableMath.Sin(yaw), c = StableMath.Cos(yaw), nearest = Hooking.Reach;
-            Remote? first = null;
+            double s = StableMath.Sin(yaw), c = StableMath.Cos(yaw);
+            InLine.Clear();
             foreach (KeyValuePair<int, Remote> pair in remotes)
             {
                 Remote r = pair.Value;
                 if (!Targets.IsFoe(r.State.Kind) || !Throng.IsSolid(r.State)) continue;
                 double dx = r.Pose.X - at.X, dz = r.Pose.Z - at.Z, along = dx * s + dz * c, aside = dx * c - dz * s;
                 double radius = FiendNature.KindOf(r.State.Kind) is FiendKind kind ? FiendNature.Of(kind).Radius : Species.Of(Targets.CreatureOf(r.State.Kind)).Radius, wide = radius + Hooking.Width;
-                if (along <= 0 || Math.Abs(aside) >= wide) continue;
-                double meets = Math.Max(0, along - Math.Sqrt(wide * wide - aside * aside));
-                if (meets >= nearest || !Grapple.IsOpen(physics, at.X + s * meets, at.Y + 1.2, at.Z + c * meets, r.Pose.X, r.Pose.Z, radius)) continue;
-                nearest = meets; first = r;
+                if (along <= 0 || along - wide > Hooking.Reach || Math.Abs(aside) >= wide) continue;
+                InLine.Add(new Bulk { Id = pair.Key, X = r.Pose.X, Z = r.Pose.Z, Radius = radius });
             }
-            return first != null && physics.Raycast(at.X, at.Y + 1.2, at.Z, s, 0, c, nearest) >= nearest - 1e-6 ? first : null;
+            if (InLine.Count == 0) return null;
+            Shoots.X = at.X; Shoots.Y = at.Y; Shoots.Z = at.Z;
+            return remotes.TryGetValue(Grapple.Foretell(Shoots, yaw, physics, InLine), out Remote? first) ? first : null;
         }
     }
 }

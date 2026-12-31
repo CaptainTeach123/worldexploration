@@ -107,6 +107,22 @@ namespace LongNight.Motion.Tests
             }
         }
 
+        /// <summary>The sheath lags behind whoever gets up. The blade in it has to lag with it, and neither goes into the earth.</summary>
+        [Test]
+        public void TheBladeStaysInItsSheathOnTheWayUp()
+        {
+            foreach (string kind in new[] { "veteran", "soldier" }) foreach (string weapon in new[] { "rapier", "sword", "knife" }) foreach (string fall in new[] { "", "hurt 0.9@180, ", "hurt 0.9@0, ", "hurt 0.9@90, " }) foreach (string rise in new[] { "down 3, wait 1.5", "down 3, act revive 1.5", "down 3, go 5.7@0 1.5", "down 3, act drag 1, wait 1", "thrown 1.2, wait 1.5", "dead 4" })
+            {
+                float open = 0, off = 0, low = 9; int all = 0; new Stage(kind, weapon).Run("wait 1, " + fall + rise, 1 / 60f, s =>
+                {
+                    var h = (Humanoid)s.Figure; if (!h.Sheath.Shown || h.Weapon.Loose) return; all++;
+                    open = Math.Max(open, Turn.Angle(h.Weapon.Turn * Quaternion.Conjugate(h.Sheath.Turn)).Length() * 180 / Turn.Pi); off = Math.Max(off, (h.Weapon.Place - h.Sheath.Place).Length());
+                    low = Math.Min(low, h.Sheath.Place.Y + Vector3.Transform(Vector3.UnitY, h.Sheath.Turn).Y * Arsenal.GripOf(weapon)!.Tip * h.Stature / 1.86f);
+                });
+                string where = $"{kind}, {weapon}, {fall}{rise}: {open:0.0} degrees, {off * 100:0.0} cm, point {low * 100:0} cm above the ground"; Assert.That(all, Is.GreaterThan(60), where); Assert.That(open, Is.LessThan(0.5f), where); Assert.That(off, Is.LessThan(0.005f), where); Assert.That(low, Is.GreaterThan(0), where);
+            }
+        }
+
         /// <summary>His coat stands open in front: the two edges do not hold on to each other, and a raised knee comes out between them.</summary>
         [Test]
         public void HisCoatStandsOpen()

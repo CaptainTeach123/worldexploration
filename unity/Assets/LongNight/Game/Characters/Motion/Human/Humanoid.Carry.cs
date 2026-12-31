@@ -117,7 +117,7 @@ namespace LongNight.Motion
         private (Vector3, Quaternion) Leather(Grip g, bool limp, float dt)
         {
             (Vector3 at, Quaternion turn) = Stowed(g); if (limp) at = Level(at, ref turn, g); else if (g.StowJoint == "Hips") turn = Avoid(at, turn, g, 0, dt, ref _clearSheath, ref _freshSheath); if (!limp && g.StowJoint == "Hips") at = Level(at, ref turn, g); // In a squat it swings up behind, and does not stand in the earth.
-            if (g.StowJoint == "Hips") turn = BesideLegs(g, at, turn, limp, dt);
+            if (g.StowJoint == "Hips") { turn = BesideLegs(g, at, turn, limp, dt); at = Level(at, ref turn, g); _liesNow = turn; } // It may lag behind on the way up, but not through the earth, from which the blade in it is kept too.
             SheathName = g.Name switch { "sword" => "scabbard", "rapier" => "rapier_sheath", "knife" => "knife_sheath", "axe" => "axe_loop", "crossbow" => "bow_loop", _ => "" }; Sheath = new Held { Shown = SheathName.Length > 0, Place = at, Turn = turn };
             if (g.StowJoint != "Hips") { Quaternion chest = Upper(); Strap = new Held { Shown = true, Turn = chest, Place = _s.P[_chest] - Vector3.Transform(_rig.Joints[_chest].Position, chest) }; }
             return (at, turn);

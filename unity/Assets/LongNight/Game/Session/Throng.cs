@@ -54,7 +54,7 @@ namespace LongNight.Session
                 FiendKind? kind = isBeast ? null : FiendNature.KindOf(e.Kind);
                 if (!isBeast && kind == null) continue;
                 double dx = e.X - b.X, dz = e.Z - b.Z, d2 = dx * dx + dz * dz;
-                if (d2 > sight * sight || !IsSolid(e) || !Bodies.AreLevel(e.Y, b.Y)) continue;
+                if (d2 > sight * sight || !IsSolid(e)) continue;
                 var f = new Bulk { Id = e.Id, X = e.X, Z = e.Z, Presses = e.Animation == "press" };
                 if (kind is FiendKind k) { FiendNature n = FiendNature.Of(k); f.Radius = n.Radius; f.Weight = n.Weight; }
                 else { f.Radius = Species.Of(Targets.CreatureOf(e.Kind)).Radius; f.Weight = Bodies.Great; }
@@ -65,7 +65,8 @@ namespace LongNight.Session
                 }
                 if (e.Animation == "thrown" || e.Animation == "stumble") _thrown.Add(e.Id);
                 Quarry?.Add(f);
-                if (d2 > reach * reach) continue;
+                // Only a touch asks who is level with him. The hook follows the ground, and the server lets it take hold of whoever stands higher or lower.
+                if (d2 > reach * reach || !Bodies.AreLevel(e.Y, b.Y)) continue;
                 Ahead.Add(f);
             }
         }

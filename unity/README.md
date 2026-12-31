@@ -163,7 +163,7 @@ Any scene with a world in it gets the game by itself (`GameRoot.Appear`): camera
 |---|---|
 | `Game/Interface/Logic/Pack` | No engine. `PackSheet` sorts what is carried onto shelves, `PackWords` says what a thing does with numbers asked of the rules, `PackDeeds` lists what can be done with it and why not, `Arsenal` gives the dots by which two weapons are compared, `BeltPlaces` is the belt as the player has laid it out |
 | `Game/Interface/Pack` | `PackPage` with `PackBody` (figure, gauges, worn trophies), `PackSlot` and `PackAbout` (the chosen thing and what can be done with it) |
-| `Resources/LongNight/Interface/Figures` | The five callings as pictures of 512 by 1024, rendered from the game's own bodies while they stand at rest |
+| `Resources/LongNight/Interface/Figures` | The six callings as pictures of 512 by 1024, rendered from the game's own bodies while they stand at rest |
 
 - E, X on a gamepad, or a double click does the first thing at once. Giving away needs its button. The number keys put what is chosen on that place of the belt.
 - The belt is kept in `profile.json` under `belt`, one for all characters. The server knows nothing of it.

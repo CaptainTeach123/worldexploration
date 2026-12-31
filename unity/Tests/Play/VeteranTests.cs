@@ -145,6 +145,53 @@ namespace LongNight.Play.Tests
             Assert.That(hauls, Is.GreaterThan(5)); Assert.That(ninety, Is.LessThan(usual)); Assert.That(most, Is.LessThan(worst));
         }
 
+        /// <summary>
+        /// Uphill and downhill. The hook follows the ground, so it takes hold of whoever stands some metres higher or lower.
+        /// His screen knows it as soon as he does, and the ring has promised it.
+        /// </summary>
+        [TestCase(0), TestCase(1), TestCase(3)]
+        public void OnASlopeItIsForetoldToo(int delay)
+        {
+            const double Far = 10.5; int up = 0, down = 0;
+            foreach ((GroundPoint at, double yaw, double rise) in Slopes(new WorldMap(), Far))
+                foreach (EntityKind kind in new[] { EntityKind.Ribling, EntityKind.Warden })
+                {
+                    Table own = Table.Sit(delay); own.His.Send(new DevMessage("tp", at.X, at.Z)); own.Play(1.2);
+                    double x = own.P.Body.X + Math.Sin(yaw) * Far, z = own.P.Body.Z + Math.Cos(yaw) * Far; int id; Action stand = () => { };
+                    if (kind == EntityKind.Ribling) { Fiend f = own.Small(FiendKind.Ribling, Far); f.PutAt(x, z, yaw + Math.PI, 60); id = f.Id; }
+                    else { Beast b = own.Beast(CreatureKind.Warden, Far); id = b.Id; stand = () => { own.Hold(b, 0); b.PutAt(x, z); }; }
+                    own.Play(0.8, stand); own.Forget();
+                    string where = $"{delay * 66} ms, {kind}, {rise:+0.0;-0.0} m, at {at.X:F0}, {at.Z:F0}"; double off = own.His.Physics.GroundHeight(x, z) - own.P.Body.Y;
+                    Assert.That(Math.Abs(off), Is.GreaterThan(2.5), where); if (off > 0) up++; else down++;
+                    Assert.That(Hooks.Meets(own.His.Remotes, own.His.View, yaw, own.His.Physics)?.Id, Is.EqualTo(id), where + ": the ring");
+                    own.His.Send(new HookMessage(yaw)); int here = 0, there = 0; own.Play(1.6, () => { stand(); if (here == 0) here = own.His.Body!.HookHolds; if (there == 0) there = own.P.Body.HookHolds; });
+                    TestContext.Out.WriteLine($"{where}: worst correction {own.Worst * 100:F1} cm");
+                    Assert.That((here, there), Is.EqualTo((id, id)), where); Assert.That(own.Worst, Is.LessThan(0.35), where);
+                }
+            Assert.That((up, down), Is.EqualTo((4, 4)));
+        }
+
+        /// <summary>Two steep places uphill and two downhill beside the road, over ground on which the hook flies free.</summary>
+        private static List<(GroundPoint At, double Yaw, double Rise)> Slopes(WorldMap map, double far)
+        {
+            var found = new List<(GroundPoint, double, double)>(); var ground = new PlainPhysics(map); int up = 0, down = 0;
+            for (double along = 6300; along < 9000 && up + down < 4; along += 22)
+            {
+                RoadPoint p = map.Terrain.Road.At(along);
+                foreach (double side in new[] { -11.0, 11 })
+                {
+                    double x = p.X - p.DirectionZ * side, z = p.Z + p.DirectionX * side; ground.Focus(new[] { new GroundPoint(x, z) }); if (ground.IsBlocked(x, z, 0.6)) continue; double y = ground.GroundHeight(x, z);
+                    for (int i = 0; i < 16; i++)
+                    {
+                        double yaw = i * Math.PI / 8, s = Math.Sin(yaw), c = Math.Cos(yaw), rise = ground.GroundHeight(x + s * far, z + c * far) - y; if (Math.Abs(rise) < 2.7 || Math.Abs(rise) > 4 || (rise > 0 ? up : down) == 2) continue;
+                        bool free = !ground.IsBlocked(x + s * far, z + c * far, 1.2); double before = y; for (double d = 0.5; d <= far && free; d += 0.5) { double h = ground.GroundHeight(x + s * d, z + c * d); free = Math.Abs(h - before) < 0.18 && !ground.IsBlocked(x + s * d, z + c * d, 0.5) && ground.Raycast(x + s * (d - 0.5), before + 1.2, z + c * (d - 0.5), s, 0, c, 0.5) >= 0.5; before = h; }
+                        if (!free) continue; if (rise > 0) up++; else down++; found.Add((new GroundPoint(x, z), yaw, rise)); break;
+                    }
+                }
+            }
+            return found;
+        }
+
         [TestCase(0), TestCase(3), TestCase(6)]
         public void ADodgeLetsGoInTheSameFrame(int delay)
         {

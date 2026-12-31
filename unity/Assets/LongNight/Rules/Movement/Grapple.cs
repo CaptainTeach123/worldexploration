@@ -42,15 +42,23 @@ namespace LongNight.Rules
         /// <param name="came">Metres that the body has just moved.</param>
         internal static void Step(Body b, IPhysics physics, Crowd? foes, double came)
         {
-            if (b.Action == ActionId.Hook && b.ActionTime >= Hooking.Leaves && b.ActionTime - Dt < Hooking.Leaves)
-            {
-                b.HookX = b.X; b.HookY = b.Y + Arm; b.HookZ = b.Z; b.HookYaw = b.Yaw; b.HookOut = 1e-6; b.HookHolds = 0;
-            }
+            if (b.Action == ActionId.Hook && b.ActionTime >= Hooking.Leaves && b.ActionTime - Dt < Hooking.Leaves) LeaveArm(b, b.Yaw);
             if (b.HookOut <= 0 && b.HookHolds == 0) return;
             if (b.Action == ActionId.Stagger || b.Action == ActionId.Drag || b.Action == ActionId.Down || b.Action == ActionId.Dead) { LetGo(b); return; }
             if (b.HookHolds == 0) Fly(b, physics, foes);
             if (b.HookHolds != 0) Hold(b, physics, foes, came);
         }
+
+        /// <summary>The whole flight at once, if everybody stood still. The body needs only a place.</summary>
+        /// <returns>The id of whoever would be caught, or 0.</returns>
+        public static int Foretell(Body b, double yaw, IPhysics physics, Crowd foes)
+        {
+            LeaveArm(b, yaw);
+            while (b.HookOut > 0 && b.HookHolds == 0) Fly(b, physics, foes);
+            return b.HookHolds;
+        }
+
+        private static void LeaveArm(Body b, double yaw) { b.HookX = b.X; b.HookY = b.Y + Arm; b.HookZ = b.Z; b.HookYaw = yaw; b.HookOut = 1e-6; b.HookHolds = 0; }
 
         private static void Fly(Body b, IPhysics physics, Crowd? foes)
         {

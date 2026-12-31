@@ -33,6 +33,7 @@
 - **The Veteran has not been seen in Unity.** His body, his fencing and his launcher were looked at in still pictures of our own renderer. The chain, its sparks, the hook in flight, his sounds and the words on the screen are untried.
 - **The chain of the Veteran has not been seen in Unity.** It is one skinned mesh with a bone for each piece of two links. How the pieces lie was tested and drawn in still pictures of our own renderer. For a borrowed body `Chains` still draws a plain grapnel.
 - **His claws brush the cross of the hilt** by two centimetres for a frame or two when he gets up from one knee. Otherwise neither launcher nor claws were found in the weapon at his hip, and no blade goes through the iron while he winds.
+- **An axe on the back leaves its loop** for a sixth of a second when somebody gets up from lying on the back. The axe is kept out of the earth, and the loop is not.
 - **In a hard run the front edges of his coat crumple,** and there cloth and lining still pass through each other in small folds.
 - **The lamp at the belt of the Veteran lies on his thigh in a lunge** and swings ahead when he stops, because the raised leg pushes it up.
 - **The drum of the launcher does not turn.** The crank does, with his fist on it.
