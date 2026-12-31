@@ -55,6 +55,15 @@ namespace LongNight.Contracts
     {
         /// <summary>Where the chain leaves the launcher, in the space of the scene. False for whoever has none.</summary>
         bool TryMuzzle(out Vector3 muzzle);
+        /// <summary>The iron that belongs to this body and leaves it. False for a borrowed one, whose hook is drawn plainly.</summary>
+        bool TryIron(out HookIron iron);
+    }
+
+    /// <summary>The grapnel, with its claws along +Y, and one piece of chain, two links long, along +Y as well. How they are hung together is in LongNight.Session.Hooks.</summary>
+    public struct HookIron
+    {
+        public Mesh grapnel, piece;
+        public Material[] grapnelSkin, pieceSkin;
     }
 
     /// <summary>Optional. A demon, which can go out like a candle and whose eyes shine by themselves.</summary>

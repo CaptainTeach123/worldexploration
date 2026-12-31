@@ -706,6 +706,87 @@ namespace LongNight.Rules.Tests
             Assert.That(q.IsUp, Is.False, "the chain is still in pieces");
         }
 
+        // --- The hook and the demons as they are: spent after a blow, gone like a candle, thrown, and many ---
+
+        /// <summary>One strikes, and is hooked when its blow has just landed. Nobody else may strike any sooner because of that.</summary>
+        [TestCase(FiendKind.Ribling), TestCase(FiendKind.Murmur)]
+        public void OneThatHasStruckIsFetchedAndKeepsItsTurn(FiendKind kind)
+        {
+            (double Ends, bool Caught) Play(bool shoots)
+            {
+                Scene t = Road(); Fiend f = t.Put(kind, (0, 2))[0]; f.Order = new Order { Gait = Gait.Strike, Prey = t.P.Id };
+                for (int i = 0; i < 400 && f.Blow?.HasLanded != true; i++) { t.P.Health = 100; t.Tick(); }
+                Assert.That(t.S.Turns.On(t.P.Id), Is.EqualTo(1), "it keeps its turn"); f.PutAt(t.P.Body.X, t.P.Body.Z + 7, Math.PI, f.Health);
+                f.Order = new Order { Gait = Gait.Hold, Prey = t.P.Id }; t.P.Body.Begin(ActionId.Move); double from = t.S.Now, ends = 99; bool caught = false; if (shoots) t.Shoot();
+                for (int i = 0; i < 90; i++) { t.P.Health = 100; t.Tick(); caught |= t.P.Body.HookHolds == f.Id; if (ends == 99 && t.S.Turns.On(t.P.Id) == 0) ends = t.S.Now - from; }
+                return (ends, caught);
+            }
+            (double ends, bool caught) = Play(true); Assert.That(caught); Assert.That(ends, Is.InRange(1, 2)); Assert.That(ends, Is.EqualTo(Play(false).Ends).Within(0.05));
+        }
+
+        /// <summary>One that hangs its head is fetched like any other, and from nearby it is still spent when it gets up.</summary>
+        [TestCase(FiendKind.Ribling), TestCase(FiendKind.Murmur)]
+        public void OneThatIsSpentIsFetchedAndIsStillSpent(FiendKind kind)
+        {
+            Scene t = Road(); Fiend f = t.Put(kind, (0, 2))[0]; f.Order = new Order { Gait = Gait.Strike, Prey = t.P.Id };
+            for (int i = 0; i < 400 && !f.IsSpent; i++) { t.P.Health = 100; t.Tick(); }
+            Assert.That(f.IsSpent); f.PutAt(t.P.Body.X, t.P.Body.Z + 3.2, Math.PI, f.Health); t.P.Body.Begin(ActionId.Move); Assert.That(t.Catches());
+            for (int i = 0; i < 60 && !f.IsFree; i++) t.Tick();
+            Assert.That(f.IsSpent); Assert.That(t.Far(f), Is.LessThan(Rapier.Light.Reach)); for (int i = 0; i < 10; i++) { t.Tick(); Assert.That(f.IsWindingUp, Is.False, "he has time for a thrust"); }
+        }
+
+        /// <summary>A shade that has gone out is nowhere, so the hook meets nothing. One that is only just going is caught, and stays.</summary>
+        [Test]
+        public void AShadeThatHasGoneOutIsMissedAndOneThatIsJustGoingIsHeld()
+        {
+            Scene t = Road(); Fiend f = t.Put(FiendKind.Murmur, (0, 8))[0]; t.Shoot(); t.Run(Hooking.Leaves - 0.05); Assert.That(f.GoOut(f.X + 3, f.Z)); double health = f.Health;
+            for (int i = 0; i < 24; i++) { t.Tick(); Assert.That(t.P.Body.HookHolds, Is.Zero); }
+            Assert.That(f.Health, Is.EqualTo(health)); t.Run(0.4); Assert.That(f.Now, Is.EqualTo(Fiend.State.Free));
+            Assert.That(t.P.SpellReadyAt - t.S.Now, Is.LessThan(Hooking.WaitMissed), "and it is ready as soon as after any miss");
+            t = Road(); f = t.Put(FiendKind.Murmur, (0, 4))[0]; t.Shoot(); for (int i = 0; i < 30 && t.P.Body.HookOut < 2.2; i++) t.Tick(); Assert.That(f.GoOut(f.X + 3, f.Z)); t.Tick(); t.Tick();
+            Assert.That(t.P.Body.HookHolds, Is.EqualTo(f.Id)); t.Run(0.35); Assert.That(f.Animation, Is.EqualTo("thrown")); Assert.That(t.Far(f), Is.EqualTo(Hooking.Before).Within(0.2)); Assert.That(f.X, Is.EqualTo(t.P.Body.X).Within(0.2), "and not where it meant to go");
+        }
+
+        /// <summary>It is dragged as it lies. It neither gets up on the way nor falls a second time, and it can be slain on the chain.</summary>
+        [TestCase(FiendKind.Ribling), TestCase(FiendKind.Murmur)]
+        public void OneThatLiesThrownIsDraggedAsItLies(FiendKind kind)
+        {
+            Scene t = Road(); Fiend f = t.Put(kind, (0, 6))[0]; ((IFoe)f).Suffer(1, t.P, 0.9, HarmKind.Stroke); t.Tick(); Assert.That(f.Animation, Is.EqualTo("thrown")); double fell = f.AnimationStart;
+            Assert.That(t.Catches()); while (t.P.Body.HookHolds != 0) { t.Tick(); Assert.That((f.Animation, f.AnimationStart), Is.EqualTo(("thrown", fell))); }
+            Assert.That(t.Far(f), Is.EqualTo(Hooking.Before).Within(0.15)); for (int i = 0; i < 12; i++) { t.Tick(); Assert.That(f.Animation, Is.EqualTo("thrown"), "off its feet for half a second"); }
+            t.Run(0.6); Assert.That(f.Now, Is.EqualTo(Fiend.State.Free));
+            f.PutAt(t.P.Body.X, t.P.Body.Z + 7, 0, 60); t.P.SpellReadyAt = 0; Assert.That(t.Catches()); t.Tick(); ((IFoe)f).Suffer(200, t.P, 0.2, HarmKind.Stroke); t.Run(0.2);
+            Assert.That(t.S.Fiends, Is.Empty); Assert.That(t.P.Body.HookHolds, Is.Zero); Assert.That(t.Hook, Is.Null);
+        }
+
+        /// <summary>Shades wade, and were out of reach for the hook in the river. Nobody is ever pulled into it, see above.</summary>
+        [Test]
+        public void AShadeThatWadesIsDrawnOutOfTheRiver()
+        {
+            Scene t = Road(); Body b = t.P.Body; t.Ground.Pond = (b.X - 4, b.Z + 4, b.X + 4, b.Z + 10); Fiend f = t.Put(FiendKind.Murmur, (0, 8))[0];
+            Assert.That(t.Catches()); t.Run(0.7); Assert.That(t.Far(f), Is.EqualTo(Hooking.Before).Within(0.2));
+        }
+
+        [Test]
+        public void ASpentReeveComesTwoMetresAndIsStillSpent()
+        {
+            Scene t = Road(); Fiend f = t.Put(FiendKind.Reeve, (0, 3))[0]; f.Order = new Order { Gait = Gait.Strike, Prey = t.P.Id };
+            for (int i = 0; i < 600 && !f.IsSpent; i++) { t.P.Health = 100; t.Tick(); }
+            Assert.That(f.IsSpent); f.PutAt(t.P.Body.X, t.P.Body.Z + 6, 0, f.Health); f.Order = new Order { Gait = Gait.Hold, Prey = t.P.Id };
+            Assert.That(t.Catches()); Assert.That(f.IsSpent); t.Run(0.4); Assert.That(t.Far(f), Is.EqualTo(4).Within(0.2)); Assert.That(f.Now, Is.EqualTo(Fiend.State.Free));
+        }
+
+        /// <summary>More are near than find room in the crowd that touches somebody. The hook still takes the one at which it was shot.</summary>
+        [TestCase(24), TestCase(80), TestCase(200)]
+        public void InASwarmItTakesTheOneAtWhichItWasShot(int many)
+        {
+            Scene t = Road(); var at = new List<(double, double)>();
+            for (int i = 0; i < many - 1; i++) { double a = 0.35 + (2 * Math.PI - 0.7) * (i % 25) / 24, r = 4 + i / 25 * 1.05; at.Add((Math.Sin(a) * r, Math.Cos(a) * r)); }
+            at.Add((0, 11.5)); Fiend[] all = t.Put(FiendKind.Ribling, at.ToArray()); Assert.That(all.Length, Is.EqualTo(many));
+            Assert.That(t.Catches()); Assert.That(t.P.Body.HookHolds, Is.EqualTo(all[many - 1].Id)); t.Run(0.5); Assert.That(t.Far(all[many - 1]), Is.LessThan(2.2));
+            foreach (Fiend f in all) Assert.That(double.IsFinite(f.X + f.Z) && t.Far(f) < 20);
+        }
+
         [Test]
         public void AWholePackIsFoughtWithItAndTheSameSeedGivesTheSameFight()
         {

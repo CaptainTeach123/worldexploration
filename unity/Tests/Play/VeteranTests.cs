@@ -261,6 +261,16 @@ namespace LongNight.Play.Tests
             Assert.That(t.Other.WhyNotHook(), Does.Contain("no hook")); t.Other.Send(new HookMessage(0)); Assert.That(t.Other.Body!.Action, Is.EqualTo(ActionId.Move));
         }
 
+        /// <summary>Sixty stand within its reach. Here and on the server it takes hold of the same one, and nothing is set right afterwards.</summary>
+        [TestCase(0), TestCase(3)]
+        public void InASwarmItIsForetoldWhomItTakes(int delay)
+        {
+            Table t = Table.Sit(delay); Fiend last = null!;
+            for (int i = 0; i < 60; i++) { last = t.Small(FiendKind.Ribling, 11); if (i < 59) { double a = 0.4 + 5.4 * (i % 20) / 19, r = 5 + i / 20 * 2; last.PutAt(t.P.Body.X + Math.Sin(a) * r, t.P.Body.Z + Math.Cos(a) * r, 0, 60); } }
+            t.Play(0.6); t.Forget(); t.His.Send(new HookMessage(0)); int here = 0, there = 0; t.Play(1.2, () => { if (here == 0) here = t.His.Body!.HookHolds; if (there == 0) there = t.P.Body.HookHolds; });
+            Assert.That((here, there), Is.EqualTo((last.Id, last.Id))); Assert.That(t.Worst, Is.LessThan(0.35));
+        }
+
         [Test]
         public void AChainSagsWhileItIsSlackAndGoesTaut()
         {
@@ -268,6 +278,26 @@ namespace LongNight.Play.Tests
             foreach (double tension in new[] { 0.0, 0.5, 1 })
                 foreach (double part in new[] { 0.0, 1 }) { (double down, double aside) = Hooks.Hangs(part, 9, tension, 0.3); Assert.That(Math.Abs(down) + Math.Abs(aside), Is.LessThan(1e-9), "it hangs between its ends"); }
             Assert.That(Hooks.Hangs(0.5, 9, 0, 2).Down, Is.GreaterThan(0.5)); Assert.That(Math.Abs(Hooks.Hangs(0.5, 9, 1, 2).Down), Is.LessThan(0.01));
+        }
+
+        [Test]
+        public void TheChainHangsInTheRingOfTheGrapnelAndComesOutOfTheBarrel()
+        {
+            var laid = new Hooks.Laid[Hooks.MostPieces]; var from = new System.Numerics.Vector3(3, 1.3f, -8); System.Numerics.Vector3 Up(Hooks.Laid l) => System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitY, l.Turn);
+            foreach (float tension in new[] { 0f, 0.4f, 1 })
+                for (float length = 0; length < 14.5f; length += 0.37f)
+                    foreach (float turn in new[] { 0f, 1.1f, 3.14159f, 4.6f })
+                    {
+                        string where = $"{length:0.00} m out, {tension} taut, {turn}"; var way = new System.Numerics.Vector3((float)Math.Sin(turn), 0, (float)Math.Cos(turn)); var head = from + way * length - System.Numerics.Vector3.UnitY * Math.Min(length * 0.1f, 0.5f);
+                        Hooks.Laid claws = Hooks.Grapnel(from, head, way, tension, 0.2); Assert.That((claws.At - head).Length(), Is.LessThan(Hooks.Claws), where); Assert.That(System.Numerics.Vector3.Dot(Up(claws), way), Is.GreaterThan(0.7), where + ": its claws look ahead");
+                        if (length == 0) Assert.That((claws.At - from).Length(), Is.LessThan(1e-4), "at rest it sits in the muzzle");
+                        int count = Hooks.Lay(from, claws, tension, 0.2, laid); if (length < 0.2f) { Assert.That(count, Is.LessThan(3), where); continue; }
+                        Assert.That(count, Is.InRange(1, Hooks.MostPieces - 1), where); Assert.That((laid[0].At - (claws.At - Up(claws) * Hooks.Ring)).Length(), Is.LessThan(1e-3), where + ": the first link goes through the ring");
+                        for (int i = 1; i < count; i++) Assert.That((laid[i].At - laid[i - 1].At).Length(), Is.EqualTo(Hooks.Pitch).Within(0.012), where + ": links neither part nor slide through one another");
+                        for (int i = 0; i < count; i++) Assert.That(Math.Abs(laid[i].Turn.Length() - 1), Is.LessThan(1e-3), where);
+                        System.Numerics.Vector3 last = laid[count - 1].At; Assert.That((last - from).Length(), Is.LessThan(Hooks.Pitch * 1.5f), where + ": the last one is in the barrel");
+                        if (count > 1) Assert.That((last + Up(laid[count - 1]) * Hooks.Pitch - from).Length(), Is.LessThan(Hooks.Pitch * 1.2f), where);
+                    }
         }
 
         [Test]

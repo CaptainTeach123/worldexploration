@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using LongNight.Contracts;
 using LongNight.Rules;
 using LongNight.Session;
 using LongNight.View;
@@ -9,7 +10,8 @@ namespace LongNight.Play
 {
     /// <summary>
     /// The hooks of the Veterans and the chains behind them. A chain is slack while the hook flies, goes taut when it has hold of
-    /// somebody, and runs back on to its drum afterwards. The player's own is drawn from the prediction, and so at once.
+    /// somebody, and runs back on to its drum afterwards. A body with a launcher of its
+    /// own has a grapnel and a chain of its own too. For a borrowed one both are turned here, plainly. The player's own is drawn from the prediction, and so at once.
     /// </summary>
     internal sealed class Chains
     {
@@ -26,13 +28,19 @@ namespace LongNight.Play
         private readonly InputReader _input;
         private readonly Material? _iron;
         private readonly Vector3[] _ring = new Vector3[PerLink], _out = new Vector3[PerLink];
-        private static Mesh? s_grapnel;
+        private static Mesh? s_grapnel, s_pieces, s_pieceOf;
+        private readonly Hooks.Laid[] _laid = new Hooks.Laid[Hooks.MostPieces];
 
         private sealed class Chain
         {
             public GameObject Links = null!, Hook = null!;
-            public Mesh Mesh = null!;
+            /// <summary>For the plain one: all links in one mesh, whose corners are laid anew in every frame.</summary>
+            public Mesh? Mesh;
             public Vector3[] Points = null!, Normals = null!;
+            /// <summary>For his own: a bone for each piece, so that the graphics card moves the corners.</summary>
+            public Transform[]? Pieces;
+            public SkinnedMeshRenderer Skin = null!;
+            public int Laid;
             public Vector3 Head, From, Way = Vector3.forward;
             public int Holds, Seen;
             /// <summary>Seconds since it left the arm or bit, how taut it is, and what is left of its way back.</summary>
@@ -85,7 +93,7 @@ namespace LongNight.Play
 
             void Show(int id, Actor of, bool isOut, Vector3 at, Vector3 way, int holds, bool isOwn, float time)
             {
-                if (!_chains.TryGetValue(id, out Chain? c)) { if (!isOut) return; _chains[id] = c = Make(); c.Head = of.Muzzle(0); c.Way = way; }
+                if (!_chains.TryGetValue(id, out Chain? c)) { if (!isOut) return; _chains[id] = c = of.TryIron(out HookIron iron) ? Make(iron) : Make(); c.Head = of.Muzzle(0); c.Way = way; }
                 c.Seen = Time.frameCount; c.Age += time; c.From = of.Muzzle(Quaternion.LookRotation(way).eulerAngles.y);
                 if (isOut)
                 {
@@ -96,7 +104,7 @@ namespace LongNight.Play
                 }
                 else { c.Returns -= time; c.Holds = 0; c.Head = Vector3.Lerp(c.From, c.Head, Mathf.Clamp01(c.Returns / Back)); }
                 c.Taut = Mathf.MoveTowards(c.Taut, c.Holds != 0 ? 1 : 0, time * (c.Holds != 0 ? 14 : 5));
-                Lay(c);
+                if (c.Pieces != null) LayPieces(c, c.Pieces); else Lay(c, c.Mesh!);
                 // The drum is heard for as long as it turns.
                 if (c.Holds == 0 || c.Taut < 1) _stage.Sound.Loop(-4000 - id, "gear_rattle", c.From, 0.5f, isOut ? 1.7f : 1.35f);
             }
@@ -120,7 +128,7 @@ namespace LongNight.Play
         // --- The shape of it ---
 
         /// <summary>Puts one link after the other along the chain, each turned by a right angle against the last.</summary>
-        private void Lay(Chain c)
+        private void Lay(Chain c, Mesh mesh)
         {
             Vector3 line = c.Head - c.From; float length = line.magnitude;
             Vector3 way = length > 0.01f ? line / length : c.Way, side = Vector3.Cross(Vector3.up, way).normalized;
@@ -135,10 +143,65 @@ namespace LongNight.Play
                 for (int k = 0; k < PerLink; k++) { c.Points[i * PerLink + k] = mid + turn * _ring[k]; c.Normals[i * PerLink + k] = turn * _out[k]; }
                 at = next;
             }
-            c.Mesh.SetVertices(c.Points); c.Mesh.SetNormals(c.Normals); c.Mesh.RecalculateBounds();
+            mesh.SetVertices(c.Points); mesh.SetNormals(c.Normals); mesh.RecalculateBounds();
             Vector3 end = c.Head - At(0.97f);
             c.Hook.transform.SetPositionAndRotation(c.Head, end.sqrMagnitude > 1e-6f ? Quaternion.FromToRotation(Vector3.up, end) : Quaternion.identity);
         }
+
+        // --- His own, of the meshes that belong to his body ---
+
+        private void LayPieces(Chain c, Transform[] pieces)
+        {
+            Hooks.Laid claws = Hooks.Grapnel(Plain(c.From), Plain(c.Head), Plain(c.Way), c.Taut, c.Age);
+            int count = Hooks.Lay(Plain(c.From), claws, c.Taut, c.Age, _laid);
+            c.Hook.transform.SetPositionAndRotation(Scene(claws.At), Scene(claws.Turn));
+            var bounds = new Bounds(c.From, Vector3.zero); bounds.Encapsulate(Scene(claws.At));
+            for (int i = 0; i < count; i++) { Vector3 at = Scene(_laid[i].At); bounds.Encapsulate(at); pieces[i].SetPositionAndRotation(at, Scene(_laid[i].Turn)); }
+            // Whatever is still on the drum has no size.
+            for (int i = c.Laid; i < count; i++) pieces[i].localScale = Vector3.one;
+            for (int i = count; i < c.Laid; i++) pieces[i].localScale = Vector3.zero;
+            c.Laid = count; c.Skin.enabled = count > 0;
+            // The chain itself stands at the origin of the scene and never turns, so its own space is that of the scene.
+            bounds.Expand(0.4f); c.Skin.localBounds = bounds;
+        }
+
+        private static System.Numerics.Vector3 Plain(Vector3 v) => new System.Numerics.Vector3(v.x, v.y, v.z);
+        private static Vector3 Scene(System.Numerics.Vector3 v) => new Vector3(v.X, v.Y, v.Z);
+        private static Quaternion Scene(System.Numerics.Quaternion q) => new Quaternion(q.X, q.Y, q.Z, q.W);
+
+        private Chain Make(in HookIron iron)
+        {
+            const int All = Hooks.MostPieces;
+            var c = new Chain { Returns = Back, Pieces = new Transform[All], Links = new GameObject("Chain") };
+            c.Links.transform.SetParent(_stage.Root, false); c.Links.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            for (int i = 0; i < All; i++) { Transform t = new GameObject("Piece").transform; t.SetParent(c.Links.transform, false); t.localScale = Vector3.zero; c.Pieces[i] = t; }
+            c.Skin = c.Links.AddComponent<SkinnedMeshRenderer>();
+            if (s_pieces == null || s_pieceOf != iron.piece) { s_pieceOf = iron.piece; s_pieces = Row(iron.piece, All); }
+            c.Skin.sharedMesh = s_pieces; c.Skin.bones = c.Pieces; c.Skin.quality = SkinQuality.Bone1; c.Skin.sharedMaterials = iron.pieceSkin; c.Skin.renderingLayerMask = DrawLayers.People;
+            c.Hook = Solid("Hook", iron.grapnel, iron.grapnelSkin);
+            return c;
+        }
+
+        /// <summary>The same piece again and again, each on a bone of its own. One for all chains.</summary>
+        private static Mesh Row(Mesh one, int times)
+        {
+            Vector3[] p = one.vertices, n = one.normals; Vector4[] t = one.tangents; Vector2[] u = one.uv; Color[] tint = one.colors; int corners = p.Length;
+            var weights = new BoneWeight[corners * times]; var binds = new Matrix4x4[times];
+            for (int i = 0; i < times; i++) { binds[i] = Matrix4x4.identity; for (int k = 0; k < corners; k++) weights[i * corners + k] = new BoneWeight { boneIndex0 = i, weight0 = 1 }; }
+            var m = new Mesh { name = "Chain of pieces", hideFlags = HideFlags.DontSave, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, vertices = Again(p), normals = Again(n), tangents = Again(t), uv = Again(u), colors = Again(tint), subMeshCount = one.subMeshCount };
+            for (int s = 0; s < one.subMeshCount; s++)
+            {
+                int[] part = one.GetTriangles(s), all = new int[part.Length * times];
+                for (int i = 0; i < times; i++) for (int k = 0; k < part.Length; k++) all[i * part.Length + k] = part[k] + i * corners;
+                m.SetTriangles(all, s);
+            }
+            m.boneWeights = weights; m.bindposes = binds;
+            return m;
+
+            T[] Again<T>(T[] all) { var row = new T[all.Length * times]; for (int i = 0; i < times; i++) System.Array.Copy(all, 0, row, i * all.Length, all.Length); return row; }
+        }
+
+        // --- The plain one ---
 
         private Chain Make()
         {
@@ -153,14 +216,16 @@ namespace LongNight.Play
                         triangles[t++] = a; triangles[t++] = b; triangles[t++] = d; triangles[t++] = b; triangles[t++] = e; triangles[t++] = d;
                     }
             c.Mesh.vertices = c.Points; c.Mesh.triangles = triangles;
-            c.Links = Solid("Chain", c.Mesh); c.Hook = Solid("Hook", s_grapnel != null ? s_grapnel : s_grapnel = Grapnel());
+            c.Links = Solid("Chain", c.Mesh, _iron); c.Hook = Solid("Hook", s_grapnel != null ? s_grapnel : s_grapnel = Grapnel(), _iron);
             return c;
         }
 
-        private GameObject Solid(string name, Mesh mesh)
+        private GameObject Solid(string name, Mesh mesh, params Material?[] skin)
         {
             var go = new GameObject(name); go.transform.SetParent(_stage.Root, false);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh; go.AddComponent<MeshRenderer>().sharedMaterial = _iron;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh; MeshRenderer r = go.AddComponent<MeshRenderer>(); r.sharedMaterials = skin;
+            // On the layer of whoever holds it, so that no warning on the ground climbs up a chain.
+            r.renderingLayerMask = DrawLayers.People;
             return go;
         }
 
@@ -190,7 +255,7 @@ namespace LongNight.Play
             return m;
         }
 
-        private static void End(Chain c) { Object.Destroy(c.Links); Object.Destroy(c.Hook); Object.Destroy(c.Mesh); }
+        private static void End(Chain c) { Object.Destroy(c.Links); Object.Destroy(c.Hook); if (c.Mesh != null) Object.Destroy(c.Mesh); }
 
         /// <summary>Everything goes at once, because somebody has died or the world is left.</summary>
         public void Clear()

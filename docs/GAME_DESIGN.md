@@ -68,7 +68,7 @@ He moves upright and heavily, with a slight limp: the left knee is stiff. He fen
 | Hook, great beast | Too heavy to come. It fetches him at 15 m/s, until he is there, dodges or is struck |
 | Its price | 18 breath and 5 harm. 7 s until the next shot, 3.5 when it met nothing |
 
-- **What it never does.** It pulls nothing through a wall or a gate, into hallowed ground or into water, and him neither. It passes friends, townsfolk, decoys, and shades that have gone out. It lets go when he falls, is thrown off balance, leaves or falls silent.
+- **What it never does.** It pulls nothing through a wall or a gate, into hallowed ground or into water, and him neither. A shade that wades already is drawn out. It passes friends, townsfolk, decoys, and shades that have gone out. It lets go when he falls, is thrown off balance, leaves or falls silent.
 - **Two of them may pull at one demon,** which then lies between them until one lets go.
 - **No spear and no crossbow.** The smith's page says so in place of the price.
 

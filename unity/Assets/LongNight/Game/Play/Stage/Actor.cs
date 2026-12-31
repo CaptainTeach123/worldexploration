@@ -101,6 +101,7 @@ namespace LongNight.Play
         public Vector3 Inside(float k) => _view is IShadeView v ? v.Inside(k) : Position + Vector3.up;
 
         /// <summary>Where the chain of a Veteran leaves his arm.</summary>
+        public bool TryIron(out HookIron iron) { if (_view is IHookView v) return v.TryIron(out iron); iron = default; return false; }
         public Vector3 Muzzle(float yaw) => _view is IHookView v && v.TryMuzzle(out Vector3 at) ? at : Position + Vector3.up * 1.25f + Quaternion.Euler(0, yaw, 0) * new Vector3(-0.2f, 0, 0.5f);
 
         public void Struck(Vector3 from, float strength) => (_view as IBodyView)?.Struck(from, strength);

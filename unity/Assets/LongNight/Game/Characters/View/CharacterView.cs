@@ -73,6 +73,11 @@ namespace LongNight.Characters
             muzzle = _body.transform.TransformPoint(_person.Muzzle.ToUnity());
             return true;
         }
+        public bool TryIron(out HookIron iron)
+        {
+            iron = default; if (_person == null || !_person.BringsLauncher || !_factory.TryGear("grapnel", out CharacterLibrary.Gear claws) || !_factory.TryGear("chain_piece", out CharacterLibrary.Gear links) || claws.mesh == null || links.mesh == null || !links.mesh.isReadable) return false;
+            iron = new HookIron { grapnel = claws.mesh, grapnelSkin = claws.materials, piece = links.mesh, pieceSkin = links.materials }; return true;
+        }
         private HeldItem? _hookArm; private bool _hookOut;
 
         /// <summary>Without this the body guesses from the health that is lost.</summary>

@@ -134,6 +134,8 @@ namespace LongNight.Rules
         /// <summary>The arm is raised for so long before the hook leaves it, and is free again after so long.</summary>
         public const double Leaves = 0.3, Time = 0.5;
         public const double Speed = 28, Reach = 12, Breath = 18;
+        /// <summary>Room for everybody whom it could reach. A night has 24 at most, and a swarm for developers 200.</summary>
+        public const int Quarry = 256;
         /// <summary>What it does by itself, and how it shakes what it takes hold of.</summary>
         public const double Harm = 5, Stagger = 0.3;
         /// <summary>Until it can be shot again, and the same when it met nothing.</summary>

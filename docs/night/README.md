@@ -15,10 +15,23 @@ Packs of Riblings and Murmurs, and now and then a Reeve, hunt at night. Bodies a
 | What a pack thinks, and who may strike | `PackMind.cs`, `Turns.cs`, `Weakness.cs`, `PackDirector.cs` |
 | **Where a model comes in** | `Game/Characters/Motion/Fiends/FiendForms.cs`. `ribling` is drawn at 0.62 of the size at which it is modelled, `murmur_shroud` and `murmur_drowned` at true size, one or the other by the id. The Reeve still wears the Voice, blackened: a rigged model called `reeve` in `Art/Characters`, with the joints of the Voice in `rigs.json`, takes its place |
 | How they move and die | `RiblingActs.cs`, `MurmurActs.cs` beside it, times in `BeastTimes.cs` |
-| What the shades say | `tools/unity/taunts.txt`, then `python tools/unity/taunts.py`. Each has a recording in `Art/Sound/Voice` with the same name, listed in `sounds.json`; a new line is only shown until it has one, and `SoundTests` says which are missing |
+| What the shades say | `tools/unity/taunts.txt`, then `python tools/unity/taunts.py`. Each has a recording in `Art/Sound/Voice` with the same name, listed in `sounds.json`; a new line is only shown until it has one, and `SoundTests` says which are missing: at present the four of the Veteran |
 | Whole nights between bots | `unity/Tools/Balance`, `-- night 40 walk apart press` |
 
 **Measured, 40 nights a row, bots, since demons are spent after a blow:** all of a careful company of four live in 100, 100, 92 and 80 of 100 nights in steps I to IV, and of a careless one in 100, 100, 85 and 25. A soldier alone, careful and careless, in 100, 100, 70, 88 and 100, 100, 48, 25. A Professor alone, careful, in 92, 100, 50 and 12. Give or take 7. Alone in the middle of the river in step IV a careful one loses 60 to 120 health in a night and is slain in about one of eight. This is with hunters who go in first when they are badly hurt. A kept fire holds every small one off in steps I to III, as planned: the Snuffers of stage 3 are to bank it.
+
+**The Veteran beside the soldier,** bots, with his hook, in steps I to IV: 40 nights a row in I and II, 160 in III and IV, give or take 7 and 4. All live in so many of 100 nights:
+
+| | Careful, I to IV | Careless, I to IV |
+|---|---|---|
+| Soldier alone | 100, 100, 78, 78 | 100, 100, 44, 32 |
+| Veteran alone | 100, 100, 83, 81 | 95, 98, 47, 31 |
+| A second soldier with a soldier, a cook and a Professor | 98, 100, 90, 88 | 100, 100, 79, 36 |
+| A Veteran in his place | 100, 100, 91, 81 | 100, 100, 78, 31 |
+
+So among packs he is worth a soldier and no more: he bears more and slays fewer (4.4 in a night of step III against 6.2). Against great beasts, alone and careful, he wins 47 of 100 fights where a soldier wins 71, and practised 82 against 92. Nothing was changed in his numbers. `-- night 160 step3 step4 soldier veteran` and `-- 60 alone practised soldier veteran` measure it again.
+
+**His hook and the demons.** One that has just struck is fetched and keeps its turn, so nobody else strikes sooner for it. A shade that has gone out is missed, and one that is only just going is held. One that lies thrown is dragged as it lies. A shade that wades is drawn out of the river, and nobody is drawn into it. A Reeve comes two metres. With up to 200 about, it takes the one at which it was shot, on the server and on his own screen.
 
 **How they part a company.** Four that lean on the one whom they want only pin them beside their friend. So while a friend is near, up to three hold that friend back and two lean on the chosen one. Two careless people were then further than 5 m apart for 7.0 of 20 seconds, against 3.4 when nobody pressed. It parts them, and does not make the night deadlier: those who press do not strike.
 

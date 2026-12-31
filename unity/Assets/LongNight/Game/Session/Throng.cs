@@ -45,7 +45,7 @@ namespace LongNight.Session
         {
             Ahead.Clear(); _thrown.Clear();
             Body b = m.Self.Body;
-            if (m.Self.HasHook) (Quarry ??= new Crowd()).Clear(); else Quarry = null;
+            if (m.Self.HasHook) (Quarry ??= new Crowd(Hooking.Quarry)).Clear(); else Quarry = null;
             double sight = Quarry == null ? reach : Math.Max(reach, Hooking.Reach + 3);
             for (int i = 0; i < m.Entities.Count; i++)
             {

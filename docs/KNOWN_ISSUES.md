@@ -24,14 +24,14 @@
 ## Unity version
 
 - **The packs have not been seen in Unity.** Their motion, and whole hunts at the camera of the game, were looked at in still pictures of our own renderer, and their minds in plans from above. Darkness, eyes, smoke, ash, sounds, music and words on the screen are untried, and so is the cost on the graphics card.
-- **The demons have borrowed voices, and their leader a borrowed body.** A Reeve is the Voice with a staff. Riblings and Murmurs have their own bodies, and still the voices of others. The taunts are recorded, and no person has listened to all of them.
+- **The demons have borrowed voices, and their leader a borrowed body.** A Reeve is the Voice with a staff. Riblings and Murmurs have their own bodies, and still the voices of others. The taunts are recorded but for the four of the Veteran, and no person has listened to all of them.
 - **The push of a pack is not foretold to the inch.** Over a slow line that loses packets, nine of ten answers of the server move the player by less than 22 cm, and a single one by up to 70 cm.
 
 - **A corner of the hem of a shade goes into the ground** by up to 14 cm for a moment in some falls. Everything else of its skin stays above, or within 7 cm.
 - **A dodge goes through small demons on purpose,** so for a moment one is seen inside the player.
 - **Shades in the deep of the river are under water,** as the player is. Only the marks of their blows are seen well there.
 - **The Veteran has not been seen in Unity.** His body, his fencing and his launcher were looked at in still pictures of our own renderer. The chain, its sparks, the hook in flight, his sounds and the words on the screen are untried.
-- **The hook in flight does not look like the one on his arm.** `Chains` still draws a plain grapnel with four claws. `Gear/grapnel` and `Gear/chain_piece` are made for it and not used there yet.
+- **The chain of the Veteran has not been seen in Unity.** It is one skinned mesh with a bone for each piece of two links. How the pieces lie was tested and drawn in still pictures of our own renderer. For a borrowed body `Chains` still draws a plain grapnel.
 - **His claws brush the cross of the hilt** by two centimetres for a frame or two when he gets up from one knee. Otherwise neither launcher nor claws were found in the weapon at his hip, and no blade goes through the iron while he winds.
 - **In a hard run the front edges of his coat crumple,** and there cloth and lining still pass through each other in small folds.
 - **The lamp at the belt of the Veteran lies on his thigh in a lunge** and swings ahead when he stops, because the raised leg pushes it up.

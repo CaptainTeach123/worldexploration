@@ -56,6 +56,12 @@ for (string? line; (line = Console.ReadLine()) != null;)
         }
         picture.Add(p, body, g, true); void Thing(Held h, string n, float k) { if (!h.Shown) return; Soup m = Get(n); picture.Add(m.Place.Select(v => Vector3.Transform(Vector3.Transform(v * k, h.Turn) + h.Place, face) + at).ToArray(), m, g); }
         if (s.Weapon.Shown) Thing(s.Weapon, weapon ?? (who[0] == "saint" ? "crook" : stage.Now.Prop ?? "broom"), unit); foreach ((Held held, string name) in s.More) if (held.Shown && File.Exists(Path.Combine(folder, name + ".mesh"))) Thing(held, name, name.StartsWith("strap") ? 1 : held.Equals(s.More[2].H) ? unit : 1);
+        // Its chain as the game lays it, to a hook so many metres ahead: chain=6 taut=1.
+        if (Set("chain", 0) > 0 && s.More.Length > 5)
+        {
+            Vector3 from = s.More[5].H.Place; float taut = Set("taut", 0); LongNight.Session.Hooks.Laid claws = LongNight.Session.Hooks.Grapnel(from, new Vector3(from.X, Set("high", 1.2f), from.Z + Set("chain", 0)), Vector3.UnitZ, taut, s.T); var pieces = new LongNight.Session.Hooks.Laid[LongNight.Session.Hooks.MostPieces];
+            int laid = LongNight.Session.Hooks.Lay(from, claws, taut, s.T, pieces); Thing(new Held { Shown = true, Place = claws.At, Turn = claws.Turn }, "grapnel", 1); for (int i = 0; i < laid; i++) Thing(new Held { Shown = true, Place = pieces[i].At, Turn = pieces[i].Turn }, "chain_piece", 1);
+        }
     }
     picture.Save(row == 0 ? args[1] : args[1].Replace(".ppm", $".{row}.ppm"), 0.5f * Math.Max(1, MathF.Round(tall / 1.8f))); row++;
 }

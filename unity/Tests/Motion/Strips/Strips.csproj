@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Plays a script through the motion system and writes every frame down, for tools/unity/strip.py to draw. -->
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><RollForward>Major</RollForward><AssemblyName>Strips</AssemblyName></PropertyGroup>
-  <ItemGroup><Compile Include="../Stage/*.cs" /><ProjectReference Include="../MotionLibrary/LongNight.Motion.csproj" /></ItemGroup>
+  <ItemGroup><Compile Include="../Stage/*.cs" /><Compile Include="../../../Assets/LongNight/Game/Session/Scene/Hooks.Chain.cs" /><ProjectReference Include="../MotionLibrary/LongNight.Motion.csproj" /></ItemGroup>
 </Project>

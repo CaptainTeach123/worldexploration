@@ -123,6 +123,7 @@ namespace LongNight.Balance
             int[] steps = args.Skip(1).Where(a => a.StartsWith("step")).Select(a => int.Parse(a.Substring(4))).DefaultIfEmpty(0).ToArray();
             if (steps[0] == 0) steps = new[] { 1, 2, 3, 4 };
             Stay stay = args.Contains("camp") ? Stay.Camps : args.Contains("stand") ? Stay.Stands : Stay.Walks;
+            NightBot.UsesShadow = !args.Contains("unshaded");
             List<CallingId> named = Names.Callings.All.Where(c => args.Contains(c.Name())).ToList();
             if (named.Count > 0) { ByCalling(named, steps, rounds, stay, args); return; }
             int[] teams = args.Where(a => a.StartsWith("team")).Select(a => int.Parse(a.Substring(4))).DefaultIfEmpty(0).ToArray();
@@ -135,13 +136,6 @@ namespace LongNight.Balance
                 foreach (int step in steps)
                     foreach (int players in teams)
                         Row(step, players.ToString(), Many(rounds, seed => Play(step, Teams[players], name == "careful" ? Temper.Careful : Temper.Careless, seed, stay, name == "careful" ? 3 : 7)));
-            }
-            foreach (CallingId c in Names.Callings.All)
-            {
-                if (!args.Contains(c.Name())) continue;
-                NightBot.UsesShadow = !args.Contains("unshaded");
-                Console.WriteLine($"\n{c.Name()}, alone, careful");
-                foreach (int step in steps) Row(step, c.Name().Substring(0, 4), Many(rounds, seed => Play(step, new[] { c }, Temper.Careful, seed, stay)));
             }
             if (args.Contains("apart"))
             {

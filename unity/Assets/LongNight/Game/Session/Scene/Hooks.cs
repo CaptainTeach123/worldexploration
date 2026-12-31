@@ -5,8 +5,8 @@ using LongNight.Rules;
 
 namespace LongNight.Session
 {
-    /// <summary>Where a Veteran shoots, and how the chain hangs. Without the engine, so that it can be tested.</summary>
-    public static class Hooks
+    /// <summary>Where a Veteran shoots. How the chain hangs is in Hooks.Chain.cs. Without the engine, so that it can be tested.</summary>
+    public static partial class Hooks
     {
         /// <summary>A foe so near to the mouse is plainly meant. For the stick, which has only a direction: so wide an angle.</summary>
         private const double ByPointer = 1.5, ByStick = 0.4;
@@ -62,22 +62,6 @@ namespace LongNight.Session
                 nearest = meets; first = r;
             }
             return first != null && physics.Raycast(at.X, at.Y + 1.2, at.Z, s, 0, c, nearest) >= nearest - 1e-6 ? first : null;
-        }
-
-        /// <summary>
-        /// How far a chain hangs through in its middle, in metres. It is slack while the hook flies out and when it runs back,
-        /// and straight as soon as something pulls at the other end.
-        /// </summary>
-        /// <param name="tension">0 for slack, 1 for taut.</param>
-        public static double Sag(double length, double tension) => Math.Min(1.1, 0.10 * length) * (1 - GameMath.Clamp(tension));
-
-        /// <summary>One point of the chain, from the arm at 0 to the hook at 1: how far below the straight line, and how far to the side it sways.</summary>
-        public static (double Down, double Aside) Hangs(double part, double length, double tension, double time)
-        {
-            double bow = 4 * part * (1 - part), slack = 1 - GameMath.Clamp(tension);
-            // A chain that is let out in a hurry runs in waves, and one that has just been pulled tight sings a little.
-            double wave = Math.Sin(part * length * 1.9 - time * 26) * 0.07 * slack * Math.Min(1, length / 3) * bow, song = Math.Sin(part * Math.PI * 3) * Math.Sin(time * 90) * 0.02 * GameMath.Clamp(tension) * Math.Exp(-time * 6);
-            return (Sag(length, tension) * bow + song, wave);
         }
     }
 }

@@ -6,7 +6,7 @@ namespace LongNight.Rules
     // The hook of the Veteran, as far as it concerns anybody but himself. Its flight and what it does to him are in Grapple.
     public sealed partial class GameServer
     {
-        private readonly Crowd _quarry = new Crowd();
+        private readonly Crowd _quarry = new Crowd(Hooking.Quarry);
 
         private string? BeginHook(ServerPlayer p, double yaw)
         {
