@@ -93,7 +93,7 @@ def shank():
 def stuff(v, tone, metal):
     """Skin, hair, wool and leather of each point, by its colour and its place. `tone` is the colour in the picture, `metal` what the generator said."""
     x, y, z = v.T; lum = tone.mean(1); r, g, b = tone.T; red = r / np.maximum(b, 0.01); head = (z > 0.665) & (np.abs(x + 0.014) < 0.115); hand = (x < -0.435) & (z < 0.105)
-    skin = (head & (lum > 0.30) & (red > 1.16) & (y < 0.03) | hand & (lum > 0.24) & (red > 1.10)).astype(float); shirt = head & (z < 0.755) & (np.abs(x + 0.014) > np.interp(z, [0.66, 0.70, 0.755], [0.030, 0.052, 0.076])) & (y > -0.100) & (r - b > 0.06) & (lum > 0.32) & (z < 0.745); skin[shirt] = 0
+    skin = (head & (lum > 0.30) & (red > 1.16) & (y < 0.03) | hand & (lum > 0.24) & (red > 1.10)).astype(float); shirt = head & (z < 0.755) & (np.abs(x + 0.014) > np.interp(z, [0.66, 0.70, 0.755], [0.030, 0.052, 0.076])) & (y > -0.100) & (r - b > 0.06) & (lum > 0.32) & (z < 0.745); skin[shirt] = 0; skin[head & (z < 0.742) & (np.abs(x + 0.014) < 0.055) & (y < -0.085)] = 0
     hair = (head & ~shirt & (lum > 0.17) & (skin == 0) & ((z > 0.76) | (metal < 0.3) & (lum > 0.22))).astype(float); m = x + 0.014; iron = is_launcher(v)
     # Stains on the wool have the colour of leather. So leather and iron are only looked for where there are any.
     plate = (np.abs(m) < 0.185) & (y < -0.075) & (z > 0.215) & (z < 0.665); harness = (x > 0.085) & (z > 0.355); belt = (z > 0.135) & (z < 0.262) | (z > -0.01) & (z < 0.262) & ((x > 0.055) & (y < 0.10) | (x < -0.06) & (y < -0.03)); boots = z < -0.475; there = (plate | harness | belt | boots | iron) & ~head & ~hand; navy = (r < b * 1.03) & (lum < 0.24) & (metal < 0.35) & ~boots
@@ -103,7 +103,7 @@ def stuff(v, tone, metal):
 def keep(v):
     """1 where every triangle counts: the face, then the hand and the launcher, then buckles and edges."""
     x, y, z = v.T; m = x + 0.014; face = ((z > 0.70) & (z < 0.895) & (np.abs(m) < 0.080) & (y < -0.035)); front = (y < -0.09); belt = (z > 0.02) & (z < 0.255) & ((np.abs(m) < 0.05) & front & (z > 0.13) | (x < -0.155) & (y < -0.02) & (z > 0.07) | (x > 0.17) & (np.abs(y) < 0.09))
-    return np.clip(np.maximum.reduce([1.0 * face, 0.45 * (z > 0.66) * (np.abs(m) < 0.12), 0.80 * ((x < -0.435) & (z < 0.10)), 0.40 * belt, 0.30 * ((z > 0.42) & (x > 0.10)), 0.95 * ((x > 0.055) & (x < 0.135) & (y < -0.165) & (z > 0.02) & (z < 0.17)), 0.07 * ((z < 0.02) & (z > -0.48) & (np.abs(m) > 0.17)), 0.22 * (front & (z > 0.24)), 0.10 * (z < -0.76)]), 0, 1)
+    return np.clip(np.maximum.reduce([1.0 * face, 0.45 * (z > 0.66) * (np.abs(m) < 0.12), 0.80 * ((x < -0.435) & (z < 0.10)), 0.40 * belt, 0.30 * ((z > 0.42) & (x > 0.10)), 0.95 * ((x > 0.055) & (x < 0.135) & (y < -0.165) & (z > 0.02) & (z < 0.17)), 0.16 * ((z < 0.02) & (z > -0.48) & (np.abs(m) > 0.17)), 0.22 * (front & (z > 0.24)), 0.10 * (z < -0.76)]), 0, 1)
 
 
 def keep_launcher(v): s, r = from_axis(v, BORE, ALONG); return np.clip(0.15 + 0.45 * ((s < 0.09) & (s > -0.07) & (r > 0.041)), 0, 1)

@@ -85,7 +85,7 @@ namespace LongNight.Motion.Tests
         [Test]
         public void ClothStaysOnTheBody()
         {
-            foreach (string kind in new[] { "soldier", "merchant", "farmer", "cook", "professor", "hunter", "townswoman", "voice", "marrow", "saint" })
+            foreach (string kind in new[] { "soldier", "merchant", "farmer", "cook", "professor", "veteran", "hunter", "townswoman", "voice", "marrow", "saint" })
             {
                 var s = new Stage(kind, null); float worst = 0; Skeleton k = Library.Rigs[kind]; s.Run("wait 1, go 5.7@0 1.5, go 5.7@180 1, wait 1, dodge@90, wait 1", 1 / 60f, q => { Solver b = q.Figure.Bones; foreach (ChainInfo c in k.Chains) foreach (int j in c.Joints) { Assert.That(float.IsFinite(b.P[j].X + b.R[j].W), kind); worst = Math.Max(worst, (b.P[j] - b.P[0]).Length() - (k.Joints[j].Position - k.Joints[0].Position).Length()); } });
                 TestContext.WriteLine($"{kind}: {worst / k.Height:0.00}"); Assert.That(worst / k.Height, Is.LessThan(0.3f), kind);

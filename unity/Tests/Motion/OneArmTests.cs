@@ -11,8 +11,8 @@ namespace LongNight.Motion.Tests
     public class OneArmTests
     {
         private static Vector3 P(Stage s, string joint) => s.Figure.Bones.P[s.Figure.Bones.Rig.Of(joint)];
-        /// <summary>The points of the claws: 0.21 m before the muzzle, and before that of the borrowed launcher 0.13 m.</summary>
-        private static Vector3 Claws(Humanoid h) => h.Muzzle + Along(h) * (h.BringsLauncher ? 0.21f : 0.13f);
+        /// <summary>The points of the claws: 0.2 m before the muzzle, and before that of the borrowed launcher 0.13 m.</summary>
+        private static Vector3 Claws(Humanoid h) => h.Muzzle + Along(h) * (h.BringsLauncher ? 0.2f : 0.13f);
         private static Vector3 Along(Humanoid h) => Vector3.Transform(Vector3.UnitY, h.HookArm.Turn);
         private static Vector3 Trunk(Stage s, Vector3 axis) { Skeleton k = s.Figure.Bones.Rig; int j = k.Of("Spine"); return Vector3.Transform(axis, s.Figure.Bones.R[j] * Quaternion.Conjugate(k.Joints[j].Rotation)); }
 

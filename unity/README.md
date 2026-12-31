@@ -232,8 +232,8 @@ The recordings were made without beasts, and leave out clues, folklore, death an
 - **`HookMessage(yaw)` shoots,** and goes through `ClientSession.Send` like a spell. The hook flies, bites and hauls inside `PlayerStep`, which is given the foes within its reach (`Throng.Quarry`). It catches somebody only when the way from the claws to the skin is open too (`Grapple.IsOpen`), because they reach 0.3 m and a wall can be thinner. Dragging the small ones is the server's alone. A beast that stands still is foretold to the bit at any delay.
 - **The action travels in four bits, and `Haul` has taken the last value.** The next `ActionId` needs a wider place in `SnapshotWire`.
 - **On the screen** (`Visit.Hook.cs`, `Effects/Chains.cs`, `Session/Scene/Hooks.cs`). The key of the Professor's spell shoots. The ring that marks her patient lies under whoever would be caught.
-- **A body of his own** needs only a rigged model called `veteran`. Until then `Style.StandInFor` lends him the hunter's, whose left forearm shrinks to nothing behind the launcher. A model whose rig is called `veteran` is expected to bring its launcher along.
-- **His gear** is made by `tools/unity/veteran_gear.py`: rapier, sheath, launcher.
+- **His body** is `veteran.fbx`, made by `veteran.py`. It brings its launcher, with a crank that turns under his fist, and the grapnel is a thing of its own (`Gear/grapnel`) that `CharacterView` hangs into the muzzle until it is shot. `Humanoid.Muzzle` and `IHookView.TryMuzzle` say where the chain begins. If the model is missing, `Style.StandInFor` still lends him the hunter's, whose left forearm shrinks to nothing behind the launcher of `veteran_gear.py`. The hook in flight is still drawn by `Chains`, with a grapnel and links of its own: `grapnel` and `chain_piece` are there for it.
+- **His gear** is made by `tools/unity/veteran_gear.py`: rapier, sheath, and the launcher for a borrowed body. Beside his own iron arm every weapon at the hip hangs closer and with the hilt further ahead (`BesideIron`), so that neither barrel nor drum passes through it.
 - **His lines are not recorded yet:** `story_veteran` and the five `say_*_hail_veteran`, in the list of `SoundTests`, and four `taunt_*_veteran_1`.
 
 **Saves.** `FilePersistence` keeps a world in a folder. A dead character is saved as a `CharacterSave` whose `Death` is set. Keep that file: it is what stops the token from opening the character again.
@@ -318,6 +318,7 @@ A server without a screen, for a world that stays open:
 | `detail/` | What people left behind, and the light of the day: see "The day and the detail" |
 | `motion.ts`, then `characters.py` | `Art/Characters`: people, the hound and their motion. The clips as FBX, for an animation program, go to `Reference/Motion`, outside of what Unity imports |
 | `professor.py` | The Professor: `professor.fbx`, her entries in `rigs.json` and `avatars.json`, and her three pictures. Run it after `characters.py`. See `docs/ASSET_PIPELINE.md` |
+| `veteran.py` | The Veteran: `veteran.fbx`, his entries, his three pictures, and `grapnel` and `chain_piece` in `Gear`. Run it after `characters.py`. See `docs/ASSET_PIPELINE.md` |
 | `gear.py` | `Art/Characters/Gear`: tools and burdens of the town, scabbards and straps. Run it after `characters.py`, since the straps are fitted to the clothes |
 | `textures.ts`, then `materials.ts` | `Art/Textures` and `Art/materials.json` |
 | `../../unity/Tools/ClipAudit/audit.py` | Nothing. Measures clipping between all that is drawn and fails above its limits. Run it after every change to placements, meshes or solids |
@@ -491,6 +492,6 @@ A recorded clip as it lies in the file: `Strips --clip <motion.bytes> /tmp/strip
 
 How deep anything lies in anything else is measured by `unity/Tools/ClipAudit/People`.
 
-The exporter needs `<name>.rig.glb` of `soldier`, `merchant`, `farmer`, `cook`, `marrow` and `saint` as well, and `professor.rig.glb` with `professor.reference.png`. `tools/unity/cloth.py` says which clothes swing.
+The exporter needs `<name>.rig.glb` of `soldier`, `merchant`, `farmer`, `cook`, `marrow` and `saint` as well, `professor.rig.glb` with `professor.reference.png`, and `veteran.glb`. `tools/unity/cloth.py` says which clothes swing.
 
 **Not run in a real Unity editor:** the import rules, the materials, the prefabs, the gallery and `CharacterView`. They compile against the assemblies of Unity 6000.3.

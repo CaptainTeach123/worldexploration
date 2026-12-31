@@ -26,7 +26,7 @@ from veteran_shape import ramp
 
 NAME = 'veteran'; SOURCE = Path(os.environ['TLN_SOURCE']); PICTURES = C.ROOT / 'unity/Assets/LongNight/Art/Textures/Characters'; args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
 fbx.hash = lambda key: zlib.crc32(repr(key).encode()) + (zlib.adler32(repr(key).encode()) << 31)  # Identifiers that do not change from run to run, as in professor.py.
-SIZE = 2048; BODY, LAUNCHER, GRAPNEL = 13900, 2700, 1000; KINDS = ('Skin', 'Hair', 'Leather', 'Wool')
+SIZE = 2048; BODY, LAUNCHER, GRAPNEL = 14600, 2700, 1000; KINDS = ('Skin', 'Hair', 'Leather', 'Wool')
 
 
 def get(items, name, n, t): a = np.empty(len(items) * n, t); items.foreach_get(name, a); return a.reshape(-1, n) if n > 1 else a
@@ -82,7 +82,7 @@ def layout(o):
 
 def bake(full, o, colour, metal):
     """Colour, metal, relief, hollows and stuff of the full model on the picture of the small one."""
-    scene = bpy.context.scene; scene.render.engine = 'CYCLES'; b = scene.render.bake; b.use_selected_to_active = True; b.cage_extrusion = 0.012; b.max_ray_distance = 0; b.margin = 10; b.margin_type = 'EXTEND'; b.normal_space = 'TANGENT'; b.use_clear = True
+    scene = bpy.context.scene; scene.render.engine = 'CYCLES'; b = scene.render.bake; b.use_selected_to_active = True; b.cage_extrusion = 0.015; b.max_ray_distance = 0; b.margin = 10; b.margin_type = 'EXTEND'; b.normal_space = 'TANGENT'; b.use_clear = True
     try: p = bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type = 'OPTIX'; p.get_devices(); [setattr(q, 'use', q.type != 'CPU') for q in p.devices]; scene.cycles.device = 'GPU'
     except Exception as e: print('    no graphics card:', e)
     own = bpy.data.materials.new(NAME); own.use_nodes = True; N = own.node_tree; o.data.materials.clear(); o.data.materials.append(own); nt = full.data.materials[0].node_tree; end = next(x for x in nt.nodes if x.type == 'OUTPUT_MATERIAL'); lit = end.inputs[0].links[0].from_socket; em = nt.nodes.new('ShaderNodeEmission'); out = {}
@@ -108,7 +108,8 @@ def finish(m):
     blur = paint.blur; c = m['colour'].astype(float); known = (c.max(-1, keepdims=True) > 0.035).astype(float); found = known * (m['normal'][..., 2:3] > 0.60)
     for wide in (3, 12, 40): some = blur(known, wide); c = np.where(known > 0, c, np.where(some > 0.02, blur(c * known, wide) / np.maximum(some, 1e-6), c)); known = np.maximum(known, some > 0.02)  # Where one garment lies on another no ray found anything, and black would show as a hole.
     l = c.mean(-1, keepdims=True); ao = blur(m['hollow'][..., :1], 1.0); soft = lambda k, s=2.0: np.clip(blur(m[k][..., :1], s), 0, 1); skin, hair, leather, wool = (soft(k) for k in ('skin', 'hair', 'leather', 'wool')); metal = np.clip(m['metal'][..., 2:3] * 1.35, 0, 1) * (1 - np.clip(skin + hair, 0, 1)) * (1 - 0.8 * wool); fine = l - blur(l, 7)
-    navy = np.array([0.84, 0.97, 1.34]); c = c * (1 - wool) + (c * 0.60 + l * 0.40 * navy) * 1.22 * wool; c = np.clip(c * (1 + 0.12 * leather + 0.22 * metal) + fine * (0.20 + 0.20 * metal - 0.10 * skin), 0, 1); c *= 0.60 + 0.40 * ao
+    c = c * (1 - 0.85 * hair) + l * np.array([1.0, 0.985, 0.96]) * 0.85 * hair  # The beard on the chin had the colour of skin.
+    navy = np.array([0.84, 0.97, 1.34]); warm = np.clip(np.maximum(ramp((c[..., :1] - c[..., 2:3]) / np.maximum(l, 0.02), 0.04, 0.20), ramp(l, 0.27, 0.40)), 0, 1); brass = np.array([1.16, 1.0, 0.74]); blue = wool * (1 - warm); c = c * (1 - wool) + (c * 0.60 + l * 0.40 * navy) * 1.22 * blue + (c * 0.5 + l * 0.5 * brass) * 1.05 * wool * warm; c = np.clip(c * (1 + 0.12 * leather + 0.22 * metal) + fine * (0.20 + 0.20 * metal - 0.10 * skin), 0, 1); c *= 0.60 + 0.40 * ao
     smooth = 0.30 * skin + 0.22 * hair + 0.13 * wool + 0.26 * leather; rest = np.clip(1 - skin - hair - wool - leather, 0, 1); smooth = (smooth + 0.26 * rest) * (1 - metal) + 0.47 * metal; smooth = np.clip(smooth + fine * (0.5 + 0.9 * metal), 0.05, 0.62) * (0.6 + 0.4 * ao); normal = np.where(found > 0, m['normal'].astype(float), [0.5, 0.5, 1.0]); mask = np.concatenate([metal * 0.92, ao, np.clip(wool, 0, 1), smooth], 2)
     # The strip: what no part of the model could lend a colour to.
     n = int(round(SIZE * S.STRIP)); W = SIZE; t = np.linspace(0, 1, n)[:, None]; r = np.random.default_rng(3); grain = blur(r.random((n, W, 1)), 1.2); grain = (grain - grain.mean()) / grain.std(); col = (np.arange(W) * len(S.SWATCHES) // W); look = {'bore': ((0.085, 0.080, 0.078), 0.7, 0.18), 'iron': ((0.30, 0.285, 0.27), 0.9, 0.42), 'steel': ((0.33, 0.32, 0.31), 0.9, 0.45), 'timber': ((0.25, 0.17, 0.11), 0.0, 0.24), 'leather': ((0.20, 0.15, 0.13), 0.0, 0.22), 'knuckle': ((0.19, 0.175, 0.165), 0.8, 0.34)}

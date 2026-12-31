@@ -27,10 +27,11 @@
 - **The demons wear borrowed bodies and voices.** A Ribling is a small black hound, a Murmur a black townsman, a Reeve the Voice with a staff. The taunts have no recordings, so they can only be read.
 - **The push of a pack is not foretold to the inch.** Over a slow line that loses packets, nine of ten answers of the server move the player by less than 22 cm, and a single one by up to 70 cm.
 
-- **The Veteran has not been seen in Unity.** His fencing and his launcher were looked at in still pictures of our own renderer. The chain, its sparks, the hook in flight, his sounds and the words on the screen are untried.
-- **The Veteran wears the body of the hunter** without its left forearm, until he has one of his own. An axe on his back has no strap.
+- **The Veteran has not been seen in Unity.** His body, his fencing and his launcher were looked at in still pictures of our own renderer. The chain, its sparks, the hook in flight, his sounds and the words on the screen are untried.
+- **The hook in flight does not look like the one on his arm.** `Chains` still draws a plain grapnel with four claws. `Gear/grapnel` and `Gear/chain_piece` are made for it and not used there yet.
+- **His claws brush the hilt at his hip** for some frames of a walk or while he bends to the ground, by up to five centimetres.
 - **The lamp at the belt of the Veteran lies on his thigh in a lunge** and swings ahead when he stops, because the raised leg pushes it up.
-- **The crank of the launcher does not turn.** The fist of the Veteran goes round on it when he winds in the chain, but crank and drum are one mesh with the rest.
+- **The drum of the launcher does not turn.** The crank does, with his fist on it.
 - **Whoever starts to sprint in the very moment in which a stagger ends** throws one leg ahead within a twentieth of a second. That is so for everybody, and only without a weapon has it been measured.
 - **A blow that strikes the Veteran off his chain cannot be foretold.** At 200 ms he has seen himself fly up to three metres further, and is set back once.
 - **What the Veteran says and is told has no recordings.** Six lines are missing, and four of the taunts.
