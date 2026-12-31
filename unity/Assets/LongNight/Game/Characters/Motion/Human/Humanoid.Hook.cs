@@ -24,7 +24,7 @@ namespace LongNight.Motion
         /// <summary>How much he turns the crank at this moment, for sound and for tests.</summary>
         public float Winds { get; private set; }
 
-        private float _reins, _taut, _wind = -1, _rolls, _flight, _caught = 9; private bool _wasOut, _wasTaut;
+        private float _reins, _taut, _laps, _wind = -1, _rolls, _flight, _caught = 9; private bool _wasOut, _wasTaut;
 
         private static bool IsHooking(string act) => act == "hook" || act == "haul";
 
@@ -60,10 +60,11 @@ namespace LongNight.Motion
             bool calm = act == "move" && _single == null && Blow == null; if (_after != null) calm = false;
             if (_wasOut && !f.HookOut) _wind = -0.15f; _wasOut = f.HookOut; // The chain needs a moment to run home.
             if (f.HookTaut && !_wasTaut && act != "haul") _flinchSpeed += new Vector3(3.4f, 1.2f, 0); _wasTaut = f.HookTaut; // Its bite goes through the arm into the back.
-            if (IsHooking(act)) { _reins = f.HookOut ? 1 : 0; _taut = 0; _wind = -1; Winds = Turn.Damp(Winds, 0, 40, dt); return; } // The shot ends where the holding begins, and the change between the two is eased already.
+            if (IsHooking(act)) { _reins = f.HookOut ? 1 : 0; _taut = 0; _wind = -1; _laps = Turn.Damp(_laps, 0, 40, dt); Winds = Turn.Damp(Winds, 0, 40, dt); return; } // The shot ends where the holding begins, and the change between the two is eased already.
             _reins = Turn.Damp(_reins, f.HookOut && calm ? 1 : 0, 15, dt); _taut = Turn.Damp(_taut, f.HookTaut && calm ? 1 : 0, 24, dt);
             if (_wind > -1) { _wind += dt; if (_wind >= WindTime || !calm && _wind > 0 || f.HookOut) _wind = -1; }
-            float still = 1 - Turn.Smooth(0.5f, 2.6f, _speed); Winds = Turn.Damp(Winds, _wind >= 0 && _wind < WindTime - 0.18f && calm ? 1 : 0, calm ? 13 : 40, dt);
+            float still = 1 - Turn.Smooth(0.5f, 2.6f, _speed); _laps = Turn.Damp(_laps, _wind >= 0 && _wind < WindTime - (BringsLauncher ? 0.05f : 0.18f) && calm ? 1 : 0, calm ? 13 : 40, dt); // The iron comes first, and the fist when it lies there.
+            Winds = Turn.Damp(Winds, _wind >= (BringsLauncher ? 0.20f : 0) && _wind < WindTime - 0.18f && calm ? 1 : 0, calm ? 13 : 40, dt);
             if (_reins > 0.01f)
             {
                 float k = _reins, pull = _taut * _reins, shake = Turn.Sin(_clock * 31) * (1 - _taut) * 0.004f;
@@ -74,11 +75,11 @@ namespace LongNight.Motion
                 if (f.Weapon != null && _armed > 0.02f) { _edge = -Vector3.UnitY; Wield(_s.P[_ra] + new Vector3(0.095f, -0.185f, 0.045f) * _tall, Turn.Unit(new Vector3(0.24f, -0.05f, 0.97f), Vector3.UnitZ), 0.3f, k * _armed); }
                 if (still > 0) { _leftFoot = Vector2.Lerp(_leftFoot, new Vector2(-0.075f, -0.150f), pull); _leftFootTurn = Turn.Mix(_leftFootTurn, -0.5f, k); _rightFoot = Vector2.Lerp(_rightFoot, new Vector2(0.065f, 0.150f), pull); }
             }
-            if (Winds > 0.01f)
+            if (_laps > 0.01f || Winds > 0.01f)
             {
-                float k = Winds; _rolls += dt * WindTurns * Turn.Tau * k; float side = Turn.Mix(0.5f, 1, still);
-                // Across the belly, with the crank towards the right hand.
-                to = Vector3.Lerp(to, new Vector3(BringsLauncher ? 0.075f : 0.105f, (BringsLauncher ? -0.155f : -0.185f) + 0.004f * Turn.Sin(_rolls), BringsLauncher ? 0.240f : 0.185f), k * side); lift = Turn.Mix(lift, 0.25f, k); _s.Rotate(_chest, Turn.Vector(new Vector3(0.07f, 0.16f + 0.03f * Turn.Sin(_rolls), 0) * k)); _s.Rotate(_head, Turn.Vector(new Vector3(0.10f, -0.10f, 0) * k));
+                float k = _laps; _rolls += dt * WindTurns * Turn.Tau * Winds; float side = Turn.Mix(0.5f, 1, still);
+                // Across the body, with the crank towards the right hand.
+                to = Vector3.Lerp(to, (BringsLauncher ? Lap : new Vector3(0.105f, -0.185f, 0.185f)) + new Vector3(0, 0.004f * Turn.Sin(_rolls), 0), k * side); lift = Turn.Mix(lift, BringsLauncher ? 1 : 0.25f, k); _s.Rotate(_chest, Turn.Vector(new Vector3(0.07f, 0.16f + 0.03f * Turn.Sin(_rolls), 0) * k)); _s.Rotate(_head, Turn.Vector(new Vector3(0.10f, -0.10f, 0) * k));
             }
         }
 
@@ -94,12 +95,19 @@ namespace LongNight.Motion
             Vector3 elbow = _rig.Joints[_lf].Position; Quaternion back = Quaternion.Conjugate(_rig.Joints[_muzzleBone].Rotation); _muzzle = Vector3.Transform(_rig.Joints[_muzzleBone].Position - elbow, back); _crank = Vector3.Transform(_rig.Joints[_crankBone].Position - elbow, back); _crankArm = 0.054f; _grip = 0.048f;
         }
 
+        /// <summary>
+        /// His own launcher is too thick to wind it beside the hip. It lies across the breast with the crank ahead, and the blade
+        /// in the same fist runs beside the barrel, past the rim of the drum. On its way there and back the fist goes round below.
+        /// </summary>
+        private static readonly Vector3 Lap = new Vector3(0.126f, 0.03f, 0.186f), BladeBy = new Vector3(-0.05f, 0.98f, 0.204f), Under = new Vector3(-0.042f, -0.05f, -0.238f);
+        private const float PastDrum = 0.064f;
         /// <summary>The fist on the crank, once the launcher is where it stays.</summary>
         private void Wind()
         {
-            float still = 1 - Turn.Smooth(0.5f, 1.6f, _speed), k = Winds * still; if (!_style.HasHook || k < 0.01f) return;
-            Vector3 at = CrankAt + Vector3.Transform(new Vector3(_grip, Turn.Cos(_rolls) * _crankArm, Turn.Sin(_rolls) * _crankArm), HookArm.Turn);
-            if (Weapon.Shown && _drawn > 0.6f) { _edge = -Vector3.UnitY; Wield(at + new Vector3(0.03f, 0.03f, 0) * (_tall / 1.86f), Turn.Unit(new Vector3(0.22f, 0.42f, 0.88f), Vector3.UnitZ), 0.4f, k); } else Hand(true, at, 0.4f, k);
+            float still = 1 - (BringsLauncher ? Turn.Smooth(0.8f, 1.3f, _speed) : Turn.Smooth(0.5f, 1.6f, _speed)), k = Winds * still; if (!_style.HasHook || k < 0.01f) return;
+            bool own = BringsLauncher && Weapon.Shown && _drawn > 0.6f; Vector3 at = CrankAt + Vector3.Transform(new Vector3(own ? PastDrum : _grip, Turn.Cos(_rolls) * _crankArm, Turn.Sin(_rolls) * _crankArm), HookArm.Turn);
+            if (own) { Vector3 aim = Turn.Unit(Vector3.Transform(BladeBy, HookArm.Turn), Vector3.UnitZ); _edge = Vector3.Cross(Vector3.Transform(Vector3.UnitX, HookArm.Turn), aim); if (Vector3.Dot(_edge, Vector3.Transform(Vector3.UnitX, _s.R[_rh] * _toolTurn)) > 0) _edge = -_edge; Wield(at + Vector3.Transform(Under, HookArm.Turn) * (1 - k), aim, 0.34f, k); }
+            else if (Weapon.Shown && _drawn > 0.6f) { _edge = -Vector3.UnitY; Wield(at + new Vector3(0.03f, 0.03f, 0) * (_tall / 1.86f), Turn.Unit(new Vector3(0.22f, 0.42f, 0.88f), Vector3.UnitZ), 0.4f, k); } else Hand(true, at, 0.4f, k);
         }
 
         /// <summary>

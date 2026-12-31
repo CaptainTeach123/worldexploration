@@ -76,11 +76,12 @@ def barrel_inside():
 def knuckle(): return Made().ball('knuckle', ELBOW + DOWN * 0.004, DOWN, 0.060)
 
 
-CRANK = 0.056  # From the axle to the grip.
+CRANK = 0.056  # From the axle to the grip. The grip stands off so far that a hilt in the same fist goes by the rim of the drum.
+MIDDLE = HUB + AXLE * 0.036                                                   # Where the bone of the crank lies: on its axle, before the drum.
 def crank():
     a, o = HUB, AXLE; r = CRANK; m = Made().bar('iron', [a - o * 0.010, a + o * 0.016, a + o * 0.022], [0.0165, 0.0155, 0.010], 10); y = ALONG
     m.bar('iron', [a + o * 0.012 - y * 0.016, a + o * 0.015, a + o * 0.019 + y * r * 0.55, a + o * 0.019 + y * (r + 0.010)], [0.0072, 0.0092, 0.0070, 0.0082], 7); g = a + y * r
-    return m.bar('iron', [g + o * 0.014, g + o * 0.080, g + o * 0.084], [0.0050, 0.0050, 0.0072], 7).bar('timber', [g + o * v for v in (0.0285, 0.031, 0.050, 0.070, 0.0755)], [0.0085, 0.0125, 0.0150, 0.0125, 0.0085], 10)
+    return m.bar('iron', [g + o * 0.014, g + o * 0.122, g + o * 0.126], [0.0050, 0.0050, 0.0072], 7).bar('timber', [g + o * v for v in (0.0580, 0.0620, 0.0880, 0.1130, 0.1175)], [0.0085, 0.0125, 0.0150, 0.0125, 0.0085], 10)
 
 
 def shank():
@@ -154,7 +155,7 @@ def skeleton(rigs):
 FRAME = np.stack([-turned(AXLE), turned(ALONG), turned(AHEAD)], 1); FRAME[:, 0] = np.cross(FRAME[:, 1], FRAME[:, 2])
 def iron():
     """Bones that only he has: the crank turns about its X axis, and the socket lies in the muzzle with +Y the way of the shot. Both have the axes that the code gives to the launcher."""
-    q = quaternion(FRAME); return [{'name': n, 'parent': 'LeftForeArm', 'p': [float(v) for v in place(p)], 'q': q} for n, p in (('LeftForeArmCrank', HUB), ('LeftForeArmMuzzle', MUZZLE))]
+    q = quaternion(FRAME); return [{'name': n, 'parent': 'LeftForeArm', 'p': [float(v) for v in place(p)], 'q': q} for n, p in (('LeftForeArmCrank', MIDDLE), ('LeftForeArmMuzzle', MUZZLE))]
 
 
 # --- Skin ---------------------------------------------------------------------------------------------------------------------
@@ -250,6 +251,117 @@ def cut(P, F, kind, lab):
     P = np.concatenate([P, P[own] + unit(P[own] * [1, 0, 1]) * 2e-4]); lab = {k: np.concatenate([a, a[own]]) for k, a in lab.items()}; more = lambda a, fill: np.concatenate([a, np.full(len(own), fill)]); lab.update(Coat=more(coat, True), Leg=more(leg, False), Right=more(right, False)); print('    coat', int(coat.sum()), 'cut from the thighs at', len(own), 'points'); return P, F, np.concatenate([kind, kind[own]]), lab
 
 
+def loops(F):
+    """The open edges, one ring of points after the other, in the way in which their faces go round."""
+    half = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); there = set(map(tuple, half.tolist())); nxt = {}
+    for a, b in half.tolist():
+        if (b, a) not in there: nxt.setdefault(a, []).append(b)
+    out = []
+    while nxt:
+        a = min(nxt); ring = [a]
+        while ring[-1] in nxt:
+            b = nxt[ring[-1]].pop()
+            if not nxt[ring[-1]]: del nxt[ring[-1]]
+            if b in ring: i = ring.index(b); out.append(ring[i:]); ring = ring[:i + 1]
+            else: ring.append(b)
+    return [q for q in out if len(q) > 2]
+
+
+def sheet_over(P, ring):
+    """The smallest sheet of triangles over a ring of points."""
+    n = len(ring); Q = P[ring]; best = np.zeros((n, n)); via = np.zeros((n, n), int); area = lambda a, b, c: np.linalg.norm(np.cross(Q[b] - Q[a], Q[c] - Q[a])) / 2 + 0.02 * np.linalg.norm(Q[c] - Q[a]) ** 2
+    for d in range(2, n):
+        for i in range(n - d): j = i + d; costs = [best[i, k] + best[k, j] + area(i, k, j) for k in range(i + 1, j)]; via[i, j] = i + 1 + int(np.argmin(costs)); best[i, j] = min(costs)
+    out, todo = [], [(0, n - 1)]
+    while todo:
+        i, j = todo.pop()
+        if j - i < 2: continue
+        k = via[i, j]; out.append((ring[j], ring[k], ring[i])); todo += [(i, k), (k, j)]
+    return out
+
+
+def mend(P, F, U, kind, lab, below=1.03):
+    """
+    The cut leaves a hole in the thigh and one in the lining. The coat stands open, so whoever runs past would see into both. Each
+    is closed with a sheet of its own, and painted with the cloth beside it.
+    """
+    coat = lab['Coat'] > 0.5; add, paint = [], []; big = np.abs(np.cross(U[:, 1] - U[:, 0], U[:, 2] - U[:, 0])); at = {}
+    for i, f in enumerate(F.tolist()):
+        for a in f: at.setdefault(a, []).append(i)
+    for ring in loops(F):
+        if (kind[ring] != 0).any() or P[ring, 1].max() > below: continue
+        side = coat[ring]; pieces = [ring]
+        if side.any() and not side.all():  # Leg and lining hang together at the ends of the cut, and there one goes over into the other.
+            k = next(i for i in range(len(ring)) if side[i] != side[i - 1]); q = ring[k:] + ring[:k]; t = coat[q]; runs, start = [], 0
+            for i in range(1, len(q) + 1):
+                if i == len(q) or t[i] != t[start]: runs.append(q[start:i]); start = i
+            if len(runs) == 2: a, b = runs; pieces = [a + [b[0]], b + [a[0]]]
+        for q in pieces:
+            if len(q) < 3: continue
+            own = coat[q].mean() > 0.5; beside = [i for v in q for i in at[v] if (coat[F[i]].mean() > 0.5) == own] or [i for v in q for i in at[v]]; f = max(beside, key=lambda i: big[i]); new = sheet_over(P, q); add += new; paint += [U[f]] * len(new)
+        print('    a hole of', len(ring), 'points closed at', P[ring].mean(0).round(2))
+    if add: F, U = np.concatenate([F, np.array(add, F.dtype)]), np.concatenate([U, np.array(paint)])
+    left = [q for q in loops(F) if (kind[q] == 0).all() and P[q, 1].max() <= below]
+    if left: raise SystemExit(f'{len(left)} holes are left below the belt, the first of them at {P[left[0]].mean(0).round(2)}.')
+    return F, U
+
+
+def finer(P, F, U, kind, lab, most=0.06, bent=0.032):
+    """
+    Long triangles of the coat are halved until none is longer than `most`. Cloth and lining lie a finger apart, and where the one
+    bends at points that the other has not, the lining came out through the pleats like a slit. Round his elbow and under his arm they are shorter still.
+    """
+    at = joints(); elbow, pit = place(at['RightForeArm']), place((-0.215, 0.030, 0.42))
+    for _ in range(4):
+        coat = (lab['Coat'] > 0.5) & (kind == 0); near = (kind == 0) & ((np.linalg.norm(P - elbow, axis=1) < 0.12) | (np.linalg.norm((P - pit) * [1, 0.6, 1], axis=1) < 0.10)); E = edges(F); long = np.linalg.norm(P[E[:, 0]] - P[E[:, 1]], axis=1); E = E[coat[E].all(1) & (long > most) | near[E].all(1) & (long > bent)]
+        if not len(E): break
+        mid = {tuple(e): len(P) + i for i, e in enumerate(E.tolist())}; P = np.concatenate([P, P[E].mean(1)]); kind = np.concatenate([kind, kind[E[:, 0]]]); lab = {k: np.concatenate([a, a[E].mean(1) if a.dtype.kind == 'f' else a[E].all(1)]) for k, a in lab.items()}; nf, nu = [], []
+        for f, u in zip(F.tolist(), U):
+            m = [mid.get((min(f[i], f[(i + 1) % 3]), max(f[i], f[(i + 1) % 3]))) for i in range(3)]; c = [(u[i] + u[(i + 1) % 3]) / 2 for i in range(3)]; n = sum(x is not None for x in m)
+            if n == 0: nf.append(f); nu.append(u); continue
+            if n == 3: nf += [(f[0], m[0], m[2]), (m[0], f[1], m[1]), (m[2], m[1], f[2]), (m[0], m[1], m[2])]; nu += [(u[0], c[0], c[2]), (c[0], u[1], c[1]), (c[2], c[1], u[2]), (c[0], c[1], c[2])]; continue
+            k = next(i for i in range(3) if m[i] is not None and (n == 1 or m[(i + 1) % 3] is not None)); a, b, d = f[k], f[(k + 1) % 3], f[(k + 2) % 3]; ua, ub, ud = u[k], u[(k + 1) % 3], u[(k + 2) % 3]; x, ux = m[k], c[k]
+            if n == 1: nf += [(a, x, d), (x, b, d)]; nu += [(ua, ux, ud), (ux, ub, ud)]
+            else: y, uy = m[(k + 1) % 3], c[(k + 1) % 3]; nf += [(x, b, y), (a, x, y), (a, y, d)]; nu += [(ux, ub, uy), (ua, ux, uy), (ua, uy, ud)]
+        F, U = np.array(nf, F.dtype), np.array(nu)
+    return P, F, U, kind, lab
+
+
+def lining(P, F, coat):
+    """Tells the inner side of the coat from the outer one: by the way in which its faces look, evened out over the sheet."""
+    f = F[coat[F].all(1)]; mid = P[f].mean(1); n = np.cross(P[f[:, 1]] - P[f[:, 0]], P[f[:, 2]] - P[f[:, 0]]); out = unit(mid * [1, 0, 1]); a = np.zeros(len(P))
+    for i in range(3): np.add.at(a, f[:, i], (n * out).sum(1))
+    E = edges(f); count = np.maximum(np.bincount(E.ravel(), minlength=len(P)), 1); big = np.zeros(len(P))
+    for i in range(3): np.add.at(big, f[:, i], np.linalg.norm(n, axis=1))
+    a /= np.maximum(big, 1e-12)
+    for _ in range(4): b = np.zeros(len(P)); np.add.at(b, E[:, 0], a[E[:, 1]]); np.add.at(b, E[:, 1], a[E[:, 0]]); a = 0.6 * a + 0.4 * b / count
+    return coat & (a < -0.05)
+
+
+def over(P, F, coat, inner, far=0.05):
+    """For each point of the lining the triangle of cloth over it: the point, the triangle, its shares and the way out of it."""
+    f = F[coat[F].all(1) & ~inner[F].any(1)]; A, B, C = (P[f[:, k]] for k in range(3)); mid = (A + B + C) / 3
+    for i in np.flatnonzero(inner):
+        near = np.flatnonzero(np.linalg.norm(mid - P[i], axis=1) < 0.09)
+        if not len(near): continue
+        a, b, c = A[near], B[near], C[near]; n = np.cross(b - a, c - a); nn = np.maximum((n * n).sum(1), 1e-14); v = P[i] - a; w = (np.cross(b - a, v) * n).sum(1) / nn; q = (np.cross(v, c - a) * n).sum(1) / nn; share = np.clip(np.stack([1 - q - w, q, w], 1), 0, 1); share /= share.sum(1, keepdims=True); spot = (share[:, :, None] * np.stack([a, b, c], 1)).sum(1); d = np.linalg.norm(spot - P[i], axis=1); k = int(d.argmin())
+        if d[k] < far: yield i, f[near[k]], share[k], spot[k], unit(n[k])
+
+
+def lined(P, F, kind, lab, thick=0.012):
+    """The lining keeps a finger's breadth behind the cloth, also where the generator had pressed them on each other."""
+    coat = (lab['Coat'] > 0.5) & (kind == 0); Q = P.copy()
+    for i, _, _, spot, n in over(P, F, coat, lining(P, F, coat)): Q[i] -= n * max(0.0, thick - (spot - P[i]) @ n) * ramp(-P[i, 1], -0.98, -0.90)
+    return Q
+
+
+def together(P, F, W, coat, inner):
+    """The lining follows the cloth that lies over it: the same weights at the same place."""
+    new = W.copy()
+    for i, f, share, _, _ in over(P, F, coat, inner): new[i] = share @ W[f]
+    return new
+
+
 def skin(P, F, kind, lab, rigs):
     """
     Joints, weights and chains. `kind` says of each point whether it is body (0), launcher (1), crank (2) or knuckle (3), and
@@ -278,7 +390,7 @@ def skin(P, F, kind, lab, rigs):
     W[coat] = 0; W[coat, i('Hips')] = 1; full = np.zeros((n, len(names))); full[use] = W; full[~body, i('LeftForeArm')] = 1; part = np.full(n, 'body', dtype='U8'); part[use[coat]] = 'coat'; part[~body] = 'iron'
     q = Dresser('veteran', {'joints': J, 'height': TALL, 'part': part}, P, np.zeros((n, 4), int), np.tile([1.0, 0, 0, 0], (n, 1)), F); first = np.zeros(len(q.P), int); first[q.back] = np.arange(n); q.W = full[first]; fingers(q)
     for s in CLOTH['veteran']: print('   ', s['name'], getattr(q, s['kind'])(s), 'vertices')
-    E = q.E; loose = np.array([j['name'].startswith('Coat') for j in q.joints]); q.W = even(q.W, E, q.W[:, loose].sum(1) > 0.05, 3); jw, ww = q.finish(); all_, extra = q.joints, iron(); m = kind == 2; jw[m] = 0; ww[m] = 0; jw[m, 0] = len(all_); ww[m, 0] = 1; return all_ + extra, jw, ww, q.chains, part
+    E = q.E; loose = np.array([j['name'].startswith('Coat') for j in q.joints]); q.W = even(q.W, E, q.W[:, loose].sum(1) > 0.05, 3); cloth = q.part == 'coat'; G = q.back[F]; q.W = together(q.P, G, q.W, cloth, lining(q.P, G, cloth)); jw, ww = q.finish(); all_, extra = q.joints, iron(); m = kind == 2; jw[m] = 0; ww[m] = 0; jw[m, 0] = len(all_); ww[m, 0] = 1; return all_ + extra, jw, ww, q.chains, part
 
 
 def chain(t, pitch=0.054, links=2):

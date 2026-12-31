@@ -117,7 +117,7 @@ namespace LongNight.Motion
             if (g != null && _drawn < 1 && g.StowJoint != null)
             {
                 // Halfway through drawing or sheathing the hand is at the hilt.
-                float reach = Turn.Sin(_drawn * Turn.Pi); if (reach > 0.02f && !limp && !strikes) Hand(true, _s.P[_ra] + g.StowReach * _tall, 0.5f, reach);
+                float reach = Turn.Sin(_drawn * Turn.Pi); if (reach > 0.02f && !limp && !strikes) Hand(true, _s.P[_ra] + (BringsLauncher && g.StowJoint == "Hips" ? g.StowReach + LowerReach : g.StowReach) * _tall, 0.5f, reach);
             }
             Carry(f, act, walk, dt);
             if (!f.Far && !f.Plain && !limp && !rolls) Clear(strikes, walk, dt);
@@ -203,8 +203,8 @@ namespace LongNight.Motion
             return (_s.At(j, _stowAt), Quaternion.Normalize(_s.R[j] * _stowTurn));
         }
 
-        /// <summary>Beside an iron arm there is room only for what lies close to the hip, with the hilt before the barrel and the point behind it.</summary>
-        private static readonly Vector3 BesideIron = new Vector3(-0.02f, 0.558f, 0.088f), AlongHip = new Vector3(-0.10f, -0.62f, -0.78f);
+        /// <summary>Beside an iron arm there is room only for what hangs low and close to the hip, with the hilt before the barrel and the point behind it.</summary>
+        private static readonly Vector3 BesideIron = new Vector3(-0.02f, 0.515f, 0.084f), AlongHip = new Vector3(-0.166f, -0.62f, -0.70f), LowerReach = new Vector3(0, -0.045f, 0.02f);
 
         /// <summary>How far a weapon must stand off from the clothes at rest, so that no part of it lies inside them.</summary>
         private Vector3 Room(Grip g, Vector3 at, Vector3 aim)

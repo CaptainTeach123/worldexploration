@@ -67,7 +67,7 @@ namespace LongNight.Motion
         private uint _random;
         private float Chance() { _random ^= _random << 13; _random ^= _random >> 17; _random ^= _random << 5; return (_random & 0xffffff) / (float)0x1000000; }
 
-        public void Forget() { _born = false; _fresh = true; _key = default; _feet.Forget(); Cloth.Forget(); _inertia.Forget(); _rightEase.Forget(); _leftEase.Forget(); foreach (Hinge h in _hinges) h.Forget(); }
+        public void Forget() { _born = false; _liesNow = Quaternion.Identity; _fresh = true; _key = default; _feet.Forget(); Cloth.Forget(); _inertia.Forget(); _rightEase.Forget(); _leftEase.Forget(); foreach (Hinge h in _hinges) h.Forget(); }
 
         public void Update(in ActorFrame told, float dt, IGround? ground)
         {

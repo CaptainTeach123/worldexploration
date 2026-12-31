@@ -49,18 +49,61 @@ namespace LongNight.Motion.Tests
             TestContext.Out.WriteLine($"{round / Turn.Tau:0.0} times round, the fist {off:0.000} m from the grip"); Assert.That(round, Is.GreaterThan(Turn.Tau)); Assert.That(idle, Is.LessThan(0.02f)); Assert.That(off, Is.LessThan(0.075f));
         }
 
-        /// <summary>The sheath hangs under an arm that is as thick as a thigh. Its middle never lies inside the barrel or the drum while he stands, runs or waits on guard.</summary>
-        [Test]
-        public void TheSheathHangsClearOfTheIron()
+        /// <summary>Points on the hilt of a rapier: pommel, grip, both arms of the cross and the rings before it.</summary>
+        private static readonly Vector3[] Hilt = { new(0, -0.12f, 0), new(0, -0.09f, 0), new(0, -0.05f, 0), new(0, -0.01f, 0), new(0, 0.03f, 0), new(0.11f, 0.045f, 0), new(-0.11f, 0.045f, 0), new(0.05f, 0.045f, 0), new(-0.05f, 0.045f, 0), new(0, 0.07f, 0.045f), new(0, 0.07f, -0.045f) };
+
+        /// <summary>How far a rapier or its sheath is from the barrel and the drum, from the pommel to the point. Less than nothing is inside.</summary>
+        private static float FromTheIron(Humanoid h, in Held thing, bool hilt)
         {
-            foreach (string script in new[] { "wait 2", "go 3.4@0 3", "go 5.7@0 3", "on alert, wait 3" })
+            Vector3 along = Vector3.Transform(Vector3.UnitY, h.HookArm.Turn), aim = Vector3.Transform(Vector3.UnitY, thing.Turn); float least = 9;
+            foreach (Capsule c in new[] { new Capsule(h.Muzzle, h.Muzzle - along * 0.17f, 0.045f), new Capsule(h.Muzzle - along * 0.21f, h.Muzzle - along * 0.32f, 0.095f) })
             {
-                int inside = 0, all = 0; new Stage("veteran", "rapier").Run("wait 1, " + script, 1 / 60f, s =>
+                least = Math.Min(least, -c.Depth(thing.Place + aim * 0.05f, thing.Place + aim * 1.03f, 0, out _));
+                if (hilt) foreach (Vector3 p in Hilt) { Vector3 q = thing.Place + Vector3.Transform(p, thing.Turn); least = Math.Min(least, -c.Depth(q, q, 0, out _)); }
+            }
+            return least;
+        }
+
+        /// <summary>Hilt and sheath hang under an arm that is as thick as a thigh. No part of them ever lies inside the barrel or the drum, whatever he does.</summary>
+        [Test]
+        public void TheHiltAndTheSheathHangClearOfTheIron()
+        {
+            foreach (string script in new[] { "wait 2", "go 1.7@0 3", "go 2.4@0 3", "go 3.4@0 3", "go 4.4@0 3", "go 5.7@0 3", "act gather 3", "on crouch, go 1.3@0 3", "on crouch, wait 2", "strafe 1.7@90 2", "strafe 1.7@-90 2", "act revive 3", "act gather 1, go 5.7@0 2, act gather 2", "on alert, wait 3" })
+            {
+                int all = 0; float least = 9, when = 0; new Stage("veteran", "rapier").Run("wait 1, " + script, 1 / 60f, s =>
                 {
-                    var h = (Humanoid)s.Figure; if (!h.Sheath.Shown || s.Time < 1.8f) return; all++; Vector3 along = Vector3.Transform(Vector3.UnitY, h.HookArm.Turn), aim = Vector3.Transform(Vector3.UnitY, h.Sheath.Turn), a = h.Sheath.Place + aim * 0.05f, b = h.Sheath.Place + aim * 1.04f;
-                    if (new Capsule(h.Muzzle, h.Muzzle - along * 0.15f, 0.045f).Depth(a, b, 0, out _) > 0 || new Capsule(h.Muzzle - along * 0.22f, h.Muzzle - along * 0.28f, 0.075f).Depth(a, b, 0, out _) > 0) inside++;
+                    var h = (Humanoid)s.Figure; if (!h.Sheath.Shown || s.Time < 1.02f) return; all++; float near = Math.Min(FromTheIron(h, h.Sheath, false), (h.Weapon.Place - h.Sheath.Place).Length() < 0.02f ? FromTheIron(h, h.Weapon, true) : 9); if (near < least) { least = near; when = s.Time; }
                 });
-                TestContext.Out.WriteLine($"{script}: {inside} of {all}"); Assert.That(all, Is.GreaterThan(60)); Assert.That(inside, Is.LessThan(all * 0.06f), script);
+                TestContext.Out.WriteLine($"{script}: {least * 100:0.0} cm at {when:0.00}"); Assert.That(all, Is.GreaterThan(60)); Assert.That(least, Is.GreaterThan(0.005f), script);
+            }
+        }
+
+        /// <summary>He winds with the fist that holds the rapier. On its way to the crank, round with it and back, neither blade nor hilt goes through the launcher.</summary>
+        [Test]
+        public void TheBladeGoesPastTheIronWhileHeWinds()
+        {
+            foreach (string script in new[] { "wait 1.4, act hook 0.5, on hook, wait 0.4, off hook, wait 2", "wait 1, act hook 0.5, on hook, on taut, wait 0.6, off taut, off hook, wait 2", "wait 1, act hook 0.5, on hook, act haul 0.8 15, off hook, wait 2" })
+            {
+                int wound = 0; float least = 9, when = 0; new Stage("veteran", "rapier").Run("on alert, " + script, 1 / 60f, s =>
+                {
+                    var h = (Humanoid)s.Figure; if (s.Now.Act != "move" || s.Now.HookOut || s.Time < 1.6f) return; if (h.Winds > 0.5f) wound++; float near = FromTheIron(h, h.Weapon, true); if (near < least) { least = near; when = s.Time; }
+                });
+                TestContext.Out.WriteLine($"{script}: {least * 100:0.0} cm at {when:0.00}"); Assert.That(wound, Is.GreaterThan(35)); Assert.That(least, Is.GreaterThan(0.01f), script);
+            }
+        }
+
+        /// <summary>Whoever lies has the sheath beside the leg and not in it.</summary>
+        [Test]
+        public void TheSheathLiesBesideTheLegs()
+        {
+            foreach (string kind in new[] { "veteran", "soldier" }) foreach (string weapon in new[] { "rapier", "sword" }) foreach (string script in new[] { "dead 5", "down 5", "hurt 0.9@180, dead 5", "hurt 0.9@90, down 5", "hurt 0.9@0, down 5" })
+            {
+                float least = 9; int all = 0; new Stage(kind, weapon).Run("wait 1, " + script, 1 / 60f, s =>
+                {
+                    var h = (Humanoid)s.Figure; if (s.Now.ActTime < 2 || s.Now.Act == "move") return; Assert.That(h.Sheath.Shown); all++; Solver b = h.Bones; Vector3 a = h.Sheath.Place, z = a + Vector3.Transform(Vector3.UnitY, h.Sheath.Turn) * (weapon == "rapier" ? 1.04f : 0.93f);
+                    foreach (string side in new[] { "Left", "Right" }) foreach ((string from, string to) in new[] { ("UpLeg", "Leg"), ("Leg", "Foot") }) least = Math.Min(least, -new Capsule(b.P[b.Rig.Of(side + from)], b.P[b.Rig.Of(side + to)], 0).Depth(a, z, 0, out _));
+                });
+                TestContext.Out.WriteLine($"{kind}, {weapon}, {script}: {least * 100:0} cm from the bones"); Assert.That(all, Is.GreaterThan(60)); Assert.That(least, Is.GreaterThan(0.11f), $"{kind}, {weapon}, {script}");
             }
         }
 

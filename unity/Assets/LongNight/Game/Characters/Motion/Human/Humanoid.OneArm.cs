@@ -21,10 +21,10 @@ namespace LongNight.Motion
         {
             if (!_style.HasHook) return;
             bool lies = _single is { Free: true } || Single.IsFall(act), own = IsHooking(act) || Blow != null && _v[Key.LeftHold] < 0.5f;
-            if (lies) { _stumpBorn = false; _wind = -1; _wasOut = false; Winds = Turn.Damp(Winds, 0, 40, dt); return; }
+            if (lies) { _stumpBorn = false; _wind = -1; _wasOut = false; Winds = Turn.Damp(Winds, 0, 40, dt); _laps = 0; return; }
             float run = Turn.Smooth(2.4f, 4.4f, _speed), beat = Turn.Sin(_phase * Turn.Tau + 0.9f) * walk, twice = Turn.Sin(_phase * Turn.Tau * 2 + 0.6f) * walk, fight = _armed * (1 - run) * (_hop >= 0 ? 0.5f : 1);
             Vector3 hangs = new Vector3(-0.060f, -0.288f, 0.040f + 0.034f * beat), tucked = new Vector3(0.015f, -0.165f + 0.012f * twice, 0.150f + 0.022f * beat), waits = new Vector3(-0.085f, -0.205f + 0.004f * Turn.Sin(_clock * 1.9f + _seed * 6), 0.075f + 0.012f * beat);
-            if (BringsLauncher) { hangs += HangsMore; tucked += TuckedMore; waits += WaitsMore; }
+            if (BringsLauncher) { hangs += HangsMore + StoopsMore * Math.Max(Turn.Smooth(0.98f, 0.84f, _s.P[_hips].Y / _h), Turn.Smooth(0.98f, 0.86f, (_s.P[_la].Y - _s.P[_hips].Y) / (_rig.Joints[_la].Position.Y - _h))); tucked += TuckedMore; waits += WaitsMore; }
             Vector3 to = Vector3.Lerp(Vector3.Lerp(hangs, tucked, run), waits, fight); float lift = 0.15f + 0.15f * run + 0.1f * fight;
             if (Blow != null && !own) { to = new Vector3(-0.15f, -0.19f, -0.12f); lift = 0.3f; } // Thrown back against the weight of a sword or an axe.
             // Down on one knee, the launcher lies across the other.
@@ -32,15 +32,19 @@ namespace LongNight.Motion
             if (_knee > 0.01f) { Vector3 rest = (_s.P[knee] + new Vector3(0.01f, 0.075f, 0.02f) * _tall - _s.P[_la]) / _tall; to = Vector3.Lerp(to, Turn.Limit(rest, 0.30f), _knee); lift = Turn.Mix(lift, 0.35f, _knee); }
             Mend(act, dt); Shoulder(f, act, dt, ref to, ref lift); Reins(f, act, walk, dt, ref to, ref lift);
             if (own) { _stump = (_s.At(_lh, _palm) - _s.P[_la]) / _tall; _stumpBorn = true; return; }
-            // Iron follows late.
-            if (!_stumpBorn) { _stumpBorn = true; _stump = to; _stumpLift = lift; } _stump = Turn.Damp(_stump, to, _reins > 0.3f || Blow != null ? 34 : 11, dt); _stumpLift = Turn.Damp(_stumpLift, lift, 9, dt);
+            // Iron follows late. When it goes up or down past the hilt at his hip it goes round it.
+            if (!_stumpBorn) { _stumpBorn = true; _stump = to; _stumpLift = lift; } if (BringsLauncher) to.X -= 1.2f * Math.Abs(to.Y - _stump.Y); _stump = Turn.Damp(_stump, to, _reins > 0.3f || Blow != null ? 34 : BringsLauncher ? 13 : 11, dt); _stumpLift = Turn.Damp(_stumpLift, lift, 9, dt);
             Hand(false, _s.P[_la] + _stump * _tall, _stumpLift, 1);
             // It pulls that shoulder down, and the back holds against it.
             float sag = 0.055f * (1 - _armed) * (1 - _knee); if (sag > 0.002f) { _s.Rotate(_low, Turn.Vector(new Vector3(0, 0, -sag * 0.5f))); _s.Rotate(_chest, Turn.Vector(new Vector3(0, 0, sag))); _s.Rotate(_head, Turn.Vector(new Vector3(0, 0, -sag * 0.6f))); }
         }
 
-        /// <summary>A launcher of its own size is as thick as a thigh. It is carried over the hilt at his hip, and further from it on guard.</summary>
-        private static readonly Vector3 HangsMore = new Vector3(-0.025f, 0, -0.03f), TuckedMore = new Vector3(-0.06f, 0.08f, 0.02f), WaitsMore = new Vector3(-0.06f, 0, -0.03f);
+        /// <summary>
+        /// A launcher of its own size is as thick as a thigh. It is carried over the hilt at his hip and further from it, and in a
+        /// stoop, where hip and shoulder come near each other, before it. These numbers and those of <see cref="BesideIron"/> were
+        /// looked for together: a hand's width more or less puts the pommel into the barrel at one pace or another.
+        /// </summary>
+        private static readonly Vector3 HangsMore = new Vector3(-0.07f, 0.048f, -0.052f), TuckedMore = new Vector3(-0.06f, 0.084f, 0.02f), WaitsMore = new Vector3(-0.06f, 0, -0.03f), StoopsMore = new Vector3(-0.05f, -0.03f, 0.095f);
 
         private float _mends;
         /// <summary>On one knee by a friend or by a pot, the one hand has to do it all: it presses and binds, or it stirs.</summary>

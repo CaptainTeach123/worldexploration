@@ -117,9 +117,32 @@ namespace LongNight.Motion
         private (Vector3, Quaternion) Leather(Grip g, bool limp, float dt)
         {
             (Vector3 at, Quaternion turn) = Stowed(g); if (limp) at = Level(at, ref turn, g); else if (g.StowJoint == "Hips") turn = Avoid(at, turn, g, 0, dt, ref _clearSheath, ref _freshSheath); if (!limp && g.StowJoint == "Hips") at = Level(at, ref turn, g); // In a squat it swings up behind, and does not stand in the earth.
+            if (g.StowJoint == "Hips") turn = BesideLegs(g, at, turn, limp, dt);
             SheathName = g.Name switch { "sword" => "scabbard", "rapier" => "rapier_sheath", "knife" => "knife_sheath", "axe" => "axe_loop", "crossbow" => "bow_loop", _ => "" }; Sheath = new Held { Shown = SheathName.Length > 0, Place = at, Turn = turn };
             if (g.StowJoint != "Hips") { Quaternion chest = Upper(); Strap = new Held { Shown = true, Turn = chest, Place = _s.P[_chest] - Vector3.Transform(_rig.Joints[_chest].Position, chest) }; }
             return (at, turn);
+        }
+
+        private float _fanned, _tumbles; private Quaternion _liesNow = Quaternion.Identity;
+        /// <summary>
+        /// Whoever lies has a leg on the ground where the sheath would lie. It turns about the hilt to the side, by the least that
+        /// brings it past thigh and shin. A point that is turned up by the ground on the way down does not flick round in one frame.
+        /// </summary>
+        private Quaternion BesideLegs(Grip g, Vector3 at, Quaternion turn, bool limp, float dt)
+        {
+            float want = 0;
+            if (limp)
+            {
+                float size = _tall / 1.86f, best = float.MaxValue; Vector3 aim = Vector3.Transform(Vector3.UnitY, turn);
+                for (int i = -16; i <= 16; i++)
+                {
+                    float a = i * 0.08f, deep = 0; Vector3 way = Vector3.Transform(aim, Turn.Yaw(a)), near = at + way * (0.10f * size), far = at + way * (g.Tip * size); for (int part = Body.LeftThigh; part <= Body.RightShin; part++) deep += Math.Max(0, _body.Parts[part].Depth(near, far, 0.03f * size, out _));
+                    float cost = deep * 30 + Math.Abs(a) + Math.Abs(a - _fanned) * 0.3f; if (cost < best) { best = cost; want = a; }
+                }
+            }
+            _fanned = Turn.Damp(_fanned, want, 9, dt); if (Math.Abs(_fanned) > 1e-3f) turn = Quaternion.Normalize(Turn.Yaw(_fanned) * turn);
+            _tumbles = limp ? 0.5f : Math.Max(0, _tumbles - dt); if (_tumbles > 0) { Vector3 way = Turn.Angle(turn * Quaternion.Conjugate(_liesNow)); float most = 14 * dt, far = way.Length(); if (far > most && _liesNow != Quaternion.Identity) turn = Quaternion.Normalize(Turn.Vector(way * (most / far)) * _liesNow); }
+            _liesNow = turn; return turn;
         }
     }
 }

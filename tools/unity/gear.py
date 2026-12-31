@@ -215,7 +215,9 @@ def straps():
         s = ufbx.load_file(str(BASE / f'Art/Characters/{who}.fbx')); m = s.meshes[0]; P = np.array([(-v.x, v.y, v.z) for v in m.vertices]); names = [j[0] for j in rigs[who]['joints']]; own = np.zeros(len(P))
         for c in m.skin_deformers[0].clusters:
             if any(k in c.bone_node.name for k in ('Arm', 'Hand', 'Head', 'Hat', 'neck', 'Leg')): own[np.array(c.vertices, int)] += np.array(c.weights)
-        at = {j[0]: np.array(j[2:5]) for j in rigs[who]['joints']}; tall = rigs[who]['height']; mid = V(at['Spine'][0], 0.735 * tall, at['Spine'][2]); along = unit(V(0.62, 0.78, 0)); n = unit(np.cross(along, [0, 0, 1])); Q = P[(own < 0.35) & (np.abs((P - mid) @ n) < 0.022)]; q = np.stack([(Q - mid) @ along, (Q - mid)[:, 2]], 1); q = q[(np.abs(q[:, 0]) < 0.17 * tall)]
+        if who == 'veteran':  # His back is a few large triangles with hardly a corner under the strap, so their faces are measured as well.
+            T = np.array(m.vertex_indices, int).reshape(-1, 3); g = [(a / 9, b / 9, (9 - a - b) / 9) for a in range(10) for b in range(10 - a)]; P, own = (np.concatenate([sum(X[T[:, k]] * w[k] for k in range(3)) for w in g]) for X in (P, own))
+        at = {j[0]: np.array(j[2:5]) for j in rigs[who]['joints']}; tall = rigs[who]['height']; mid = V(at['Spine'][0], 0.735 * tall, at['Spine'][2]); along = unit(V(0.62, 0.78, 0)); n = unit(np.cross(along, [0, 0, 1])); Q = P[(own < (0.35 if who != 'veteran' else 0.8)) & (np.abs((P - mid) @ n) < 0.022)]; q = np.stack([(Q - mid) @ along, (Q - mid)[:, 2]], 1); q = q[(np.abs(q[:, 0]) < (0.17 if who != 'veteran' else 0.185) * tall)]
         pts = sorted(map(tuple, q)); turn = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); hull = []
         for run in (pts, pts[::-1]):
             h = []
@@ -225,6 +227,8 @@ def straps():
             hull += h[:-1]
         H = np.array(hull); H = np.concatenate([H, H[:1]]); d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(H, axis=0), axis=1))]); u = np.linspace(0, d[-1], 41)[:-1]; ring = np.stack([np.interp(u, d, H[:, k]) for k in range(2)], 1)
         for _ in range(3): ring = ring * 0.5 + (np.roll(ring, 1, 0) + np.roll(ring, -1, 0)) * 0.25
+        if who == 'veteran':  # Rounded off like that it would sink into his shoulder and his ribs. No cloth may stand out over it.
+            hub = ring.mean(0); polar = lambda X: (np.arctan2(*(X - hub).T), np.linalg.norm(X - hub, axis=1)); (a, far), (b, wide) = polar(ring), polar(q); near = np.abs((a[:, None] - b + np.pi) % (2 * np.pi) - np.pi) < 0.10; need = np.array([wide[m].max() if m.any() else 0 for m in near]); far2 = np.maximum(far, need + 0.003); far2 = np.maximum(far2, (np.roll(far2, 1) + np.roll(far2, -1)) / 2); ring = hub + (ring - hub) * (far2 / far)[:, None]
         out = ring - ring.mean(0); out /= np.linalg.norm(out, axis=1, keepdims=True); t = Thing(); k = len(ring); w, thick = 0.021, 0.005; X = lambda r, side: mid + along * r[0] + V(0, 0, 1) * r[1] + n * side
         rows = [[X(ring[i] + out[i] * 0.004, -w) for i in range(k)], [X(ring[i] + out[i] * (0.006 + thick), -w) for i in range(k)], [X(ring[i] + out[i] * (0.006 + thick), w) for i in range(k)], [X(ring[i] + out[i] * 0.004, w) for i in range(k)]]; O = [along * o[0] + V(0, 0, 1) * o[1] for o in out]
         for a, b, no in ((0, 1, -n), (1, 2, None), (2, 3, n)):
