@@ -444,7 +444,7 @@ These are the same things that answer the great beasts, so a pack never needs sh
 
 Her auras change nothing in the rules of demons except this:
 - **Light aura:** within it small demons stand 1.25 times as long when looked at. In III and IV she counts as a healer in the score, so she is wanted. The company has to stand round her.
-- **Shadow aura:** `StepShadow` (`R/Server/GameServer.Professor.cs:157`) now takes 2.5 a second from every enemy inside. In a ring of eight that is 20 a second. **It feeds on the nearest three only** (the growth part raises that number in the dark branch, together with radius and harm). What it kills counts as slain by her. Three in it cost the pack 0.1 courage once.
+- **Shadow aura:** `StepShadow` (`R/Server/GameServer.Professor.cs:157`) now takes 2.5 a second from every enemy inside. In a ring of eight that is 20 a second. A limit to the nearest three was planned, and the owner took it away. What it kills counts as slain by her. Three in it cost the pack 0.1 courage once.
 - `IsBeastWithin` for the mending rate: asks for a pack in Press within 45 m, not for one that stalks. Otherwise her aura would be weak all night.
 - `Waste`, `Wound` and `MendByAura` go through `IFoe` (section 11).
 

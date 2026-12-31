@@ -55,7 +55,7 @@ namespace LongNight.Play.Tests
             return t;
         }
 
-        /// <summary>The sparks are drawn on those from whom the server takes, among many more who stand as near, and on nobody from within a ring of salt.</summary>
+        /// <summary>The sparks are drawn on those from whom the server takes, on all of them, and on nobody from within a ring of salt.</summary>
         [TestCase(false), TestCase(true)]
         public void TheClientKnowsOnWhomHerShadowFeeds(bool inSalt)
         {
@@ -71,14 +71,14 @@ namespace LongNight.Play.Tests
             {
                 p.Health = p.FullHealth; p.Body.Aura = AuraKind.Shadow; if (server.Now < 1) return;
                 Body she = session.Snapshot!.Self.Body; prey.Look(session.Remotes, map, she.X, she.Z); most = Math.Max(most, prey.Count);
-                // Of several who all touch her, now this one is the nearest and now that one. So whoever has lost something within a third of a second is right.
+                // At the edge of her reach they step in and out. So whoever has lost something within a third of a second is right.
                 foreach (Fiend f in server.Fiends) { if (before.TryGetValue(f.Id, out double had) && f.Health < had) fedAt[f.Id] = server.Now; if (f.Health < 15) f.PutAt(f.X, f.Z, f.Yaw, 60); before[f.Id] = f.Health; }
                 int[] shown = Enumerable.Range(0, prey.Count).Select(i => prey[i].Id).ToArray(), fed = shown.Where(id => fedAt.TryGetValue(id, out double at) && server.Now - at < 0.34).ToArray();
                 right += shown.Count(fed.Contains); wrong += shown.Count(id => !fed.Contains(id)); near = Math.Max(near, server.Fiends.Count(f => GameMath.Distance(f.X, f.Z, p.Body.X, p.Body.Z) < Healing.AuraRadius));
             });
             TestContext.Out.WriteLine($"{right} right, {wrong} wrong, at most {most} shown and {near} near");
             if (inSalt) { Assert.That(most, Is.Zero); Assert.That(server.FiendCount, Is.GreaterThan(0)); return; }
-            Assert.That(near, Is.GreaterThan(8)); Assert.That(most, Is.EqualTo(p.Means.ShadowMouths)); Assert.That(right, Is.GreaterThan(500)); Assert.That(wrong, Is.LessThan(right * 0.12));
+            Assert.That(near, Is.GreaterThan(8)); Assert.That(most, Is.GreaterThan(8)); Assert.That(right, Is.GreaterThan(500)); Assert.That(wrong, Is.LessThan(right * 0.12));
         }
 
         [TestCase(0), TestCase(3), TestCase(6)]

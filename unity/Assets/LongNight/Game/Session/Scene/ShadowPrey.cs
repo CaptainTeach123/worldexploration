@@ -12,28 +12,24 @@ namespace LongNight.Session
     {
         private static readonly Means Hers = Means.Of(CallingId.Professor);
 
-        private readonly Remote[] _found = new Remote[Hers.ShadowMouths];
-        private readonly double[] _gaps = new double[Hers.ShadowMouths];
+        private readonly List<Remote> _found = new List<Remote>();
 
-        /// <summary>The nearest comes first.</summary>
-        public int Count { get; private set; }
+        /// <summary>Everybody within her reach, however many they are.</summary>
+        public int Count => _found.Count;
         public Remote this[int place] => _found[place];
 
-        /// <param name="x">Where she stood in the newest snapshot. All places are from it, because several often touch her and a hand's breadth decides.</param>
+        /// <param name="x">Where she stood in the newest snapshot. All places are from it, because a hand's breadth decides at the edge of it.</param>
         public void Look(Dictionary<int, Remote> remotes, WorldMap map, double x, double z)
         {
-            Count = 0;
+            _found.Clear();
             if (map.IsSanctuary(x, z)) return;
             foreach (KeyValuePair<int, Remote> pair in remotes)
             {
                 Remote r = pair.Value;
                 if (!Targets.IsFoe(r.State.Kind) || !(r.State.Health > 0) || !Throng.IsSolid(r.State)) continue;
                 double radius = FiendNature.KindOf(r.State.Kind) is FiendKind k ? FiendNature.Of(k).Radius : Species.Of(Targets.CreatureOf(r.State.Kind)).Radius;
-                double gap = GameMath.Distance(x, z, r.State.X, r.State.Z) - radius;
-                if (gap > Hers.ShadowReach || (Count == _found.Length && gap >= _gaps[Count - 1]) || (Targets.IsFiend(r.State.Kind) && IsHeldOff(remotes, r, x, z))) continue;
-                int at = Count < _found.Length ? Count++ : Count - 1;
-                for (; at > 0 && _gaps[at - 1] > gap; at--) { _gaps[at] = _gaps[at - 1]; _found[at] = _found[at - 1]; }
-                _gaps[at] = gap; _found[at] = r;
+                if (GameMath.Distance(x, z, r.State.X, r.State.Z) - radius > Hers.ShadowReach || (Targets.IsFiend(r.State.Kind) && IsHeldOff(remotes, r, x, z))) continue;
+                _found.Add(r);
             }
         }
 

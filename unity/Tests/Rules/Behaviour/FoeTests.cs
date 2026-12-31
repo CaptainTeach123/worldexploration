@@ -106,17 +106,18 @@ namespace LongNight.Rules.Tests
         }
 
         [Test]
-        public void TheShadowFeedsOnTheNearestThreeAndTakesLessFromSmallOnes()
+        public void TheShadowFeedsOnEverybodyWithinItAndTakesLessFromSmallOnes()
         {
             (GameServer s, Bot a, ServerPlayer p) = Road(CallingId.Professor);
             Dummy far = Put(s, p, 4, 0), great = Put(s, p, 0, 3, FoeRank.Great), near = Put(s, p, 1, 0), second = Put(s, p, 0, 2), hidden = Put(s, p, 0.5, 0), beyond = Put(s, p, 9, 0);
+            Dummy[] ring = Enumerable.Range(0, 20).Select(i => Put(s, p, 3 * Math.Sin(i), 3 * Math.Cos(i))).ToArray();
             hidden.CanBeStruck = false;
             p.Body.Aura = AuraKind.Shadow;
             s.Run(1);
             Assert.That(1000 - near.Health, Is.EqualTo(Healing.ShadowHarmSmall).Within(1e-6));
-            Assert.That(1000 - second.Health, Is.EqualTo(Healing.ShadowHarmSmall).Within(1e-6));
+            Assert.That(ring.Append(second).Append(far).Select(f => 1000 - f.Health), Is.All.EqualTo(Healing.ShadowHarmSmall).Within(1e-6), "however many there are");
             Assert.That(1000 - great.Health, Is.EqualTo(Healing.ShadowHarm).Within(1e-6));
-            Assert.That(new[] { far.Health, hidden.Health, beyond.Health }, Is.All.EqualTo(1000));
+            Assert.That(new[] { hidden.Health, beyond.Health }, Is.All.EqualTo(1000));
             Assert.That(near.Suffered.Select(x => (x.Stagger, x.How)).Distinct(), Is.EqualTo(new[] { (0.0, HarmKind.Shadow) }));
             Assert.That(a.Events.OfType<HitEvent>(), Is.Empty, "Harm without a blow stops nobody and shakes nothing.");
         }

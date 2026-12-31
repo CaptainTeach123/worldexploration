@@ -278,7 +278,7 @@ The separate rests in L (4 s Hurling, 6 s deaf, 10 s fear) and G (8 s Break Thro
 | with No Longer Late | 4 | 8 |
 | Lid on fire, barbs and all shadows together | 12 | 10 |
 
-She feeds on the nearest 3, 4 with More Mouths, 6 with No Longer Late. `Healing` gets `ShadowHarmSmall = 2.5`, and `Means` two numbers in place of one. Her five trophies and the price of 1.5 stay. Costs, reaches and the limit are those of G 4 and 5.
+She feeds on everybody within her reach, by the word of the owner, and not on the nearest few. `Healing` gets `ShadowHarmSmall = 2.5`, and `Means` two numbers in place of one. Her five trophies and the price of 1.5 stay. Costs, reaches and the limit are those of G 4 and 5.
 
 ### 6.4 The Professor's limit
 

@@ -105,15 +105,15 @@ namespace LongNight.Rules.Tests
         }
 
         /// <summary>
-        /// Eight at once in the third step of the depth, 60 fights each. Her shadow takes from three of them, which is felt, and
-        /// yet she is no better off among many than the cook. From five of them she won half as many fights again.
+        /// Eight at once in the third step of the depth, 60 fights each. With a weapon alone the Professor is worse off than
+        /// the cook. Her shadow feeds on all of them, however many, and with it she is better off. The owner wants both.
         /// </summary>
         [TestCase("ribling"), TestCase("murmur")]
-        public void WithHerShadowTheProfessorIsStillNotStrongerThanTheCookAmongMany(string kind)
+        public void TheProfessorIsTheWeakestWithWeaponsAndStrongAsHerShadow(string kind)
         {
-            var her = Ring.Fights(kind, 8, 3, CallingId.Professor, 60); var cook = Ring.Fights(kind, 8, 3, CallingId.Cook, 60);
-            TestContext.Out.WriteLine($"she wins {her.Count(f => f.Won)} and falls in {her.Count(f => f.Fell)}, the cook {cook.Count(f => f.Won)} and {cook.Count(f => f.Fell)}");
-            Assert.That(her.Count(f => f.Won), Is.LessThanOrEqualTo(cook.Count(f => f.Won) + 5)); Assert.That(her.Count(f => f.Fell), Is.GreaterThanOrEqualTo(cook.Count(f => f.Fell)));
+            var her = Ring.Fights(kind, 8, 3, CallingId.Professor, 60); var arm = Ring.Fights(kind, 8, 3, CallingId.Professor, 60, onlyWeapons: true); var cook = Ring.Fights(kind, 8, 3, CallingId.Cook, 60);
+            TestContext.Out.WriteLine($"with her shadow she wins {her.Count(f => f.Won)} and falls in {her.Count(f => f.Fell)}, with weapons alone {arm.Count(f => f.Won)} and {arm.Count(f => f.Fell)}, the cook {cook.Count(f => f.Won)} and {cook.Count(f => f.Fell)}");
+            Assert.That(arm.Count(f => f.Won), Is.LessThan(cook.Count(f => f.Won))); Assert.That(her.Count(f => f.Won), Is.GreaterThan(cook.Count(f => f.Won)));
         }
 
         /// <summary>Two who stand too far apart to hear the same voice, and a third between them who hears both.</summary>

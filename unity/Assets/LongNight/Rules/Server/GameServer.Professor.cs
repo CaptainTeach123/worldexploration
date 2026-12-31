@@ -175,7 +175,7 @@ namespace LongNight.Rules
             // Settlements hold working wards. Nobody hunts from behind them.
             if (Map.IsSanctuary(b.X, b.Z)) return;
             // Nor from behind a fire or a ring of salt: what cannot come to her, she cannot feed on.
-            foreach (IFoe c in NearestFoes(b.X, b.Z, p.Means.ShadowReach, p.Means.ShadowMouths, false)) Drain(c, p, p.Means.ShadowHarm(c.Rank) * Dt, HarmKind.Shadow);
+            foreach (IFoe c in FoesWithinBars(b.X, b.Z, p.Means.ShadowReach)) Drain(c, p, p.Means.ShadowHarm(c.Rank) * Dt, HarmKind.Shadow);
         }
 
         private string? BeginTurn(ServerPlayer p, AuraKind to)
