@@ -12,7 +12,7 @@
 - **Rain and snow fall through roofs** other than churches, because shelter is known only there.
 - **Snow does not gather on people, sculpted props or cloth.**
 - **Snow covers ground instantly at the snow line.** Footprints are not left.
-- **Only Gothic churches, the ruined chapel, the cottage and the smithy can be entered.** The tavern and other houses are exteriors.
+- **Only Gothic churches, the ruined chapel, the cottage and the smithy can be entered.** The tavern and other houses are exteriors. In the Unity version seven shops can be entered as well, the tavern among them.
 - **Carrying the injured** and **mounts** are not implemented.
 - **Townsfolk vanish indoors at nightfall** without walking to a door. In the Unity version they use doors.
 - **Creature paths ignore height,** so a creature may take a steep bank that a player could not.
@@ -43,16 +43,21 @@
 
 - **The circles of the dark on the map have not been seen in Unity.** They were drawn in a web browser from the same triangles. At the smallest zoom some of their names find no room and are left out.
 - **Only walked through so far.** Fights, beasts, trade and company have not been played in Unity. `unity/README.md` says what was checked outside.
-- **Scraps of what is cut away hang in the air:** the rags of a chain across a street, half a lantern, the edge of a crown.
+- **The new streets, shops and crowd have not been seen in Unity.** They were drawn from the exported files by our own renderer, their shaders compiled and their rules played by bots. The fading of things, houses that sink, light on the lid and in the shops, doors that swing, dry rooms in rain, hats, the simpler bodies of the crowd and milliseconds are untried. See `docs/streets`.
+- **From the near pavement the lid of a sunken house fills a large part of the picture.** The setting "The view follows the street" turns along the street, where both rows stand to their roofs. It is off until somebody has played it. The lid was made darker than the paving by its preview, and the lid of an open shop is darker still. Both have to be judged in Unity.
+- **The old archway on the main street sinks as a whole** when somebody passes under it.
+- **The crowd and the coffin of a funeral have no solids.** A player can walk through both. The crowd steps aside.
+- **Two people of one look can stand near each other,** most often at the archway.
+- **A doorway of the town lets people squeeze through a traveller** who has stood in it for five seconds.
 - **Light, fog and exposure were tuned from a few pictures only.** `tools/unity/detail/picture.py` still has another tone curve and more light from the sky than the game (`Atmosphere.cs`).
 - **The lantern and camp fires still draw their shadows in every frame,** six pictures each, because they move or stand among people who do. The street lamps no longer do.
 - **The new lines of townsfolk have no recordings,** so they are read and not heard.
-- **Townsfolk do not flee,** shelter from a storm, or react to a fallen traveller in the street.
-- **Open doors cannot be entered.** Eighteen houses show a room behind an open door, and the whole house is still one solid. Nothing tells the player so.
+- **Townsfolk with names do not flee** from a beast and do not react to a fallen traveller in the street. The crowd runs indoors when a hunt comes before the wall, and most people stay in during a storm.
+- **Open doors cannot be entered,** except those of the seven shops. Eighteen other houses show a room behind an open door, and the whole house is still one solid. Nothing tells the player so.
 - **Doors and shutters stand before the meshes and are not part of them.** The leaf swings outwards, the shutters that belong to the mesh never move, and only windows on the ground floor are closed, so that the town keeps its lights. To do better, `meshes.ts` would have to leave out of each house and write as meshes of their own: the planked door with its ironwork (`door()` in `apps/client/src/kit/house.ts`, with the dark board behind it), each leaf of the shutters (the loop at the end of `casement()`) with its hinge, and of each stall what lies on the counter.
 - **An open door hits nobody.** It is a picture, and people walk through its edge if they come from the side.
 - **Rooms behind panes are guessed.** The shader places floors by the usual storey height, so in grand houses a floor can lie up to 0.7 m too low.
-- **Small clipping that remains,** measured by `unity/Tools/ClipAudit`: 2 pairs of things through one another with 1.2 m of seam, 7 things that hang in the air by at most 7 cm, 5 that sink too far, wing tips of 16 statues and a few awnings and antlers that a head can touch, arches under the bridge where only a swimmer could come, and 180 solids that reach 15 to 37 cm past what is seen, half of them barricades, posts and house fronts.
+- **Small clipping that remains,** measured by `unity/Tools/ClipAudit`: 2 pairs of things through one another with 1.2 m of seam, 7 things that hang in the air by at most 7 cm, 5 that sink too far, wing tips of 16 statues and a few awnings and antlers that a head can touch, arches under the bridge where only a swimmer could come, and 169 solids that reach 15 to 37 cm past what is seen, half of them barricades, posts and house fronts. It has no rule for the open door leaves of shops: `ShopTests` checks those.
 - **Twenty plants have their root in the edge of a thing.**
 - **About 110 square metres of masonry share a plane within a fifth of a millimetre,** over all houses together, and may flicker there.
 - **A puddle or wet paving can burn out to white** when the camera looks straight against the noon sun or the moon, for example north of the toll bridge at 3.5 minutes.
@@ -65,7 +70,7 @@
 - **The mark on the ground is part of the interface.** It lies over walls and people, and keeps to level ground on a slope.
 - **Deep in the woods the way is only a direction.** Further than 52 m from the road nobody searches round trees, so the dots may cross them. Within 48 m the guide searches again and finds a real way, or tries again every 8 m where the wood is too dense. The river is never crossed except by the bridge.
 - **The way to Widow Aske's cottage ends at its door,** because the gap between the things in it is narrower than what the search allows.
-- **The map shows people where they live and work,** not where they are. Captain Ysolde may be on her way home while the mark still points at her post.
+- **The map shows people where they live and work,** not where they are. Captain Ysolde may be on her way home while the mark still points at her post. The marks of the shops lead to their door steps.
 - **The page of the pack has not been seen in Unity.** It was drawn in a web browser from the same style sheet. How the focus goes from slot to slot is left to UI Toolkit. Laying out the belt with mouse, Enter and gamepad A, and a mouse that lies still while the shelves scroll, were put right from the code alone and should be tried first.
 - **The pack took the last free pair of buttons but one on a gamepad:** left shoulder and Start. `docs/night/plan.md` 3.4 wanted it for the craft page, which now needs another way, for example a leaf of the journal.
 - **The figures in the pack are pictures.** They do not show the weapon in the hand, and have to be rendered again when a body changes. The script for it is not in the repository.

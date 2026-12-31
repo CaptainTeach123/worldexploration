@@ -251,6 +251,7 @@ namespace LongNight.Play.Tests
             public bool IsWalled(double x, double z, double radius) => _real.IsWalled(x, z, radius);
             public void Focus(IReadOnlyList<GroundPoint> players, int budget) => _real.Focus(players, budget);
             public void SetGate(bool open) => _real.SetGate(open);
+            public void SetShops(int open) { }
         }
 
         /// <summary>The window opens on the server. A press that comes in time there is a riposte there, and here.</summary>

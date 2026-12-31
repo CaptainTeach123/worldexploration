@@ -36,5 +36,6 @@ namespace LongNight.Rules.Tests
         public double GroundHeight(double x, double z) => _real.GroundHeight(x, z);
         public void Focus(IReadOnlyList<GroundPoint> players, int budget) => _real.Focus(players, budget);
         public void SetGate(bool open) => _real.SetGate(open);
+        public void SetShops(int open) => _real.SetShops(open);
     }
 }

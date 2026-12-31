@@ -106,7 +106,7 @@ SAMPLER(sampler_LayerInfluenceMaskMap);
 CBUFFER_START(UnityPerMaterial)
 
 // The Long Night
-float _VertexTint, _Moss, _Porous, _Puddles, _HideRepeat, _Sway, _Glow, _Whole, _Hollow, _Crown;
+float _VertexTint, _Moss, _Porous, _Puddles, _HideRepeat, _Sway, _Glow, _Whole, _Hollow, _Crown, _Cut, _Lid;
 float4 _GlowColor, _Grade;
 float4 _DyeA, _DyeB, _DyeKeyA, _DyeKeyB, _DyeReach;
 float _Body, _Shadow;

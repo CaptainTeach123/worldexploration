@@ -111,6 +111,7 @@ namespace LongNight.Rules
         {
             int id = NextId(), place = _players.Count;
             double x = save?.X ?? behind?.X ?? Gravehaven.SpawnX + (place % 2 != 0 ? 1.6 : -1.6) * Math.Ceiling(place / 2.0), z = save?.Z ?? behind?.Z ?? Gravehaven.SpawnZ - place * 0.4;
+            if (save != null) Wedged.Free(Physics, ref x, Math.Max(save.Y, Physics.GroundHeight(x, z)), ref z);
             CallingId calling = save?.Calling ?? wanted ?? CallingId.Soldier;
             Calling c = Callings.Get(calling);
             WeaponId[] weapons = StartingWeapons(c, save);

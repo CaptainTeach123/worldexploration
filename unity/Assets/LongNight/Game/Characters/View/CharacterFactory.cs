@@ -8,7 +8,7 @@ using UnityEngine;
 namespace LongNight.Characters
 {
     /// <summary>Makes people and beasts. The game finds it by its method <see cref="Load"/>.</summary>
-    public sealed class CharacterFactory : ICharacterFactory
+    public sealed class CharacterFactory : ICharacterFactory, IGearSource
     {
         private readonly CharacterLibrary _library;
         private readonly Dictionary<string, Skeleton> _rigs;
@@ -47,14 +47,21 @@ namespace LongNight.Characters
             bool town = kind == "npc"; string model = Models.Of(kind, look, out int number); if (kind == "player" && !(_models.ContainsKey(model) && _rigs.ContainsKey(model))) model = Style.StandInFor(model); string trade = town ? Models.TradeOf(number) : ""; Cast cast = Cast.Of(number, seed);
             if (!_models.TryGetValue(model, out CharacterLibrary.Model? m)) { Tell($"There is no model for {kind} {look}. Choose Long Night > Build Everything."); foreach (CharacterLibrary.Model any in _models.Values) { m = any; model = any.kind; break; } }
             GameObject body = UnityEngine.Object.Instantiate(m!.prefab!); body.name = $"{model} {seed}"; bool borrows = kind == "player" && look != model && Style.Has(look);
-            var figure = Figures.Make(borrows ? look : model, kind == "npc" ? number * 7 + seed : seed, _rigs, _clips); if (figure is Humanoid h) h.Trade = trade;
+            var figure = Figures.Make(borrows ? look : model, kind == "npc" ? number * 7 + seed : seed, _rigs, _clips); if (figure is Humanoid h) { h.Trade = trade; h.Wears = town ? cast.Wears : ""; }
             // Off the layer of the world, so that no warning on the ground climbs up a body, and on that of the light which draws their edges.
             foreach (SkinnedMeshRenderer r in body.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { r.renderingLayerMask = DrawLayers.People; if (town && model == cast.Body) r.sharedMaterial = Dyed(r.sharedMaterial, cast); }
             float scale = town ? cast.Stature : 1; BoneBinding? bones = BoneBinding.Make(body, figure.Bones, out string problem); if (bones != null && town) Build(bones, figure.Bones.Rig, cast);
             // A borrowed body still has the forearm that its wearer has lost. It shrinks to the elbow, and the launcher hides the rest.
             if (borrows && bones != null && figure is Humanoid { HasHook: true }) bones.Bone(figure.Bones.Rig.Of("LeftForeArm")).localScale = Vector3.one * 0.001f;
             if (bones == null) Tell($"{model} stands still, because {problem}. Select Assets/LongNight/Art/Characters/{model}.fbx, choose Reimport, and then Long Night > Build Everything.");
-            return new CharacterView(body, figure, bones, _ground, this, kind == "npc" && (number == 5 || number == 6) ? "spear" : "", scale, kind == "npc", seed);
+            return new CharacterView(body, figure, bones, _ground, this, kind == "npc" && (number == 5 || number == 6) ? "spear" : "", scale, kind == "npc", seed, town && Cast.IsNameless(number));
+        }
+
+        public Transform? Make(string gear, Transform parent)
+        {
+            if (!TryGear(gear, out CharacterLibrary.Gear g)) { Tell($"There is no model for \"{gear}\". Choose Long Night > Build Everything."); return null; }
+            var o = new GameObject(gear) { layer = Layer }; o.transform.SetParent(parent, false); o.AddComponent<MeshFilter>().sharedMesh = g.mesh;
+            MeshRenderer r = o.AddComponent<MeshRenderer>(); r.sharedMaterials = g.materials; r.renderingLayerMask = DrawLayers.People; r.motionVectorGenerationMode = MotionVectorGenerationMode.Object; return o.transform;
         }
 
         // --- Demons ---
@@ -87,7 +94,7 @@ namespace LongNight.Characters
                     eye.transform.position = head.position + body.transform.rotation * new Vector3(at.X, at.Y, at.Z); eye.transform.localScale = Vector3.one * form.EyeSize; eye.transform.SetParent(head, true);
                 }
             }
-            glow.Eyes = lights.ToArray(); return new CharacterView(body, figure, bones, _ground, this, "", size, false, seed, glow);
+            glow.Eyes = lights.ToArray(); return new CharacterView(body, figure, bones, _ground, this, "", size, false, seed, false, glow);
         }
 
         private readonly Dictionary<string, (Material, Material)> _skins = new Dictionary<string, (Material, Material)>();
@@ -169,7 +176,23 @@ namespace LongNight.Characters
         internal int Demons { get; set; }
         private Camera? _camera; private int _cameraFrame = -1;
         /// <summary>The camera, looked up once in a frame for everybody.</summary>
-        internal Transform? Eye { get { if (_cameraFrame != Time.frameCount) { _cameraFrame = Time.frameCount; _camera = Camera.main; } return _camera != null ? _camera.transform : null; } }
+        internal Transform? Eye
+        {
+            get
+            {
+                if (_cameraFrame == Time.frameCount) return _camera != null ? _camera.transform : null;
+                _cameraFrame = Time.frameCount; _camera = Camera.main; if (_camera == null) return null;
+                // Where the middle of the picture meets the ground on which the player stands, as far as anybody can tell from here.
+                Transform t = _camera.transform; Vector3 ahead = t.forward; float away = ahead.y < -0.1f ? Mathf.Min(40, t.position.y - _floor > 0 ? (t.position.y - _floor) / -ahead.y : 18) : 18;
+                Middle = t.position + ahead * away; Reach = Mathf.Max(14, away * 0.75f + 1); return t;
+            }
+        }
+        /// <summary>The middle of the picture on the ground, and how far from it a shadow can still fall into the picture.</summary>
+        internal Vector3 Middle { get; private set; }
+        internal float Reach { get; private set; }
+        private float _floor;
+        /// <summary>The height of the ground, told by whoever stands on it.</summary>
+        internal void StandsAt(float height) => _floor = height;
         /// <summary>Says a thing once.</summary>
         internal void Tell(string what) { if (_told.Add(what)) Debug.LogError("[Long Night] " + what); }
     }

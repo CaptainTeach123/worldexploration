@@ -8,8 +8,11 @@ import numpy as np
 import lnm
 
 doors, files = {}, {m['name']: m for m in lnm.catalog()}
+# The front of a shop is built anew round the place of the old door, which tools/unity/shops/shops.ts names.
+shops = {s['house']: s['door']['x'] for s in json.loads((lnm.BASE / 'World/shops.json').read_text())['shops']}
 for p in json.loads((lnm.BASE / 'World/placements.json').read_text())['placements']:
     if p['kind'] != 'house': continue
+    if p['id'] in shops: doors[p['id']] = shops[p['id']]; continue
     mesh = lnm.read(lnm.BASE / 'Art/Meshes' / files[p['mesh']]['file'])[1][0]; front = p['shape']['d'] / 2
     sill = {}
     for part in mesh.parts:

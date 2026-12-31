@@ -19,7 +19,7 @@ namespace LongNight.Rules.Tests
             public WildFacts Now;
             private readonly Dictionary<int, Animal> _was = new Dictionary<int, Animal>();
             public readonly List<string> Faults = new List<string>();
-            public readonly HashSet<int>[] Seen = Enumerable.Range(0, 6).Select(_ => new HashSet<int>()).ToArray();
+            public readonly HashSet<int>[] Seen = Enumerable.Range(0, 10).Select(_ => new HashSet<int>()).ToArray();
             public int Calls;
 
             public Walk(Hour hour, double x, double z, Weather weather = Weather.Overcast, uint seed = 11)
@@ -169,6 +169,32 @@ namespace LongNight.Rules.Tests
             w.Now.Hush = 0.8; w.Run(25);
             Assert.That(Enumerable.Range(0, w.Life.Count).Count(i => w.Life[i].Size > 0 && w.Life[i].IsVisible && GameMath.Distance(w.Life[i].X, w.Life[i].Z, x, z) < 30), Is.Zero, "and then nothing is left");
             Assert.That(w.Faults.Where(f => !f.Contains("vanished")), Is.Empty);
+        }
+
+        [Test]
+        public void PigeonsGoUpTogetherAndComeDownAgain()
+        {
+            var w = new Walk(Hour.Day(0.3), 0, -40);
+            w.Run(3);
+            int Up() => Enumerable.Range(0, w.Life.Count).Count(i => w.Life[i].Size > 0 && w.Life[i].Kind == AnimalKind.Pigeon && w.Life[i].Act == AnimalAct.Fly);
+            Assert.That(w.Of(AnimalKind.Pigeon), Is.GreaterThan(15)); Assert.That(Up(), Is.Zero);
+            // Straight at the first flock, as fast as anybody can run.
+            w.Run(4.5, 1.2, 5.4); int up = Up(); w.Run(1.5);
+            Assert.That(up, Is.GreaterThan(6), "all of one flock");
+            w.Run(30); Assert.That(Up(), Is.Zero, "and down again");
+            Assert.That(w.Faults.Distinct(), Is.Empty);
+        }
+
+        [Test]
+        public void ADogFollowsForAWhileAndCatsAreAwakeAtNight()
+        {
+            var w = new Walk(Hour.Day(0.3), -2.6, -72); w.Run(2);
+            double least = 99;
+            for (int k = 0; k < 40; k++) { w.Run(0.5, 0, k < 24 ? 1.2 : -1.2); for (int i = 0; i < w.Life.Count; i++) if (w.Life[i].Size > 0 && w.Life[i].Kind == AnimalKind.Dog) least = Math.Min(least, GameMath.Distance(w.Life[i].X, w.Life[i].Z, w.Now.X, w.Now.Z)); }
+            Assert.That(least, Is.InRange(0.8, 4));
+            var night = new Walk(Hour.Night(0.4), 4.7, -86); night.Run(3);
+            Assert.That(night.Of(AnimalKind.Cat), Is.GreaterThan(0)); Assert.That(night.Of(AnimalKind.Dog) + night.Of(AnimalKind.Pigeon) + night.Of(AnimalKind.Hen), Is.Zero);
+            night.Run(5, 0, 1.4); Assert.That(night.Faults.Concat(w.Faults).Distinct(), Is.Empty);
         }
 
         [Test]

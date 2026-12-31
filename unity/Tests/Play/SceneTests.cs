@@ -163,5 +163,21 @@ namespace LongNight.Play.Tests
             }) Assert.That(Words.Prompt(e), Is.Not.Null.And.Not.Empty, e.Kind.ToString());
             Assert.That(Words.Prompt(new EntityState { Kind = EntityKind.Player, Name = "Osric", Health = 1 }), Is.Null);
         }
+
+        /// <summary>The shelf names the price of the trade page: the one agreed today, and "about" before a merchant has asked.</summary>
+        [Test]
+        public void AShelfNamesThePriceThatIsAsked()
+        {
+            Goods bread = ItemId.Bread;
+            int usual = Prices.Buy(bread), better = usual - 1;
+            var told = new ShopEvent(5, 1, false, 10, new[] { new StockLine(bread, better, false) }, System.Array.Empty<Offer>(), null);
+            Assert.That(Words.PriceToday(bread, CallingId.Merchant, told, true), Is.EqualTo(better));
+            Assert.That(Words.PriceToday(bread, CallingId.Merchant, told, false), Is.Null);
+            Assert.That(Words.PriceToday(bread, CallingId.Merchant, null, false), Is.Null);
+            Assert.That(Words.PriceToday(bread, CallingId.Soldier, null, false), Is.EqualTo(usual));
+            Assert.That(Words.OnShelf(bread, true, better, false), Does.StartWith("Ask for ").And.Contain($" {better} coin").And.Not.Contain("about"));
+            Assert.That(Words.OnShelf(bread, true, null, false), Does.Contain($"about {usual} coin"));
+            Assert.That(Words.OnShelf(WeaponId.Spear, false, 20, true), Does.Contain("You have one").And.Not.Contain("coin"));
+        }
     }
 }

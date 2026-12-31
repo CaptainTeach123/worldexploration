@@ -33,7 +33,8 @@
    "tint": [1,1,1],
    "moss": 0.55,
    "porous": 0.75,
-   "grain": "rock"
+   "grain": "rock",
+   "cut": -1
   },
   "rubble": {
    "kind": "surface",
@@ -52,7 +53,8 @@
    "tint": [1,1,1],
    "moss": 0.75,
    "porous": 0.75,
-   "grain": "rock"
+   "grain": "rock",
+   "cut": -1
   },
   "cobble": {
    "kind": "surface",
@@ -71,7 +73,8 @@
    "tint": [1,1,1],
    "porous": 0.85,
    "puddles": 1,
-   "grain": "rock"
+   "grain": "rock",
+   "cut": -1
   },
   "flag": {
    "kind": "surface",
@@ -89,7 +92,8 @@
    "normalStrength": 1,
    "tint": [1,1,1],
    "porous": 0.2,
-   "grain": "rock"
+   "grain": "rock",
+   "cut": -1
   },
   "slate": {
    "kind": "surface",
@@ -108,7 +112,8 @@
    "tint": [1,1,1],
    "moss": 0.2,
    "porous": 0.9,
-   "grain": "rock"
+   "grain": "rock",
+   "cut": -1
   },
   "timber": {
    "kind": "surface",
@@ -125,7 +130,8 @@
    "roughness": 1,
    "normalStrength": 1,
    "tint": [1,1,1],
-   "porous": 0.6
+   "porous": 0.6,
+   "cut": -1
   },
   "plaster": {
    "kind": "surface",
@@ -143,7 +149,8 @@
    "normalStrength": 1,
    "tint": [1,1,1],
    "porous": 0.5,
-   "hideRepeat": true
+   "hideRepeat": true,
+   "cut": -1
   },
   "bark": {
    "kind": "surface",
@@ -161,7 +168,8 @@
    "normalStrength": 1.3,
    "tint": [1,1,1],
    "moss": 0.5,
-   "porous": 0.8
+   "porous": 0.8,
+   "cut": -1
   },
   "rock": {
    "kind": "surface",
@@ -180,7 +188,8 @@
    "tint": [1,1,1],
    "moss": 0.95,
    "porous": 0.8,
-   "hideRepeat": true
+   "hideRepeat": true,
+   "cut": -1
   },
   "iron": {
    "kind": "surface",
@@ -197,7 +206,8 @@
    "roughness": 1,
    "normalStrength": 1,
    "tint": [1,1,1],
-   "porous": 0.4
+   "porous": 0.4,
+   "cut": -1
   },
   "steel": {
    "kind": "surface",
@@ -214,7 +224,8 @@
    "roughness": 0.55,
    "normalStrength": 1,
    "tint": [1,1,1],
-   "porous": 0.2
+   "porous": 0.2,
+   "cut": -1
   },
   "cloth": {
    "kind": "surface",
@@ -231,7 +242,8 @@
    "roughness": 1,
    "normalStrength": 1,
    "tint": [1,1,1],
-   "porous": 0.6
+   "porous": 0.6,
+   "cut": -1
   },
   "leather": {
    "kind": "surface",
@@ -248,7 +260,8 @@
    "roughness": 1,
    "normalStrength": 1,
    "tint": [0.2542,0.1441,0.0723],
-   "porous": 0.4
+   "porous": 0.4,
+   "cut": -1
   },
   "thatch": {
    "kind": "surface",
@@ -265,7 +278,8 @@
    "roughness": 1,
    "normalStrength": 1,
    "tint": [0.5776,0.3916,0.1878],
-   "porous": 0.7
+   "porous": 0.7,
+   "cut": -1
   },
   "boulder": {
    "kind": "surface",
@@ -283,7 +297,8 @@
    "normalStrength": 1.25,
    "tint": [1,1,1],
    "moss": 0.16,
-   "porous": 0.8
+   "porous": 0.8,
+   "cut": -1
   },
   "dressed": {
    "kind": "surface",
@@ -301,7 +316,8 @@
    "normalStrength": 1.1,
    "tint": [1,1,1],
    "moss": 0.22,
-   "porous": 0.75
+   "porous": 0.75,
+   "cut": -1
   },
   "block": {
    "kind": "surface",
@@ -319,7 +335,8 @@
    "normalStrength": 1.1,
    "tint": [1,1,1],
    "moss": 0.22,
-   "porous": 0.75
+   "porous": 0.75,
+   "cut": -1
   },
   "hewn": {
    "kind": "surface",
@@ -337,7 +354,8 @@
    "normalStrength": 1,
    "tint": [1,1,1],
    "moss": 0.12,
-   "porous": 0.6
+   "porous": 0.6,
+   "cut": -1
   },
   "board": {
    "kind": "surface",
@@ -355,7 +373,8 @@
    "normalStrength": 1,
    "tint": [1,1,1],
    "moss": 0.12,
-   "porous": 0.6
+   "porous": 0.6,
+   "cut": -1
   },
   "marble": {
    "kind": "surface",
@@ -373,7 +392,8 @@
    "normalStrength": 0.42,
    "tint": [1,1,1],
    "moss": 0.3,
-   "porous": 0.75
+   "porous": 0.75,
+   "cut": -1
   },
   "grille": {
    "kind": "surface",
@@ -390,7 +410,8 @@
    "roughness": 0.8,
    "normalStrength": 1,
    "tint": [1,1,1],
-   "porous": 0.4
+   "porous": 0.4,
+   "cut": -1
   },
   "soil": {
    "kind": "surface",
@@ -408,7 +429,8 @@
    "normalStrength": 1,
    "tint": [1,1,1],
    "moss": 0.08,
-   "porous": 0.6
+   "porous": 0.6,
+   "cut": -1
   },
   "film": {
    "kind": "plain",
@@ -416,7 +438,8 @@
    "castShadows": false,
    "color": [0.0065,0.0075,0.0085],
    "roughness": 0.3,
-   "metallic": 0
+   "metallic": 0,
+   "cut": -1
   },
   "linen": {
    "kind": "surface",
@@ -434,7 +457,8 @@
    "normalStrength": 1,
    "tint": [1,1,1],
    "porous": 0.6,
-   "sway": 0.16
+   "sway": 0.16,
+   "cut": -1
   },
   "stream": {
    "kind": "plain",
@@ -443,7 +467,8 @@
    "color": [0.0065,0.0075,0.0085],
    "roughness": 0.06,
    "metallic": 0,
-   "flow": 0.55
+   "flow": 0.55,
+   "cut": -1
   },
   "glaze": {
    "kind": "plain",
@@ -451,7 +476,8 @@
    "castShadows": false,
    "color": [0.0195,0.0225,0.0255],
    "roughness": 0.14,
-   "metallic": 0
+   "metallic": 0,
+   "cut": -1
   },
   "hang_iron": {
    "kind": "surface",
@@ -469,7 +495,8 @@
    "normalStrength": 1,
    "tint": [1,1,1],
    "porous": 0.4,
-   "sway": -0.16
+   "sway": -0.16,
+   "cut": -1
   },
   "hang_board": {
    "kind": "surface",
@@ -488,7 +515,8 @@
    "tint": [1,1,1],
    "moss": 0.12,
    "porous": 0.6,
-   "sway": -0.16
+   "sway": -0.16,
+   "cut": -1
   },
   "hang_cloth": {
    "kind": "surface",
@@ -506,7 +534,8 @@
    "normalStrength": 1,
    "tint": [1,1,1],
    "porous": 0.6,
-   "sway": -0.16
+   "sway": -0.16,
+   "cut": -1
   },
   "leaf_oak": {
    "kind": "foliage",
@@ -685,7 +714,8 @@
    "metallic": 0,
    "roughness": 0.16,
    "albedo": 0.35,
-   "emission": "base times vertex red times window brightness"
+   "emission": "base times vertex red times window brightness",
+   "cut": -1
   },
   "pane": {
    "kind": "glass",
@@ -697,7 +727,8 @@
    "albedo": 0.12,
    "emission": "leaded panes times vertex red times window brightness",
    "glow": [0.95,0.43,0.12],
-   "lead": [0.03,0.02,0.015]
+   "lead": [0.03,0.02,0.015],
+   "cut": -1
   },
   "wax": {
    "kind": "plain",
@@ -707,7 +738,8 @@
    "roughness": 0.6,
    "metallic": 0,
    "emissive": [0.0423,0.0116,0.0024],
-   "emissiveStrength": 0.6
+   "emissiveStrength": 0.6,
+   "cut": -1
   },
   "dark": {
    "kind": "plain",
@@ -715,7 +747,8 @@
    "castShadows": true,
    "color": [0.0015,0.0015,0.0018],
    "roughness": 0.9,
-   "metallic": 0
+   "metallic": 0,
+   "cut": -1
   },
   "flame": {
    "kind": "unlit",
@@ -723,7 +756,8 @@
    "castShadows": false,
    "color": [1,0.55,0.2],
    "strength": 2.6,
-   "flicker": 0.18
+   "flicker": 0.18,
+   "cut": -1
   },
   "ember": {
    "kind": "plain",
@@ -733,7 +767,8 @@
    "metallic": 0,
    "emissive": [1,0.22,0.04],
    "emissiveStrength": 14,
-   "emission": "noise cubed"
+   "emission": "noise cubed",
+   "cut": -1
   },
   "hang_wax": {
    "kind": "plain",
@@ -744,7 +779,8 @@
    "metallic": 0,
    "emissive": [0.0423,0.0116,0.0024],
    "emissiveStrength": 0.6,
-   "sway": -0.16
+   "sway": -0.16,
+   "cut": -1
   },
   "hang_flame": {
    "kind": "unlit",
@@ -753,7 +789,8 @@
    "color": [1,0.55,0.2],
    "strength": 2.6,
    "flicker": 0.18,
-   "sway": -0.16
+   "sway": -0.16,
+   "cut": -1
   },
   "hang_leaf": {
    "kind": "foliage",
@@ -767,7 +804,8 @@
    "roughness": 0.8,
    "alphaCutoff": 0.4,
    "sway": -0.16,
-   "instanceTint": true
+   "instanceTint": true,
+   "cut": -1
   },
   "web": {
    "kind": "foliage",
@@ -796,7 +834,8 @@
    "vertexColour": false,
    "castShadows": true,
    "metallic": 0,
-   "roughness": 1
+   "roughness": 1,
+   "cut": 0
   },
   "m_gargoyle": {
    "kind": "sculpt",
@@ -807,7 +846,8 @@
    "vertexColour": false,
    "castShadows": true,
    "metallic": 0,
-   "roughness": 1
+   "roughness": 1,
+   "cut": 0
   },
   "m_knight": {
    "kind": "sculpt",
@@ -818,7 +858,8 @@
    "vertexColour": false,
    "castShadows": true,
    "metallic": 0,
-   "roughness": 1
+   "roughness": 1,
+   "cut": 1
   },
   "m_stallfood": {
    "kind": "sculpt",
@@ -829,7 +870,8 @@
    "vertexColour": false,
    "castShadows": true,
    "metallic": 0,
-   "roughness": 1
+   "roughness": 1,
+   "cut": 4
   },
   "m_stallcloth": {
    "kind": "sculpt",
@@ -840,7 +882,8 @@
    "vertexColour": false,
    "castShadows": true,
    "metallic": 0,
-   "roughness": 1
+   "roughness": 1,
+   "cut": 4
   },
   "m_horsecart": {
    "kind": "sculpt",
@@ -851,7 +894,8 @@
    "vertexColour": false,
    "castShadows": true,
    "metallic": 0,
-   "roughness": 1
+   "roughness": 1,
+   "cut": 4
   },
   "soldier_body": {
    "kind": "character",
@@ -1089,7 +1133,83 @@
    "kind": "unlit",
    "castShadows": false,
    "color": [1,0.618,0.218],
-   "strength": 5.5
+   "strength": 5.5,
+   "cut": -1
+  },
+  "lid": {
+   "kind": "surface",
+   "base": "Textures/Surfaces/slate_base.jpg",
+   "normal": "Textures/Surfaces/slate_normal.jpg",
+   "mask": "Textures/Surfaces/slate_mask.png",
+   "height": "Textures/Surfaces/slate_height.jpg",
+   "tile": 2.8,
+   "uvInMetres": true,
+   "vertexColour": false,
+   "castShadows": false,
+   "doubleSided": false,
+   "metallic": 0,
+   "roughness": 1,
+   "normalStrength": 1,
+   "tint": [0.8,0.83,0.9],
+   "moss": 0.05,
+   "porous": 0.9,
+   "grain": "rock",
+   "lid": true,
+   "cut": 0
+  },
+  "lidwood": {
+   "kind": "surface",
+   "base": "Textures/Surfaces/timber_base.jpg",
+   "normal": "Textures/Surfaces/timber_normal.jpg",
+   "mask": "Textures/Surfaces/timber_mask.png",
+   "height": "Textures/Surfaces/timber_height.jpg",
+   "tile": 1.5,
+   "uvInMetres": true,
+   "vertexColour": false,
+   "castShadows": false,
+   "doubleSided": false,
+   "metallic": 0,
+   "roughness": 1,
+   "normalStrength": 1,
+   "tint": [1,1,1],
+   "porous": 0.6,
+   "lid": true,
+   "cut": 0
+  },
+  "lidstone": {
+   "kind": "surface",
+   "base": "Textures/Surfaces/dressed_base.jpg",
+   "normal": "Textures/Surfaces/dressed_normal.jpg",
+   "mask": "Textures/Surfaces/dressed_mask.png",
+   "height": "Textures/Surfaces/dressed_height.jpg",
+   "tile": 1.7,
+   "uvInMetres": true,
+   "vertexColour": false,
+   "castShadows": false,
+   "doubleSided": false,
+   "metallic": 0,
+   "roughness": 1,
+   "normalStrength": 1.1,
+   "tint": [1,1,1],
+   "moss": 0.12,
+   "porous": 0.75,
+   "lid": true,
+   "cut": 0
+  },
+  "leaf_span": {
+   "kind": "foliage",
+   "base": "Textures/Foliage/leaf_ivy_base.png",
+   "normal": "Textures/Foliage/leaf_ivy_normal.jpg",
+   "uvInMetres": false,
+   "vertexColour": true,
+   "castShadows": false,
+   "doubleSided": true,
+   "metallic": 0,
+   "roughness": 0.8,
+   "alphaCutoff": 0.4,
+   "sway": 0.05,
+   "instanceTint": true,
+   "cut": -1
   }
  },
  "terrain": {

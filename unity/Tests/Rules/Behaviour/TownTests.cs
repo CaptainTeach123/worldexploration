@@ -42,14 +42,14 @@ namespace LongNight.Rules.Tests
             int n = s.Townspeople.Count;
             var was = new (double X, double Z, double Yaw, double Speed, bool In)[n];
             void Note() { for (int i = 0; i < n; i++) { Townsperson t = s.Townspeople[i]; was[i] = (t.X, t.Z, t.Yaw, t.Speed, t.Indoors); } }
-            bool IsInDoorway(double x, double z) => Plan.Houses.Any(h => Math.Min(h.Sill.DistanceTo(x, z), h.Hall.DistanceTo(x, z)) < 1.4);
+            bool IsInDoorway(double x, double z) => Plan.Houses.Any(h => Math.Min(h.Sill.DistanceTo(x, z), h.Hall.DistanceTo(x, z)) < 1.4) || ShopTests.IsOnStairs(Map, x, z, 1.4);
             Note();
             s.Run(DayCycle.Default.Length, () =>
             {
                 for (int i = 0; i < n; i++)
                 {
                     Townsperson t = s.Townspeople[i];
-                    if (t.Indoors != was[i].In) { if (!Plan.Houses.Any(h => h.Hall.DistanceTo(t.X, t.Z) < 0.3)) Fault($"{t.Info.Id} vanished in the street"); }
+                    if (t.Indoors != was[i].In) { if (!Plan.Houses.Any(h => h.Hall.DistanceTo(t.X, t.Z) < 0.3) && !ShopTests.IsOnStairs(Map, t.X, t.Z, 0.3)) Fault($"{t.Info.Id} vanished in the street"); }
                     else if (!t.Indoors)
                     {
                         if (GameMath.Distance(t.X, t.Z, was[i].X, was[i].Z) > 0.09) Fault($"{t.Info.Id} jumped");
@@ -86,20 +86,21 @@ namespace LongNight.Rules.Tests
         }
 
         [Test]
-        public void ThirtyOneKeepTheirNamesAndFourteenAreNew()
+        public void ThirtyOneKeepTheirNamesAndTheNewOnesComeAfterThem()
         {
             GameServer s = Server();
             IReadOnlyList<PersonInfo> before = People.In(Map);
             Assert.That(before, Has.Count.EqualTo(31));
             for (int i = 0; i < before.Count; i++) Assert.That((s.Townspeople[i].Info.Id, s.Townspeople[i].Info.Name, s.Townspeople[i].Info.Look), Is.EqualTo((before[i].Id, before[i].Name, before[i].Look)));
-            Assert.That(s.Townspeople.Skip(31).Select(n => n.Info.Id), Is.EquivalentTo(new[] { "guard_w_night", "guard_e_night", "sweeper_a", "sweeper_b", "water_a", "water_b", "preacher", "gravedigger", "watch_a", "watch_b", "child_a", "child_b", "child_c", "child_d" }));
-            foreach (Timetable t in Plan.WithPeople().Timetables)
+            Assert.That(s.Townspeople.Skip(31).Select(n => n.Info.Id), Is.EquivalentTo(new[] { "guard_w_night", "guard_e_night", "sweeper_a", "sweeper_b", "water_a", "water_b", "preacher", "gravedigger", "watch_a", "watch_b", "child_a", "child_b", "child_c", "child_d",
+                "baker", "merchant", "pawnbroker", "chandler", "shopper_a", "shopper_b", "shopper_c", "shopper_d" }));
+            foreach (Timetable t in Plan.WithPeople().Timetables.SelectMany(t => t.All))
                 foreach (Duty d in t.Duties)
                     foreach (Stop stop in d.Stops)
                     {
-                        Assert.That(Pastime.All, Does.Contain(stop.Act));
+                        Assert.That(Pastime.All.Concat(Shopwork.All), Does.Contain(stop.Act));
                         foreach (string? prop in new[] { stop.Prop, d.Prop }) if (!string.IsNullOrEmpty(prop)) Assert.That(TownProp.All, Does.Contain(prop));
-                        Assert.That(Plan.Grid.IsOpen(stop.At.X, stop.At.Z), $"{t.Who.Id} at {stop.At}");
+                        Assert.That(Plan.Grid.IsOpen(stop.At.X, stop.At.Z) || ShopRoom.In(Map).Any(r => r.Contains(stop.At.X, stop.At.Z)), $"{t.Who.Id} at {stop.At}");
                     }
         }
 
@@ -185,7 +186,7 @@ namespace LongNight.Rules.Tests
             a.Dev("time", 0.99); s.Run(1);
             Assert.That((Count(s.Town!.Stalls), Count(s.Town.Shops)), Is.EqualTo((0, 0)));
             s.Run(100);
-            Assert.That((Count(s.Town.Stalls), Count(s.Town.Shops)), Is.EqualTo((8, 3)));
+            Assert.That((Count(s.Town.Stalls), Count(s.Town.Shops)), Is.EqualTo((8, 7)));
             Assert.That(Count(s.Town.Shutters), Is.GreaterThan(40));
             Assert.That(Count(s.Town.Smoke), Is.GreaterThan(40));
             a.Dev("time", 0.47); s.Run(1); s.Run(DayCycle.Default.Length * 0.15);
@@ -204,7 +205,7 @@ namespace LongNight.Rules.Tests
             Assert.That(Count(s.Town!.Lamps), Is.EqualTo(Plan.Lamps.Count), "seen from the hills");
             a.Dev("tp", 0, -300); s.Run(0.5);
             Assert.That(a.Entities.Any(e => e.Kind == EntityKind.Npc), Is.False, "nobody can be seen from here");
-            Assert.That(s.Townspeople.Count(n => !n.Indoors), Is.InRange(5, 14));
+            Assert.That(s.Townspeople.Count(n => !n.Indoors), Is.InRange(5, 19));
             a.Dev("tp", 0, -100); s.Run(0.5);
             Assert.That(a.Sees(e => e.Name == "Gate Warden" && e.Animation == Pastime.Guard && e.Prop == TownProp.Halberd));
         }
@@ -289,7 +290,7 @@ namespace LongNight.Rules.Tests
             Assert.That(a.Snapshot.Quest.Stage, Is.GreaterThanOrEqualTo(1));
             Dictionary<string, string> names = TownTalk.All.ToDictionary(l => l.Value, l => l.Key);
             var subjects = new HashSet<string>();
-            foreach (string id in new[] { "folk1", "folk3", "folk6", "folk8", "folk11", "folk13", "sweeper_a" })
+            foreach (string id in new[] { "folk1", "folk3", "folk6", "folk8", "folk11", "folk13", "folk16" })
                 for (int i = 0; i < 6; i++) { string said = Ask(s, a, id); if (names.TryGetValue(said, out string? name)) subjects.Add(name.Split('_')[1]); }
             Assert.That(subjects, Does.Contain("rain").And.Contain("cook"));
             Assert.That(subjects.Intersect(new[] { "morning", "noon", "afternoon" }), Is.Not.Empty);

@@ -14,7 +14,7 @@ namespace LongNight.Editor.World
     {
         private const string Life = Paths.Materials + "small_life.mat";
 
-        [BuildStep(135, "Smoke, moths and animals", Version = 1)]
+        [BuildStep(135, "Smoke, moths and animals", Version = 3)]
         public static void Run()
         {
             Shader shader = Shader.Find("LongNight/SmallLife");
@@ -41,7 +41,10 @@ namespace LongNight.Editor.World
             {
                 crowSitting = Part("crow_sit"), crowFlying = Part("crow_fly"), crowWing = Part("crow_wing"), rat = Part("rat_body"), ratTail = Part("rat_tail"),
                 deer = Part("deer_body"), deerHead = Part("deer_head"), deerLeg = Part("deer_leg"), frog = Part("frog"), material = cloth,
+                pigeonSitting = Part("pigeon_sit"), pigeonFlying = Part("pigeon_fly"), pigeonWing = Part("pigeon_wing"), hen = Part("hen"), dogBody = Part("dog_body"), dogHead = Part("dog_head"), dogLeg = Part("dog_leg"), dogTail = Part("dog_tail"),
+                catSitting = Part("cat_sit"), catRunning = Part("cat_run"), catLeg = Part("cat_leg"),
             });
+            ShopStep.AddTo(root, catalog);
         }
 
         private static T Need<T>(string path) where T : UnityEngine.Object

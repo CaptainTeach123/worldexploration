@@ -21,13 +21,14 @@ namespace LongNight.Motion.Tests
         public void EveryActMovesAndEveryPropIsShown()
         {
             var still = new HashSet<string> { Pastime.Stand, Pastime.Talk };
-            foreach (string act in Pastime.All) if (!still.Contains(act))
+            foreach (string act in Pastime.All.Concat(Shopwork.All)) if (!still.Contains(act))
             {
                 var s = new Stage("townsman", null, 3); s.Run("wait 1.5", 1 / 60f); Vector3 l = s.Figure.Bones.P[s.Figure.Bones.Rig.Of("LeftHand")], r = s.Figure.Bones.P[s.Figure.Bones.Rig.Of("RightHand")]; float most = 0;
                 s.Run($"act {act} 4", 1 / 60f, q => { Solver b = q.Figure.Bones; most = Math.Max(most, (b.P[b.Rig.Of("LeftHand")] - l).Length() + (b.P[b.Rig.Of("RightHand")] - r).Length()); }); Assert.That(most, Is.GreaterThan(0.12f), act);
             }
             foreach (string prop in Props)
             {
+                if (TownProp.IsShare(prop)) continue;
                 var s = new Stage("townsman", null, 3); s.Run($"prop {prop}, wait 1", 1 / 60f); var h = (Humanoid)s.Figure; string mesh = h.PropAsWeapon && h.Weapon.Shown ? prop : h.Prop.Shown ? h.PropName : h.Lantern.Shown ? h.LanternName : "";
                 Assert.That(mesh, Is.Not.Empty, prop); if (mesh != "lantern") Assert.That(File.Exists(Path.Combine(FolderOfGear, mesh + ".lnm")), Is.True, mesh); if (h.Other.Shown) Assert.That(File.Exists(Path.Combine(FolderOfGear, h.OtherName + ".lnm")), Is.True, h.OtherName);
             }
@@ -36,7 +37,7 @@ namespace LongNight.Motion.Tests
         [TestCaseSource(nameof(Props))]
         public void WorkIsSmooth(string prop)
         {
-            const float Dt = 1 / 120f; var w = new Watch(); string script = $"prop {prop}, go 1.1@0 1"; foreach (string act in Pastime.All) script += $", act {act} 1.6, go 1.1@{act.Length * 40} 0.7";
+            const float Dt = 1 / 120f; var w = new Watch(); string script = $"prop {prop}, go 1.1@0 1"; foreach (string act in Pastime.All.Concat(Shopwork.All)) script += $", act {act} 1.6, go 1.1@{act.Length * 40} 0.7";
             new Stage("townswoman", null, 4).Run(script, Dt, q => { w.Smooth(q, Dt, Joints); foreach (Vector3 p in q.Figure.Bones.P) Assert.That(float.IsFinite(p.X + p.Y + p.Z), q.Now.Act); });
             TestContext.WriteLine($"{prop}: {w.Jump:0.00} {w.JumpAt}"); Assert.That(w.Jump, Is.LessThan(9f), w.JumpAt);
         }

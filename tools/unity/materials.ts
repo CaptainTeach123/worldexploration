@@ -40,6 +40,12 @@ for (const k of ['soldier_body', 'merchant_body', 'farmer_body', 'cook_body', 'p
 // The small demons of tools/unity/fiends.py. What glows on them has a picture of its own.
 for (const k of ['ribling_body', 'murmur_shroud_body', 'murmur_drowned_body', 'crawler_body']) out[k] = { kind: 'character', ...set('Characters', k), uvInMetres: false, castShadows: true, doubleSided: true, metallic: 1, roughness: 1, maskBlue: '1 on cloth, 0 on skin', glowMap: `Textures/Characters/${k}_glow.png` };
 out.hound_eyes = { kind: 'unlit', castShadows: false, color: [1, 0.618, 0.218], strength: 5.5 };
+// The streets: a lid over houses that the cutaway sinks, ivy that goes with the bridge on which it grows, and paving that was laid anew. See tools/unity/streets.
+out.lid = { ...out.slate, vertexColour: false, castShadows: false, tint: [0.8, 0.83, 0.9], moss: 0.05, lid: true, cut: 0 }; out.lidwood = { ...out.timber, vertexColour: false, castShadows: false, lid: true, cut: 0 }; out.lidstone = { ...out.dressed, vertexColour: false, castShadows: false, tint: [1, 1, 1], moss: 0.12, lid: true, cut: 0 };
+out.leaf_span = { ...out.leaf_ivy };
+// What the cutaway does with a whole thing. -1: the vertices say it, see tools/unity/streets/cut.ts. Leaves keep all of their alpha for the wind.
+for (const [k, m] of Object.entries(out)) if (m.cut === undefined && m.kind !== 'character' && m.kind !== 'beam' && (m.kind !== 'foliage' || k === 'hang_leaf' || k === 'leaf_span')) m.cut = -1;
+Object.assign(out.m_knight, { cut: 1 }); for (const k of ['m_stallfood', 'm_stallcloth', 'm_horsecart']) out[k].cut = 4; for (const k of ['m_fountain', 'm_gargoyle']) out[k].cut = 0;
 for (const k of used) if (!out[k]) throw new Error(`No material for ${k}`);
 /** Six dyes for townsfolk, as in Cast.cloth: a factor on the base colour, which already holds the tone of the model. */
 const dyes = Array.from({ length: 6 }, (_, n) => { const t = 0.78 + 0.44 * (n / 5); return [r(t * (0.9 + (0.25 * ((n * 5) % 7)) / 7)), r(t), r(t * (0.8 + (0.35 * ((n * 3) % 5)) / 5))]; });

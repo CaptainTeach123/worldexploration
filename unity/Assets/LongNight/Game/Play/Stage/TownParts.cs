@@ -98,6 +98,9 @@ namespace LongNight.Play
             _isTold = true;
         }
 
+        /// <summary>Doors that the crowd goes through. Nobody tells of those.</summary>
+        public ICollection<int>? Also { get; set; }
+
         public void Step(Vector3 player, float dt)
         {
             if (!_isTold) return;
@@ -144,14 +147,15 @@ namespace LongNight.Play
 
         private void StepDoor(House h, bool watched, float dt)
         {
-            float to = h.WantsDoor ? 1 : 0;
+            bool wants = h.WantsDoor || (Also != null && !h.Entry.isOpen && Also.Contains(h.Number));
+            float to = wants ? 1 : 0;
             if (h.Door == to && (h.Leaf == null || h.Leaf.gameObject.activeSelf == h.Door > 0)) return;
             bool wasShut = h.Door <= 0;
             h.Door = watched ? Mathf.MoveTowards(h.Door, to, dt / DoorTime) : to;
             if (h.Leaf == null) MakeDoor(h);
             h.Leaf!.gameObject.SetActive(h.Door > 0); h.Dark!.SetActive(h.Door > 0);
             // It falls shut faster than it was pushed open.
-            float open = h.WantsDoor ? Mathf.SmoothStep(0, 1, h.Door) : h.Door * h.Door;
+            float open = wants ? Mathf.SmoothStep(0, 1, h.Door) : h.Door * h.Door;
             h.Leaf.localRotation = Quaternion.Euler(0, open * Swing, 0);
             if (!watched) return;
             Vector3 at = h.Dark.transform.position + Vector3.up;

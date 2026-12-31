@@ -32,6 +32,7 @@ namespace LongNight.Rules
         private readonly int[] _doorUser;
         private readonly Household[] _households;
         private double _lastSeconds, _now, _dt;
+        private long _tick;
         private int _lastDay;
         private bool _isAwake, _isSettled, _hasSearched;
         private DayClock _clock = null!;
@@ -68,6 +69,11 @@ namespace LongNight.Rules
             /// <summary>Seconds spent on the present phase.</summary>
             public double Time;
             public bool HasDone;
+            /// <summary>Whoever they were to meet is here, or will not come any more.</summary>
+            public bool HasMet, IsAlone;
+            /// <summary>They stand still for the noon bell or for the dead.</summary>
+            public bool Honours;
+            public double HonourTime;
             public readonly List<GroundPoint> Path = new List<GroundPoint>();
             public int At;
             public bool NeedsPath;
@@ -130,7 +136,7 @@ namespace LongNight.Rules
 
         public void Step(double dt, double now, long tick, DayClock clock)
         {
-            _clock = clock; _now = now; _dt = dt; _hasSearched = false;
+            _clock = clock; _now = now; _dt = dt; _tick = tick; _hasSearched = false;
             double seconds = clock.Seconds, passed = seconds - _lastSeconds + (clock.Day - _lastDay) * clock.Cycle.Length;
             bool jumped = _lastDay == 0 || Math.Abs(passed) > 2;
             _lastSeconds = seconds; _lastDay = clock.Day;
@@ -164,10 +170,14 @@ namespace LongNight.Rules
         {
             Townsperson n = w.N;
             if (w.Table.Duties.Count == 0) return;
+            if (w.Table.Shop != null) { StepTrader(w); return; }
             ServerPlayer? visitor = Nearest(n, out double near);
             double dt = _dt;
+            if (Honour(w, dt, near)) return;
             w.Time += dt;
+            ChooseDay(w);
             ChangeDuty(w);
+            if (w.Table.Workshop != null) ComeToTheBench(w, w.Table.Workshop);
             switch (w.Phase)
             {
                 case Phase.Inside: n.Indoors = true; n.Speed = 0; if (w.Stop < w.Now.Stops.Count) ComeOut(w); break;
@@ -178,7 +188,8 @@ namespace LongNight.Rules
             }
             Pull(w);
             n.Prop = w.Prop;
-            n.Play(w.Phase == Phase.Busy && n.Speed < 0.1 && w.Stop < w.Now.Stops.Count ? w.Now.Stops[w.Stop].Act : "move", _now);
+            n.Play(w.Phase == Phase.Busy && n.Speed < 0.1 && w.Stop < w.Now.Stops.Count ? ActOf(w, w.Now.Stops[w.Stop]) : "move", _now);
+            KeepTime(w);
         }
 
         // --- The timetable ---
@@ -219,12 +230,14 @@ namespace LongNight.Rules
 
         private void SetOut(Walker w)
         {
+            w.HasMet = w.IsAlone = false;
             w.Phase = Phase.Walking; w.Time = 0; w.NeedsPath = true; w.Path.Clear(); w.At = 0; w.Held = w.HeldTotal = w.Waited = 0; w.HasDone = false;
         }
 
         private void NextStop(Walker w)
         {
             Duty d = w.Now;
+            GroundPoint here = w.Stop < d.Stops.Count ? d.Stops[w.Stop].At : default;
             if (w.Stop + 1 < d.Stops.Count) w.Stop++;
             else if (d.Loops) w.Stop = 0;
             else if (d.MustFinish)
@@ -236,6 +249,8 @@ namespace LongNight.Rules
                 w.Stop = d.Stops.Count;
             }
             else { w.Time = 0; w.HasDone = true; return; }
+            // Something else at the same place needs no way to it.
+            if (w.Phase == Phase.Busy && w.Stop < d.Stops.Count && d.Stops[w.Stop].At.DistanceTo(here.X, here.Z) < 0.05) { w.Time = 0; w.HasDone = w.HasMet = w.IsAlone = false; return; }
             SetOut(w);
         }
 
@@ -249,12 +264,13 @@ namespace LongNight.Rules
             ServerPlayer? company = isTalking ? Find(n.TalkTo) ?? visitor : visitor;
             double facing = s.Yaw;
             if (company != null && (isTalking ? near < 9 : isIdle)) facing = GameMath.Heading(company.Body.X - n.X, company.Body.Z - n.Z);
-            else if (w.Now.Loops == false && s.At.DistanceTo(n.X, n.Z) > 0.45 && near > 1.4 && w.Time > 1) { SetOut(w); return; }
+            else if ((w.Now.Loops == false || s.With != null) && s.At.DistanceTo(n.X, n.Z) > 0.45 && near > 1.4 && w.Time > 1) { SetOut(w); return; }
             var intent = new Intent { Facing = facing };
             GiveWay(w, near, ref intent);
             TurnAndPace(n, dt, ref intent);
             Move(w, dt, intent);
             if (isTalking) { w.Time -= dt; return; }
+            if (s.With != null && !Meet(w, s)) return;
             if (!w.HasDone && w.Time > s.Seconds * 0.6) { w.HasDone = true; Do(s); if (s.Calls != null) Call(w, s); }
             if (w.Time > s.Seconds) NextStop(w);
             // Whoever stays in one place says the next thing when the time comes round again.
@@ -283,8 +299,8 @@ namespace LongNight.Rules
 
         private void Call(Walker w, Stop s)
         {
-            string line = s.Calls![_random.Index(s.Calls.Count)];
-            if (_world.CallOut(w.N, line, s.Act == Pastime.Preach ? 17 : 13)) w.N.TalkUntil = Math.Max(w.N.TalkUntil, _now + 2.5);
+            string line = s.IsNews ? News() : s.Calls![_random.Index(s.Calls.Count)];
+            if (_world.CallOut(w.N, line, s.Act == Pastime.Preach || s.IsNews ? 17 : 13)) w.N.TalkUntil = Math.Max(w.N.TalkUntil, _now + 2.5);
         }
 
         // --- Doors ---
@@ -335,6 +351,7 @@ namespace LongNight.Rules
             foreach (Walker w in _walkers)
             {
                 if (w.Table.Duties.Count == 0) continue;
+                w.Table = _tables[w.Index].For(_clock.Day, _world.Weather); w.HasMet = w.IsAlone = w.Honours = false;
                 w.N.Indoors = true;
                 w.Phase = Phase.Inside;
             }

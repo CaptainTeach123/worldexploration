@@ -57,7 +57,7 @@ namespace LongNight.Editor.Play
             AssetDatabase.SaveAssets();
         }
 
-        [BuildStep(560, "List of things for the game", Version = 2)]
+        [BuildStep(560, "List of things for the game", Version = 3)]
         public static void List()
         {
             PlayAssets assets = PlayPaths.Open<PlayAssets>(PlayPaths.Assets);

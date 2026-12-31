@@ -1,6 +1,8 @@
 import { collidersFor } from '@tln/game/world/colliders';
 import { DETAIL_BOXES, DETAIL_ROUND, isDetail } from '../detail/solids';
 import { readFileSync } from 'node:fs';
+import { isShopKind, POST } from '../shops/kinds';
+import { shopOf, shopSolids } from '../shops/shops';
 import { toWorld, type Collider, type Placement } from '@tln/game/world/types';
 
 /** Solids of the dressing. Rules/World/Solids.cs repeats these numbers, and DressingTests.cs compares the two. */
@@ -15,8 +17,8 @@ const ROUND: Record<string, [r: number, half: number]> = { statue: [0.78, 1.5], 
 export const FLAT = new Set(['slabs', 'gutter', 'wheelway', 'court', 'mend', 'roots', 'kerb', 'rosette', 'flowers']);
 
 export function solidsFor(pl: Placement): Collider[] {
-  if (FLAT.has(pl.kind)) return [];
-  const { x, y, z, yaw, scale: k } = pl, c = ROUND[pl.kind] ?? DETAIL_ROUND[pl.kind], p = pl.p ?? {};
+  if (FLAT.has(pl.kind) || (isShopKind(pl.kind) && pl.kind !== 'shoppost')) return [];
+  const { x, y, z, yaw, scale: k } = pl, c = ROUND[pl.kind] ?? DETAIL_ROUND[pl.kind] ?? (pl.kind === 'shoppost' ? POST : undefined), p = pl.p ?? {};
   if (c) return [{ t: 'cyl', x, y: y + c[1] * k, z, r: c[0] * k, hh: c[1] * k }];
   const at = (b: Box): Collider => { const [wx, wz] = toWorld(x, z, yaw, b[0] * k, b[2] * k); return { t: 'box', x: wx, y: y + b[1] * k, z: wz, hx: b[3] * k, hy: b[4] * k, hz: b[5] * k, yaw: yaw + (b[6] ?? 0) }; };
   const boxes: Box[] | undefined = BOXES[pl.kind] ?? DETAIL_BOXES[pl.kind]; if (boxes) return boxes.map(at); if (isDetail(pl.kind)) return [];
@@ -44,7 +46,8 @@ export const FITTED = JSON.parse(readFileSync(new URL('./fitted.json', import.me
 const PIERS: Box[] = [[0, -3.6, -21, 3.6, 3.4, 1.7], [0, -3.6, 21, 3.6, 3.4, 1.7], ...[-7, 7].flatMap((z): Box[] => [[0, -3.6, z, 3.6, 3.4, 1.8], [0, -3.6, z, 4.5, 3.4, 1.3]])];
 export function fitted(pl: Placement, mesh: string): Collider[] {
   if (pl.kind === 'bridge') return [...solidsFor(pl), ...PIERS.map((b): Collider => { const [x, z] = toWorld(pl.x, pl.z, pl.yaw, b[0], b[2]); return { t: 'box', x, y: pl.y + b[1], z, hx: b[3], hy: b[4], hz: b[5], yaw: pl.yaw }; })];
+  const shop = pl.kind === 'house' || pl.kind === 'forge' ? shopOf(pl) : undefined; if (shop && !shop.open) return shopSolids(shop, pl);
   const f = FITTED[mesh]; if (!f || FLAT.has(pl.kind)) return solidsFor(pl);
   const k = pl.scale, own = f.list.map((s): Collider => { const [wx, wz] = toWorld(pl.x, pl.z, pl.yaw, -s[1] * k, s[2] * k); return s[0] === 'box' ? { t: 'box', x: wx, y: pl.y + (s[5] / 2) * k, z: wz, hx: s[3] * k, hy: (s[5] / 2) * k, hz: s[4] * k, yaw: pl.yaw } : { t: 'cyl', x: wx, y: pl.y + (s[4] / 2) * k, z: wz, r: s[3] * k, hh: (s[4] / 2) * k }; });
-  return f.more ? [...solidsFor(pl), ...own] : own;
+  return f.more ? [...solidsFor(pl), ...own, ...(shop ? shopSolids(shop, pl) : [])] : own;
 }

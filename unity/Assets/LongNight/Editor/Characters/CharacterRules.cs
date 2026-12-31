@@ -10,7 +10,7 @@ namespace LongNight.Editor.Characters
     /// </summary>
     public sealed class CharacterRules : AssetPostprocessor
     {
-        public override uint GetVersion() => 3;
+        public override uint GetVersion() => 4;
 
         private void OnPreprocessModel()
         {
@@ -23,6 +23,8 @@ namespace LongNight.Editor.Characters
             m.importAnimation = false;
             m.importNormals = ModelImporterNormals.Import; m.importTangents = ModelImporterTangents.CalculateMikk; m.meshCompression = ModelImporterMeshCompression.Off; m.isReadable = false; m.weldVertices = true; m.indexFormat = ModelImporterIndexFormat.Auto;
             m.skinWeights = ModelImporterSkinWeights.Standard; m.addCollider = false; m.generateSecondaryUV = false;
+            // Half and a quarter of the triangles, for people who are small in the picture. The view says which of them is drawn.
+            m.generateMeshLods = true; m.maximumMeshLod = 2;
         }
     }
 }

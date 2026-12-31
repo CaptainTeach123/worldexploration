@@ -79,6 +79,7 @@ namespace LongNight.Play
             Choice(play, "Small map", "smallmap", new[] { "No", "Usual", "Large" }, 1, "In the corner. It turns with the view.");
             Choice(play, "Show the way", "way", new[] { "No", "On the maps", "On the ground too" }, 2, "The way to your goal through the streets. Without it you find your own. The key for the way out always shows that way.");
             Choice(play, "Words of the shades", "taunts", no, 1, "What they whisper is also written, at the side from which it comes.");
+            Choice(play, "The view follows the street", "streets", no, 0, "In the city it turns slowly to look along the street in which you walk, and never while a beast is near.");
             Choice(play, "Show measurements", "measure", no, 0, "Pictures a second, and how the connection is doing.");
 
             foreach (Session.Binding b in Bindings.All)
@@ -125,6 +126,7 @@ namespace LongNight.Play
             QualitySettings.maxQueuedFrames = 2;
             Application.targetFrameRate = frames <= 0 ? -1 : frames;
             ApplyUpscaling(Whole("dlss", UsualUpscaling));
+            _camera.FollowsStreets = Whole("streets", 0) != 0;
             _camera.ShakeScale = (float)_profile.Number("shake", 1);
             AudioListener.volume = (float)_profile.Number("volume.all", 0.9);
             foreach (string slider in SoundBoard.Sliders) _sound.SetVolume(slider, (float)_profile.Number("volume." + slider, slider == "MusicVolume" ? 0.75 : slider == "InterfaceVolume" ? 0.7 : 1));

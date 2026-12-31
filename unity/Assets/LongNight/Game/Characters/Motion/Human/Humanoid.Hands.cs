@@ -70,7 +70,7 @@ namespace LongNight.Motion
         private void Burden(float walk, float k)
         {
             float run = Turn.Smooth(2.2f, 4, _speed), beat = Turn.Sin(_phase * Turn.Tau + 1.6f) * walk; Vector3 rest = new Vector3(0.07f, -0.14f, 0.15f), road = Vector3.Lerp(new Vector3(0.07f, -0.13f, 0.12f + 0.035f * beat), new Vector3(0.085f, -0.20f, 0.03f + 0.05f * beat), run);
-            Vector3 aim = Vector3.Lerp(Vector3.Lerp(new Vector3(0.03f, 1, 0.02f), new Vector3(0.05f, 0.95f, 0.22f - 0.08f * beat), walk), new Vector3(0.0f, 0.16f + 0.05f * beat, 1), run * walk); _edge = -Vector3.UnitZ; Wield(_s.P[_ra] + Vector3.Lerp(rest, road, walk) * _tall, Turn.Unit(aim, Vector3.UnitY), 0.15f, k);
+            Vector3 aim = Vector3.Lerp(Vector3.Lerp(new Vector3(0.03f, 1, 0.02f), new Vector3(0.05f, 0.95f, 0.22f - 0.08f * beat), walk), new Vector3(0.0f, 0.16f + 0.05f * beat, 1), run * walk); if (_leans) aim = new Vector3(0.03f, 1, (0.20f * beat - 0.06f) * walk); _edge = -Vector3.UnitZ; Wield(_s.P[_ra] + Vector3.Lerp(rest, road, walk) * _tall, Turn.Unit(aim, Vector3.UnitY), 0.15f, k);
         }
 
         private void Guard(in ActorFrame f, float walk)
@@ -120,7 +120,7 @@ namespace LongNight.Motion
                 float reach = Turn.Sin(_drawn * Turn.Pi); if (reach > 0.02f && !limp && !strikes) Hand(true, _s.P[_ra] + (BringsLauncher && g.StowJoint == "Hips" ? g.StowReach + LowerReach : g.StowReach) * _tall, 0.5f, reach);
             }
             Carry(f, act, walk, dt);
-            if (!f.Far && !f.Plain && !limp && !rolls) Clear(strikes, walk, dt);
+            if (!f.Far && !f.Loose && !limp && !rolls) Clear(strikes, walk, dt);
             // In a roll the lamp is held out to the side, along the axis that the body goes round.
             _out = rolls && f.Lantern ? Turn.Smooth(0, 0.08f, _singleTime) * (1 - Turn.Smooth(0.44f, 0.56f, _singleTime)) : 0; if (_out > 0 && !_style.HasHook) Hand(false, _s.P[_la] + new Vector3(-0.30f, 0, 0) * _tall, 0.2f, _out);
 
@@ -136,14 +136,14 @@ namespace LongNight.Motion
                     at = Vector3.Lerp(rest, at, hold); if (g.StowJoint != "Hips") at += new Vector3(1.15f, 0.25f, 0) * (hold * (1 - hold) * _tall); // Round the shoulder, not through the head.
                     turn = Turn.Blend(lies, turn, g.StowJoint == "Hips" ? hold : hold * hold);
                 }
-                if (!f.Plain && !limp && _style.Holds == null && (hold > 0.02f && g.StowJoint == "Hips" || hold > 0.5f || g.StowJoint == null)) turn = Avoid(at, turn, g, hold, dt, ref _clearAxis, ref _fresh);
+                if (!f.Loose && !limp && _style.Holds == null && (hold > 0.02f && g.StowJoint == "Hips" || hold > 0.5f || g.StowJoint == null)) turn = Avoid(at, turn, g, hold, dt, ref _clearAxis, ref _fresh);
                 if (limp && act != "drag" && (_drawn >= 0.5f || _dropped)) Drop(f, g, ref at, ref turn, dt); else { Weapon = new Held { Place = Level(at, ref turn, g), Turn = turn, Shown = true }; }
                 bool grips = _grips > 0.02f && !_style.HasHook && _light < 0.5f && !limp && !rolls && _drawn > 0.6f; _shownBoth = Turn.Damp(_shownBoth, grips ? _grips : 0, 16, dt);
                 if (_shownBoth > 0.02f) { _shownAlong = _shownBoth < 0.05f ? _along : Turn.Damp(_shownAlong, _along, strikes ? 40 : 14, dt); LeftOn(at, turn, _shownAlong, _shownBoth, g.Stock); }
             }
             else Weapon.Shown = false;
             if (g?.StowJoint == null) Sheath.Shown = false; if (g?.StowJoint != "Spine") Strap.Shown = false;
-            if (!f.Far && !f.Plain && !limp && !rolls) { Elbow(true, g, ref _elbowRight, dt); Elbow(false, g, ref _elbowLeft, dt); }
+            if (!f.Far && !f.Loose && !limp && !rolls) { Elbow(true, g, ref _elbowRight, dt); Elbow(false, g, ref _elbowLeft, dt); }
             Lamp(f, dt, limp); Bring(f, limp);
         }
 

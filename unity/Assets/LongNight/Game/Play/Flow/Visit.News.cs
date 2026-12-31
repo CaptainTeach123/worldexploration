@@ -27,8 +27,9 @@ namespace LongNight.Play
                     break;
                 case CureEvent s: _auras.Cure(s); break;
                 case ShopEvent s:
+                    _told[s.Trader] = (s, _session.Snapshot?.World.Day ?? 0);
                     string name = _session.Remotes.TryGetValue(s.Trader, out Remote? r) ? r.State.Name ?? "Trade" : "Trade";
-                    _t.Interface.Shop(name, s);
+                    _t.Interface.Shop(name, s, Time.time < _seenUntil ? _seenGoods : null);
                     break;
                 case PhaseEvent s: if (s.Phase == DayPhase.Dusk) _taunts.Forget(); hud.Note(s.Phase == DayPhase.Dusk ? "The birds have stopped." : s.Phase == DayPhase.Day ? "Dawn." : "The gate is shut. Nothing holds beyond the lamps."); break;
                 case OmenEvent s: if (s.To == _session.Id || s.To == 0) hud.Omen(s.Words); break;
@@ -40,6 +41,24 @@ namespace LongNight.Play
                 case TrophyEvent s: if (s.To == _session.Id) _trophies.Enqueue((s.Id, s.Degree)); break;
                 case DeathEvent s: Fell(s.Id); break;
             }
+        }
+
+        /// <summary>The bells of the day hang in the cathedral, and ring by the clock.</summary>
+        private void Ring(TownDay.Ringing bell) => _t.Sound.PlayLayer(new Layer("bell_toll", bell.Loud, bell.Pitch), Space.Point(0, 60, 34), 1);
+
+        /// <summary>What animals of the town say, wings that go up, and singing that is heard at the doors of the cathedral while there is mass.</summary>
+        private void HearStreets(SnapshotMessage s)
+        {
+            if (_wilds.Life != null)
+                foreach (AnimalCall c in _wilds.Life.Calls)
+                {
+                    string cue = c.Kind == AnimalKind.Dog ? "street_dog" : c.Kind == AnimalKind.Cat ? "street_cat" : c.Kind == AnimalKind.Pigeon ? "street_pigeons" : "";
+                    if (cue.Length > 0 && _t.Sound.Has(cue)) _t.Sound.Play(cue, Space.Point(c.X, c.Y, c.Z));
+                }
+            double seconds = s.World.Time * _session.Cycle.Length;
+            bool sings = seconds > TownDay.Mass.In(_session.Cycle) + 6 && seconds < TownDay.MassEnds.In(_session.Cycle);
+            float far = (float)GameMath.Distance(_session.View.X, _session.View.Z, 0, 27);
+            if (sings && far < 24 && _place != "church") _t.Sound.Loop(-12, "amb_church", Space.Point(0, 27, 27), 0.55f * Mathf.Clamp01(1 - far / 24));
         }
 
         private void Fell(int id)

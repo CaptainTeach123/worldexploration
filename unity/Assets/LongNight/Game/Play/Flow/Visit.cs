@@ -51,11 +51,13 @@ namespace LongNight.Play
         private readonly TauntBook _taunts = new TauntBook(new System.Random());
         private readonly Action<WildLife?>? _showWild;
         private readonly Wilds _wilds;
+        private readonly Streets _streets;
+        private readonly CrowdStage _crowd;
         private readonly Surroundings _places;
         private readonly WayKeeper _ways;
         private readonly Queue<(TrophyId Id, int Degree)> _trophies = new Queue<(TrophyId, int)>();
         private readonly List<PartyMember> _near = new List<PartyMember>();
-        private readonly Action _noMoreLightning;
+        private readonly Action _noMoreLightning, _noMoreSounds;
         private readonly Action _leave, _quit;
         private readonly Func<Vector3, float> _groundAt;
         private Remote? _target;
@@ -85,11 +87,16 @@ namespace LongNight.Play
             _session.Left += _stage.Remove;
             tools.Sound.Occlusion = Hidden;
             _noMoreLightning = WorldExtras.OnLightning(tools.World, away => tools.Sound.PlayLayer(new Layer("thunder", Mathf.Clamp(1.1f - away / 2200, 0.35f, 1), 1, away / 343), _stage.Ear + Vector3.up * 30, 1));
+            _noMoreSounds = WorldExtras.OnSound(tools.World, (cue, strength, pitch, at) => tools.Sound.PlayLayer(new Layer(cue, strength, pitch), at, 1));
             WorldExtras.SetPhases(tools.World, session.Cycle);
             _showTown = WorldExtras.TownOf(tools.World);
             _showWild = WorldExtras.WildOf(tools.World);
             _wilds = new Wilds(session);
             _ways = new WayKeeper(tools, session, world);
+            _streets = new Streets(session);
+            _streets.Rings += Ring;
+            _stage.Streets = _streets;
+            _crowd = new CrowdStage(_stage, tools.Characters);
             ConnectPages();
             tools.Interface.Hud.Reset();
         }
@@ -141,6 +148,7 @@ namespace LongNight.Play
                 _showTown?.Invoke(_shownTown, TownPlan.Of(_session.Map));
                 if (!_hasTown) { _hasTown = true; _town = TownParts.Create(_stage.Root, _t.Assets, _t.Sound, _session.Map); }
                 _town?.Tell(_shownTown);
+                WorldExtras.Shops(_t.World, s.Self.Body.Calling);
             }
             bool up = s.Self.Health > 0 && _session.Body != null;
             Remote? beast = Targets.NearestBeast(_session.Remotes, _session.View, 90, out double distance);
@@ -152,10 +160,14 @@ namespace LongNight.Play
 
             Vector3 player = Space.Point(_session.View);
             _t.Specks.Ground((float)_session.View.Y);
+            _streets.Step(paused ? 0 : dt);
             _stage.Step(_session, now, _intent.Yaw, distance < 28 || fiendDistance < 13, dt);
+            _crowd.Step(_streets.Crowd, player + Vector3.up * 1.5f, dt);
+            if (_town != null) _town.Also = _streets.Crowd?.Doors;
             _town?.Step(player, dt);
             _wilds.Step(paused ? 0 : dt);
             _showWild?.Invoke(_wilds.Life);
+            HearStreets(s);
             _heralds.Step(_session, dt);
             _t.Veils.Step(dt);
             Strokes(player, up, dt);
@@ -195,6 +207,7 @@ namespace LongNight.Play
         {
             _noMoreLightning();
             _ways.Dispose();
+            _noMoreSounds();
             _session.Happened -= Hear;
             _session.Left -= _stage.Remove;
             _t.Sound.Occlusion = null;
@@ -203,6 +216,7 @@ namespace LongNight.Play
             _auras.Dispose();
             _chains.Clear();
             _town?.Dispose();
+            _crowd.Dispose();
             _stage.Dispose();
             _session.Dispose();
         }

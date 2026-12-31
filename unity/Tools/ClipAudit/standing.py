@@ -2,7 +2,7 @@
 import numpy as np
 import scene as S
 
-HUNG = {'garland', 'banner', 'm_gargoyle', 'bracket', 'sign', 'hanger', 'washing', 'board', 'downpipe', 'ladder', 'web'}
+HUNG = {'garland', 'banner', 'm_gargoyle', 'bracket', 'sign', 'hanger', 'washing', 'board', 'downpipe', 'ladder', 'web', 'span', 'oriel', 'ironarm', 'teeth', 'turret', 'lid', 'shopsign', 'shopawning', 'shopflags'}
 CELL = 0.1
 
 

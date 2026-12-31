@@ -21,14 +21,19 @@ namespace LongNight.Interface
             ["bridge"] = "2.2 M3 20 C14 13 34 13 45 20;2 M3 20 V37 M45 20 V37;2 M9 37 V31 C9 25 20 25 20 31 V37 M28 37 V31 C28 25 39 25 39 31 V37;1.3 M3 43 C8 40 12 46 17 43 C22 40 26 46 31 43 C36 40 40 46 45 43",
             ["stones"] = "!M6 42 L8 18 L13 15 L17 19 L17 42 Z;!M31 42 L31 20 L36 16 L41 19 L42 42 Z;!M20 42 L20 11 L25 6 L29 11 L28 42 Z;1.4 M3 44 H45",
             ["church"] = "2 M24 2 V12 M20 6 H28;2 M16 43 V22 L24 12 L32 22 V43;2 M16 30 L6 35 V43 H42 V35 L32 30;!M21 43 V34 C21 30 27 30 27 34 V43 Z",
+            ["pretzel"] = "3.4 M14 41 C17 33 23 27 31 17 C36 10 44 14 43 23 C42 33 33 40 24 40 C15 40 6 33 5 23 C4 14 12 10 17 17 C25 27 31 33 34 41",
+            ["sack"] = "!M10 42 C4 34 8 22 19 18 H29 C40 22 44 34 38 42 Z;!M18 16 L13 6 L20 9 L24 5 L28 9 L35 6 L30 16 Z",
+            ["scales"] = "2.2 M24 6 V42 M14 43 H34 M8 13 L40 11;1.4 M8 13 L3 28 M8 13 L14 28 M40 11 L34 26 M40 11 L45 26;!M2 28 H15 C14 34 3 34 2 28 Z;!M33 26 H46 C45 32 34 32 33 26 Z",
+            ["candle"] = "!M18 22 H30 V40 H18 Z;!M10 40 H38 V44 H10 Z;!M24 4 C27 9 29 12 28 15 C27 19 21 19 20 15 C19 12 22 9 24 4 Z",
             ["mark"] = "2.4 M14 45 V5;!M15 6 C22 2 28 11 39 6 C36 12 36 17 39 23 C28 28 22 18 15 23 Z",
             ["scroll"] = "1.8 M14 10 H36 C31 13 32 17 32 20 V38 H11 C16 36 14 31 14 28 Z;1.8 M14 10 C9 10 8 16 12 17 H14;1.8 M32 38 C38 38 39 32 35 31 H32;1.2 M19 17 H28 M19 22 H28 M19 27 H26;!M24 31 L26 34 L29 34 L27 37 L28 41 L24 39 L20 41 L21 37 L19 34 L22 34 Z",
             ["compass"] = "1.6 M24 4 C35 4 44 13 44 24 C44 35 35 44 24 44 C13 44 4 35 4 24 C4 13 13 4 24 4 Z;!M24 7 L29 24 L24 22 L19 24 Z;1.4 M19 24 L24 41 L29 24",
         };
 
-        /// <summary>Where the sign of a house stands: on its roof. The keeper stands before it, where the goal is.</summary>
+        /// <summary>Where the sign of a house stands: on its roof. The goal lies before it, at the door.</summary>
         public static GroundPoint PlaceOf(Goal g)
         {
+            if (g.Roof is GroundPoint roof) return roof;
             switch (g.Id)
             {
                 case "priest": return new GroundPoint(0, 70);

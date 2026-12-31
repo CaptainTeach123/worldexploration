@@ -10,9 +10,9 @@ namespace LongNight.Session
     /// <summary>Somewhere that a traveller wants to go.</summary>
     public sealed class Goal
     {
-        public Goal(GoalKind kind, string id, string name, GroundPoint at, string sign = "")
+        public Goal(GoalKind kind, string id, string name, GroundPoint at, string sign = "", GroundPoint? roof = null)
         {
-            Kind = kind; Id = id; Name = name; At = at; Sign = sign;
+            Kind = kind; Id = id; Name = name; At = at; Sign = sign; Roof = roof;
         }
 
         public GoalKind Kind { get; }
@@ -21,6 +21,8 @@ namespace LongNight.Session
         public GroundPoint At { get; }
         /// <summary>The drawing that stands for it on the map, or nothing.</summary>
         public string Sign { get; }
+        /// <summary>The middle of the house, where that is known. The goal itself is its door step.</summary>
+        public GroundPoint? Roof { get; }
         /// <summary>Beyond the walls of the city, so that the gate has to be open.</summary>
         public bool IsOutside => GameMath.Distance(At.X, At.Z, 0, 0) > Gravehaven.WallRadius;
         /// <summary>The way to it from here leads through the gate.</summary>
@@ -55,6 +57,10 @@ namespace LongNight.Session
             House("apothecary", "Apothecary", "yarrow", ShopId.Apothecary);
             House("smith", "Harrow Smithy", "anvil", ShopId.Smith);
             House("innkeep", "The Drowned Lantern", "tankard", ShopId.Innkeep);
+            House("baker", "Marthe’s bakery", "pretzel", ShopId.Baker);
+            House("merchant", "Reeve, general goods", "sack", ShopId.Merchant);
+            House("pawnbroker", "Quill, pledges", "scales", ShopId.Pawnbroker);
+            House("chandler", "Tallow, chandler", "candle", ShopId.Chandler);
             House("warden_captain", "Guild of Wardens", "shield", null);
             House("priest", "Cathedral of the Lamp Unfailing", "lamp", null);
             foreach (Landmark l in map.Landmarks)
@@ -62,14 +68,18 @@ namespace LongNight.Session
 
             void House(string keeper, string name, string sign, ShopId? shop)
             {
-                PersonInfo p = _people[keeper];
-                _houses.Add(new Goal(GoalKind.House, keeper, name, new GroundPoint(p.X, p.Z), sign));
+                // Whoever keeps a shop is in it, so the way leads to the door step and not to where he would stand in a world without rooms.
+                ShopRoom? room = null;
+                if (shop != null) foreach (ShopRoom r in ShopRoom.In(map)) if (r.Shop == shop) room = r;
+                if (room == null && !_people.ContainsKey(keeper)) return;
+                GroundPoint at = room != null ? room.Doorstep : new GroundPoint(_people[keeper].X, _people[keeper].Z);
+                _houses.Add(new Goal(GoalKind.House, keeper, name, at, sign, room == null ? (GroundPoint?)null : new GroundPoint(room.House.X, room.House.Z)));
                 Shops.Add(shop);
             }
         }
 
         public Goal WayOut { get; }
-        /// <summary>Shops and great houses of the city, each at the place where its keeper stands.</summary>
+        /// <summary>Shops and great houses of the city, shops at their door step, the others where whoever keeps them stands.</summary>
         public IReadOnlyList<Goal> Houses => _houses;
         /// <summary>The shop of each of <see cref="Houses"/>, by whose number the town says whether it is open.</summary>
         public List<ShopId?> Shops { get; } = new List<ShopId?>();

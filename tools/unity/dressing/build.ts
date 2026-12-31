@@ -5,15 +5,21 @@ import { TILES } from '../../../apps/client/src/view/library';
 import { buildProp } from '../../../apps/client/src/kit/props';
 import { DETAIL } from '../detail/kit';
 import { openDoor } from '../detail/open';
+import { FRONTS, openShop } from '../shops/front';
+import { INTERIORS } from '../shops/rooms';
+import { shopOf } from '../shops/shops';
 import { lanternHead } from '../../../apps/client/src/kit/house';
 import { chain } from './kit/iron';
 import { MOURNING } from './kit/mourning';
 import { buildTuft } from './kit/trees';
+import { STREETS } from '../streets/kit';
 
 /** Materials that only the dressing uses, with the metres that one repeat covers. See tools/unity/materials.ts. */
 Object.assign(TILES, { marble: 1.7, grille: 1.2, soil: 3.1, film: 1, leaf_bloom: 1, leaf_star: 1, leaf_bramble: 1, leaf_twig: 1, leaf_beard: 1 });
 /** Those of the detail pass: cloth that the wind moves, silk, running water, and things that swing from a hinge. */
 Object.assign(TILES, { linen: 1, web: 1, stream: 1, glaze: 1, hang_iron: 1.2, hang_board: 1.1, hang_cloth: 1, hang_wax: 1, hang_flame: 1, hang_leaf: 1 });
+/** Those of the streets: the lid over houses that the cutaway sinks, and ivy on bridges. */
+Object.assign(TILES, { lid: 2.8, lidstone: 1.7, lidwood: 1.5, leaf_span: 1 });
 
 /** A few white flowers in the dark leaves that grow between them. */
 function flowers(b: MeshBuilder, p: Placement): void {
@@ -39,9 +45,9 @@ export const REPLACED = ['garland'];
 export function build(b: MeshBuilder, p: Placement): void {
   if (p.kind === 'flowers') return flowers(b, p);
   if (p.kind === 'garland') return hanging(b, p);
-  const own = MOURNING[p.kind] ?? DETAIL[p.kind];
+  const own = MOURNING[p.kind] ?? DETAIL[p.kind] ?? STREETS[p.kind] ?? FRONTS[p.kind] ?? INTERIORS[p.kind];
   if (own) own(b, makeRng(p.seed), p); else buildProp(b, p);
-  if (p.kind === 'house') openDoor(b, p);
+  if (p.kind === 'house') { const s = shopOf(p); if (s) openShop(b, p, s); else openDoor(b, p); }
 }
 /** Dressing that is drawn as instances together with the undergrowth: each kind with its individuals. */
 export const STREWN: Record<string, { list: { p: Record<string, number>; seed: number }[]; pick: (p: Placement) => number }> = {

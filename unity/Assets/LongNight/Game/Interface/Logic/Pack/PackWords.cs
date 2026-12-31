@@ -98,7 +98,7 @@ namespace LongNight.Interface
         /// <summary>What it is worth, and what the traders give this calling for one. Trade goods bring more in the town that they do not come from.</summary>
         public static string Worth(ItemId item, CallingId who)
         {
-            // The three traders of the city pay alike.
+            // All traders of the city pay alike.
             int city = Prices.Sell(item, who, ShopId.Innkeep), abbey = Prices.Sell(item, who, ShopId.Abbey);
             string haggled = who == CallingId.Merchant ? ", before you haggle" : "";
             string worth = $"Worth {Items.Get(item).Price} coin. ";

@@ -10,10 +10,12 @@ import { TILES } from '../../../apps/client/src/view/library';
 import { build } from '../dressing/build';
 import { json, pos, put, r, ROOT, WORLD, yaw } from '../lib';
 import { scene } from '../prototypes';
+import { relit } from '../streets/plan';
+import { shopOf } from '../shops/shops';
 import { OPEN } from './open';
 import { WALL_MARKS, type Living } from './plan';
 
-const { map, dressing: d, items } = scene(), living: Living[] = [...d.living];
+const { map, dressing: d, items } = scene(), living: Living[] = d.living.map((l) => relit(l, map.terrain.cityY));
 // Smoke rises where a chimney has its mouth, and a fire in an open room makes a light of its own.
 const rooms: Record<string, unknown>[] = [];
 for (const p of items) {
@@ -21,15 +23,13 @@ for (const p of items) {
   const b = new MeshBuilder(TILES); b.level = 0; build(b, p);
   for (const m of b.marks) { const [x, z] = toWorld(p.x, p.z, p.yaw, m.x * p.scale, m.z * p.scale), y = p.y + m.y * p.scale; if (m.name === 'smoke' || m.name === 'chimney') living.push({ kind: 'smoke', x, y, z, yaw: 0, size: p.kind === 'forge' ? 1.7 : 1 }); else if (m.name === 'hearth') rooms.push({ position: pos(x, y, z), color: OPEN[placementId(p)] === 'kitchen' ? [1, 0.47, 0.16] : [1, 0.58, 0.24], intensity: 9, radius: 5.5 }); }
 }
-const homes = items.filter((p) => p.kind === 'house' || p.kind === 'cottage').map((p) => ({ id: placementId(p), position: pos(p.x, p.y, p.z), yaw: yaw(p.yaw), size: [r(p.p!.w, 2), r(p.p!.d, 2)], label: p.tag, open: OPEN[placementId(p)] }));
+const homes = items.filter((p) => p.kind === 'house' || p.kind === 'cottage').map((p) => ({ id: placementId(p), position: pos(p.x, p.y, p.z), yaw: yaw(p.yaw), size: [r(p.p!.w, 2), r(p.p!.d, 2)], label: p.tag, open: OPEN[placementId(p)] ?? (shopOf(p) ? 'shop' : undefined) }));
 living.sort((a, b) => (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : a.z - b.z || a.x - b.x));
 put(`${WORLD}detail.json`, `${json({
   version: 1,
   walls: d.walls.map((w) => ({ picture: w.i, position: pos(w.x, w.y, w.z), yaw: yaw(w.yaw), size: [r(w.w, 2), r(w.h, 2)] })),
   living: living.map((l) => ({ kind: l.kind, position: pos(l.x, l.y, l.z), yaw: yaw(l.yaw), size: r(l.size, 2) })),
   rooms, homes,
-  // Chains, lines of washing: whatever hangs across a street, for the cutaway.
-  across: items.filter((p) => p.kind === 'garland' || p.kind === 'washing').map((p) => ({ position: pos(p.x, p.y, p.z), yaw: yaw(p.yaw), size: [r(p.p!.len, 2)] })),
 }, 2)}\n`);
 
 const by = new Map<string, typeof d.told>(); for (const s of d.told) { const l = by.get(s.story.place); if (l) l.push(s); else by.set(s.story.place, [s]); }

@@ -89,7 +89,7 @@ namespace LongNight.Play.Tests
         {
             var spawn = new GroundPoint(Gravehaven.SpawnX, Gravehaven.SpawnZ);
             Assert.That(Goals.Houses.Count, Is.EqualTo(Goals.Shops.Count));
-            Assert.That(Goals.Shops.Where(s => s != null).Select(s => s!.Value), Is.EquivalentTo(new[] { ShopId.Apothecary, ShopId.Smith, ShopId.Innkeep }));
+            Assert.That(Goals.Shops.Where(s => s != null).Select(s => s!.Value), Is.EquivalentTo(new[] { ShopId.Apothecary, ShopId.Smith, ShopId.Innkeep, ShopId.Baker, ShopId.Merchant, ShopId.Pawnbroker, ShopId.Chandler }));
             foreach (Goal g in Goals.Houses)
             {
                 foreach (GroundPoint from in new[] { spawn, new GroundPoint(80, -3), new GroundPoint(-40, 60) })

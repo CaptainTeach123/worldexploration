@@ -15,7 +15,7 @@ namespace LongNight.Editor.Characters
     /// <summary>Checks the imported models against the motion data, and makes prefabs, avatars and the library that the game loads.</summary>
     public static class PeopleStep
     {
-        [BuildStep(320, "Characters: people and beasts", Version = 7, Optional = true)]
+        [BuildStep(320, "Characters: people and beasts", Version = 8, Optional = true)]
         public static IEnumerator Run()
         {
             foreach (string folder in new[] { CharacterPaths.Prefabs, CharacterPaths.Avatars, Path.GetDirectoryName(CharacterPaths.Library)!.Replace('\\', '/') }) CharacterPaths.Make(folder);

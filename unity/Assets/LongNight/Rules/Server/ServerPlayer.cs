@@ -108,6 +108,9 @@ namespace LongNight.Rules
         /// <summary>A trader dealt with from afar, and from where. Zero for none.</summary>
         public int FarTrader { get; set; }
         public GroundPoint FarFrom { get; set; }
+        /// <summary>The trader whose goods they looked at or dealt in last, and for how long he keeps to his counter for that.</summary>
+        public int Dealing { get; set; }
+        public double DealingUntil { get; set; }
 
         // The craft of the Professor.
         public double Mana { get; set; }

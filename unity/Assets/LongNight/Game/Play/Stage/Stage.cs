@@ -45,6 +45,9 @@ namespace LongNight.Play
         public Actor? Self { get; private set; }
         /// <summary>The player knows a healing herb when she sees one.</summary>
         public bool KnowsHerbs { get; private set; }
+        /// <summary>Tells who of the townsfolk looks up, and what the weather does to their backs.</summary>
+        public Streets? Streets { get; set; }
+        private StreetSounds? _streetSounds;
 
         private readonly Facing _facing = new Facing();
         private string _pastime = "";
@@ -87,6 +90,7 @@ namespace LongNight.Play
             if (snapshot == null) return;
             Ear = Space.Point(session.View) + Vector3.up * 1.6f;
             Wetness = (float)snapshot.World.Wetness;
+            _isRaining = snapshot.World.Weather == Weather.Rain || snapshot.World.Weather == Weather.Storm;
             if (session.Body != null) StepSelf(session, snapshot.Self, aim, isAlert, dt);
             foreach (KeyValuePair<int, Remote> pair in session.Remotes)
             {
@@ -203,13 +207,16 @@ namespace LongNight.Play
             // Townsfolk look up when somebody comes near, and beasts look at whom they hunt.
             Vector3 ahead = at + Vector3.up * 1.5f + Space.Heading(r.Pose.Yaw) * 5, look = ahead;
             if (e.Target is int target && target != 0) look = target == session.Id ? eye : _actors.TryGetValue(target, out Actor? prey) ? prey.Position + Vector3.up * 1.3f : ahead;
-            else if (e.Kind == EntityKind.Npc && (at - eye).sqrMagnitude < 4.5f * 4.5f) look = eye;
+            double nodded = -1;
+            if (e.Kind == EntityKind.Npc && (talking && (at - eye).sqrMagnitude < 81 || Streets != null && Streets.Notices(r, out nodded))) look = eye;
             if (isFiend && Time.time < _seenUntil && (at - _seenAt).sqrMagnitude is > 0.5f and < 81) look = _seenAt + Vector3.up * 0.5f;
             a.Show(new ActorFrame
             {
                 position = at, yaw = Space.Yaw(r.Pose.Yaw), velocity = Space.Point(r.VelocityX, 0, r.VelocityZ), act = act, actTime = Math.Max(0, now - r.ActBegan), weapon = e.Weapon, prop = e.Prop,
                 lantern = e.Kind == EntityKind.Player && e.Light > 0 || e.Prop == TownProp.WatchLight, crouching = crouching, talking = talking, alert = e.Kind == EntityKind.Player && isAlert, health = (float)(e.Health ?? 1), shadow = ShadeOf(r.Id, act, now - r.ActBegan, e.Aura, dt), lookAt = look, hookOut = HooksOut.Contains(r.Id), hookTaut = HooksTaut.Contains(r.Id), press = e.Calling == CallingId.Veteran ? Jostle.On(session.Remotes, r.Pose.X, r.Pose.Z, r.VelocityX, r.VelocityZ) : 0,
+                sign = nodded >= 0 ? Rules.Pastime.Greet : null, signTime = (float)nodded, bearing = e.Kind == EntityKind.Npc && _isRaining ? Bearing.Wet : Bearing.Easy,
             }, this, dt);
+            if (e.Kind == EntityKind.Npc) (_streetSounds ??= new StreetSounds(Sound)).Work(r.Id, act, now - r.ActBegan, at, Ear);
             if (isFiend) ShowFiend(a, r.Id, act, (float)(e.Health ?? 1), now - r.ActBegan, now, (at - eye).sqrMagnitude, dt);
         }
 
@@ -241,6 +248,7 @@ namespace LongNight.Play
             if (_actors.Count > 40 && id % 5 != 0) return;
             Sound.Loop(-3000 - id, "fire_loop", a.Position + Vector3.up * 0.5f, 0.16f, 1.5f);
         }
+        private bool _isRaining;
 
         private void StepProp(Remote r, float dt)
         {
