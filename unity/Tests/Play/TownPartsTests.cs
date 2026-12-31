@@ -22,7 +22,8 @@ namespace LongNight.Play.Tests
         [Test]
         public void EveryHouseAndStallThatTheServerSpeaksOfIsInTheFile()
         {
-            TownPlan plan = TownPlan.Of(new WorldMap());
+            var map = new WorldMap();
+            TownPlan plan = TownPlan.Of(map);
             JsonElement town = Town();
             // The file has the houses of the abbey as well, of which the server says nothing.
             Assert.That(plan.Houses.Select(h => h.House.Id), Is.SubsetOf(town.GetProperty("houses").EnumerateArray().Select(h => h.GetProperty("id").GetString())));
@@ -33,6 +34,10 @@ namespace LongNight.Play.Tests
                 JsonElement h = houses[d.House.Id];
                 float[] panes = h.GetProperty("panes").EnumerateArray().Select(v => v.GetSingle()).ToArray();
                 float width = h.GetProperty("doorWidth").GetSingle();
+                // The front of a shop is an open window with flaps of its own: Game/Detail/ShopWorld.cs.
+                bool isShop = ShopRoom.In(map).Any(r => r.House.Id == d.House.Id);
+                Assert.That(h.GetProperty("isOpen").GetBoolean() || !isShop, "no leaf is hung before the door of a shop");
+                if (isShop) continue;
                 Assert.That(panes, Is.Not.Empty);
                 // An open leaf stands beside the door on the left as seen from the street, and must not cut through the boards of a window.
                 for (int i = 0; i < panes.Length; i += 5) Assert.That(System.Math.Abs(panes[i] + d.Along), Is.GreaterThan(panes[i + 2] / 2 + width / 2), d.House.Id);
@@ -59,7 +64,8 @@ namespace LongNight.Play.Tests
             foreach (JsonElement h in Town().GetProperty("houses").EnumerateArray())
             {
                 float[] panes = h.GetProperty("panes").EnumerateArray().Select(v => v.GetSingle()).ToArray();
-                foreach (float shut in new[] { 0.03f, 0.5f, 1 })
+                // Shops have flaps in place of panes.
+                if (panes.Length > 0) foreach (float shut in new[] { 0.03f, 0.5f, 1 })
                 {
                     TownShapes.Shutters(shape, panes, shut, number);
                     IsSound(shape, "shutters");

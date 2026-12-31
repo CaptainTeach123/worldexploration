@@ -123,9 +123,9 @@ namespace LongNight.ClipAudit
         {
             string[] acts = prop switch
             {
-                "broom" => new[] { "sweep", "stand", "talk" }, "shovel" => new[] { "dig", "stand" }, "lamp_pole" => new[] { "light", "douse", "stand" }, "halberd" => new[] { "guard", "talk" }, "buckets" => new[] { "draw", "pour", "stand" }, "basket" => new[] { "buy", "unpack", "shutter", "stand", "talk", "warm" },
-                "crate" => new[] { "load", "unpack", "buy", "stand" }, "barrel" => new[] { "load", "unpack", "pour", "stand" }, "bread" => new[] { "eat", "stand" }, "mug" => new[] { "drink", "talk" }, "book" => new[] { "preach", "pray", "read", "stand" }, "flowers" => new[] { "mourn", "pray", "stand" }, "handcart" => new[] { "load", "unpack", "stand" }, "hoop" => new[] { "play", "look" },
-                _ => new[] { "stand", "trade", "hammer", "grind", "wipe", "guard", "pray", "warm", "shutter", "knock", "look", "argue", "read", "mourn", "eat", "drink", "buy", "pack", "play", "draw", "sweep" },
+                "broom" => new[] { "sweep", "stand", "talk" }, "shovel" => new[] { "dig", "stand" }, "lamp_pole" => new[] { "light", "douse", "stand" }, "halberd" => new[] { "guard", "talk" }, "buckets" => new[] { "draw", "pour", "stand" }, "basket" => new[] { "browse", "pay", "buy", "unpack", "shutter", "stand", "talk", "warm" },
+                "crate" => new[] { "load", "unpack", "buy", "stand" }, "barrel" => new[] { "load", "unpack", "pour", "stand" }, "bread" => new[] { "eat", "stand" }, "mug" => new[] { "drink", "talk", "seated" }, "book" => new[] { "preach", "pray", "read", "stand" }, "flowers" => new[] { "mourn", "pray", "stand" }, "handcart" => new[] { "load", "unpack", "stand" }, "hoop" => new[] { "play", "look" },
+                _ => new[] { "stand", "trade", "hammer", "grind", "wipe", "guard", "pray", "warm", "shutter", "knock", "look", "argue", "read", "mourn", "eat", "drink", "buy", "pack", "play", "draw", "sweep" }.Concat(Shopwork.All.Where(k => k != Shopwork.Seated)).ToArray(),
             };
             a.Scene("stands").Do("move", 1);
             foreach (string act in acts)

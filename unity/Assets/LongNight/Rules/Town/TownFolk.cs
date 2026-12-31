@@ -164,10 +164,12 @@ namespace LongNight.Rules
         {
             Townsperson n = w.N;
             if (w.Table.Duties.Count == 0) return;
+            if (w.Table.Shop != null) { StepTrader(w); return; }
             ServerPlayer? visitor = Nearest(n, out double near);
             double dt = _dt;
             w.Time += dt;
             ChangeDuty(w);
+            if (w.Table.Workshop != null) ComeToTheBench(w, w.Table.Workshop);
             switch (w.Phase)
             {
                 case Phase.Inside: n.Indoors = true; n.Speed = 0; if (w.Stop < w.Now.Stops.Count) ComeOut(w); break;

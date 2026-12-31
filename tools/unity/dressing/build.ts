@@ -5,6 +5,9 @@ import { TILES } from '../../../apps/client/src/view/library';
 import { buildProp } from '../../../apps/client/src/kit/props';
 import { DETAIL } from '../detail/kit';
 import { openDoor } from '../detail/open';
+import { FRONTS, openShop } from '../shops/front';
+import { INTERIORS } from '../shops/rooms';
+import { shopOf } from '../shops/shops';
 import { lanternHead } from '../../../apps/client/src/kit/house';
 import { chain } from './kit/iron';
 import { MOURNING } from './kit/mourning';
@@ -42,9 +45,9 @@ export const REPLACED = ['garland'];
 export function build(b: MeshBuilder, p: Placement): void {
   if (p.kind === 'flowers') return flowers(b, p);
   if (p.kind === 'garland') return hanging(b, p);
-  const own = MOURNING[p.kind] ?? DETAIL[p.kind] ?? STREETS[p.kind];
+  const own = MOURNING[p.kind] ?? DETAIL[p.kind] ?? STREETS[p.kind] ?? FRONTS[p.kind] ?? INTERIORS[p.kind];
   if (own) own(b, makeRng(p.seed), p); else buildProp(b, p);
-  if (p.kind === 'house') openDoor(b, p);
+  if (p.kind === 'house') { const s = shopOf(p); if (s) openShop(b, p, s); else openDoor(b, p); }
 }
 /** Dressing that is drawn as instances together with the undergrowth: each kind with its individuals. */
 export const STREWN: Record<string, { list: { p: Record<string, number>; seed: number }[]; pick: (p: Placement) => number }> = {

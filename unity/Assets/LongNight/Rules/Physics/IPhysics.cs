@@ -38,6 +38,12 @@ namespace LongNight.Rules
         void Focus(IReadOnlyList<GroundPoint> players, int budget = int.MaxValue);
 
         void SetGate(bool open);
+
+        /// <summary>
+        /// Which shops are open, one bit for each <see cref="ShopId"/>. The door of a shut one stops whoever is outside, and lets
+        /// out whoever is inside. Until this is called every door stands open.
+        /// </summary>
+        void SetShops(int open);
     }
 
     public static class PhysicsExtensions

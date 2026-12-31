@@ -11,6 +11,7 @@ import { build } from '../dressing/build';
 import { json, pos, put, r, ROOT, WORLD, yaw } from '../lib';
 import { scene } from '../prototypes';
 import { relit } from '../streets/plan';
+import { shopOf } from '../shops/shops';
 import { OPEN } from './open';
 import { WALL_MARKS, type Living } from './plan';
 
@@ -22,7 +23,7 @@ for (const p of items) {
   const b = new MeshBuilder(TILES); b.level = 0; build(b, p);
   for (const m of b.marks) { const [x, z] = toWorld(p.x, p.z, p.yaw, m.x * p.scale, m.z * p.scale), y = p.y + m.y * p.scale; if (m.name === 'smoke' || m.name === 'chimney') living.push({ kind: 'smoke', x, y, z, yaw: 0, size: p.kind === 'forge' ? 1.7 : 1 }); else if (m.name === 'hearth') rooms.push({ position: pos(x, y, z), color: OPEN[placementId(p)] === 'kitchen' ? [1, 0.47, 0.16] : [1, 0.58, 0.24], intensity: 9, radius: 5.5 }); }
 }
-const homes = items.filter((p) => p.kind === 'house' || p.kind === 'cottage').map((p) => ({ id: placementId(p), position: pos(p.x, p.y, p.z), yaw: yaw(p.yaw), size: [r(p.p!.w, 2), r(p.p!.d, 2)], label: p.tag, open: OPEN[placementId(p)] }));
+const homes = items.filter((p) => p.kind === 'house' || p.kind === 'cottage').map((p) => ({ id: placementId(p), position: pos(p.x, p.y, p.z), yaw: yaw(p.yaw), size: [r(p.p!.w, 2), r(p.p!.d, 2)], label: p.tag, open: OPEN[placementId(p)] ?? (shopOf(p) ? 'shop' : undefined) }));
 living.sort((a, b) => (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : a.z - b.z || a.x - b.x));
 put(`${WORLD}detail.json`, `${json({
   version: 1,

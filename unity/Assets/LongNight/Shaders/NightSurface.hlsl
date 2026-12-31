@@ -12,6 +12,25 @@
 // camera sees are cut, so shadows, reflections and bounced
 // light stay whole. The sums that hold for a whole thing are in NightCut.hlsl.
 // ---------------------------------------------------------------------------------------------------------------------
+
+float2 NightAxes(float2 q) { return float2(q.x * _LN_RoofBox.w - q.y * _LN_RoofBox.z, q.x * _LN_RoofBox.z + q.y * _LN_RoofBox.w); }
+
+/// The room of a shop, while somebody is in it. The house goes above its ceiling. Walls towards the camera end at the hip, and with
+/// them what leans on them. The others stand to the ceiling, and furniture is never cut. Houses round about open only where they
+/// would hide the floor. tools/unity/shops/look.py cuts by the same rule, and shops/rooms.ts lays lids where this cuts.
+void NightShopCut(float3 p, float2 at, float2 towards, bool house, inout float cut, inout float fade, inout float lift)
+{
+    float2 inside = _LN_RoofBox.xy - abs(at), from = at - _LN_Room.xy, edge = abs(from) - _LN_Room.zw;
+    float own = step(0, min(inside.x, inside.y)), high = step(_LN_RoomLow.x, p.y);
+    float2 near = step(-0.62, edge) * step(0.3, NightAxes(towards) * sign(from));
+    float3 eye = _LN_CutCamera.xyz, ray = p - eye;
+    float2 ground = NightAxes(eye.xz + ray.xz * ((_LN_RoomLow.z - eye.y) / min(ray.y, -0.01)) - _LN_Roof.xz) - _LN_Room.xy;
+    float hides = step(max(abs(ground.x) - _LN_Room.z, abs(ground.y) - _LN_Room.w), 0.3) * (house ? 1 : 0);
+    lift = lerp(hides * high, max(step(_LN_Roof.y, p.y), max(near.x, near.y) * high), own);
+    cut *= 1 - own * _LN_Roof.w;
+    fade *= 1 - own * _LN_Roof.w;
+}
+
 void NightCutaway(FragInputs input, PositionInputs posInput)
 {
 #if !defined(SHADER_STAGE_RAY_TRACING) && !defined(LN_GROUND) && (SHADERPASS != SHADERPASS_LIGHT_TRANSPORT)
@@ -103,10 +122,11 @@ void NightCutaway(FragInputs input, PositionInputs posInput)
         }
 
         float2 q = p.xz - _LN_Roof.xz;
-        float2 inside = _LN_RoofBox.xy - abs(float2(q.x * _LN_RoofBox.w - q.y * _LN_RoofBox.z, q.x * _LN_RoofBox.z + q.y * _LN_RoofBox.w));
+        float2 inside = _LN_RoofBox.xy - abs(NightAxes(q));
         float lift = saturate(min(inside.x, inside.y) * 2 + 1) * saturate((p.y - _LN_Roof.y) * 6 + ragged);
         // No lid lies over the room that he stands in.
         if (_Lid > 0.5 && min(inside.x, inside.y) > 0 && _LN_Roof.w > 0.01) clip(-1);
+        UNITY_BRANCH if (_LN_RoomLow.y * _LN_Roof.w > 0.001) NightShopCut(p, NightAxes(q), NightTowards().xy, house, cut, fade, lift);
         // A clean edge, because dots show in any width. Only a roof dissolves for a moment while it is lifted, and a thing in passing.
         cut = max(max(step(0.5, cut), step(0.5, lift) * _LN_Roof.w), fade);
         clip(1 - cut - 0.001 - 0.998 * InterleavedGradientNoise(posInput.positionSS.xy, 0));
@@ -175,12 +195,30 @@ float NightSnow(float3 p)
     return _LN_Weather.z + (1 - _LN_Weather.z) * saturate((p.z - _LN_Snow.x) / (_LN_Snow.y - _LN_Snow.x));
 }
 
+/// Under the roof of a building that can be entered. x: nothing falls here, y: how dry things are. People bring the rain in on
+/// their clothes, and are dry a few steps behind the door.
+float2 NightSheltered(float3 p)
+{
+    float2 roof = 0;
+    for (int i = 0; i < 2; i++)
+    {
+        float3 q = p - _LN_Dry[i].xyz;
+        float4 box = _LN_DryBox[i];
+        float2 at = float2(q.x * box.w - q.z * box.z, q.x * box.z + q.z * box.w), deep = box.xy - abs(at);
+        float under = saturate(min(deep.x, deep.y) * 12 + 1) * step(-0.5, q.y) * saturate((_LN_Dry[i].w - q.y) * 4 + 1);
+        roof = max(roof, under * float2(1, _Body > 0.5 ? saturate((box.y - at.y) * 0.4) : 1));
+    }
+    return roof;
+}
+
 /// Rain, standing water and snow, in this order. `height` is the relief of the material, 0 in the joints and 1 on top.
 /// `deeper` lowers the ground and `dry` is how much has to come together before water stands.
 void NightWeather(FragInputs input, float3 p, float height, float porous, float puddles, float wetHere, float deeper, float dry, inout SurfaceData s, inout float3 normalTS)
 {
     float3 face = input.tangentToWorld[2];
-    float up = saturate(face.y), wet = NightDrying(_LN_Weather.x + wetHere, height, up) * saturate(0.35 + up);
+    float2 roof = NightSheltered(p);
+    puddles *= 1 - roof.x;
+    float up = saturate(face.y), wet = NightDrying(_LN_Weather.x + wetHere, height, up) * saturate(0.35 + up) * (1 - roof.y);
     float soak = wet * porous;
     s.baseColor *= lerp(1, 0.46, soak);
     // Damp stone has a broad sheen. Smoother than this, the moon burns a white pool of several metres into the street.
@@ -196,15 +234,15 @@ void NightWeather(FragInputs input, float3 p, float height, float porous, float 
     s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.95, water);
     s.ambientOcclusion = lerp(s.ambientOcclusion, 1, water * 0.6);
     NightFlatten(water * 0.94, normalTS);
-    NightTilt(input, NightRipples(p.xz) * max(water, wet * 0.35 * up), normalTS);
+    NightTilt(input, NightRipples(p.xz) * max(water, wet * 0.35 * up) * (1 - roof.x), normalTS);
 
     // The grain lies in the world and not on the body, so it would slide over people as they walk. Standing water has none.
     float calm = s.perceptualSmoothness;
     if (_Body < 0.5) NightMicro(input, p, s, normalTS);
     s.perceptualSmoothness = lerp(s.perceptualSmoothness, calm, water);
     float3 n = NightNormal(input, normalTS);
-    NightRime(p, n, height, s);
-    float fall = NightSnow(p), lie = saturate((n.y * 1.25 + (hollow.g - 0.5) * 0.7 + fall * 1.5 - 1.75) * 3.2) * saturate(fall * 2.5) * (1 - water);
+    if (roof.x < 0.5) NightRime(p, n, height, s);
+    float fall = NightSnow(p), lie = saturate((n.y * 1.25 + (hollow.g - 0.5) * 0.7 + fall * 1.5 - 1.75) * 3.2) * saturate(fall * 2.5) * (1 - water) * (1 - roof.x);
     s.baseColor = lerp(s.baseColor, float3(0.60, 0.65, 0.72), lie);
     s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.34, lie);
     s.metallic *= 1 - lie;

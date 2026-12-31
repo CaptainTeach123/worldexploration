@@ -19,6 +19,8 @@ const KINDS: Record<string, number> = {
   // What ends below the knee, and all paving, hides nobody and is left out, or its shadow would stay on the bare ground.
   barrel: LOW, brazier: LOW, sacks: LOW, m_clutter: LOW, grave: LOW, barricade: POST, coffins: LOW, vigil: LOW, kneeler: LOW,
   barrow: LOW, chattel: LOW, coffinwork: LOW, exvoto: LOW, goods: LOW, hitch: LOW, meal: LOW, mortar: LOW,
+  // What tools/unity/shops adds. Rooms are cut as the house round them, and signs and awnings go with its front.
+  shopsign: SIGN, shopawning: SIGN, shoppost: GALLOWS, shopflags: LINE,
   // What tools/unity/streets adds.
   span: SPAN, gateway: SPAN, stair: TURRET, pier: PIER, niche: POST, corner: STATUE, streetlamp: POST,
 };

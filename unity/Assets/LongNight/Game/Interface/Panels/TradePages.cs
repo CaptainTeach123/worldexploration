@@ -17,8 +17,9 @@ namespace LongNight.Interface
         private readonly List<Offer> _offered = new List<Offer>();
         private ShopEvent _shop;
         private string _shown = "";
+        private readonly Goods? _marked;
 
-        public ShopPage(string trader, ShopEvent shop, PageContext context) : base(trader) { _shop = shop; _context = context; Remember(shop); }
+        public ShopPage(string trader, ShopEvent shop, PageContext context, Goods? marked = null) : base(trader) { _marked = marked; _shop = shop; _context = context; Remember(shop); }
 
         public int Trader => _shop.Trader;
 
@@ -65,7 +66,7 @@ namespace LongNight.Interface
                 bool have = goods.IsWeapon && Has(self, goods.Weapon);
                 int lot = Prices.Lot(goods);
                 Button b = Ui.Line(goods.Name, Words.GoodsName(goods) + (lot > 1 ? $", {lot}" : ""), Words.GoodsBlurb(goods), have ? "Yours" : $"{line.Price} coin",
-                    () => { Ui.Sound("coin"); _context.Ask(new BuyMessage(_shop.Trader, goods)); }, line.Rare ? "line-rare" : "");
+                    () => { Ui.Sound("coin"); _context.Ask(new BuyMessage(_shop.Trader, goods)); }, (line.Rare ? "line-rare" : "") + (_marked is Goods seen && seen.Equals(goods) ? " line-marked" : ""));
                 b.name = "buy-" + goods.Name;
                 b.SetEnabled(!have);
                 buy.Add(b);

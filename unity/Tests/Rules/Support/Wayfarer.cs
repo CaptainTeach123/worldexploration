@@ -55,7 +55,7 @@ namespace LongNight.Rules.Tests
 
         public void Shop()
         {
-            _bot.Dev("tp", -23.6, -14.5); _s.Run(0.4);
+            GroundPoint bar = ShopTests.Before(_s.Map, ShopId.Innkeep); _bot.Dev("tp", bar.X, bar.Z); _s.Run(0.4);
             int inn = _s.Visit(_bot, "Bram of the Drowned Lantern");
             void Buy(ItemId item, int upTo) { while (Me.Pack[item] < upTo && Me.Pack[ItemId.Coin] >= 5) { int had = Me.Pack[item]; _bot.Send(new BuyMessage(inn, item)); _s.Run(0.1); if (Me.Pack[item] == had) break; } }
             Buy(ItemId.Wood, 9); Buy(ItemId.Bread, 4); Buy(ItemId.Oil, 2); Buy(ItemId.Wood, 12); Buy(ItemId.Bread, 6); Buy(ItemId.Turnip, 4); Buy(ItemId.Pork, 3); Buy(ItemId.Turnip, 6);

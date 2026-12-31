@@ -11,7 +11,7 @@ namespace LongNight.Rules
     /// version (<see cref="People"/>) come first and keep their names, faces and words. After them come those whom the
     /// city needs to live: sweepers, water carriers, a second watch at the gate, a gravedigger, a preacher and children.
     /// </summary>
-    internal sealed class Residents
+    internal sealed partial class Residents
     {
         private readonly TownPlan _plan;
         private readonly IReadOnlyList<PersonInfo> _folk;
@@ -30,6 +30,7 @@ namespace LongNight.Rules
             Townsfolk();
             Workers();
             Children();
+            Newcomers();
             // In the order of the list, so that numbers and faces stay with their people.
             var order = _folk.Select(p => p.Id).ToList();
             foreach (Timetable t in _all) if (!order.Contains(t.Who.Id)) order.Add(t.Who.Id);
@@ -45,10 +46,7 @@ namespace LongNight.Rules
             const double north = Math.PI;
             // The captain has work for the player at any hour of the day, so she keeps to her place.
             Keeper("warden_captain", Tagged("Guild"), Dawn(0.15), Night(0.45), Pastime.Guard, -1);
-            Keeper("apothecary", Tagged("Apothecary"), Dawn(0.2), Night(0.62), Pastime.Grind, (int)ShopId.Apothecary);
-            Keeper("smith", Home(23.6, -26.85), Dawn(0.1), Night(0.55), Pastime.Hammer, (int)ShopId.Smith);
-            // The tavern is the last to bar its door.
-            Keeper("innkeep", Tagged("Drowned Lantern"), Dawn(0.25), Night(0.78), Pastime.Wipe, (int)ShopId.Innkeep);
+            Traders();
 
             // Two watches at the gate. Nobody leaves before the next has come.
             GroundPoint west = Place("guard_w"), eastPost = Place("guard_e");
@@ -96,7 +94,7 @@ namespace LongNight.Rules
             StreetLamp[] east = Round(l => l.Lamp.X > 25 && l.Lamp.Z < 20, l => -l.Lamp.X).Concat(Round(l => l.Lamp.X > 25 && l.Lamp.Z > 20, l => l.Lamp.Z)).ToArray();
             StreetLamp[] west = Round(l => l.Lamp.X < -25 && l.Lamp.Z < 20, l => l.Lamp.X).Concat(Round(l => l.Lamp.X < -25 && l.Lamp.Z > 20, l => l.Lamp.Z)).ToArray();
             Lamplighter("folk4", Home(4.25, -87.6), main);
-            Lamplighter("folk14", Home(4.25, -37.4), square);
+            Lamplighter("folk14", Home(4.25, -32.6), square);
             Lamplighter("folk9", Home(94.4, -5.85), east);
             Lamplighter("folk19", Home(-94.96, -5.85), west);
         }

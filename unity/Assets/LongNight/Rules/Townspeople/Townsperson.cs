@@ -6,7 +6,7 @@ namespace LongNight.Rules
     {
         internal Townsperson(int id, PersonInfo info, double y, double wait)
         {
-            Id = id; Info = info; X = info.X; Y = y; Z = info.Z; Yaw = info.Yaw; FacingWhenIdle = info.Yaw; Wait = wait; Purse = Prices.DailyPurse;
+            Id = id; Info = info; X = info.X; Y = y; Z = info.Z; Yaw = info.Yaw; FacingWhenIdle = info.Yaw; Wait = wait; Purse = info.Shop is ShopId shop ? Shops.PurseOf(shop) : Prices.DailyPurse;
         }
 
         public int Id { get; }

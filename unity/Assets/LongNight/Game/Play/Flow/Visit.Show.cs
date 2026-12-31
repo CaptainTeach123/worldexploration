@@ -113,12 +113,16 @@ namespace LongNight.Play
                 prompt = _prompt;
             }
             else _promptFor = -1;
+            _asked = -1;
+            string? sign = prompt == null && up && !_t.Interface.IsBusy ? SignOfShop() : null;
+            // Goods on a shelf can be asked for from there, while their trader is within hearing.
+            if (sign != null && _asked >= 0) { prompt = sign; sign = null; }
             bool fight = _danger.Phase > 0 && beast != null && _danger.Beast != null;
             Remote? leader = fight ? null : LeaderOfPack();
             FindTracks(s.Self);
             hud.Step(new HudFrame
             {
-                snapshot = s, cycle = _session.Cycle, stamina = _session.Body?.Stamina ?? 0, prompt = up ? prompt : null, belt = _belt, tracks = _tracks, gamepad = _t.Input.Gamepad, dt = dt,
+                snapshot = s, cycle = _session.Cycle, stamina = _session.Body?.Stamina ?? 0, prompt = up ? prompt : null, sign = sign, belt = _belt, tracks = _tracks, gamepad = _t.Input.Gamepad, dt = dt,
                 chosen = up && IsChosen(s),
                 boss = fight ? Species.Of(_danger.Beast!.Value).Name : leader != null ? FiendNature.Of(FiendKind.Reeve).Name : null, bossHealth = (float)((fight ? beast : leader)?.State.Health ?? 0), patient = _patient?.State.Name, patientId = _patient?.Id ?? 0, canMendPatient = _patient != null && Words.CanMend(_patient.State), bossWord = !fight && leader != null ? "" : beast != null && beast.State.Bare ? "Laid bare" : "",
             });
@@ -135,6 +139,64 @@ namespace LongNight.Play
         }
 
         private static bool IsChosen(SnapshotMessage s) { foreach (PartyMember m in s.Party) if (m.Id == s.Self.Id) return m.Chosen; return false; }
+
+        private int _signFor = -1;
+        private string _sign = "";
+        private Goods? _seenGoods;
+        private float _seenUntil;
+
+        /// <summary>The words over a door that the player stands before, or the thing on a shelf that he stands nearest to.</summary>
+        private string? SignOfShop()
+        {
+            if (_session.Town == null) return null;
+            double x = _session.View.X, z = _session.View.Z;
+            System.Collections.Generic.IReadOnlyList<ShopRoom> rooms = ShopRoom.In(_session.Map);
+            for (int i = 0; i < rooms.Count; i++)
+            {
+                ShopRoom r = rooms[i];
+                if (GameMath.Distance(x, z, r.House.X, r.House.Z) > 12) continue;
+                bool isOpen = _session.Town.Shops[(int)r.Shop];
+                if (r.Contains(x, z))
+                {
+                    if (!isOpen || !(WorldExtras.GoodsAt(_t.World, r.Shop, Space.Point(_session.View)) is Goods goods)) return null;
+                    _asked = TraderIn(r);
+                    SelfState self = _session.Snapshot!.Self;
+                    bool isOwned = goods.IsWeapon && System.Linq.Enumerable.Contains(self.Weapons, goods.Weapon);
+                    if (isOwned) _asked = -1;
+                    int today = _session.Snapshot.World.Day;
+                    bool wasTold = _told.TryGetValue(_asked, out (ShopEvent Shop, int Day) told);
+                    int? price = Words.PriceToday(goods, self.Body.Calling, wasTold ? told.Shop : null, wasTold && told.Day == today);
+                    // Told apart from doors, which count up from 0.
+                    int shelf = -2 - (isOwned ? 1 : 0) - (_asked < 0 ? 2 : 0) - 4 * (price ?? 0);
+                    if (!(_seenGoods is Goods old && old.Equals(goods)) || _signFor != shelf) { _seenGoods = goods; _signFor = shelf; _sign = Words.OnShelf(goods, _asked >= 0, price, isOwned); }
+                    _seenUntil = Time.time + 25;
+                    return _sign;
+                }
+                if (r.IsWorkshop || r.Doorstep.DistanceTo(x, z) > 1.9) continue;
+                int key = i * 2 + (isOpen ? 1 : 0);
+                if (key != _signFor) { _signFor = key; _sign = Words.ShopDoor(r.Shop, isOpen); }
+                return _sign;
+            }
+            return null;
+        }
+
+        /// <summary>Whom to ask about the goods that the player looks at, or -1.</summary>
+        private int _asked = -1;
+
+        /// <summary>What each trader last offered, and on which day. A price that was argued about holds until the next.</summary>
+        private readonly System.Collections.Generic.Dictionary<int, (ShopEvent Shop, int Day)> _told = new System.Collections.Generic.Dictionary<int, (ShopEvent Shop, int Day)>();
+
+        /// <summary>The keeper of a shop while he is in it. He hears every shelf, as in the rules.</summary>
+        private int TraderIn(ShopRoom room)
+        {
+            foreach (System.Collections.Generic.KeyValuePair<int, Remote> r in _session.Remotes)
+            {
+                if (r.Value.State.Kind != EntityKind.Npc || r.Value.State.Look != ShopRoom.LookOfKeeper(room.Shop)) continue;
+                double x = r.Value.State.X, z = r.Value.State.Z;
+                if (room.Contains(x, z)) return r.Key;
+            }
+            return -1;
+        }
 
         private readonly System.Collections.Generic.List<Vector2> _tracks = new System.Collections.Generic.List<Vector2>();
 

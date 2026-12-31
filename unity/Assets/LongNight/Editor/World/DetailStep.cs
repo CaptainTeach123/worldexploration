@@ -42,6 +42,7 @@ namespace LongNight.Editor.World
                 crowSitting = Part("crow_sit"), crowFlying = Part("crow_fly"), crowWing = Part("crow_wing"), rat = Part("rat_body"), ratTail = Part("rat_tail"),
                 deer = Part("deer_body"), deerHead = Part("deer_head"), deerLeg = Part("deer_leg"), frog = Part("frog"), material = cloth,
             });
+            ShopStep.AddTo(root, catalog);
         }
 
         private static T Need<T>(string path) where T : UnityEngine.Object

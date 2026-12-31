@@ -132,6 +132,7 @@ namespace LongNight.World
             for (int i = 0; i < plan.Lamps.Count; i++) { Vector3 at = Point(plan.Lamps[i].Lamp); _lamps.Tell(at, state.Lamps[i]); LampTold?.Invoke(at, state.Lamps[i]); }
             for (int i = 0; i < plan.Houses.Count; i++) HouseTold?.Invoke(Point(plan.Houses[i].House), state.Windows[i], state.Shutters[i], state.Doors[i], state.Smoke[i]);
             _town = (state, plan);
+            ShopsTold?.Invoke(state.Shops);
         }
 
         /// <summary>The same for a street lamp and whether it burns.</summary>
@@ -139,6 +140,17 @@ namespace LongNight.World
         private (TownState State, TownPlan Plan)? _town;
         /// <summary>The last that was told, for whoever comes later.</summary>
         public void TellAgain() { if (_town is var (state, plan)) SetTown(state, plan); }
+
+        /// <summary>The server has told which shops are open, by <see cref="ShopId"/>.</summary>
+        public event Action<Marks>? ShopsTold;
+        /// <summary>Traders show a merchant what they keep below the counter.</summary>
+        public bool ShowsRare { get; private set; }
+        public void SetBuyer(CallingId calling) => ShowsRare = calling == CallingId.Merchant;
+        /// <summary>What a shop has on the shelf nearest to somebody, if he stands before one. Set by the shops.</summary>
+        public Func<ShopId, Vector3, Goods?>? GoodsAt { get; set; }
+        /// <summary>Something in the world makes a sound of its own: cue, strength, pitch and place.</summary>
+        public event Action<string, float, float, Vector3>? Heard;
+        public void Sound(string cue, float strength, float pitch, Vector3 at) => Heard?.Invoke(cue, strength, pitch, at);
 
         /// <summary>The small animals round the player, or null while there is no session.</summary>
         public WildLife? Wild { get; private set; }

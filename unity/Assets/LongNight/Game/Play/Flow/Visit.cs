@@ -54,7 +54,7 @@ namespace LongNight.Play
         private readonly WayKeeper _ways;
         private readonly Queue<(TrophyId Id, int Degree)> _trophies = new Queue<(TrophyId, int)>();
         private readonly List<PartyMember> _near = new List<PartyMember>();
-        private readonly Action _noMoreLightning;
+        private readonly Action _noMoreLightning, _noMoreSounds;
         private readonly Action _leave, _quit;
         private readonly Func<Vector3, float> _groundAt;
         private Remote? _target;
@@ -83,6 +83,7 @@ namespace LongNight.Play
             _session.Left += _stage.Remove;
             tools.Sound.Occlusion = Hidden;
             _noMoreLightning = WorldExtras.OnLightning(tools.World, away => tools.Sound.PlayLayer(new Layer("thunder", Mathf.Clamp(1.1f - away / 2200, 0.35f, 1), 1, away / 343), _stage.Ear + Vector3.up * 30, 1));
+            _noMoreSounds = WorldExtras.OnSound(tools.World, (cue, strength, pitch, at) => tools.Sound.PlayLayer(new Layer(cue, strength, pitch), at, 1));
             WorldExtras.SetPhases(tools.World, session.Cycle);
             _showTown = WorldExtras.TownOf(tools.World);
             _showWild = WorldExtras.WildOf(tools.World);
@@ -139,6 +140,7 @@ namespace LongNight.Play
                 _showTown?.Invoke(_shownTown, TownPlan.Of(_session.Map));
                 if (!_hasTown) { _hasTown = true; _town = TownParts.Create(_stage.Root, _t.Assets, _t.Sound, _session.Map); }
                 _town?.Tell(_shownTown);
+                WorldExtras.Shops(_t.World, s.Self.Body.Calling);
             }
             bool up = s.Self.Health > 0 && _session.Body != null;
             Remote? beast = Targets.NearestBeast(_session.Remotes, _session.View, 90, out double distance);
@@ -192,6 +194,7 @@ namespace LongNight.Play
         {
             _noMoreLightning();
             _ways.Dispose();
+            _noMoreSounds();
             _session.Happened -= Hear;
             _session.Left -= _stage.Remove;
             _t.Sound.Occlusion = null;

@@ -28,6 +28,42 @@ namespace LongNight.Interface
         /// <summary>Whether no more of a thing can be carried by somebody with an ordinary pack.</summary>
         public static bool IsFull(string? thing, Inventory pack) => thing == "yarrow" && pack[ItemId.Yarrow] >= Items.Get(ItemId.Yarrow).Max;
         public static string FullPrompt(string thing) => $"You carry all the {thing} you can";
+        /// <summary>What a sign over a door says to whoever stands before it.</summary>
+        public static string ShopDoor(ShopId shop, bool isOpen)
+        {
+            switch (shop)
+            {
+                case ShopId.Baker: return isOpen ? "The baker’s. Bread, roots and what the oven spares" : "The baker’s is barred until first light";
+                case ShopId.Apothecary: return isOpen ? "Mother Tansy, apothecary. Bandages, salt and silver" : "The apothecary’s is barred until morning";
+                case ShopId.Innkeep: return isOpen ? "The Drowned Lantern. Food, firewood and a seat" : "The tavern has barred its door from the inside";
+                case ShopId.Smith: return isOpen ? "Harrow, smith. Spears, axes and what flies" : "The smith has gone home. The fire has not";
+                case ShopId.Merchant: return isOpen ? "Reeve, general goods. The last before the gate" : "Reeve has locked up until morning";
+                case ShopId.Pawnbroker: return isOpen ? "Quill, pledges bought and sold. Old arms, bells, silver" : "Quill sees nobody before the market has begun";
+                case ShopId.Chandler: return isOpen ? "Tallow, chandler. Oil, wax and salt" : "The chandler’s is shut. One candle burns in the window";
+                default: return "";
+            }
+        }
+
+        /// <summary>A thing on a shelf and what it costs.</summary>
+        /// <param name="price">As the trader named it today, or null when nobody has asked him yet.</param>
+        /// <param name="isOwned">A weapon that the player has. Nobody sells him another.</param>
+        public static string OnShelf(Goods goods, bool isHeard, int? price, bool isOwned)
+        {
+            if (isOwned) return $"{GoodsName(goods)}. You have one";
+            string cost = $"{(price == null ? "about " : "")}{price ?? Prices.Buy(goods)} coin{(Prices.Lot(goods) > 1 ? $" for {Prices.Lot(goods)}" : "")}";
+            return $"{(isHeard ? "Ask for " : "")}{GoodsName(goods)}, {cost}{(isHeard ? "" : ". Ask at the counter")}";
+        }
+
+        /// <summary>
+        /// What a trader asks for something today, as far as the player knows. Only merchants argue, so everybody else reads the
+        /// usual price. A merchant reads the last one that he was told, and null when that was on another day.
+        /// </summary>
+        public static int? PriceToday(Goods goods, CallingId calling, ShopEvent? told, bool isToday)
+        {
+            if (calling != CallingId.Merchant) return Prices.Buy(goods);
+            if (told != null && isToday) foreach (StockLine line in told.Stock) if (line.Goods.Equals(goods)) return line.Price;
+            return null;
+        }
 
         /// <summary>How far and which way a place lies, as a traveller would say it. North is -Z.</summary>
         public static string Way(GroundPoint to, double x, double z)

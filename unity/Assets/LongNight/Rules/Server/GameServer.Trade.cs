@@ -14,15 +14,35 @@ namespace LongNight.Rules
             "Enough. That is my last word, and you may tell no one you had it from me.",
         };
 
+        /// <summary>Metres at which a trader still answers in the street. In his own shop he can be called from every shelf.</summary>
+        private const double AcrossAStreet = 5;
+        /// <summary>Seconds for which a trader stays at the counter for somebody who has opened his page or bought something.</summary>
+        private const double Attends = 30;
+
         /// <summary>The trader that a player may deal with, or null when they are out of reach, indoors or not a trader.</summary>
         private Townsperson? TraderFor(ServerPlayer p, int id)
         {
             if (!p.IsUp || !_peopleById.TryGetValue(id, out Townsperson? n) || n.Info.Shop == null) return null;
             bool isFar = p.FarTrader == id && p.DistanceTo(p.FarFrom.X, p.FarFrom.Z) < 4 && Director.Awake == null && !IsPackPressing(p.Body.X, p.Body.Z, 60);
             // Some traders wander. A stall that has stopped answering must say so.
-            if (!isFar && (n.Indoors || p.DistanceTo(n.X, n.Z) > 5)) { Toast(p, $"{n.Info.Name} is too far away."); return null; }
+            if (!isFar && (n.Indoors || (p.DistanceTo(n.X, n.Z) > AcrossAStreet && !AreInOneShop(p, n)))) { Toast(p, $"{n.Info.Name} is too far away."); return null; }
+            if (!isFar && !AreTogether(p, n)) { Toast(p, "Go in, and speak across the counter."); return null; }
             FillPurse(n);
             return n;
+        }
+
+        /// <summary>Nobody trades through a wall: both stand in the same shop, or both outside of every one.</summary>
+        private bool AreTogether(ServerPlayer p, Townsperson n)
+        {
+            foreach (ShopRoom r in ShopRoom.In(Map))
+                if (!r.IsWorkshop && r.Contains(p.Body.X, p.Body.Z) != r.Contains(n.X, n.Z)) return false;
+            return true;
+        }
+
+        private bool AreInOneShop(ServerPlayer p, Townsperson n)
+        {
+            if (n.Info.Shop != null) foreach (ShopRoom r in ShopRoom.In(Map)) if (r.Shop == n.Info.Shop && r.Contains(p.Body.X, p.Body.Z) && r.Contains(n.X, n.Z)) return true;
+            return false;
         }
 
         /// <summary>A trader earns a part of the purse back each morning. See <see cref="Pace.PursePerDay"/>.</summary>
@@ -30,7 +50,12 @@ namespace LongNight.Rules
         {
             if (n.PurseDay == Clock.Day) return;
             // A trader whom nobody has sold to yet has a full purse.
-            if (n.PurseDay > 0) n.Purse = (int)Math.Min(Prices.DailyPurse, n.Purse + (long)(Clock.Day - n.PurseDay) * _pace.PursePerDay);
+            if (n.PurseDay > 0)
+            {
+                // A smaller purse fills more slowly, so that each is full again after the same number of days.
+                int most = Shops.PurseOf(n.Info.Shop!.Value);
+                n.Purse = (int)Math.Min(most, n.Purse + (long)(Clock.Day - n.PurseDay) * _pace.PursePerDay * most / Prices.DailyPurse);
+            }
             n.PurseDay = Clock.Day;
         }
 
@@ -44,6 +69,7 @@ namespace LongNight.Rules
             if (n == null) return;
             ShopId shop = n.Info.Shop!.Value;
             p.Charm.Trader = n.Info.Id;
+            p.Dealing = n.Id; p.DealingUntil = Now + Attends;
             Deal? deal = DealWith(p, n);
             IReadOnlyList<Goods> goods = Shops.StockOf(shop, p.CallingId);
             var stock = new StockLine[goods.Count];

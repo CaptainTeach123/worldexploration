@@ -26,6 +26,8 @@ namespace LongNight.Rules
                 // Stairs against the fronts, and saints on the corners of streets: tools/unity/streets.
                 case "stair": into.Add(Solid.Cylinder(p.X, p.Y + 4.2 * p.Scale, p.Z, 1.3 * p.Scale, 4.2 * p.Scale)); return true;
                 case "corner": into.Add(Solid.Cylinder(p.X, p.Y + 1.9 * p.Scale, p.Z, 0.42 * p.Scale, 1.9 * p.Scale)); return true;
+                // The post of a sign in the open: tools/unity/shops/kinds.ts.
+                case "shoppost": into.Add(Solid.Cylinder(p.X, p.Y + 1.7 * p.Scale, p.Z, 0.15 * p.Scale, 1.7 * p.Scale)); return true;
                 case "coldcamp": into.Add(Solid.Cylinder(p.X, p.Y + 0.2 * p.Scale, p.Z, 0.6 * p.Scale, 0.2 * p.Scale)); return true;
                 case "meal": into.Add(Solid.Cylinder(p.X, p.Y + 0.35 * p.Scale, p.Z, 0.45 * p.Scale, 0.35 * p.Scale)); return true;
                 default: return false;

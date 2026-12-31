@@ -8,6 +8,7 @@ npx tsx tools/unity/meshes.ts
 rm -rf unity/Assets/LongNight/World/Terrain
 npx tsx tools/unity/world.ts
 npx tsx tools/unity/streets/ground.ts
+npx tsx tools/unity/shops/rules.ts
 # Solids that fit the meshes, which the rules and World/colliders.json then take over.
 "$PY" unity/Tools/ClipAudit/fit.py
 npx tsx tools/unity/dressing/rules.ts
