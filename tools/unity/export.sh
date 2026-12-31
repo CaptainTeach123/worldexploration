@@ -25,6 +25,7 @@ npx tsx tools/unity/motion.ts
 "$PY" tools/unity/professor.py
 "$PY" tools/unity/fiends.py
 "$PY" tools/unity/gear.py
+"$PY" tools/unity/life/gear.py
 npx tsx tools/unity/textures.ts
 npx tsx tools/unity/dressing/decals.ts
 npx tsx tools/unity/detail/walls.ts

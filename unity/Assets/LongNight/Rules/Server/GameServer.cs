@@ -22,6 +22,10 @@ namespace LongNight.Rules
         private readonly WeatherSystem _weather;
         private readonly ITown _town;
         private readonly uint _wildSeed;
+        /// <summary>What every client is told, for animals and for the crowd.</summary>
+        internal uint WildSeed => _wildSeed;
+        /// <summary>For tests.</summary>
+        internal ITown TownOf => _town;
         private readonly List<ServerPlayer> _players = new List<ServerPlayer>();
         private readonly List<Beast> _beasts = new List<Beast>();
         private readonly List<Townsperson> _people = new List<Townsperson>();

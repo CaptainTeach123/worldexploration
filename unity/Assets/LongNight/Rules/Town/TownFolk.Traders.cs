@@ -9,7 +9,7 @@ namespace LongNight.Rules
     internal sealed partial class TownFolk
     {
         /// <summary>Metres from the place before the counter within which somebody is waiting to be served.</summary>
-        private const double Waits = 2.5;
+        private const double AtCounter = 2.5;
         /// <summary>At most so many who only shop are in a room at once, and so many at the tables of the tavern.</summary>
         private const int MostShoppers = 2, MostDrinkers = 3;
         /// <summary>Work is done, and a stool is sat on, only so near to its place. Further off somebody just stands.</summary>
@@ -185,11 +185,11 @@ namespace LongNight.Rules
                 if (!p.IsHere || !p.IsUp) continue;
                 bool isIn = room.Contains(p.Body.X, p.Body.Z);
                 // Nobody walks away from somebody who has called from a shelf and is still choosing.
-                if ((isIn || room.IsWorkshop) && at.DistanceTo(p.Body.X, p.Body.Z) < Waits) return true;
+                if ((isIn || room.IsWorkshop) && at.DistanceTo(p.Body.X, p.Body.Z) < AtCounter) return true;
                 if (isIn && p.Dealing == w.N.Id && p.DealingUntil > _now) return true;
             }
             foreach (KeyValuePair<int, Keep> o in _keeps)
-                if (o.Key != w.Index && (o.Value.Visit == Visit.Paying || o.Value.Visit == Visit.Queueing) && at.DistanceTo(_walkers[o.Key].N.X, _walkers[o.Key].N.Z) < Waits) return true;
+                if (o.Key != w.Index && (o.Value.Visit == Visit.Paying || o.Value.Visit == Visit.Queueing) && at.DistanceTo(_walkers[o.Key].N.X, _walkers[o.Key].N.Z) < AtCounter) return true;
             return false;
         }
 
@@ -219,7 +219,7 @@ namespace LongNight.Rules
             if (k.Visit != Visit.None && GameMath.Distance(n.X, n.Z, k.SeenX, k.SeenZ) > 1.5) k.Visit = Visit.None;
             if (k.Visit == Visit.None)
             {
-                StepOutside(w);
+                if (StepOutside(w)) { k.SeenX = n.X; k.SeenZ = n.Z; return; }
                 if (w.Phase == Phase.Inside) k.Bought = null;
                 else if (k.Bought != null && n.Prop == null && w.Phase != Phase.Busy) n.Prop = k.Bought;
                 if (w.Phase == Phase.Busy && w.Stop < w.Now.Stops.Count && w.Now.Stops[w.Stop].Visit is ShopRoom shop && w.Time > 0.8 && MayEnter(w, shop))
@@ -236,12 +236,14 @@ namespace LongNight.Rules
             k.SeenX = n.X; k.SeenZ = n.Z;
         }
 
-        /// <summary>The usual day of somebody in the street, as in <see cref="StepOne"/>.</summary>
-        private void StepOutside(Walker w)
+        /// <summary>The usual day of somebody in the street, as in <see cref="StepOne"/>. True while they stand still for the bell or for the dead.</summary>
+        private bool StepOutside(Walker w)
         {
             Townsperson n = w.N;
             ServerPlayer? visitor = Nearest(n, out double near);
+            if (Honour(w, _dt, near)) return true;
             w.Time += _dt;
+            ChooseDay(w);
             ChangeDuty(w);
             switch (w.Phase)
             {
@@ -252,7 +254,8 @@ namespace LongNight.Rules
                 case Phase.Busy: Work(w, _dt, visitor, near); break;
             }
             n.Prop = w.Prop;
-            n.Play(w.Phase == Phase.Busy && n.Speed < 0.1 && w.Stop < w.Now.Stops.Count ? w.Now.Stops[w.Stop].Act : "move", _now);
+            n.Play(w.Phase == Phase.Busy && n.Speed < 0.1 && w.Stop < w.Now.Stops.Count ? ActOf(w, w.Now.Stops[w.Stop]) : "move", _now);
+            return false;
         }
 
         private bool MayEnter(Walker w, ShopRoom room)

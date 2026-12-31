@@ -48,6 +48,14 @@ amb_church | 24.0 | 1 | loop | Inside a huge empty cathedral: air tone, very dis
 amb_rain | 24.0 | 1 | loop | Steady cold rain on cobbles, slate and leaves, no thunder, seamless loop
 thunder | 7.0 | 3 | no | Distant thunder rolling over hills, no sharp crack, long low tail
 shot_city | 3.0 | 6 | no | One lonely far sound of a night town, a different one in each take: dog barks twice, iron sign creaks, baby cries behind a wall, cart door shuts, crow, somebody drags a chain
+street_murmur | 3.0 | 6 | no | Two medieval townspeople talk quietly a few steps away, one phrase and an answer, no words that can be understood, a different pair in each take
+street_cough | 1.4 | 5 | no | One dry chesty cough of a grown person into a sleeve, two or three pushes, a different person in each take
+street_laugh | 1.6 | 3 | no | One short surprised laugh in a street that has not heard one for a while, breaks off by itself
+street_call | 2.0 | 4 | no | A woman or a man calls a child home along a narrow street, two rising notes, no name that can be understood
+street_dog | 2.2 | 5 | no | A lean street dog at some distance: takes 1 to 3 bark once or twice, takes 4 and 5 howl at a bell
+street_cat | 1.2 | 3 | no | One thin complaint of a cat on a wall at night
+street_pigeons | 2.0 | 3 | no | A flock of twenty pigeons goes up all at once from cobblestones, wings clapping, gone within two seconds
+street_cart | 3.0 | 2 | loop | A wooden handcart with iron tyres is pulled slowly over cobblestones, axle squeaks once in every turn, seamless loop
 shot_forest | 3.0 | 8 | no | One lonely sound from a dark forest at middle distance, a different one in each take: twig breaks, owl, fox cry, wood knock, something heavy shifts, wings leave a tree, stone rolls, a branch falls
 hound_cry | 4.0 | 2 | no | Howl of a huge hollow hound with an open ribcage: a wolf howl that whistles through bone and breaks at the end. Terrible, far reaching
 hound_warn | 0.9 | 4 | no | Sharp wet snarl of a horse-sized dog drawing breath to bite, rising, unmistakable warning, cuts off suddenly

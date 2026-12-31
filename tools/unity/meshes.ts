@@ -24,7 +24,8 @@ import { TILES, type Library } from '../../apps/client/src/view/library';
 import { buildThing } from '../../apps/client/src/view/things';
 import { ART, borrow, json, put, SOURCE, writeMesh, type Part } from './lib';
 import { build, REPLACED, STREWN } from './dressing/build';
-import { ANIMALS } from './detail/kit/animals';
+import { ANIMALS as WILD } from './detail/kit/animals';
+import { TOWN_ANIMALS } from './life/animals';
 import { DETAIL_KINDS, isDetail } from './detail/solids';
 import { OPEN } from './detail/open';
 import type { Placement } from '@tln/game/world/types';
@@ -111,6 +112,7 @@ const group = (g: THREE.Object3D): Part[] => { const o: Part[] = []; g.traverse(
 const proto = (kind: string, seed: number, detail: number): Part[] => produce({ id: 0, t: 'proto', kind, seed, detail, tiles: TILES } as GeoRequest).parts;
 
 // Buildings and props. Distances are those of the browser game on its highest setting.
+const ANIMALS = { ...WILD, ...TOWN_ANIMALS };
 const BIG = ['house', 'church', 'forge', 'cottage', 'gatehouse', 'wall', 'tower', 'archway', 'bridge'];
 const DRESSING = 'statue coffins deadcart carriage vigil terrace urn crosses cairn fallen barricade wheelpole gibbet lychlamp lowwall rail yardgate bier kneeler bed cage censer cistern obelisk notice chainrow slabs gutter wheelway mend rosette court'.split(' ');
 const old = partly ? (JSON.parse(readFileSync(`${out}catalog.json`, 'utf8')) as { meshes: { name: string; group: string; file: string }[] }).meshes : [];

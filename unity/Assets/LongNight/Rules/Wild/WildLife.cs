@@ -21,7 +21,7 @@ namespace LongNight.Rules
         /// <summary>The camera sees less far than <see cref="Hidden"/>. Animals come and go beyond it.</summary>
         public const double Hidden = 38;
         private const double Outer = 62, Gone = 74;
-        private const int Cell = 22, Most = 72;
+        private const int Cell = 22, Most = 116;
         private const double Fixed = 1.0 / 30;
         /// <summary>From here on nothing new comes, and a little later everything that is left goes.</summary>
         private const double Uneasy = 0.3, Fled = 0.5;
@@ -33,7 +33,7 @@ namespace LongNight.Rules
         private readonly Animal[] _animals = new Animal[Most];
         /// <summary>The same one step ago, for pictures between two steps.</summary>
         private readonly Animal[] _before = new Animal[Most];
-        private readonly Group[] _groups = new Group[24];
+        private readonly Group[] _groups = new Group[40];
         /// <summary>Places that have been left in this watch, so that a flock does not come back while somebody looks.</summary>
         private readonly long[] _left = new long[64];
         private readonly List<AnimalCall> _calls = new List<AnimalCall>(8);
@@ -52,6 +52,8 @@ namespace LongNight.Rules
             public double X, Z, Y;
             public int Count;
             public double UntilCall;
+            /// <summary>Seconds for which a flock of pigeons stays in the air.</summary>
+            public double Up;
         }
 
         /// <summary>How many places of <see cref="this"/> to look at. Only those with <see cref="Animal.IsVisible"/> are to be drawn.</summary>
@@ -106,6 +108,7 @@ namespace LongNight.Rules
         private void Populate(double from)
         {
             if (_now.Hush > Uneasy) return;
+            Haunted(from);
             int x0 = (int)Math.Floor((_now.X - Outer) / Cell), x1 = (int)Math.Floor((_now.X + Outer) / Cell), z0 = (int)Math.Floor((_now.Z - Outer) / Cell), z1 = (int)Math.Floor((_now.Z + Outer) / Cell);
             for (int ix = x0; ix <= x1; ix++)
             {
@@ -237,6 +240,7 @@ namespace LongNight.Rules
             int alive = 0;
             for (int i = 0; i < Most; i++) if (_animals[i].Size > 0 && _animals[i].Group == g) alive++;
             if (alive == 0 || d > Gone) { Forget(g); return; }
+            if (q.Kind == AnimalKind.Pigeon) StepFlock(ref q, d);
             if (!q.IsLeaving && (_now.Hush > Fled || !IsTheirHour(q.Kind) || IsDisturbed(q, d))) { q.IsLeaving = true; Remember(q.Place); Alarm(g); }
             // They fall silent long before they go.
             if (q.IsLeaving || (q.UntilCall -= Fixed) > 0) return;
@@ -244,7 +248,7 @@ namespace LongNight.Rules
             if (_now.Hush < 0.12 && d < 60 && !(q.Kind == AnimalKind.Frog && d < 7)) _calls.Add(new AnimalCall(q.Kind, q.X, q.Y + (q.Kind == AnimalKind.Bat ? 6 : 0.4), q.Z));
         }
 
-        private static double CallEvery(AnimalKind kind)
+        private double CallEvery(AnimalKind kind)
         {
             switch (kind)
             {
@@ -253,6 +257,10 @@ namespace LongNight.Rules
                 case AnimalKind.Rat: return 14;
                 case AnimalKind.Bat: return 7;
                 case AnimalKind.Deer: return 40;
+                case AnimalKind.Pigeon: return double.PositiveInfinity;
+                case AnimalKind.Hen: return 8;
+                case AnimalKind.Dog: return IsCurfew ? 5 : 26;
+                case AnimalKind.Cat: return 45;
                 default: return double.PositiveInfinity;
             }
         }
@@ -267,6 +275,7 @@ namespace LongNight.Rules
                 case AnimalKind.Rat: case AnimalKind.Frog: return !day;
                 case AnimalKind.Moth: return !day && !wet;
                 case AnimalKind.Bat: return !day && !wet;
+                case AnimalKind.Pigeon: case AnimalKind.Dog: case AnimalKind.Cat: case AnimalKind.Hen: return IsAbout(kind, h);
                 default: return h.Part != DayPart.Night && !(h.Part == DayPart.Day && h.Share > 0.2 && h.Share < 0.85) && _now.Weather != Weather.Storm;
             }
         }
@@ -281,6 +290,7 @@ namespace LongNight.Rules
                 case AnimalKind.Deer: reach = _now.Lantern ? 22 : 16; break;
                 case AnimalKind.Frog: reach = 3; break;
                 case AnimalKind.Rat: reach = 3.4; break;
+                case AnimalKind.Cat: reach = 2.1; break;
                 default: return false;
             }
             double loud = _now.Alarm ? 3 : _now.Speed > 4.5 ? 1.9 : _now.Speed < 0.3 ? 0.7 : _now.Crouched ? 0.5 : 1;

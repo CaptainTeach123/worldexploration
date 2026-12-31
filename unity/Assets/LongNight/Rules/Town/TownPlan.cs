@@ -108,6 +108,24 @@ namespace LongNight.Rules
             return found;
         }
 
+        /// <summary>A place to stand opposite somebody, at the distance at which people talk.</summary>
+        internal GroundPoint ReserveNear(GroundPoint other, double least, double most)
+        {
+            for (double r = least; r <= most + 0.01; r += 0.14)
+                for (int i = 0; i < 16; i++)
+                {
+                    double a = i * GameMath.Tau / 16 + 0.9;
+                    var p = new GroundPoint(other.X + StableMath.Sin(a) * r, other.Z + StableMath.Cos(a) * r);
+                    if (!Grid.IsOpen(p.X, p.Z) || Grid.IsLittered(p.X, p.Z) || IsTaken(p.X, p.Z, 1.1) || !Grid.IsClear(p, other)) continue;
+                    _taken.Add(p);
+                    return p;
+                }
+            return Reserve(other.X, other.Z, 1);
+        }
+
+        /// <summary>Somebody with a name stands here at some hour.</summary>
+        internal bool IsGivenOut(double x, double z, double apart) => IsTaken(x, z, apart);
+
         private bool IsTaken(double x, double z, double apart)
         {
             foreach (GroundPoint t in _taken) if (t.DistanceTo(x, z) < apart) return true;

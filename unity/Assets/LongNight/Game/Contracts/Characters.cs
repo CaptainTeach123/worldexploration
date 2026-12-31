@@ -3,6 +3,9 @@ using UnityEngine;
 
 namespace LongNight.Contracts
 {
+    /// <summary>How somebody carries themselves, whatever they do meanwhile: hunched in the rain, bent by age, or behind a coffin.</summary>
+    public enum Bearing { Easy, Wet, Old, Grieving }
+
     /// <summary>What a character is doing at this moment. All values are in Unity space.</summary>
     public struct CharacterState
     {
@@ -24,6 +27,10 @@ namespace LongNight.Contracts
         public float shadow;
         /// <summary>A point in the world that the character looks at.</summary>
         public Vector3 lookAt;
+        /// <summary>A small sign over whatever they do, such as a nod, and the seconds since it began.</summary>
+        public string? sign;
+        public float signTime;
+        public Bearing bearing;
     }
 
     public interface ICharacterView
@@ -51,6 +58,13 @@ namespace LongNight.Contracts
         void Veil(bool body, bool eyes);
         /// <summary>For what rises from it: some place in its body, in the space of the scene.</summary>
         Vector3 Inside(float k);
+    }
+
+    /// <summary>Optional. A factory that can also set up a thing that people carry, without anybody who carries it.</summary>
+    public interface IGearSource
+    {
+        /// <summary>Null when there is no such thing.</summary>
+        Transform? Make(string gear, Transform parent);
     }
 
     public interface ICharacterFactory

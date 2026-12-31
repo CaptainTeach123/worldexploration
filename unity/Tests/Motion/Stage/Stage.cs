@@ -66,6 +66,9 @@ namespace LongNight.Motion.Tests
                     case "face": _face = N(1, 0) * Turn.Pi / 180; _strafes = true; break;
                     case "on": case "off": bool on = w[0] == "on"; if (w[1] == "lantern") Now.Lantern = on; else if (w[1] == "alert") Now.Alert = on; else if (w[1] == "talk") Now.Talking = on; else if (w[1] == "crouch") Now.Crouching = on; else if (w[1] == "shadow") Now.Shade = on ? 1 : 0; break;
                     case "look": Now.HasLookAt = true; Now.LookAt = Now.Place + Vector3.Transform(new Vector3(0, N(2, 1.6f), 4), Turn.Yaw(N(1, 0) * Turn.Pi / 180)); break;
+                    case "wear": ((Humanoid)Figure).Wears = w.Length > 1 ? w[1] : ""; break;
+                    case "sign": Now.Sign = w[1]; Now.SignTime = 0; break;
+                    case "bear": Now.Carriage = (Carriage)Enum.Parse(typeof(Carriage), w[1], true); break;
                     case "prop": Now.Prop = w.Length > 1 ? w[1] : null; break;
                     case "hurt": Figure.Hurt(Vector3.Transform(Vector3.UnitZ, Turn.Yaw(Way(w[1], 0) + Now.Yaw)), N(1, 0.4f)); Now.Health = Math.Max(0.01f, Now.Health - 0.1f); break;
                     case "act": if (!w[1].StartsWith("block")) _speed = N(3, 0); Play(w[1], N(2, Beastly(w[1]) ? BeastTimes.Of(w[1]).X + BeastTimes.Of(w[1]).Y + BeastTimes.Of(w[1]).Z : Seconds(w[1])), dt, each); break;
@@ -89,7 +92,7 @@ namespace LongNight.Motion.Tests
                 else if (lunge != Vector3.Zero) { Vector3 times = BeastTimes.Of(act); want = t > times.X && t < times.X + times.Y ? Vector3.Transform(lunge / times.Y, Turn.Yaw(Now.Yaw)) : Vector3.Zero; rate = 90; }
                 _v += (want - _v) * Turn.Pull(rate, dt); if (_v.Length() < 0.005f) _v = Vector3.Zero;
                 if (walks && !_strafes && _speed > 0.05f) Now.Yaw = Turn.Wrap(Now.Yaw + Turn.Wrap(_way - Now.Yaw) * Turn.Pull(11, dt)); else if (_strafes) Now.Yaw = Turn.Wrap(Now.Yaw + Turn.Wrap(_face - Now.Yaw) * Turn.Pull(11, dt));
-                Vector3 place = Now.Place + _v * dt; place.Y = Ground?.Height(place.X, place.Z, 0) ?? 0; Now.Place = place; Now.Velocity = _v; Now.ActTime = t;
+                Vector3 place = Now.Place + _v * dt; place.Y = Ground?.Height(place.X, place.Z, 0) ?? 0; Now.Place = place; Now.Velocity = _v; Now.ActTime = t; Now.SignTime += dt;
                 Figure.Update(Now, dt, Ground); each?.Invoke(this);
             }
         }

@@ -123,14 +123,17 @@ namespace LongNight.ClipAudit
         {
             string[] acts = prop switch
             {
-                "broom" => new[] { "sweep", "stand", "talk" }, "shovel" => new[] { "dig", "stand" }, "lamp_pole" => new[] { "light", "douse", "stand" }, "halberd" => new[] { "guard", "talk" }, "buckets" => new[] { "draw", "pour", "stand" }, "basket" => new[] { "browse", "pay", "buy", "unpack", "shutter", "stand", "talk", "warm" },
+                "broom" => new[] { "sweep", "stand", "talk", "converse", "greet" }, "shovel" => new[] { "dig", "stand" }, "lamp_pole" => new[] { "light", "douse", "stand" }, "halberd" => new[] { "guard", "talk", "stamp" }, "buckets" => new[] { "draw", "pour", "stand" }, "basket" => new[] { "browse", "pay", "buy", "unpack", "shutter", "stand", "talk", "warm", "converse", "haggle", "count_coins", "wait", "lean", "cross" },
                 "crate" => new[] { "load", "unpack", "buy", "stand" }, "barrel" => new[] { "load", "unpack", "pour", "stand" }, "bread" => new[] { "eat", "stand" }, "mug" => new[] { "drink", "talk", "seated" }, "book" => new[] { "preach", "pray", "read", "stand" }, "flowers" => new[] { "mourn", "pray", "stand" }, "handcart" => new[] { "load", "unpack", "stand" }, "hoop" => new[] { "play", "look" },
-                _ => new[] { "stand", "trade", "hammer", "grind", "wipe", "guard", "pray", "warm", "shutter", "knock", "look", "argue", "read", "mourn", "eat", "drink", "buy", "pack", "play", "draw", "sweep" }.Concat(Shopwork.All.Where(k => k != Shopwork.Seated)).ToArray(),
+                "cane" => new[] { "converse", "answer", "wait", "cough", "cross", "sit" }, "bowl" => new[] { "beg" }, "hand_bell" => new[] { "toll", "mourn" }, "censer" => new[] { "kneel", "cross" }, "procession_cross" => new[] { "kneel", "cross" }, "infant" => new[] { "mourn", "buy", "converse" }, "bundle" => new[] { "stand", "look" }, "sack" => new[] { "stand" },
+                _ => new[] { "stand", "trade", "hammer", "grind", "wipe", "guard", "pray", "warm", "shutter", "knock", "look", "argue", "read", "mourn", "eat", "drink", "buy", "pack", "play", "draw", "sweep",
+                    "greet", "hail", "converse", "answer", "haggle", "bargain", "whisper", "overhear", "comfort", "weep", "give", "take", "lean", "sit", "beg", "kneel", "cough", "cross", "look_up", "wait", "shrug", "stretch", "yawn", "rub_hands", "stamp", "point", "scratch", "swat", "count_coins",
+                    "peer", "slops", "call_out", "toll", "cense", "scrub", "hang_washing", "chop", "nail", "saw", "board_up", "jeer" }.Concat(Shopwork.All.Where(k => k != Shopwork.Seated)).ToArray(),
             };
             a.Scene("stands").Do("move", 1);
             foreach (string act in acts)
             {
-                a.Scene("to " + act).Do("move", 1.6, 1.1f); a.Way += 60; a.Aim = a.Way; a.Scene($"to {act}, turning").Do("move", 0.9, 1.1f, 40); a.Talking = act == "talk"; a.Scene(act).Do(act, act is "mourn" or "preach" or "read" or "guard" ? 14 : 7.5); a.Talking = false;
+                a.Scene("to " + act).Do("move", 1.6, 1.1f); a.Way += 60; a.Aim = a.Way; a.Scene($"to {act}, turning").Do("move", 0.9, 1.1f, 40); a.Talking = act == "talk"; a.Scene(act).Do(act, act is "mourn" or "preach" or "read" or "guard" or "converse" or "answer" or "haggle" or "bargain" or "lean" or "sit" ? 14 : 7.5); a.Talking = false;
             }
             foreach (float v in new[] { 0.95f, 1.5f, 2.1f }) { a.Scene($"{v:0.00} m/s").Do("move", 2, v); a.Scene($"{v:0.00} m/s, curve").Do("move", 1.5, v, -80); } a.Scene("stops").Do("move", 1.5);
         }

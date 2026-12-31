@@ -43,6 +43,24 @@ namespace LongNight.Play
             }
         }
 
+        /// <summary>The bells of the day hang in the cathedral, and ring by the clock.</summary>
+        private void Ring(TownDay.Ringing bell) => _t.Sound.PlayLayer(new Layer("bell_toll", bell.Loud, bell.Pitch), Space.Point(0, 60, 34), 1);
+
+        /// <summary>What animals of the town say, wings that go up, and singing that is heard at the doors of the cathedral while there is mass.</summary>
+        private void HearStreets(SnapshotMessage s)
+        {
+            if (_wilds.Life != null)
+                foreach (AnimalCall c in _wilds.Life.Calls)
+                {
+                    string cue = c.Kind == AnimalKind.Dog ? "street_dog" : c.Kind == AnimalKind.Cat ? "street_cat" : c.Kind == AnimalKind.Pigeon ? "street_pigeons" : "";
+                    if (cue.Length > 0 && _t.Sound.Has(cue)) _t.Sound.Play(cue, Space.Point(c.X, c.Y, c.Z));
+                }
+            double seconds = s.World.Time * _session.Cycle.Length;
+            bool sings = seconds > TownDay.Mass.In(_session.Cycle) + 6 && seconds < TownDay.MassEnds.In(_session.Cycle);
+            float far = (float)GameMath.Distance(_session.View.X, _session.View.Z, 0, 27);
+            if (sings && far < 24 && _place != "church") _t.Sound.Loop(-12, "amb_church", Space.Point(0, 27, 27), 0.55f * Mathf.Clamp01(1 - far / 24));
+        }
+
         private void Fell(int id)
         {
             Actor? a = _stage.Find(id, _session.Id);
