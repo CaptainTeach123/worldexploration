@@ -2,14 +2,15 @@
 Counts what the camera of the game would draw at the densest places, from the exported files, and holds it against the budget.
     python tools/unity/detail/budget.py [--json file]
 Everything is an upper estimate at the widest zoom (28 m) and the worst of four turns: what is in the frustum, at the level of
-detail that Editor/World/PrefabStep.cs gives it. Nothing here has been measured on a graphics card.
+detail that Editor/World/PrefabStep.cs gives it. Goods, doors and flaps that Game/Detail/ShopWorld.cs puts there are counted, and
+in the city a fixed allowance for people. Nothing here has been measured on a graphics card.
 
   drawn        triangles of the picture itself                 draws   mesh and material pairs, which the GPU Resident Drawer turns into calls
   sun          triangles in the two cascades of sun or moon    lamps   triangles that the shadow maps of the street lamps cost in every frame
   once         triangles that one lamp costs when it comes near, spread over nothing and paid a single time
   overdraw     how often cards of leaves cover the picture on average: their area, seen from the camera, over that of the picture
 """
-import json, math, os, sys, zlib
+import json, math, os, re, sys, zlib
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import lnm
@@ -23,8 +24,23 @@ DIST, PITCH, HALF, ASPECT = 28, math.radians(42), math.tan(math.radians(13)), 16
 PLANT_NEAR, PLANT_END, SHADE, LAMPS, LAMP_REACH = 26, 46, 30, 7, 42; CASCADE = math.ceil((DIST * 1.55 + 12) / 10) * 10
 BUDGET = dict(drawn=3_000_000, draws=1500, lamps=6, memory=5000)
 road = W['road']; at = lambda s: tuple(road['points'][int(s / road['spacing'])][::2]); place = {p['id']: tuple(p['position'][::2]) for p in W['places']}
-PLACES = {'The square': (5, -12), 'Main street, north': (0, -84), 'Main street, south': (0, -46), 'West street': (62, -3), 'East street': (-60, -3), 'South row': (0, 95), 'Burial garden': (-39, 54), "Paupers' field": (-38, -74), 'Forest road': at(2080), 'Toll bridge': (-48, -2072), 'Stones': place['stones'], 'Ruined chapel': place['chapel'], 'Last-Light Shrine': place['lastlight'], 'Caravan camp': place['caravan'], "Saint Veyr's": (-40, -4764)}
-leaf = {n for n, d in MATS.items() if d['kind'] == 'foliage'}; cards = {}
+# The most that the crowd and those with names cost at one place, by docs/streets/life.md: triangles in the picture, in the shadow of the
+# sun with both cascades, and draws of 32 bodies with cloth and gear, which nobody has counted yet.
+CROWD = dict(drawn=170_000, sun=440_000, draws=128)
+PLACES = {'The square': (5, -12), 'In the tavern': (31.4, -17.8), 'Main street, north': (0, -84), 'Main street, south': (0, -46), 'West street': (62, -3), 'East street': (-60, -3), 'South row': (0, 95), 'Burial garden': (-39, 54), "Paupers' field": (-38, -74), 'Forest road': at(2080), 'Toll bridge': (-48, -2072), 'Stones': place['stones'], 'Ruined chapel': place['chapel'], 'Last-Light Shrine': place['lastlight'], 'Caravan camp': place['caravan'], "Saint Veyr's": (-40, -4764)}
+def furniture():
+    """What ShopWorld.cs puts into each shop while somebody is within 27 metres: goods, leaves of doors, flaps, and what swings. Its lights throw no shadow."""
+    text = (BASE / 'Rules/Trade/Shops.cs').read_text(encoding='utf-8-sig'); names = {}; out = []
+    for kind, body in re.findall(r'\[\]\[\] (Common|Rare) =\s*\{(.*?)\};', text, re.S): names[kind] = [[w.lower() for w in re.findall(r'(?:ItemId|WeaponId)\.(\w+)', l)] for l in re.findall(r'new Goods\[\] \{([^}]*)\}', body)]
+    order = re.findall(r'\w+', re.search(r'enum ShopId\s*\{([^}]*)\}', ''.join(f.read_text(encoding='utf-8-sig') for f in (BASE / 'Rules/Trade').glob('*.cs')))[1])
+    for s in read('shops.json')['shops']:
+        k = order.index(s['shop']); goods = names['Common'][k] + names['Rare'][k]; things = [(f'ware_{n}' if f'ware_{n}' in CAT else n, q['position'], q.get('scale', 1), q['yaw']) for q in s['slots'] if 0 <= q['n'] < len(goods) for n in [goods[q['n']]]] + [(q['part'], q['position'], 1, 0) for q in s['swings']] + [('shopwheel', s['middle'], 1, 0)] * (s['key'] == 'chandler')
+        if not s.get('isOpen'): things += [(f"shopleaf_{s['key']}_{e}", s['door'][d], 1, 0) for e, d in (('l', 'left'), ('r', 'right'))] + [(f"shop{e}_{s['key']}", s['flaps'][e], 1, 0) for e in ('low', 'high') if s['flaps']['hasWindow']]
+        out.append((s['middle'], [t for t in things if t[0] in CAT]))
+    return out
+
+
+SHOPS = furniture(); leaf = {n for n, d in MATS.items() if d['kind'] == 'foliage'}; cards = {}
 
 
 def leaves(name, level):
@@ -58,7 +74,7 @@ def plants(x, z, r):
 
 
 def count(fx, fz):
-    y0 = ground(fx, fz); worst = None; near = [(p['mesh'], p['position'], p['scale'], p['yaw']) for p in P if math.hypot(p['position'][0] - fx, p['position'][2] - fz) < 95] + [(I['trees']['meshes'][t['mesh']], [float(v) for v in t['p']], float(t['s']), float(t['yaw'])) for t in TREES[np.hypot(TREES['p'][:, 0] - fx, TREES['p'][:, 2] - fz) < 84]]; px, py, pz, ps, pm = plants(fx, fz, PLANT_END + 6); small = I['undergrowth']['meshes']
+    y0 = ground(fx, fz); worst = None; near = [(p['mesh'], p['position'], p['scale'], p['yaw']) for p in P if math.hypot(p['position'][0] - fx, p['position'][2] - fz) < 95] + [(I['trees']['meshes'][t['mesh']], [float(v) for v in t['p']], float(t['s']), float(t['yaw'])) for t in TREES[np.hypot(TREES['p'][:, 0] - fx, TREES['p'][:, 2] - fz) < 84]] + [t for m, things in SHOPS if math.hypot(m[0] - fx, m[2] - fz) < 27 for t in things]; px, py, pz, ps, pm = plants(fx, fz, PLANT_END + 6); small = I['undergrowth']['meshes']
     lit = sorted((math.dist(l['position'], (fx, y0, fz)), i) for i, l in enumerate(L)); lit = [L[i] for d, i in lit if d < LAMP_REACH][:LAMPS]
     for turn in (-45, 45, 135, 225):
         a = math.radians(turn); back = np.array([math.sin(a) * math.cos(PITCH), math.sin(PITCH), math.cos(a) * math.cos(PITCH)]); fwd = -back; right = np.cross([0, 1, 0], fwd); right /= np.linalg.norm(right); up = np.cross(fwd, right); eye = np.array([fx, y0 + 1, fz]) + back * DIST; o = dict(drawn=0, draws=set(), sun=0, lampsBefore=0, once=0, cards=0.0, objects=0)
@@ -87,7 +103,7 @@ def count(fx, fz):
                 o.setdefault('shadeBefore', 0); o['shadeBefore'] += t * 1.35; o['shadeNow'] = o.get('shadeNow', 0) + (far * 1.35 if f < SHADE else 0)
         # All plants of one kind are culled as one box, so each lamp drew all of them for all of its faces.
         o['plants'] = plantsDrawn; o['drawn'] += plantsDrawn; o['lampPlants'] = o.get('shadeBefore', 0) / 1.35 * 6 * len(lit)
-        o['overdraw'] = o['cards']; o['draws'] = len(o['draws']); o['lamps'] = len(lit)
+        o['overdraw'] = o['cards']; o['draws'] = len(o['draws']); folk = max(abs(fx), abs(fz)) < 118; o['drawn'] += CROWD['drawn'] * folk; o['draws'] += CROWD['draws'] * folk; o['sun'] += CROWD['sun'] * folk; o['lamps'] = len(lit)
         o['sunBefore'] = o.get('sunBefore', 0) + o.get('shadeBefore', 0); o['sun'] += o.get('shadeNow', 0); total = o['drawn'] + o['sunBefore'] + o['lampsBefore'] + o['lampPlants']
         if worst is None or total > worst['total']: worst = dict(o, total=total)
     return worst

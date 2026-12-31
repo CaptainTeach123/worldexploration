@@ -95,15 +95,32 @@ def measure(s, place, turns=(0, 45, 90, 135, 180, 225, 270, 315), d=16.0):
 VIEWS = [('gate', 0, -104), ('main north', 0, -85), ('main middle', 0, -66), ('main south', 0, -40), ('west street', 45, -3), ('west end', 80, -3), ('east street', -60, -3), ('east end', -84, -3), ('kerb', 3.9, -76), ('square', -12, -12), ('south row', 0, 96), ('lane', 26, -28.5)]
 
 
+def shops(turns=(0, 45, 90, 135, 180, 225, 270, 315)):
+    """The middle of each room of a shop at eight turns, near and far."""
+    return [(('room ' + r.key, *r.out(*r.middle)), t, d) for r in cut.rooms() for t in turns for d in (18, 26)]
+
+
+def overlooks(s, room, turn, d):
+    """How much of a shop's room, its floor and the far walls up to the ceiling, is hidden by what stands outside of its house. The worst of three places of the player."""
+    a = math.radians(turn); to = np.array([math.sin(a), math.cos(a)]); way = np.array([to[0] * room.cos - to[1] * room.sin, to[0] * room.sin + to[1] * room.cos]); hx, hz = room.half - 0.15; X, Z = (np.arange(-h, h + 0.01, 0.5) for h in (hx, hz)); Y = np.arange(0.3, room.top - 0.1, 0.45)
+    p = [(x, 0.1, z) for x in X for z in Z] + [(-math.copysign(hx, way[0]), y, z) for y in Y for z in Z] * int(abs(way[0]) > 0.3) + [(x, y, -math.copysign(hz, way[1])) for y in Y for x in X] * int(abs(way[1]) > 0.3); p = np.array(p) + [room.middle[0], 0, room.middle[1]]; q = np.array([(u, room.floor + y, v) for (x, y, z) in p for u, v in [room.out(x, z)]]); worst = (0.0, None)
+    for k in (-0.8, 0, 0.8):
+        x, z = room.out(room.middle[0], room.middle[1] + room.half[1] * k); g = S.Region(s, x, z, d + 2); at = (x, room.floor, z); cam = S.eye(at, a, d); view = cut.View(at, cam, room=room); f = fates(g, view); r = q - cam; far = np.linalg.norm(r, axis=1); r = r / far[:, None]; cuts = skipper(g, view, f, r)
+        def skip(k, w, n, c): return cuts(k, w, n, c) | (np.abs(room.into(c[:, 0], c[:, 2]) - room.shell[:2]) < room.shell[2:]).all(1) | (w < 0) | np.array([o >= 0 and g.items[o].kind == 'lid' for o in w])
+        _, W, _ = g.through(cam[None] + 0 * q, r, far - 0.05, skip); hid = W > -2
+        if hid.mean() > worst[0]: worst = float(hid.mean()), g.items[np.bincount(W[hid]).argmax()]
+    return worst
+
+
 def scraps(s, place, turn, d, r=13.0, step=0.22):
     """
     Pieces that the cutaway leaves in the air: what is still drawn, more than a metre up, seen by the camera, and joined to nothing
-    that stands on the ground, although it was before.
+    that stands on the ground, although it was before. Whoever stands in the room of a shop sees it cut as NightShopCut does.
     """
     from scipy.spatial import cKDTree
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
-    _, x, z = place; y = float(s.ground.height(x, z)); g = S.Region(s, x, z, r + 6, trees=False, ground=False); a = math.radians(turn); cam = S.eye((x, y, z), a, d); view = cut.View((x, y, z), cam); f = fates(g, view); lo, hi = np.array([x - r, y - 1, z - r]), np.array([x + r, y + 12, z + r]); P, W = [], []
+    _, x, z = place; y = float(s.ground.height(x, z)); g = S.Region(s, x, z, r + 6, trees=False, ground=False); a = math.radians(turn); cam = S.eye((x, y, z), a, d); view = cut.View((x, y, z), cam, room=next((r for r in cut.rooms() if r.holds(x, z)), None)); f = fates(g, view); lo, hi = np.array([x - r, y - 1, z - r]), np.array([x + r, y + 12, z + r]); P, W = [], []
     for k, i in enumerate(g.items):
         p = i.points(step, lo, hi)[0]
         if len(p): P.append(p); W.append(np.full(len(p), k))
@@ -112,7 +129,8 @@ def scraps(s, place, turn, d, r=13.0, step=0.22):
     # The end of what was looked at is not an end of the thing.
     held = (p[:, 1] < y + 1) | (np.abs(p[:, [0, 2]] - [x, z]).max(1) > r - 0.6)
     def loose(m):
-        q = np.flatnonzero(m); e = cKDTree(p[q]).query_pairs(step * 2.4, output_type='ndarray'); n, l = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(q), len(q))), directed=False); stands = np.bincount(l, held[q], n) > 0; o = np.zeros(len(p), bool); o[q] = ~stands[l]; c = np.full(len(p), -1); c[q] = l; return o, c
+        # One point speaks for all in the same eleven centimetres, which hang together in any case. Furnished rooms would take gigabytes otherwise.
+        q = np.flatnonzero(m); _, one, cell = np.unique(np.floor(p[q] / (step / 2)).astype('i8') @ [1, 1 << 20, 1 << 40], return_index=True, return_inverse=True); e = cKDTree(p[q[one]]).query_pairs(step * 2.4, output_type='ndarray'); n, l = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(one), len(one))), directed=False); l = l[cell.ravel()]; stands = np.bincount(l, held[q], n) > 0; o = np.zeros(len(p), bool); o[q] = ~stands[l]; c = np.full(len(p), -1); c[q] = l; return o, c
     before, _ = loose(np.ones(len(p), bool)); after, piece = loose(~gone); bad = after & ~before; out = []
     for k in np.unique(piece[bad]):
         m = bad & (piece == k)

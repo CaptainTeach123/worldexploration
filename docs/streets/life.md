@@ -65,6 +65,8 @@ Work makes a noise at the moment of the movement (`Play/Stage/StreetSounds.cs`),
 | Triangles in the shadow of the sun | At most 220,000 for each cascade that holds all of them. Townsfolk whose shadow cannot fall into the picture throw none: `CharacterView.Lighten` |
 | People in the picture | In 288 cases (12 places, 4 hours, 3 days, 2 seeds) 17 had fewer than 5 on average, none fewer than 2, and none ever had nobody. What houses hide is not taken off |
 
+`tools/unity/detail/budget.py` adds the two lines of triangles above to every place in the city, for both cascades, and 128 draws for 32 bodies. Nobody has counted those draws.
+
 If that is too much: lower `Wanted` in `CrowdPlanner`, or the distances `InCrowd` in `CharacterView`.
 
 ## Known gaps

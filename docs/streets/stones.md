@@ -9,6 +9,8 @@ What stands, leans and lies in Main, East and West street, and how houses make w
 | What | Rule |
 |---|---|
 | House that shows the camera its back while he is before its front, or its front while he is behind that (`SunkHouses.cs`) | Sinks to 0.9 m above his feet, with all that hangs on it, along the whole row. It takes 0.7 s, and there is half a metre of play before it turns back, so it never stops half way. The line lies 1 m behind the front, not in the middle of the house |
+| While the player is in the room of a shop: every house between the camera and that room (`HidesRoom`) | Sinks too, whichever way it faces. No hole is opened in a house that stands. Lamps, bridges, gates and other whole things between the camera and the room go as a whole (`NightBeforeRoom` in `NightCut.hlsl`) |
+| Garland, chain or washing between two houses | Goes when both of them have sunk |
 | Any other house | Whole to the roof. It opens only where it hides street within 4.5 m of him (2.1 m where he looks along the front), and within 6 m of a camera that hangs inside it |
 | A thing of its own: lamp, statue, cage, market stall, chain, washing, tree in the city | Whole, or faded as a whole. A box for its kind (`NightBoxes`) is held against the lines of sight to his body |
 | Bridge, gate of iron | In 11 pieces over Main and 9 over a side street, each closed with a sawn face (`closed` in `kit.ts`). Only the pieces in his way go (`NightGap`), with the shafts below an end when he stands behind those. A rest of less than 2.5 m on shafts alone goes too |
@@ -20,7 +22,7 @@ What stands, leans and lies in Main, East and West street, and how houses make w
 
 **Which box** a thing has is written into its vertices: `tools/unity/streets/cut.ts` lists the kinds, `meshes.ts` puts the number into the upper half of the vertex alpha, and materials say `cut: -1` when they read it. The lower half is still the wind, or on a bridge its row in `NightSpans`. No material was split and no object needs a script. The place comes from the object matrix, also for things that the GPU Resident Drawer draws.
 
-**The lid** is one mesh (`Streets/lid_00`, 54,000 triangles) over all houses. It is what is left of them: walls of single stones, some higher and some lower, and 0.4 m below their tops a floor of slate with beams, a wall with a doorway, the foot of a chimney and rubble. Its vertex colours say to which house each corner belongs. Each part comes down with the cut of its house, and lies folded away while that house stands (`NightMotion.hlsl`). The house over it still throws its shadow, so the lid gets light of its own from the sky and the sun or moon (`NightGlow`, `LN_LIT`). It throws none itself, and is missing over a room that the player stands in.
+**The lid** is one mesh (`Streets/lid_00`, 54,000 triangles) over all houses. It is what is left of them: walls of single stones, some higher and some lower, and 0.4 m below their tops a floor of slate with beams, a wall with a doorway, the foot of a chimney and rubble. Its vertex colours say to which house each corner belongs. Each part comes down with the cut of its house, and lies folded away while that house stands (`NightMotion.hlsl`). The house over it still throws its shadow, so the lid gets light of its own from the sky and the sun or moon (`NightGlow`, `LN_LIT`). It throws none itself, and is missing over a room that the player stands in. By day it must be darker than the paving, or the eye goes there first: `lid`, `lidstone` and `lidwood` in `MaterialStep.Grades`. The lid of a shop whose room is open is black slate without that light, so it looks darker than its neighbours. One tone for both waits until somebody has seen them in Unity.
 
 **The picture of the houses** (`TownWindows.cs`): green holds metres inside of a house from -1.5 to 1.5, blue the way of its front in 256ths of a turn, and alpha its number.
 
@@ -29,6 +31,8 @@ What stands, leans and lies in Main, East and West street, and how houses make w
 | Of 200 places at eight turns, those where half of the player can be hidden, camera at 16 m | 0 | 0, the worst 20% |
 | 230 places close by bridges, gates, stairs, piers and saints, camera at 16 m; every second one also at 12 and 28 m | not measured, one of them 73% | 0, the worst 27%, behind a stair tower |
 | Pieces that the cut leaves in the air, 96 views, now also at the usual turn | | 0 |
+| Rooms of the six closed shops at eight turns, camera at 18 and 26 m, 96 views: those where things outside hide more than 5% of the floor and the far walls | 33, the worst 34% | 0 |
+| The same views: pieces that the cut leaves in the air | not measured, some in the rooms of baker, merchant and pawnbroker | 0 |
 | Down the middle of a street at turns -45, 0 and 45: places where a bridge in the picture has vanished | 33 of about 90 | 0. On average 82 to 95% of it stands |
 
 Near the line where a house gives way it may be up or down, and the audit asks for both.
@@ -68,7 +72,7 @@ Settings, "The view follows the street", **off**. `Game/Camera/StreetView.cs`: a
 
 ## Cost
 
-By `budget.py`, at 28 m and the worst of four turns: up to about 130,000 triangles more in the picture than before the streets were rebuilt (45,000 of them are the lid with its walls and beams), 12 to 20 more draws and about 23 MB more of meshes. Milliseconds have not been measured. The cut still reads the picture of the houses several times for each pixel of a house, in the depth pass and again in the GBuffer, though the question whether a house sinks is now a number and not a sum. That is the first thing to look at if the graphics card is slower than before.
+By `budget.py`, at 28 m and the worst of four turns: up to about 130,000 triangles more in the picture than before the streets were rebuilt (45,000 of them are the lid with its walls and beams), 12 to 20 more draws and about 23 MB more of meshes. With shops and life joined, `budget.py` also counts the goods and doors of the shops and a fixed allowance for people (170,000 triangles, 440,000 in the shadow of the sun, 128 draws, reckoned and not counted). Thousands of triangles in the worst places: tavern 996, square 883, East street 731, Main 704 and 692, West street 660, of 3,000. At most 542 draws of 1,500, 2,444 thousand triangles in the shadow of the sun, and 597 MB of meshes. Without people the main line had 657 in the square and 461, 399 and 352 in the streets. Milliseconds have not been measured: begin in Unity at (0, -85) and in the square by day. The cut still reads the picture of the houses several times for each pixel of a house, in the depth pass and again in the GBuffer, though the question whether a house sinks is now a number and not a sum. That is the first thing to look at if the graphics card is slower than before.
 
 ## Joined with shops and life
 

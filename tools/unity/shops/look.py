@@ -160,7 +160,7 @@ cx = away[0] * math.cos(hy) - away[1] * math.sin(hy); cz = away[0] * math.sin(hy
 boxes = None
 if ROOM:
     # In Blender's space of the house x is Unity's -x and y is -z. Low walls on the sides of the camera, the others up to the ceiling.
-    low, high = 1.0, s['height']; g = 0.62; bx = lambda a0, a1, b0, b1, top: (-a1, -a0, -b1, -b0, top); lx = (x1 - g if cx > 0.3 else 99, x0 + g if cx < -0.3 else -99); lz = (z1 - g if cz > 0.3 else 99, z0 + g if cz < -0.3 else -99); R = 60
+    low, high = 1.0, s['height']; g = 1.05; bx = lambda a0, a1, b0, b1, top: (-a1, -a0, -b1, -b0, top); lx = (x1 - g if cx > 0.3 else 99, x0 + g if cx < -0.3 else -99); lz = (z1 - g if cz > 0.3 else 99, z0 + g if cz < -0.3 else -99); R = 60
     boxes = []
     if s.get('isOpen'): lx = (99, -99); lz = (99, -99)
     if lx[0] < 90: boxes.append(bx(lx[0], X + 0.1, -D - 0.1, D + 1.4, low))

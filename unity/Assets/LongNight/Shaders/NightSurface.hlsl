@@ -15,18 +15,24 @@
 
 float2 NightAxes(float2 q) { return float2(q.x * _LN_RoofBox.w - q.y * _LN_RoofBox.z, q.x * _LN_RoofBox.z + q.y * _LN_RoofBox.w); }
 
-/// The room of a shop, while somebody is in it. The house goes above its ceiling. Walls towards the camera end at the hip, and with
-/// them what leans on them. The others stand to the ceiling, and furniture is never cut. Houses round about open only where they
-/// would hide the floor. tools/unity/shops/look.py cuts by the same rule, and shops/rooms.ts lays lids where this cuts.
-void NightShopCut(float3 p, float2 at, float2 towards, bool house, inout float cut, inout float fade, inout float lift)
+/// What goes from a place in the house of a shop, seen from the middle of all that is cut with its room: everything above the ceiling, and
+/// above a metre what stands in the walls towards the camera or leans on them.
+float NightShopOpens(float2 at, float y)
 {
-    float2 inside = _LN_RoofBox.xy - abs(at), from = at - _LN_Room.xy, edge = abs(from) - _LN_Room.zw;
-    float own = step(0, min(inside.x, inside.y)), high = step(_LN_RoomLow.x, p.y);
-    float2 near = step(-0.62, edge) * step(0.3, NightAxes(towards) * sign(from));
-    float3 eye = _LN_CutCamera.xyz, ray = p - eye;
-    float2 ground = NightAxes(eye.xz + ray.xz * ((_LN_RoomLow.z - eye.y) / min(ray.y, -0.01)) - _LN_Roof.xz) - _LN_Room.xy;
-    float hides = step(max(abs(ground.x) - _LN_Room.z, abs(ground.y) - _LN_Room.w), 0.3) * (house ? 1 : 0);
-    lift = lerp(hides * high, max(step(_LN_Roof.y, p.y), max(near.x, near.y) * high), own);
+    float2 from = at - _LN_Room.xy, near = step(-LN_LEAN, abs(from) - _LN_Room.zw) * step(0.3, NightAxes(NightTowards().xy) * sign(from));
+    return max(step(_LN_Roof.y, y), max(near.x, near.y) * step(_LN_RoomLow.x, y));
+}
+
+/// The room of a shop, while somebody is in it. Walls away from the camera stand to the ceiling, and furniture is never cut. What hangs
+/// from a hinge that goes, such as the sign, goes whole. Other houses between the camera and the room have sunk (Game/Detail/SunkHouses.cs),
+/// and those that stand are not cut, also where their eaves reach over the shop. unity/Tools/ClipAudit/cut.py cuts by the same rule, and
+/// tools/unity/shops/rooms.ts lays lids where this cuts.
+void NightShopCut(float3 p, float3 pivot, bool house, bool hangs, inout float cut, inout float fade, inout float lift)
+{
+    float2 at = NightAxes(p.xz - _LN_Roof.xz), origin = NightAxes(pivot.xz - _LN_Roof.xz);
+    bool ours = all(abs(origin) < _LN_RoofBox.xy);
+    float own = all(abs(at) < _LN_RoofBox.xy) && (ours || !house) ? 1 : 0;
+    lift = own * max(NightShopOpens(at, p.y), hangs && ours ? NightShopOpens(origin, pivot.y) : 0);
     cut *= 1 - own * _LN_Roof.w;
     fade *= 1 - own * _LN_Roof.w;
 }
@@ -86,6 +92,8 @@ void NightCutaway(FragInputs input, PositionInputs posInput)
             // A front before which both of them stand cannot hide him, however near he is to it.
             float free = step(0.1, min(dot(_LN_CutFocus.xz - p.xz, front), dot(_LN_CutCamera.xz - p.xz, front)));
             open = max(open, saturate((LN_BODY * (0.45 + 0.55 * saturate(along)) - away) * 8 + ragged) * step(along, 0.965) * (1 - free));
+            // In a shop there is no street to be seen, and what hides the room has sunk.
+            open *= 1 - _LN_RoomLow.y * _LN_Roof.w;
             // The camera may hang inside of an upper floor.
             open = max(open, saturate((6 * smoothstep(-1.2, -0.4, NightInside(_LN_CutCamera.xz)) - length(p - _LN_CutCamera.xyz)) * 2 + ragged));
             cut = max(cut, open * step(hip, p.y) * _LN_CutCamera.w);
@@ -104,6 +112,12 @@ void NightCutaway(FragInputs input, PositionInputs posInput)
             // What carries its own weight sinks to a stump with a cap of stone, also together with the house against which it leans. All else fades,
             // and a scaffold does so with the front that it was built for.
             hides = max(hides, sunk);
+            if (kind == LN_CHAIN || kind == LN_LINE)
+            {
+                // What hangs between two houses goes when both have sunk, as they do on both sides of a street before a shop.
+                float2 end = normalize(GetObjectToWorldMatrix()._m00_m20) * LN_ENDS;
+                hides = max(hides, min(NightHouse(pivot.xz + end).z, NightHouse(pivot.xz - end).z));
+            }
             if (kind == LN_HANGS)
             {
                 // A sign on a wall that is no house, such as the smithy, goes when that wall opens behind it.
@@ -126,7 +140,7 @@ void NightCutaway(FragInputs input, PositionInputs posInput)
         float lift = saturate(min(inside.x, inside.y) * 2 + 1) * saturate((p.y - _LN_Roof.y) * 6 + ragged);
         // No lid lies over the room that he stands in.
         if (_Lid > 0.5 && min(inside.x, inside.y) > 0 && _LN_Roof.w > 0.01) clip(-1);
-        UNITY_BRANCH if (_LN_RoomLow.y * _LN_Roof.w > 0.001) NightShopCut(p, NightAxes(q), NightTowards().xy, house, cut, fade, lift);
+        UNITY_BRANCH if (_LN_RoomLow.y * _LN_Roof.w > 0.001) NightShopCut(p, pivot, house, kind == LN_HANGS, cut, fade, lift);
         // A clean edge, because dots show in any width. Only a roof dissolves for a moment while it is lifted, and a thing in passing.
         cut = max(max(step(0.5, cut), step(0.5, lift) * _LN_Roof.w), fade);
         clip(1 - cut - 0.001 - 0.998 * InterleavedGradientNoise(posInput.positionSS.xy, 0));

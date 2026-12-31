@@ -34,7 +34,7 @@
 - **The circles of the dark on the map have not been seen in Unity.** They were drawn in a web browser from the same triangles. At the smallest zoom some of their names find no room and are left out.
 - **Only walked through so far.** Fights, beasts, trade and company have not been played in Unity. `unity/README.md` says what was checked outside.
 - **The new streets, shops and crowd have not been seen in Unity.** They were drawn from the exported files by our own renderer, their shaders compiled and their rules played by bots. The fading of things, houses that sink, light on the lid and in the shops, doors that swing, dry rooms in rain, hats, the simpler bodies of the crowd and milliseconds are untried. See `docs/streets`.
-- **From the near pavement the lid of a sunken house fills a large part of the picture.** The setting "The view follows the street" turns along the street, where both rows stand to their roofs. It is off until somebody has played it.
+- **From the near pavement the lid of a sunken house fills a large part of the picture.** The setting "The view follows the street" turns along the street, where both rows stand to their roofs. It is off until somebody has played it. The lid was made darker than the paving by its preview, and the lid of an open shop is darker still. Both have to be judged in Unity.
 - **The old archway on the main street sinks as a whole** when somebody passes under it.
 - **The crowd and the coffin of a funeral have no solids.** A player can walk through both. The crowd steps aside.
 - **Two people of one look can stand near each other,** most often at the archway.

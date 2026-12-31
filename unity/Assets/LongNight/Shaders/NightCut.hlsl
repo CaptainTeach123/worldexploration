@@ -33,7 +33,9 @@ static const float4 NightBoxes[LN_BOXES] =
 #define LN_HANGS 13
 #define LN_ARCH 3
 #define LN_PIER 8
+#define LN_CHAIN 9
 #define LN_STAGE 10
+#define LN_LINE 11
 #define LN_STAIR 14
 #define LN_SPAN 12
 /// Trees in the city, whose crowns are thin. In the woods the pixel cuts them.
@@ -57,6 +59,9 @@ static const float LN_OPEN = 4.5;   // metres of street round the player that no
 static const float LN_ASIDE = 2.1;  // and where he looks along its front, or every upper floor that leans out would be sawn open
 static const float LN_BODY = 1.15;  // metres round the line of sight, at a house that he stands beside
 static const float LN_LOW = 0.42;   // metres by which the floor of a sunken house lies below the top of its walls
+
+static const float LN_LEAN = 1.05;  // metres before a wall of a shop within which things lean on it, and are cut with it. The oven is the deepest
+static const float LN_ENDS = 4.9;   // metres from the middle of a street at which the houses on both sides can be asked for
 
 static const float LN_LIT = 0.18;   // share of the sun or the moon that falls on the lid
 
@@ -141,9 +146,32 @@ float2 NightGap(float4 span, float2 from, float2 on, float slope, float height)
     return gap;
 }
 
+/// Whether a thing stands between the camera and the room of a shop that somebody is in, so that no line at all runs between the two.
+/// `deep` is its size along `right` and across that, `low` and `top` are heights in the world. What is low hides no more than the near
+/// walls do, which end at a metre. SunkHouses.cs asks the same of houses.
+float NightBeforeRoom(float2 deep, float low, float top, float2 right, float3 pivot, float3 eye)
+{
+    float2 x = float2(_LN_RoofBox.w, -_LN_RoofBox.z), z = _LN_RoofBox.zw, onward = float2(-right.y, right.x), off = pivot.xz - _LN_Roof.xz;
+    if (all(abs(float2(dot(off, x), dot(off, z))) < _LN_RoofBox.xy)) return 0;
+    // The room as seen from the camera at the height of the thing: smaller, and nearer to the camera.
+    float2 share = float2(saturate((low - _LN_Roof.y) / max(eye.y - _LN_Roof.y, 1)), saturate((top - _LN_RoomLow.x) / max(eye.y - _LN_RoomLow.z, 1)));
+    if (share.x >= share.y) return 0;
+    float2 middle = x * _LN_Room.x + z * _LN_Room.y - off, way = eye.xz - pivot.xz - middle;
+    float gap = -99;
+    for (int i = 0; i < 8; i++)
+    {
+        float2 edge = way - x * _LN_Room.z * ((i & 1) * 2 - 1) - z * _LN_Room.w * ((i & 2) - 1);
+        float2 axis = i > 3 ? normalize(float2(edge.y, -edge.x)) : i == 0 ? x : i == 1 ? z : i == 2 ? right : onward;
+        float reach = abs(dot(axis, right)) * deep.x + abs(dot(axis, onward)) * deep.y;
+        float2 at = dot(middle, axis) + dot(way, axis) * share, wide = (abs(dot(x, axis)) * _LN_Room.z + abs(dot(z, axis)) * _LN_Room.w) * (1 - share);
+        gap = max(gap, max(min(at.x - wide.x, at.y - wide.y), -max(at.x + wide.x, at.y + wide.y)) - reach);
+    }
+    return step(gap, -0.2);
+}
+
 /// How much of a thing that goes as a whole is gone, from 0 to 1: the share of the last quarter of a second in which it hid the
 /// player. So it fades in passing, and whoever stands still never sees it half dissolved. `box` holds it, `along` is the
-/// place on a bridge, and `which` the number of that bridge.
+/// place on a bridge, and `which` the number of that bridge. In a shop all of it goes when it hides the room.
 float NightHides(float4 box, float3 pivot, int which, float along)
 {
     float2 right = GetObjectToWorldMatrix()._m00_m20;
@@ -166,6 +194,11 @@ float NightHides(float4 box, float3 pivot, int which, float along)
         float2 off = focus.xz - pivot.xz, from = float2(dot(off, right), dot(off, onward)), on = float2(dot(way.xz, right), dot(way.xz, onward)) / far;
         if (which >= 0) { float2 gap = NightGap(span, from, on, max(slope, 0.05), height); now = step(gap.x, piece.y) * step(piece.x, gap.y); }
         else now = NightInWay(box, from, on, slope, height, size);
+        UNITY_BRANCH if (_LN_RoomLow.y * _LN_Roof.w > 0.001)
+        {
+            float4 whole = which >= 0 ? span : box * size;
+            now = max(now, NightBeforeRoom(whole.xy, pivot.y + whole.z, pivot.y + whole.w, right, pivot, _LN_PastCamera[i].xyz) * _LN_Roof.w);
+        }
         gone += now * _LN_PastFocus[i].w;
     }
     return gone * _LN_CutCamera.w;

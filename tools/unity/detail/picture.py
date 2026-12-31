@@ -168,15 +168,17 @@ def place(me, p=(0, 0, 0), yaw=0, s=(1, 1, 1), tilt=None, kind=0, tree=False, ho
     """Puts a mesh into the picture. What the cutaway does with it is decided here for the whole thing, and carried out by the nodes at the end."""
     o = bpy.data.objects.new(me.name, me); q = spin(yaw)
     if tilt: q = Vector((0, 0, 1)).rotation_difference(to((tilt[0], 1, tilt[1])).normalized()) @ q
-    o.matrix_world = Matrix.LocRotScale(to(p), q, Vector((s[0], s[2], s[1]))); bpy.context.collection.objects.link(o); o['top'], o['open'], o['tube'], o['fx'], o['fz'] = 1e6, 0.0, 0.0, 0.0, 0.0; o['wide'] = 0.0; o['from'], o['to'] = 99.0, -99.0
+    o.matrix_world = Matrix.LocRotScale(to(p), q, Vector((s[0], s[2], s[1]))); bpy.context.collection.objects.link(o); o['top'], o['open'], o['tube'], o['fx'], o['fz'] = 1e6, 0.0, 0.0, 0.0, 0.0; o['wide'] = 0.0; o['from'], o['to'], o['apart'] = 99.0, -99.0, 0.0
     if not CUT or not seen_as: return o
     # In the room of a shop only the room itself is cut. See the nodes at the end.
+    f = seen_as.fate(kind, p, yaw, s[0], tree, which=which)
+    if f[0] == 'gone': o.visible_camera = False; return o
     if room and not tree and (np.abs(room.into(p[0], p[2]) - room.shell[:2]) < room.shell[2:]).all() and kind: return o
-    f = seen_as.fate(kind, p, yaw, s[0], tree, which=which); hip = floor + cut.HIP
+    hip = floor + cut.HIP
     if f[0] == 'fades': o.visible_camera = f[1] < 0.5
     elif f[0] == 'gap': o['from'], o['to'] = float(f[1]), float(f[2])
     elif f[0] == 'sinks': o['top'] = hip + 12 * (1 - f[1]) ** 2 if f[1] > 0.02 else 1e6
-    elif f[0] == 'house': o['top'], o['open'], o['fx'], o['fz'] = hip if f[1] > 0.5 else 1e6, 1.0, float(f[2][0]), float(f[2][1]); o['wide'] = seen_as.wide(f[2]) - 0.25
+    elif f[0] == 'house': o['apart'] = float(not f[3]); o['top'], o['open'], o['fx'], o['fz'] = hip if f[1] > 0.5 else 1e6, 1.0, float(f[2][0]), float(f[2][1]); o['wide'] = seen_as.wide(f[2]) - 0.25
     else: o['tube'] = 1.0; o.pass_index = 1
     return o
 
@@ -328,7 +330,7 @@ for l in HELD + read('lights.json')['lights'] + [{**r, 'kind': 'candle', 'always
     if not seen(l['position'], l['radius']): continue
     p = bpy.data.objects.new('L', bpy.data.lights.new('L', 'POINT')); p.data.shadow_soft_size = 0.07; p.data.color = l['color']; p.location = to(l['position']); bpy.context.collection.objects.link(p); lamps.append((l, p))
 for o in bpy.data.objects:
-    if 'from' not in o: o['from'], o['to'] = 99.0, -99.0
+    if 'from' not in o: o['from'], o['to'], o['apart'] = 99.0, -99.0, 0.0
     if 'top' not in o: o['top'], o['open'], o['tube'], o['fx'], o['fz'] = 1e6, 0.0, 0.0, 0.0, 0.0
 if CUT:
     V, F = to(eye), to(at); ax = F - V; hip = floor + cut.HIP; plot = bpy.data.images.new('homes', cut.Homes.N, cut.Homes.N, float_buffer=True, is_data=True); plot.pixels.foreach_set(np.repeat(city.byte.ravel()[:, None] / 255, 4, 1).astype('f4').ravel())
@@ -352,21 +354,19 @@ if CUT:
         # Houses: the street round the player, his own body, and the place of the camera.
         g_ = vec('ADD', tuple(V), scaled(s_, calc(t, 'DIVIDE', V.z - floor, calc(t, 'MAXIMUM', calc(t, 'SUBTRACT', V.z, up), 0.05)))); flat_ = vec('MULTIPLY', g_, (1, 1, 0)); ring = less(vec('DISTANCE', flat_, (F.x, F.y, 0), 'Value'), own('wide')); tx = t.nodes.new('ShaderNodeTexImage'); tx.image = plot; tx.extension = 'CLIP'; t.links.new(vec('ADD', vec('MULTIPLY', g_, (-1 / 256, -1 / 256, 0)), (0.5, 0.5, 0)), tx.inputs[0]); street = less(tx.outputs[0], 0.5)
         ahead = lambda q: calc(t, 'ADD', calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', sz.outputs[0], q.x), own('fx')), calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', sz.outputs[1], q.y), own('fz'))); hides = less(calc(t, 'MINIMUM', ahead(F), ahead(V)), 0.1)
-        hole = calc(t, 'MAXIMUM', both(ring, street, less(al, 0.99)), calc(t, 'MAXIMUM', both(less(away, calc(t, 'SUBTRACT', calc(t, 'MULTIPLY', cut.BODY, near_), 0.06)), less(al, 0.965), hides), less(vec('DISTANCE', P_, tuple(V), 'Value'), max(0.0, seen_as.lens - 0.25))))
+        lens_ = less(vec('DISTANCE', P_, tuple(V), 'Value'), max(0.0, seen_as.lens - 0.25)); hole = lens_ if room else calc(t, 'MAXIMUM', both(ring, street, less(al, 0.99)), calc(t, 'MAXIMUM', both(less(away, calc(t, 'SUBTRACT', calc(t, 'MULTIPLY', cut.BODY, near_), 0.06)), less(al, 0.965), hides), lens_))
         gone = calc(t, 'MAXIMUM', calc(t, 'MAXIMUM', tube, both(own('open'), hole, calc(t, 'GREATER_THAN', up, hip))), calc(t, 'GREATER_THAN', up, own('top')))
         # Within the walls of a house that has sunk nothing stands up through the floor of the lid, and a bridge gives way piece by piece.
         ty = t.nodes.new('ShaderNodeTexImage'); ty.image = plot; ty.extension = 'CLIP'; t.links.new(vec('ADD', vec('MULTIPLY', P_, (-1 / 256, -1 / 256, 0)), (0.5, 0.5, 0)), ty.inputs[0]); gone = calc(t, 'MAXIMUM', gone, both(own('open'), calc(t, 'GREATER_THAN', ty.outputs[0], 0.5 + 0.55 / (2 * cut.REACH)), calc(t, 'GREATER_THAN', up, calc(t, 'SUBTRACT', own('top'), cut.LOW))))
         lx = t.nodes.new('ShaderNodeSeparateXYZ'); t.links.new(t.nodes.new('ShaderNodeTexCoord').outputs['Object'], lx.inputs[0]); inward = calc(t, 'MULTIPLY', lx.outputs[0], -1); gone = calc(t, 'MAXIMUM', gone, both(calc(t, 'GREATER_THAN', inward, own('from')), less(inward, own('to'))))
         if room:
-            # NightShopCut: above the ceiling all of it goes, above the hip what stands in the walls towards the camera, and round about what would hide the floor.
+            # NightShopCut: above the ceiling all of it goes, above the hip what stands in the walls towards the camera. Other houses have sunk or stand.
             xy = lambda u, v: (calc(t, 'SUBTRACT', calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', u, room.at[0]), room.cos), calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', v, room.at[1]), room.sin)), calc(t, 'ADD', calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', u, room.at[0]), room.sin), calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', v, room.at[1]), room.cos)))
-            ux_, uz_ = calc(t, 'MULTIPLY', sz.outputs[0], -1), calc(t, 'MULTIPLY', sz.outputs[1], -1); ax_, az_ = xy(ux_, uz_); dist_ = lambda q, c: calc(t, 'ABSOLUTE', calc(t, 'SUBTRACT', q, c)); mine_ = both(less(dist_(ax_, room.shell[0]), room.shell[2]), less(dist_(az_, room.shell[1]), room.shell[3])); high_ = calc(t, 'GREATER_THAN', up, room.floor + cut.ROOM)
+            ux_, uz_ = calc(t, 'MULTIPLY', sz.outputs[0], -1), calc(t, 'MULTIPLY', sz.outputs[1], -1); ax_, az_ = xy(ux_, uz_); dist_ = lambda q, c: calc(t, 'ABSOLUTE', calc(t, 'SUBTRACT', q, c)); mine_ = both(less(dist_(ax_, room.shell[0]), room.shell[2]), less(dist_(az_, room.shell[1]), room.shell[3]), calc(t, 'SUBTRACT', 1, own('apart'))); high_ = calc(t, 'GREATER_THAN', up, room.floor + cut.ROOM)
             way_ = (seen_as.to[0] * room.cos - seen_as.to[1] * room.sin, seen_as.to[0] * room.sin + seen_as.to[1] * room.cos); near2 = 0
             for q_, k_i in ((ax_, 0), (az_, 1)):
-                if abs(way_[k_i]) > 0.3: near2 = calc(t, 'MAXIMUM', near2, calc(t, 'GREATER_THAN', calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', q_, room.middle[k_i]), math.copysign(1, way_[k_i])), room.half[k_i] - 0.62))
-            kk = calc(t, 'DIVIDE', room.floor - eye[1], calc(t, 'MINIMUM', calc(t, 'SUBTRACT', up, eye[1]), -0.01)); gx, gz = xy(calc(t, 'ADD', eye[0], calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', ux_, eye[0]), kk)), calc(t, 'ADD', eye[2], calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', uz_, eye[2]), kk)))
-            over_ = both(own('open'), less(calc(t, 'MAXIMUM', calc(t, 'SUBTRACT', dist_(gx, room.middle[0]), room.half[0]), calc(t, 'SUBTRACT', dist_(gz, room.middle[1]), room.half[1])), 0.3), high_)
-            gone = calc(t, 'ADD', calc(t, 'MULTIPLY', mine_, calc(t, 'MAXIMUM', calc(t, 'GREATER_THAN', up, room.floor + room.top), both(near2, high_) if near2 else 0)), calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', 1, mine_), calc(t, 'MAXIMUM', gone, over_)))
+                if abs(way_[k_i]) > 0.3: near2 = calc(t, 'MAXIMUM', near2, calc(t, 'GREATER_THAN', calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', q_, room.middle[k_i]), math.copysign(1, way_[k_i])), room.half[k_i] - cut.LEAN))
+            gone = calc(t, 'ADD', calc(t, 'MULTIPLY', mine_, calc(t, 'MAXIMUM', calc(t, 'GREATER_THAN', up, room.floor + room.top), both(near2, high_) if near2 else 0)), calc(t, 'MULTIPLY', calc(t, 'SUBTRACT', 1, mine_), gone))
         mx = t.nodes.new('ShaderNodeMixShader'); t.links.new(both(t.nodes.new('ShaderNodeLightPath').outputs['Is Camera Ray'], calc(t, 'GREATER_THAN', gone, 0.5)), mx.inputs[0]); t.links.new(src, mx.inputs[1]); t.links.new(t.nodes.new('ShaderNodeBsdfTransparent').outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], o.inputs[0])
 print(count, 'objects', len(lamps), 'lamps', flush=True)
 

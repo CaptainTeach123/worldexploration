@@ -388,10 +388,10 @@ Lines that townsfolk say are in `Rules/Town/TownTalk.cs`. Their recordings would
 
 - **Houses** that stand between the camera and the player sink to his hip along their whole row, within 0.7 seconds, under a lid that shows their walls and a floor of slate (`SunkHouses.cs`). All others stand to the roof, and open only where they hide the street close round him.
 - **What stands or hangs by itself**, a lamp, a statue, a chain, washing, a tree in the city, goes as a whole or stays as a whole, and fades within a quarter of a second. Bridges and gates give way piece by piece. Signs, awnings and pipes go with their house. `tools/unity/streets/cut.ts` writes the kind of each thing into its vertices.
-- **In a shop** (`NightShopCut`) all above the ceiling of that room goes, the walls towards the camera end at one metre, and no lid lies over the house. `Cutaway.KeepDry` keeps rain and snow out of it.
+- **In a shop** (`NightShopCut`) all above the ceiling of that room goes, the walls towards the camera end at one metre together with what leans on them, and no lid lies over the house. Every other house between the camera and the room sinks (`HidesRoom` in `SunkHouses.cs`), and whole things in the way fade (`NightBeforeRoom`). `Cutaway.KeepDry` keeps rain and snow out of it.
 - **In the woods, and at churches and city walls**, a tube opens round the line of sight, as before.
 
-`TownWindows` tells the shader where houses stand, which way they look and which number each has. `python unity/Tools/ClipAudit/audit.py --only cutaway` measures what still hides the player, in the streets, beside bridges and stairs and in the rooms of the shops, and counts pieces that are left in the air. `cut.py` beside it does the sums of the shader again: change both together. The rest is in `docs/streets/stones.md` and `shops.md`.
+`TownWindows` tells the shader where houses stand, which way they look and which number each has. `python unity/Tools/ClipAudit/audit.py --only cutaway` measures what still hides the player, in the streets, beside bridges and stairs and in the rooms of the shops, how much of those rooms is hidden, and counts pieces that are left in the air. `cut.py` beside it does the sums of the shader again: change both together. The rest is in `docs/streets/stones.md` and `shops.md`.
 
 **The ground** varies over 2 to 17 metres in the shader: dark wet earth, dry humps, pools in the hollows, and two ruts along the road, which `Terrain/way_*.png` places. Two buildings of the browser game stood on a slope. The land under them is levelled in `tools/unity/dressing/level.ts` and `Rules/World/Levelled.cs`, for the played world only.
 
@@ -433,18 +433,19 @@ After an edit: `meshes.ts detail`, `materials.ts`, `world.ts`, `detail/life.ts`,
 
 **Small motion costs almost nothing.** `SmallLife.shader` works out smoke, drips, moths, flies, leaves, motes and mist from the clock: one draw call for each kind, no particle system, no garbage. Hanging things swing in the vertex shader (`_Sway` below 0). Crows, rats, bats, deer and frogs come from `WildLife` in the rules, and `Critters` draws them from rigid parts.
 
-**The budget** is 3 million triangles, 1,500 draws and 5 GB of video memory at 1440p. `python tools/unity/detail/budget.py` counts the densest places at the widest zoom and fails above it. Thousands of triangles in one frame, before and after shadows of lamps were cached and plants and crowns got lighter shadows:
+**The budget** is 3 million triangles, 1,500 draws and 5 GB of video memory at 1440p. `python tools/unity/detail/budget.py` counts the densest places at the widest zoom and fails above it. The rows of the city hold goods and doors of the shops, and a fixed allowance for people (170,000 triangles, 440,000 in the shadow of the sun, 128 draws) that is reckoned and not counted. The columns "before" are without people. Thousands of triangles in one frame, before and after shadows of lamps were cached and plants and crowns got lighter shadows:
 
 | Place | Drawn | Sun or moon: before | after | Lamps, each frame: before | after | Once, when a lamp comes near | Draws | Layers of leaves |
 |---|---|---|---|---|---|---|---|---|
 | Saint Veyr's | 523 | 963 | 909 | 8,503 | 0 | 897 | 283 | 0.9 |
-| Paupers' field | 196 | 927 | 775 | 8,348 | 0 | 690 | 134 | 2.2 |
-| Burial garden | 782 | 1,321 | 1,153 | 6,891 | 0 | 129 | 223 | 2.7 |
-| Main street, north | 461 | 1,315 | 1,220 | 5,384 | 0 | 726 | 392 | 0.2 |
-| Main street, south | 399 | 1,364 | 1,315 | 5,340 | 0 | 736 | 364 | 0.2 |
-| West street | 352 | 1,496 | 1,473 | 4,947 | 0 | 707 | 376 | 0.1 |
-| East street | 464 | 1,516 | 1,516 | 4,022 | 0 | 575 | 395 | 0.4 |
-| The square | 657 | 1,869 | 1,819 | 2,963 | 0 | 423 | 266 | 0.0 |
+| Paupers' field | 396 | 1,034 | 1,321 | 10,010 | 0 | 914 | 269 | 2.3 |
+| Burial garden | 1,007 | 1,375 | 1,647 | 8,027 | 0 | 291 | 354 | 2.7 |
+| Main street, north | 704 | 1,473 | 1,818 | 6,849 | 0 | 936 | 517 | 0.2 |
+| Main street, south | 692 | 1,572 | 1,963 | 6,339 | 0 | 879 | 542 | 0.2 |
+| West street | 660 | 1,656 | 2,075 | 6,151 | 0 | 879 | 498 | 0.0 |
+| East street | 731 | 1,654 | 2,094 | 5,258 | 0 | 751 | 541 | 0.4 |
+| The square | 883 | 2,054 | 2,444 | 4,209 | 0 | 601 | 392 | 0.0 |
+| In the tavern | 996 | 1,934 | 2,324 | 4,581 | 0 | 654 | 373 | 0.0 |
 | Forest road | 667 | 2,141 | 603 | 2,148 | 0 | 646 | 135 | 9.0 |
 | Stones | 741 | 2,427 | 647 | 1,683 | 0 | 102 | 114 | 21.8 |
 | Last-Light Shrine | 247 | 516 | 231 | 3,552 | 0 | 54 | 128 | 2.3 |
