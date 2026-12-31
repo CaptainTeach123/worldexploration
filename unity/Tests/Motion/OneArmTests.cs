@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using LongNight.Rules;
 using NUnit.Framework;
@@ -77,7 +78,7 @@ namespace LongNight.Motion.Tests
             TestContext.WriteLine($"{fps}: soles at least {low:0.00} m up, ankles at least {-ahead:0.00} m behind the hips, a foot moves at {swing:0.0} m/s at most"); Assert.That(low, Is.GreaterThan(0.1f)); Assert.That(ahead, Is.LessThan(-0.15f)); Assert.That(down, Is.GreaterThan(0.9f), "he stands again");
         }
 
-        private static IEnumerable<string> Tasks { get { foreach (string s in Works.Names) yield return s; foreach (string s in Pastimes.Names) if (s != Pastime.Beg) yield return s; /* Only beggars of the town sit on the ground with a bowl. */ yield return "gather"; yield return "revive"; yield return "kneel"; yield return "cook"; } }
+        private static IEnumerable<string> Tasks { get { foreach (string s in Works.Names.Concat(Pastimes.Names).Distinct()) if (s != Pastime.Beg) yield return s; /* Only beggars of the town sit on the ground with a bowl. */ yield return "gather"; yield return "revive"; yield return "kneel"; yield return "cook"; } }
 
         /// <summary>No work of any kind puts the launcher where a hand would have to close.</summary>
         [TestCaseSource(nameof(Tasks))]
